@@ -33,7 +33,7 @@ import {
   type DistributionAxis,
   type StyleModeAxis,
 } from './type-and-style.js';
-import type { ComponentScale, ProjectBrief } from './types.js';
+import type { ComponentScale, LocaleCode, ProjectBrief } from './types.js';
 import { calculateContrastRatio, escapeHtml, slugify } from './types.js';
 
 export interface DesignSystemBundleInput {
@@ -507,10 +507,18 @@ function buildTokensCss(
   ].join('\n');
 }
 
+function localizedLoadingLabel(locale: LocaleCode): string {
+  const normalized = locale.toLowerCase();
+  if (normalized.startsWith('ko')) return '로딩 중...';
+  if (normalized.startsWith('ja')) return '読み込み中...';
+  return 'Loading...';
+}
+
 function renderReactComponentTsx(
   comp: ComponentSpec,
   styleMode: StyleModeAxis,
   distribution: DistributionAxis,
+  locale: LocaleCode = 'en-US',
 ): string {
   const variantUnion =
     comp.variants[0]?.values.map((v) => `'${v}'`).join(' | ') || "'primary' | 'secondary'";
@@ -518,25 +526,628 @@ function renderReactComponentTsx(
   const roleAttr = comp.accessibility?.role ? ` role="${comp.accessibility.role}"` : '';
   const isButton = comp.name === 'Button';
   const isInput = comp.name === 'Input' || comp.name === 'AmountInput';
+  const isDialog = comp.name === 'Dialog';
+  const isTabs = comp.name === 'Tabs';
+  const isSelect = comp.name === 'Select';
+  const isHeadless = styleMode === 'headless';
+  const isSourceCopy = distribution === 'source-copy';
+  const cnImport = isSourceCopy ? `\nimport { cn } from './utils.js';` : '';
+  const cnExpr = (baseClass: string) =>
+    isSourceCopy
+      ? `cn('${baseClass}', className)`
+      : `['${baseClass}', className].filter(Boolean).join(' ')`;
 
   const headerComment = `/**
  * ${comp.name} (${comp.category})
- * Style mode: ${styleMode} | Distribution: ${distribution}
+ * Style mode: ${styleMode} | Distribution: ${distribution}${isSourceCopy ? '\n * Self-contained copy-paste component: edit freely after copying into your repository.' : ''}
  * ${comp.description}
  */`;
 
-  if (styleMode === 'headless') {
+  if (isDialog) {
     return `${headerComment}
 import * as React from 'react';
+import { useEffect, useId, useRef, useState } from 'react';${cnImport}
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export interface DialogProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  title?: React.ReactNode;
+  description?: React.ReactNode;
+  trigger?: React.ReactNode;
+  closeLabel?: string;
+  closeOnBackdropClick?: boolean;
+  variant?: ${variantUnion};
+  size?: 'sm' | 'md' | 'lg';
+}
+
+export function Dialog({
+  open: controlledOpen,
+  defaultOpen = false,
+  onOpenChange,
+  title,
+  description,
+  trigger,
+  closeLabel = 'Close',
+  closeOnBackdropClick = true,
+  variant = '${defaultVariant}',
+  size = 'md',
+  className,
+  style,
+  children,
+  ...rest
+}: DialogProps): React.ReactElement {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState<boolean>(defaultOpen);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const baseId = useId();
+  const titleId = \`\${baseId}-title\`;
+  const descriptionId = \`\${baseId}-description\`;
+
+  const setOpen = (next: boolean): void => {
+    if (!isControlled) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
+
+  useEffect(() => {
+    if (open) {
+      previousFocusRef.current = document.activeElement as HTMLElement | null;
+      const panel = panelRef.current;
+      if (panel) {
+        const focusables = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+        (focusables[0] ?? panel).focus();
+      }
+      return () => {
+        previousFocusRef.current?.focus();
+      };
+    }
+    return undefined;
+  }, [open]);
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      setOpen(false);
+      return;
+    }
+    if (event.key === 'Tab' && panelRef.current) {
+      const focusables = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      if (focusables.length === 0) {
+        event.preventDefault();
+        panelRef.current.focus();
+        return;
+      }
+      const first = focusables[0]!;
+      const last = focusables[focusables.length - 1]!;
+      const active = document.activeElement as HTMLElement | null;
+      if (event.shiftKey) {
+        if (!active || active === first || !panelRef.current.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !panelRef.current.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  };
+
+  const handleBackdropClick = (event: React.MouseEvent<HTMLDivElement>): void => {
+    if (closeOnBackdropClick && event.target === event.currentTarget) {
+      setOpen(false);
+    }
+  };
+
+  return (
+    <>
+      {trigger ? (
+        <span onClick={() => setOpen(true)} style={{ display: 'inline-block' }}>
+          {trigger}
+        </span>
+      ) : null}
+      {open ? (
+        <div
+          data-dss-component="DialogBackdrop"
+          data-headless={${isHeadless ? "'true'" : 'undefined'}}
+          onClick={handleBackdropClick}
+          onKeyDown={handleKeyDown}
+          style={${
+            isHeadless
+              ? 'undefined'
+              : `{
+            position: 'fixed',
+            inset: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(15, 23, 42, 0.48)',
+            padding: 'var(--dss-space-4, 16px)',
+            zIndex: 50,
+          }`
+          }}
+        >
+          <div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={title ? titleId : undefined}
+            aria-describedby={description ? descriptionId : undefined}
+            tabIndex={-1}
+            data-dss-component="Dialog"
+            data-headless={${isHeadless ? "'true'" : 'undefined'}}
+            data-variant={variant}
+            data-size={size}
+            className={${cnExpr('dss-dialog')}}
+            style={${
+              isHeadless
+                ? 'style'
+                : `{
+              width: '100%',
+              maxWidth: size === 'sm' ? '400px' : size === 'lg' ? '680px' : '520px',
+              background: 'var(--dss-color-surface-elevated, #FFFFFF)',
+              color: 'var(--dss-color-ink-primary, #111827)',
+              border: '1px solid var(--dss-color-border-default, #D1D5DB)',
+              borderRadius: 'var(--dss-radius-lg, 12px)',
+              padding: 'var(--dss-space-6, 24px)',
+              boxShadow: 'var(--dss-shadow-md, 0 12px 32px rgba(15, 23, 42, 0.16))',
+              fontFamily: 'var(--dss-font-body, system-ui, sans-serif)',
+              ...style,
+            }`
+            }}
+            {...rest}
+          >
+            <div style={${isHeadless ? 'undefined' : `{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }`}}>
+              <div>
+                {title ? <h2 id={titleId} style={${isHeadless ? 'undefined' : `{ margin: 0, fontSize: '1.15rem' }`}}>{title}</h2> : null}
+                {description ? <p id={descriptionId} style={${isHeadless ? 'undefined' : `{ margin: '6px 0 0', color: 'var(--dss-color-ink-muted, #4B5563)' }`}}>{description}</p> : null}
+              </div>
+              <button
+                type="button"
+                aria-label={closeLabel}
+                onClick={() => setOpen(false)}
+                style={${isHeadless ? 'undefined' : `{ minWidth: '36px', minHeight: '36px', border: '1px solid var(--dss-color-border-default, #D1D5DB)', borderRadius: 'var(--dss-radius-sm, 6px)', background: 'transparent', color: 'inherit', cursor: 'pointer' }`}}
+              >
+                ×
+              </button>
+            </div>
+            <div style={${isHeadless ? 'undefined' : `{ marginTop: 'var(--dss-space-4, 16px)' }`}}>{children}</div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+`;
+  }
+
+  if (isTabs) {
+    return `${headerComment}
+import * as React from 'react';
+import { useId, useRef, useState } from 'react';${cnImport}
+
+export interface TabItem {
+  id: string;
+  label: React.ReactNode;
+  content: React.ReactNode;
+  disabled?: boolean;
+}
+
+export interface TabsProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onChange'> {
+  items: readonly TabItem[];
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (value: string) => void;
+  orientation?: 'horizontal' | 'vertical';
+  variant?: ${variantUnion};
+  size?: 'sm' | 'md' | 'lg';
+}
+
+export function Tabs({
+  items,
+  value: controlledValue,
+  defaultValue,
+  onValueChange,
+  orientation = 'horizontal',
+  variant = '${defaultVariant}',
+  size = 'md',
+  className,
+  style,
+  ...rest
+}: TabsProps): React.ReactElement {
+  const firstEnabledId = items.find((item) => !item.disabled)?.id ?? items[0]?.id ?? '';
+  const [uncontrolledValue, setUncontrolledValue] = useState<string>(defaultValue ?? firstEnabledId);
+  const isControlled = controlledValue !== undefined;
+  const activeId = isControlled ? controlledValue : uncontrolledValue;
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const baseId = useId();
+
+  const selectTab = (nextId: string, focusIndex?: number): void => {
+    if (!isControlled) setUncontrolledValue(nextId);
+    onValueChange?.(nextId);
+    if (focusIndex !== undefined) {
+      tabRefs.current[focusIndex]?.focus();
+    }
+  };
+
+  const findNextEnabledIndex = (startIndex: number, step: 1 | -1): number => {
+    if (items.length === 0) return -1;
+    for (let offset = 1; offset <= items.length; offset += 1) {
+      const idx = (startIndex + step * offset + items.length) % items.length;
+      if (!items[idx]?.disabled) return idx;
+    }
+    return startIndex;
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>, currentIndex: number): void => {
+    let targetIndex = -1;
+    if (event.key === 'ArrowRight' || (orientation === 'vertical' && event.key === 'ArrowDown')) {
+      targetIndex = findNextEnabledIndex(currentIndex, 1);
+    } else if (event.key === 'ArrowLeft' || (orientation === 'vertical' && event.key === 'ArrowUp')) {
+      targetIndex = findNextEnabledIndex(currentIndex, -1);
+    } else if (event.key === 'Home') {
+      targetIndex = items.findIndex((item) => !item.disabled);
+    } else if (event.key === 'End') {
+      for (let i = items.length - 1; i >= 0; i -= 1) {
+        if (!items[i]?.disabled) {
+          targetIndex = i;
+          break;
+        }
+      }
+    }
+
+    if (targetIndex >= 0 && items[targetIndex]) {
+      event.preventDefault();
+      selectTab(items[targetIndex]!.id, targetIndex);
+    }
+  };
+
+  return (
+    <div
+      data-dss-component="Tabs"
+      data-headless={${isHeadless ? "'true'" : 'undefined'}}
+      data-variant={variant}
+      data-size={size}
+      className={${cnExpr('dss-tabs')}}
+      style={${isHeadless ? 'style' : `{ fontFamily: 'var(--dss-font-body, system-ui, sans-serif)', ...style }`}}
+      {...rest}
+    >
+      <div
+        role="tablist"
+        aria-orientation={orientation}
+        style={${
+          isHeadless
+            ? 'undefined'
+            : `{
+          display: 'flex',
+          flexDirection: orientation === 'vertical' ? 'column' : 'row',
+          gap: 'var(--dss-space-2, 8px)',
+          borderBottom: orientation === 'horizontal' ? '1px solid var(--dss-color-border-default, #D1D5DB)' : undefined,
+          paddingBottom: '4px',
+        }`
+        }}
+      >
+        {items.map((item, idx) => {
+          const isSelected = item.id === activeId;
+          const tabId = \`\${baseId}-tab-\${item.id}\`;
+          const panelId = \`\${baseId}-panel-\${item.id}\`;
+          return (
+            <button
+              key={item.id}
+              ref={(el) => {
+                tabRefs.current[idx] = el;
+              }}
+              type="button"
+              role="tab"
+              id={tabId}
+              aria-selected={isSelected}
+              aria-controls={panelId}
+              tabIndex={isSelected ? 0 : -1}
+              disabled={item.disabled}
+              onClick={() => selectTab(item.id)}
+              onKeyDown={(event) => handleKeyDown(event as unknown as React.KeyboardEvent<HTMLDivElement>, idx)}
+              style={${
+                isHeadless
+                  ? 'undefined'
+                  : `{
+                minHeight: '40px',
+                padding: size === 'sm' ? '6px 12px' : size === 'lg' ? '10px 20px' : '8px 16px',
+                border: 'none',
+                borderBottom: isSelected ? '2px solid var(--dss-color-brand-primary, #1D3557)' : '2px solid transparent',
+                background: isSelected ? 'var(--dss-color-surface-subtle, #F3F4F6)' : 'transparent',
+                color: isSelected ? 'var(--dss-color-ink-primary, #111827)' : 'var(--dss-color-ink-muted, #4B5563)',
+                borderRadius: 'var(--dss-radius-sm, 6px)',
+                fontWeight: isSelected ? 600 : 500,
+                cursor: item.disabled ? 'not-allowed' : 'pointer',
+                opacity: item.disabled ? 0.5 : 1,
+              }`
+              }}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+      {items.map((item) => {
+        const isSelected = item.id === activeId;
+        const tabId = \`\${baseId}-tab-\${item.id}\`;
+        const panelId = \`\${baseId}-panel-\${item.id}\`;
+        return (
+          <div
+            key={item.id}
+            role="tabpanel"
+            id={panelId}
+            aria-labelledby={tabId}
+            hidden={!isSelected}
+            tabIndex={0}
+            style={${isHeadless ? 'undefined' : `{ paddingTop: 'var(--dss-space-4, 16px)' }`}}
+          >
+            {isSelected ? item.content : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+`;
+  }
+
+  if (isSelect) {
+    return `${headerComment}
+import * as React from 'react';
+import { useEffect, useId, useRef, useState } from 'react';${cnImport}
+
+export interface SelectOption {
+  value: string;
+  label: string;
+  disabled?: boolean;
+}
+
+export interface SelectProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onChange'> {
+  options: readonly SelectOption[];
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (value: string) => void;
+  placeholder?: string;
+  label?: string;
+  disabled?: boolean;
+  variant?: ${variantUnion};
+  size?: 'sm' | 'md' | 'lg';
+}
+
+export function Select({
+  options,
+  value: controlledValue,
+  defaultValue,
+  onValueChange,
+  placeholder = 'Select an option',
+  label,
+  disabled = false,
+  variant = '${defaultVariant}',
+  size = 'md',
+  className,
+  style,
+  ...rest
+}: SelectProps): React.ReactElement {
+  const [uncontrolledValue, setUncontrolledValue] = useState<string>(defaultValue ?? '');
+  const isControlled = controlledValue !== undefined;
+  const selectedValue = isControlled ? controlledValue : uncontrolledValue;
+  const [open, setOpen] = useState<boolean>(false);
+  const [activeIndex, setActiveIndex] = useState<number>(() =>
+    Math.max(0, options.findIndex((o) => o.value === (controlledValue ?? defaultValue) && !o.disabled)),
+  );
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const baseId = useId();
+  const listboxId = \`\${baseId}-listbox\`;
+  const labelId = \`\${baseId}-label\`;
+
+  const selectedOption = options.find((opt) => opt.value === selectedValue);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handleOutside = (event: MouseEvent): void => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [open]);
+
+  const commitSelection = (opt: SelectOption): void => {
+    if (opt.disabled) return;
+    if (!isControlled) setUncontrolledValue(opt.value);
+    onValueChange?.(opt.value);
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  const moveActive = (step: 1 | -1): void => {
+    if (options.length === 0) return;
+    for (let offset = 1; offset <= options.length; offset += 1) {
+      const next = (activeIndex + step * offset + options.length) % options.length;
+      if (!options[next]?.disabled) {
+        setActiveIndex(next);
+        return;
+      }
+    }
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>): void => {
+    if (disabled) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (!open) {
+        setOpen(true);
+      } else {
+        moveActive(1);
+      }
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!open) {
+        setOpen(true);
+      } else {
+        moveActive(-1);
+      }
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (!open) {
+        setOpen(true);
+      } else if (options[activeIndex] && !options[activeIndex]!.disabled) {
+        commitSelection(options[activeIndex]!);
+      }
+    } else if (event.key === 'Escape') {
+      if (open) {
+        event.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    } else if (event.key === 'Home' && open) {
+      event.preventDefault();
+      const first = options.findIndex((o) => !o.disabled);
+      if (first >= 0) setActiveIndex(first);
+    } else if (event.key === 'End' && open) {
+      event.preventDefault();
+      for (let i = options.length - 1; i >= 0; i -= 1) {
+        if (!options[i]?.disabled) {
+          setActiveIndex(i);
+          break;
+        }
+      }
+    }
+  };
+
+  const activeOptionId = open && options[activeIndex] ? \`\${baseId}-option-\${activeIndex}\` : undefined;
+
+  return (
+    <div
+      ref={rootRef}
+      data-dss-component="Select"
+      data-headless={${isHeadless ? "'true'" : 'undefined'}}
+      data-variant={variant}
+      data-size={size}
+      className={${cnExpr('dss-select')}}
+      style={${isHeadless ? 'style' : `{ position: 'relative', fontFamily: 'var(--dss-font-body, system-ui, sans-serif)', ...style }`}}
+      {...rest}
+    >
+      {label ? (
+        <span id={labelId} style={${isHeadless ? 'undefined' : `{ display: 'block', marginBottom: 'var(--dss-space-1, 4px)', color: 'var(--dss-color-ink-primary, #111827)' }`}}>
+          {label}
+        </span>
+      ) : null}
+      <button
+        ref={triggerRef}
+        type="button"
+        role="combobox"
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        aria-controls={listboxId}
+        aria-labelledby={label ? labelId : undefined}
+        aria-activedescendant={activeOptionId}
+        disabled={disabled}
+        onClick={() => !disabled && setOpen((prev) => !prev)}
+        onKeyDown={handleKeyDown}
+        style={${
+          isHeadless
+            ? 'undefined'
+            : `{
+          width: '100%',
+          minHeight: '44px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 var(--dss-space-4, 16px)',
+          borderRadius: 'var(--dss-radius-sm, 6px)',
+          border: '1px solid var(--dss-color-border-default, #D1D5DB)',
+          background: 'var(--dss-color-surface-elevated, #FFFFFF)',
+          color: 'var(--dss-color-ink-primary, #111827)',
+          cursor: disabled ? 'not-allowed' : 'pointer',
+          opacity: disabled ? 0.55 : 1,
+        }`
+        }}
+      >
+        <span>{selectedOption ? selectedOption.label : placeholder}</span>
+        <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+      </button>
+      {open ? (
+        <ul
+          id={listboxId}
+          role="listbox"
+          aria-labelledby={label ? labelId : undefined}
+          style={${
+            isHeadless
+              ? 'undefined'
+              : `{
+            listStyle: 'none',
+            margin: '4px 0 0',
+            padding: '4px',
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            zIndex: 40,
+            background: 'var(--dss-color-surface-elevated, #FFFFFF)',
+            border: '1px solid var(--dss-color-border-default, #D1D5DB)',
+            borderRadius: 'var(--dss-radius-md, 8px)',
+            boxShadow: 'var(--dss-shadow-md, 0 8px 24px rgba(15, 23, 42, 0.12))',
+          }`
+          }}
+        >
+          {options.map((opt, idx) => {
+            const isSelected = opt.value === selectedValue;
+            const isActive = idx === activeIndex;
+            return (
+              <li
+                key={opt.value}
+                id={\`\${baseId}-option-\${idx}\`}
+                role="option"
+                aria-selected={isSelected}
+                aria-disabled={opt.disabled || undefined}
+                onMouseEnter={() => !opt.disabled && setActiveIndex(idx)}
+                onClick={() => commitSelection(opt)}
+                style={${
+                  isHeadless
+                    ? 'undefined'
+                    : `{
+                  padding: '8px 12px',
+                  borderRadius: 'var(--dss-radius-sm, 6px)',
+                  background: isActive ? 'var(--dss-color-surface-subtle, #F3F4F6)' : 'transparent',
+                  color: opt.disabled ? 'var(--dss-color-ink-muted, #9CA3AF)' : 'var(--dss-color-ink-primary, #111827)',
+                  fontWeight: isSelected ? 600 : 400,
+                  cursor: opt.disabled ? 'not-allowed' : 'pointer',
+                }`
+                }}
+              >
+                {opt.label}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+`;
+  }
+
+  if (isHeadless) {
+    const defaultElement = isButton ? 'button' : 'div';
+    return `${headerComment}
+import * as React from 'react';${cnImport}
 
 export interface ${comp.name}Props extends React.HTMLAttributes<HTMLElement> {
   variant?: ${variantUnion};
   size?: 'sm' | 'md' | 'lg';
   disabled?: boolean;
-  as?: keyof React.JSX.IntrinsicElements;
+  as?: React.ElementType;
 }
 
 export function ${comp.name}({
+  as,
   variant = '${defaultVariant}',
   size = 'md',
   disabled = false,
@@ -544,18 +1155,19 @@ export function ${comp.name}({
   children,
   ...rest
 }: ${comp.name}Props): React.ReactElement {
+  const Component = (as ?? '${defaultElement}') as React.ElementType;
   return (
-    <${isButton ? 'button' : 'div'}
+    <Component
       data-dss-component="${comp.name}"
       data-headless="true"
       data-variant={variant}
       data-size={size}
-      aria-disabled={disabled || undefined}${isButton ? '\n      disabled={disabled}' : ''}${roleAttr}
+      aria-disabled={disabled || undefined}${isButton ? `\n      disabled={Component === 'button' ? disabled : undefined}` : ''}${roleAttr}
       className={className}
-      {...(rest as Record<string, unknown>)}
+      {...rest}
     >
       {children}
-    </${isButton ? 'button' : 'div'}>
+    </Component>
   );
 }
 `;
@@ -564,6 +1176,7 @@ export function ${comp.name}({
   if (isInput) {
     return `${headerComment}
 import * as React from 'react';
+import { useId } from 'react';${cnImport}
 
 export interface ${comp.name}Props extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
   label?: string;
@@ -584,12 +1197,13 @@ export function ${comp.name}({
   style,
   ...rest
 }: ${comp.name}Props): React.ReactElement {
-  const inputId = id ?? 'dss-${slugify(comp.name)}';
+  const generatedId = useId();
+  const inputId = id ?? \`dss-${slugify(comp.name)}-\${generatedId}\`;
   const describedBy = errorText ? \`\${inputId}-error\` : helperText ? \`\${inputId}-helper\` : undefined;
   return (
-    <div data-dss-component="${comp.name}" data-variant={variant} data-size={size} className={className}>
+    <div data-dss-component="${comp.name}" data-variant={variant} data-size={size} className={${cnExpr(`dss-${slugify(comp.name)}`)}}>
       {label ? (
-        <label htmlFor={inputId} style={{ display: 'block', marginBottom: 'var(--dss-space-1)', color: 'var(--dss-color-ink-primary)' }}>
+        <label htmlFor={inputId} style={{ display: 'block', marginBottom: 'var(--dss-space-1, 4px)', color: 'var(--dss-color-ink-primary, #111827)' }}>
           {label}
         </label>
       ) : null}
@@ -600,23 +1214,23 @@ export function ${comp.name}({
         style={{
           width: '100%',
           minHeight: '44px',
-          padding: '0 var(--dss-space-4)',
-          borderRadius: 'var(--dss-radius-sm)',
-          border: \`1px solid \${errorText ? 'var(--dss-color-status-danger)' : 'var(--dss-color-border-default)'}\`,
-          background: 'var(--dss-color-surface-elevated)',
-          color: 'var(--dss-color-ink-primary)',
-          fontFamily: 'var(--dss-font-body)',
+          padding: '0 var(--dss-space-4, 16px)',
+          borderRadius: 'var(--dss-radius-sm, 6px)',
+          border: \`1px solid \${errorText ? 'var(--dss-color-status-danger, #DC2626)' : 'var(--dss-color-border-default, #D1D5DB)'}\`,
+          background: 'var(--dss-color-surface-elevated, #FFFFFF)',
+          color: 'var(--dss-color-ink-primary, #111827)',
+          fontFamily: 'var(--dss-font-body, system-ui, sans-serif)',
           fontVariantNumeric: 'tabular-nums',
           ...style,
         }}
         {...rest}
       />
       {errorText ? (
-        <span id={\`\${inputId}-error\`} role="alert" style={{ color: 'var(--dss-color-status-danger)', fontSize: 'var(--dss-text-bodySm)' }}>
+        <span id={\`\${inputId}-error\`} role="alert" style={{ color: 'var(--dss-color-status-danger, #DC2626)', fontSize: 'var(--dss-text-bodySm, 0.875rem)' }}>
           {errorText}
         </span>
       ) : helperText ? (
-        <span id={\`\${inputId}-helper\`} style={{ color: 'var(--dss-color-ink-muted)', fontSize: 'var(--dss-text-bodySm)' }}>
+        <span id={\`\${inputId}-helper\`} style={{ color: 'var(--dss-color-ink-muted, #4B5563)', fontSize: 'var(--dss-text-bodySm, 0.875rem)' }}>
           {helperText}
         </span>
       ) : null}
@@ -627,27 +1241,71 @@ export function ${comp.name}({
   }
 
   if (isButton) {
+    const defaultLoadingLabel = localizedLoadingLabel(locale);
     return `${headerComment}
-import * as React from 'react';
+import * as React from 'react';${cnImport}
+
+export type ButtonVariant = 'primary' | 'secondary' | 'destructive' | 'ghost' | 'outline';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: ${variantUnion};
+  variant?: ButtonVariant;
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
+  loadingLabel?: string;
 }
 
+const BUTTON_VARIANT_STYLES: Record<ButtonVariant, React.CSSProperties> = {
+  primary: {
+    background: 'var(--dss-color-brand-primary)',
+    color: 'var(--dss-color-brand-onPrimary)',
+    border: '1px solid var(--dss-color-brand-primary)',
+  },
+  secondary: {
+    background: 'var(--dss-color-surface-subtle, #F3F4F6)',
+    color: 'var(--dss-color-ink-primary, #111827)',
+    border: '1px solid var(--dss-color-border-default, #D1D5DB)',
+  },
+  destructive: {
+    background: 'var(--dss-color-status-danger, #DC2626)',
+    color: '#FFFFFF',
+    border: '1px solid var(--dss-color-status-danger, #DC2626)',
+  },
+  ghost: {
+    background: 'transparent',
+    color: 'var(--dss-color-ink-primary, #111827)',
+    border: '1px solid transparent',
+  },
+  outline: {
+    background: 'transparent',
+    color: 'var(--dss-color-brand-primary)',
+    border: '1px solid var(--dss-color-brand-primary)',
+  },
+};
+
+const BUTTON_VARIANT_CLASSES: Record<ButtonVariant, string> = {
+  primary: 'dss-btn dss-btn--primary',
+  secondary: 'dss-btn dss-btn--secondary',
+  destructive: 'dss-btn dss-btn--destructive',
+  ghost: 'dss-btn dss-btn--ghost',
+  outline: 'dss-btn dss-btn--outline',
+};
+
 export function Button({
-  variant = '${defaultVariant}',
+  variant = '${defaultVariant}' as ButtonVariant,
   size = 'md',
   loading = false,
+  loadingLabel = '${defaultLoadingLabel}',
   disabled = false,
   className,
   style,
   children,
   ...rest
 }: ButtonProps): React.ReactElement {
-  const isPrimary = variant === 'primary';
   const padding = size === 'sm' ? '8px 14px' : size === 'lg' ? '14px 24px' : '11px 18px';
+  const variantStyle = BUTTON_VARIANT_STYLES[variant] ?? BUTTON_VARIANT_STYLES.primary;
+  const variantClass = BUTTON_VARIANT_CLASSES[variant] ?? BUTTON_VARIANT_CLASSES.primary;
+  const mergedClassName = ${isSourceCopy ? 'cn(variantClass, `dss-btn--${size}`, className)' : '[variantClass, `dss-btn--${size}`, className].filter(Boolean).join(\' \')'};
+
   return (
     <button
       type={rest.type ?? 'button'}
@@ -656,28 +1314,26 @@ export function Button({
       data-size={size}
       aria-busy={loading || undefined}
       disabled={disabled || loading}
-      className={className}
+      className={mergedClassName}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 'var(--dss-space-2)',
+        gap: 'var(--dss-space-2, 8px)',
         minHeight: '44px',
         padding,
-        borderRadius: 'var(--dss-radius-md)',
-        border: isPrimary ? '1px solid var(--dss-color-brand-primary)' : '1px solid var(--dss-color-border-default)',
-        background: isPrimary ? 'var(--dss-color-brand-primary)' : 'var(--dss-color-surface-elevated)',
-        color: isPrimary ? 'var(--dss-color-brand-onPrimary)' : 'var(--dss-color-ink-primary)',
-        fontFamily: 'var(--dss-font-body)',
+        borderRadius: 'var(--dss-radius-md, 8px)',
+        fontFamily: 'var(--dss-font-body, system-ui, sans-serif)',
         fontWeight: 600,
         cursor: disabled || loading ? 'not-allowed' : 'pointer',
         opacity: disabled ? 0.55 : 1,
-        transition: 'transform var(--dss-motion-fast) var(--dss-ease-standard), opacity var(--dss-motion-fast) var(--dss-ease-standard)',
+        transition: 'transform var(--dss-motion-fast, 140ms) var(--dss-ease-standard, ease), opacity var(--dss-motion-fast, 140ms) var(--dss-ease-standard, ease)',
+        ...variantStyle,
         ...style,
       }}
       {...rest}
     >
-      {loading ? 'Loading...' : children}
+      {loading ? loadingLabel : children}
     </button>
   );
 }
@@ -685,7 +1341,7 @@ export function Button({
   }
 
   return `${headerComment}
-import * as React from 'react';
+import * as React from 'react';${cnImport}
 
 export interface ${comp.name}Props extends React.HTMLAttributes<HTMLDivElement> {
   variant?: ${variantUnion};
@@ -708,14 +1364,14 @@ export function ${comp.name}({
       data-variant={variant}
       data-size={size}
       aria-disabled={disabled || undefined}${roleAttr}
-      className={className}
+      className={${cnExpr(`dss-${slugify(comp.name)}`)}}
       style={{
-        background: 'var(--dss-color-surface-elevated)',
-        color: 'var(--dss-color-ink-primary)',
-        border: '1px solid var(--dss-color-border-default)',
-        borderRadius: 'var(--dss-radius-md)',
-        padding: 'var(--dss-space-cardPadding)',
-        fontFamily: 'var(--dss-font-body)',
+        background: 'var(--dss-color-surface-elevated, #FFFFFF)',
+        color: 'var(--dss-color-ink-primary, #111827)',
+        border: '1px solid var(--dss-color-border-default, #D1D5DB)',
+        borderRadius: 'var(--dss-radius-md, 8px)',
+        padding: 'var(--dss-space-cardPadding, 16px)',
+        fontFamily: 'var(--dss-font-body, system-ui, sans-serif)',
         ...style,
       }}
       {...rest}
@@ -1254,32 +1910,98 @@ export function generateDesignSystemBundle(
   writeTextFile(path.join(outputDir, 'tokens', 'tokens.css'), tokensCss, writtenFiles);
   writeTextFile(path.join(outputDir, 'figma', 'figma-assets.json'), `${JSON.stringify(figmaAssets, null, 2)}\n`, writtenFiles);
 
-  // Components + barrel index + optional registry manifest
+  // Components + barrel index + genuinely distinct distribution-mode deliverables
   const exportLines: string[] = [];
   const emittedComponents = components.slice(0, Math.min(components.length, 24));
   for (const comp of emittedComponents) {
-    const tsx = renderReactComponentTsx(comp, styleMode, distribution);
+    const tsx = renderReactComponentTsx(comp, styleMode, distribution, input.brief.locale);
     writeTextFile(path.join(outputDir, 'components', `${comp.name}.tsx`), tsx, writtenFiles);
     exportLines.push(`export { ${comp.name} } from './${comp.name}.js';`);
     exportLines.push(`export type { ${comp.name}Props } from './${comp.name}.js';`);
   }
   writeTextFile(path.join(outputDir, 'components', 'index.ts'), `${exportLines.join('\n')}\n`, writtenFiles);
 
-  if (distribution === 'registry' || distribution === 'source-copy') {
-    const registryManifest = {
+  if (distribution === 'package') {
+    const packageJson = {
+      name: `@${systemId}/design-system`,
+      version,
+      description: `${brand.name} design system package (${styleMode})`,
+      type: 'module',
+      main: './components/index.js',
+      types: './components/index.d.ts',
+      exports: {
+        '.': {
+          types: './components/index.d.ts',
+          import: './components/index.js',
+        },
+        './tokens.css': './tokens/tokens.css',
+        './tokens.dtcg.json': './tokens/tokens.dtcg.json',
+      },
+      sideEffects: ['./tokens/tokens.css'],
+      peerDependencies: {
+        react: '>=18.0.0',
+        'react-dom': '>=18.0.0',
+      },
+    };
+    writeTextFile(
+      path.join(outputDir, 'package.json'),
+      `${JSON.stringify(packageJson, null, 2)}\n`,
+      writtenFiles,
+    );
+  } else if (distribution === 'source-copy') {
+    const utilsTs = `/**
+ * Self-contained className merge utility for ${brand.name} copy-paste components.
+ */
+export function cn(...classes: Array<string | false | null | undefined>): string {
+  return classes.filter((value): value is string => typeof value === 'string' && value.trim().length > 0).join(' ');
+}
+`;
+    writeTextFile(path.join(outputDir, 'components', 'utils.ts'), utilsTs, writtenFiles);
+    writeTextFile(path.join(outputDir, 'components', 'tokens.local.css'), tokensCss, writtenFiles);
+    const usageMd = `# ${brand.name} — Source-Copy Usage Guide
+
+This bundle is distributed in **source-copy** mode so your team owns 100% of the component source code with zero external design-system runtime lock-in.
+
+## Quick Copy-Paste Setup
+
+1. Copy \`components/utils.ts\` and \`components/tokens.local.css\` (or \`tokens/tokens.css\`) into your application (for example \`src/ui/\`).
+2. Import \`./tokens.local.css\` once in your root entry file.
+3. Copy only the components you need from \`components/*.tsx\` (such as \`Button.tsx\`, \`Dialog.tsx\`, \`Tabs.tsx\`, \`Select.tsx\`).
+
+## Included Self-Contained Components (${emittedComponents.length})
+
+${emittedComponents.map((c) => `- \`components/${c.name}.tsx\` — ${c.description}`).join('\n')}
+`;
+    writeTextFile(path.join(outputDir, 'SOURCE_COPY_USAGE.md'), usageMd, writtenFiles);
+  } else if (distribution === 'registry') {
+    const registryCatalog = {
+      $schema: 'https://ui.shadcn.com/schema/registry.json',
       schemaVersion: '1.0.0',
-      distribution,
+      name: systemId,
+      version,
+      distribution: 'registry',
       styleMode,
       items: emittedComponents.map((c) => ({
-        name: c.name,
-        file: `components/${c.name}.tsx`,
+        name: slugify(c.name),
+        type: 'registry:ui',
+        title: c.name,
+        description: c.description,
         category: c.category,
+        dependencies: ['react', 'react-dom'],
+        registryDependencies: c.name === 'Dialog' || c.name === 'Select' ? ['button'] : [],
         tokens: c.tokenRefs,
+        files: [
+          {
+            path: `components/${c.name}.tsx`,
+            type: 'registry:ui',
+            target: `src/components/ui/${c.name}.tsx`,
+          },
+        ],
       })),
     };
     writeTextFile(
-      path.join(outputDir, 'components', 'registry.json'),
-      `${JSON.stringify(registryManifest, null, 2)}\n`,
+      path.join(outputDir, 'registry.json'),
+      `${JSON.stringify(registryCatalog, null, 2)}\n`,
       writtenFiles,
     );
   }

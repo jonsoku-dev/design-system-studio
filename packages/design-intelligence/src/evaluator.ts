@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   formatGraphUrn,
   type DecisionAlternative,
@@ -256,7 +257,7 @@ export interface AutoImprovementResult {
 export interface BlindComparisonCandidate {
   id: string;
   sourceAttribution: string;
-  contentHash: string;
+  contentHash?: string;
   viewport: string;
   spec: DesignSystemSpec;
   renderedHtml: string;
@@ -441,13 +442,19 @@ export function evaluateDesignSystem(
   const hasTabular = /tabular-nums|data-numeric/i.test(renderedHtml);
   const hasLangAttr = /<html[^>]+lang=/i.test(renderedHtml);
 
-  const primaryHex = getTokenStringValue(spec, 'color.brand.primary') ?? '#1E3A5F';
-  const onPrimaryHex = getTokenStringValue(spec, 'color.brand.onPrimary') ?? '#FFFFFF';
-  const surfaceHex = getTokenStringValue(spec, 'color.surface.default') ?? '#FFFFFF';
-  const inkHex = getTokenStringValue(spec, 'color.ink.primary') ?? '#14171A';
+  const primaryHex = getTokenStringValue(spec, 'color.brand.primary');
+  const onPrimaryHex = getTokenStringValue(spec, 'color.brand.onPrimary');
+  const surfaceHex =
+    getTokenStringValue(spec, 'color.surface.default') ??
+    getTokenStringValue(spec, 'color.background.default');
+  const inkHex =
+    getTokenStringValue(spec, 'color.ink.primary') ??
+    getTokenStringValue(spec, 'color.text.primary');
 
-  const primaryContrast = calculateContrastRatio(primaryHex, onPrimaryHex);
-  const bodyContrast = calculateContrastRatio(surfaceHex, inkHex);
+  const missingBodyColorTokens = !surfaceHex || !inkHex;
+  const missingPrimaryColorTokens = !primaryHex || !onPrimaryHex;
+  const primaryContrast = primaryHex && onPrimaryHex ? calculateContrastRatio(primaryHex, onPrimaryHex) : null;
+  const bodyContrast = surfaceHex && inkHex ? calculateContrastRatio(surfaceHex, inkHex) : null;
 
   const colorTokens = spec.tokens.filter((t) => t.category === 'color');
   const spacingTokens = spec.tokens.filter((t) => t.category === 'spacing');
@@ -495,8 +502,22 @@ export function evaluateDesignSystem(
   const colorEvidence: string[] = [];
   const colorIssues: string[] = [];
   if (colorTokens.length >= 6) { colorScore += 15; colorEvidence.push(`${colorTokens.length} semantic color tokens.`); } else { colorIssues.push('Insufficient semantic color token coverage.'); }
-  if (bodyContrast?.passesAA) { colorScore += 16; colorEvidence.push(`Body contrast ${bodyContrast.ratio}:1 passes WCAG AA.`); } else { colorIssues.push(`Body contrast (${bodyContrast?.ratio ?? 'unknown'}:1) below WCAG AA 4.5:1.`); }
-  if (primaryContrast?.passesAA) { colorScore += 14; colorEvidence.push(`Primary button contrast ${primaryContrast.ratio}:1 passes WCAG AA.`); } else { colorIssues.push(`Primary contrast (${primaryContrast?.ratio ?? 'unknown'}:1) below WCAG AA 4.5:1.`); }
+  if (missingBodyColorTokens) {
+    colorIssues.push('Missing required body text/ink or surface/background color tokens (color.ink.primary, color.surface.default).');
+  } else if (bodyContrast?.passesAA) {
+    colorScore += 16;
+    colorEvidence.push(`Body contrast ${bodyContrast.ratio}:1 passes WCAG AA.`);
+  } else {
+    colorIssues.push(`Body contrast (${bodyContrast?.ratio ?? 'invalid'}:1) below WCAG AA 4.5:1.`);
+  }
+  if (missingPrimaryColorTokens) {
+    colorIssues.push('Missing required primary action color tokens (color.brand.primary, color.brand.onPrimary).');
+  } else if (primaryContrast?.passesAA) {
+    colorScore += 14;
+    colorEvidence.push(`Primary button contrast ${primaryContrast.ratio}:1 passes WCAG AA.`);
+  } else {
+    colorIssues.push(`Primary contrast (${primaryContrast?.ratio ?? 'invalid'}:1) below WCAG AA 4.5:1.`);
+  }
 
   // 4. Composition
   let compScore = 64;
@@ -533,12 +554,35 @@ export function evaluateDesignSystem(
   let a11yScore = 40;
   const a11yEvidence: string[] = [];
   const a11yIssues: string[] = [];
-  if (bodyContrast?.passesAA) { a11yScore += 18; a11yEvidence.push(`Body text contrast ${bodyContrast.ratio}:1 >= 4.5:1.`); } else { a11yIssues.push('Body text contrast fails WCAG AA (4.5:1).'); }
-  if (primaryContrast?.passesAA) { a11yScore += 14; a11yEvidence.push(`Primary action contrast ${primaryContrast.ratio}:1 >= 4.5:1.`); } else { a11yIssues.push('Primary action contrast fails WCAG AA (4.5:1).'); }
+  if (missingBodyColorTokens) {
+    a11yIssues.push('Missing required body text/ink or background/surface color tokens; WCAG AA contrast check failed.');
+  } else if (bodyContrast?.passesAA) {
+    a11yScore += 18;
+    a11yEvidence.push(`Body text contrast ${bodyContrast.ratio}:1 >= 4.5:1.`);
+  } else {
+    a11yIssues.push(`Body text contrast (${bodyContrast?.ratio ?? 'invalid'}:1) fails mandatory WCAG AA (4.5:1).`);
+  }
+  if (missingPrimaryColorTokens) {
+    a11yIssues.push('Missing required primary action color tokens (color.brand.primary, color.brand.onPrimary); WCAG AA contrast check failed.');
+  } else if (primaryContrast?.passesAA) {
+    a11yScore += 14;
+    a11yEvidence.push(`Primary action contrast ${primaryContrast.ratio}:1 >= 4.5:1.`);
+  } else {
+    a11yIssues.push(`Primary action contrast (${primaryContrast?.ratio ?? 'invalid'}:1) fails mandatory WCAG AA (4.5:1).`);
+  }
   if (hasMain && (hasHeader || hasNav)) { a11yScore += 10; a11yEvidence.push('Semantic landmarks (<main>, <header>/<nav>) present.'); } else { a11yIssues.push('Missing semantic HTML landmarks (<main>, <header>).'); }
   if (hasAria) { a11yScore += 8; a11yEvidence.push('ARIA roles/attributes wired.'); } else { a11yIssues.push('Missing ARIA labels/roles on interactive regions.'); }
   if (hasFocusStyle) { a11yScore += 6; a11yEvidence.push('Keyboard focus ring present.'); } else { a11yIssues.push('Missing visible keyboard focus indicator.'); }
   if (hasLangAttr && hasReducedMotion) { a11yScore += 4; a11yEvidence.push('Document lang and reduced-motion safeguards present.'); }
+
+  const bodyContrastFailed = missingBodyColorTokens || !bodyContrast?.passesAA;
+  const primaryContrastFailed = missingPrimaryColorTokens || !primaryContrast?.passesAA;
+  const mandatoryContrastFailed = bodyContrastFailed || primaryContrastFailed;
+  if (missingBodyColorTokens) {
+    a11yScore = Math.min(a11yScore, 55);
+  } else if (mandatoryContrastFailed) {
+    a11yScore = Math.min(a11yScore, 60);
+  }
 
   // 9. Brand Identity
   let brandScore = 60;
@@ -604,7 +648,10 @@ export function evaluateDesignSystem(
   const overallScore = Number((weightedSum / totalWeight).toFixed(2));
 
   // Non-bypassable Q30 accessibility minimum floor (even for experimental projects!)
-  const a11yFloorViolated = dimensions.accessibility.score < a11yFloor;
+  const a11yFloorViolated =
+    missingBodyColorTokens ||
+    mandatoryContrastFailed ||
+    dimensions.accessibility.score < a11yFloor;
   const blockingIssues: string[] = [];
   if (a11yFloorViolated) {
     blockingIssues.push(
@@ -1303,10 +1350,13 @@ export function runAutoImprovementLoop(
     const delta = Number((candidateEval.overallScore - prevScore).toFixed(2));
     const elapsedNow = Date.now() - startTime;
 
-    // Guaranteed rollback on regression (score drop OR newly broken a11y floor)
+    // Q30 mandatory accessibility priority overrides raw weighted composite score:
+    // clearing an a11y floor violation is never treated as a regression, even if overallScore dips.
+    const clearedA11yViolation = bestEval.a11yFloorViolated && !candidateEval.a11yFloorViolated;
+    const newlyViolatedA11y = !bestEval.a11yFloorViolated && candidateEval.a11yFloorViolated;
     const regressed =
-      candidateEval.overallScore < bestEval.overallScore ||
-      (!bestEval.a11yFloorViolated && candidateEval.a11yFloorViolated);
+      newlyViolatedA11y ||
+      (!clearedA11yViolation && candidateEval.overallScore < bestEval.overallScore);
 
     if (regressed) {
       rolledBackToBest = true;
@@ -1322,17 +1372,16 @@ export function runAutoImprovementLoop(
         costUnitsUsed: totalCostUnits,
         elapsedMs: elapsedNow,
         rolledBack: true,
-        notes: `Regression detected (${candidateEval.overallScore} < best ${bestEval.overallScore}); rolled back to iteration ${bestIteration}.`,
+        notes: newlyViolatedA11y
+          ? `Accessibility floor regression detected; rolled back to iteration ${bestIteration}.`
+          : `Regression detected (${candidateEval.overallScore} < best ${bestEval.overallScore}); rolled back to iteration ${bestIteration}.`,
       });
       stopReason = 'rolled_back_regression';
       break;
     }
 
     currentState = candidateState;
-    if (
-      candidateEval.overallScore > bestEval.overallScore ||
-      (bestEval.a11yFloorViolated && !candidateEval.a11yFloorViolated)
-    ) {
+    if (clearedA11yViolation || candidateEval.overallScore > bestEval.overallScore) {
       bestState = {
         spec: structuredClone(candidateState.spec),
         renderedHtml: candidateState.renderedHtml,
@@ -1349,7 +1398,9 @@ export function runAutoImprovementLoop(
       costUnitsUsed: totalCostUnits,
       elapsedMs: elapsedNow,
       rolledBack: false,
-      notes: `Refined candidate scored ${candidateEval.overallScore} (delta ${delta >= 0 ? '+' : ''}${delta}).`,
+      notes: clearedA11yViolation
+        ? `Accepted candidate under Q30 accessibility priority (cleared a11y floor violation; score ${candidateEval.overallScore}, delta ${delta >= 0 ? '+' : ''}${delta}).`
+        : `Refined candidate scored ${candidateEval.overallScore} (delta ${delta >= 0 ? '+' : ''}${delta}).`,
     });
 
     prevScore = candidateEval.overallScore;
@@ -1358,7 +1409,7 @@ export function runAutoImprovementLoop(
       stopReason = 'quality_target_met';
       break;
     }
-    if (delta < minDelta) {
+    if (!clearedA11yViolation && delta < minDelta) {
       stopReason = 'delta_below_threshold';
       break;
     }
@@ -1380,6 +1431,130 @@ export function runAutoImprovementLoop(
   };
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const STANDARD_TOKEN_ROOTS = new Set([
+  'color',
+  'space',
+  'spacing',
+  'radius',
+  'typography',
+  'motion',
+  'border',
+  'shadow',
+  'elevation',
+  'zindex',
+  'opacity',
+  'layout',
+  'breakpoint',
+  'size',
+  'font',
+]);
+
+const GENERIC_IDENTIFIER_STOPWORDS = new Set([
+  ...STANDARD_TOKEN_ROOTS,
+  'brand',
+  'surface',
+  'ink',
+  'primary',
+  'secondary',
+  'accent',
+  'default',
+  'system',
+  'design',
+  'studio',
+  'light',
+  'dark',
+  'text',
+  'status',
+  'scale',
+  'duration',
+  'easing',
+  'line',
+  'width',
+  'ui',
+  'kit',
+  'ds',
+]);
+
+function normalizeHtmlForContentHash(candidate: BlindComparisonCandidate): string {
+  let normalized = candidate.renderedHtml
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/\sdata-system-id="[^"]*"/gi, '')
+    .replace(/\sdata-direction-id="[^"]*"/gi, '')
+    .replace(/\sclass="[^"]*"/gi, '')
+    .replace(/\sstyle="[^"]*"/gi, '');
+
+  const trimmedSource = candidate.sourceAttribution.trim();
+  if (trimmedSource.length > 0) {
+    normalized = normalized.replace(new RegExp(escapeRegExp(trimmedSource), 'gi'), '[SOURCE]');
+  }
+  return normalized.replace(/\s+/g, ' ').trim();
+}
+
+function collectBrandIdentifiers(candidate: BlindComparisonCandidate): string[] {
+  const rawValues = [
+    candidate.sourceAttribution,
+    candidate.spec.id,
+    candidate.spec.name,
+    candidate.spec.extends?.baseSystemId ?? '',
+  ];
+  const identifiers = new Set<string>();
+  for (const raw of rawValues) {
+    const trimmed = raw.trim();
+    if (trimmed.length >= 2) {
+      identifiers.add(trimmed);
+      const slug = slugify(trimmed);
+      if (slug.length >= 2 && !GENERIC_IDENTIFIER_STOPWORDS.has(slug)) {
+        identifiers.add(slug);
+      }
+      for (const part of trimmed.toLowerCase().split(/[^a-z0-9]+/)) {
+        if (part.length >= 3 && !GENERIC_IDENTIFIER_STOPWORDS.has(part)) {
+          identifiers.add(part);
+        }
+      }
+    }
+  }
+  return [...identifiers].sort((a, b) => b.length - a.length);
+}
+
+function stripBrandTokenPrefix(tokenText: string, identifiers: readonly string[]): string {
+  let cleaned = tokenText;
+
+  // Strip explicit candidate brand/system identifier prefixes (e.g. "acme.color.primary", "acme-color-primary")
+  for (const ident of identifiers) {
+    const prefixRe = new RegExp(`^${escapeRegExp(ident)}[./_-]+`, 'i');
+    if (prefixRe.test(cleaned)) {
+      cleaned = cleaned.replace(prefixRe, '');
+    }
+  }
+
+  // Strip any remaining non-standard brand namespace prefix preceding a standard token category
+  // (e.g., "toss.color.brand.primary" -> "color.brand.primary", "dss-space-4" -> "space-4")
+  const nsMatch = cleaned.match(
+    /^([a-z0-9_-]+)([./-])((?:color|space|spacing|radius|typography|motion|border|shadow|elevation|zIndex|opacity|layout|breakpoint|size|font)(?:[./-].*)?)$/i,
+  );
+  if (nsMatch?.[1] && nsMatch[3] && !STANDARD_TOKEN_ROOTS.has(nsMatch[1].toLowerCase())) {
+    cleaned = nsMatch[3];
+  }
+
+  return cleaned;
+}
+
+function scrubTextAttribution(text: string, identifiers: readonly string[], blindLabel: string): string {
+  let output = text;
+  for (const ident of identifiers) {
+    if (ident.length >= 3) {
+      output = output.replace(new RegExp(escapeRegExp(ident), 'gi'), blindLabel);
+    }
+  }
+  return output;
+}
+
 export function runBlindComparison(
   candidates: readonly BlindComparisonCandidate[],
   evaluators: readonly BlindEvaluator[],
@@ -1391,14 +1566,18 @@ export function runBlindComparison(
     throw new Error('runBlindComparison requires at least 1 evaluator.');
   }
 
-  const sharedContentHash = candidates[0]!.contentHash;
-  const sharedViewport = candidates[0]!.viewport;
-  const fairnessVerified = candidates.every(
-    (c) => c.contentHash === sharedContentHash && c.viewport === sharedViewport,
+  // Compute contentHash directly from normalized HTML (sha256) so fairness cannot be spoofed
+  const computedHashes = candidates.map((c) =>
+    createHash('sha256').update(normalizeHtmlForContentHash(c), 'utf8').digest('hex'),
   );
+  const sharedContentHash = computedHashes[0]!;
+  const sharedViewport = candidates[0]!.viewport;
+  const fairnessVerified =
+    computedHashes.every((h) => h === sharedContentHash) &&
+    candidates.every((c) => c.viewport === sharedViewport);
   if (!fairnessVerified) {
     throw new Error(
-      'Blind comparison fairness violation: all candidates must share identical contentHash and viewport.',
+      'Blind comparison fairness violation: all candidates must share identical normalized HTML contentHash and viewport.',
     );
   }
 
@@ -1412,12 +1591,56 @@ export function runBlindComparison(
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const rankings: BlindComparisonRanking[] = shuffled.map((candidate, index) => {
     const blindLabel = `Candidate ${alphabet[index] ?? String(index + 1)}`;
-    const { name: _name, id: _id, metadata: _metadata, ...strippedSpec } = candidate.spec;
+    const identifiers = collectBrandIdentifiers(candidate);
 
-    // Strip any data-system-id or source attribution hints from HTML before evaluation
-    const strippedHtml = candidate.renderedHtml
-      .replace(new RegExp(candidate.sourceAttribution.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), blindLabel)
-      .replace(/data-system-id="[^"]*"/gi, `data-blind-label="${blindLabel}"`);
+    const {
+      name: _name,
+      id: _id,
+      metadata: _metadata,
+      urn: _urn,
+      description: _description,
+      extends: _extends,
+      ...baseRestSpec
+    } = candidate.spec;
+
+    const anonymizedTokens = baseRestSpec.tokens.map((tok) => ({
+      ...tok,
+      id: stripBrandTokenPrefix(tok.id, identifiers),
+      name: stripBrandTokenPrefix(tok.name, identifiers),
+      ...(tok.description
+        ? { description: scrubTextAttribution(tok.description, identifiers, blindLabel) }
+        : {}),
+    }));
+
+    const anonymizedDecisions = baseRestSpec.decisions.map((dec, decIdx) => {
+      const { decisionUrn: _decisionUrn, author: _author, ...restDec } = dec;
+      return {
+        ...restDec,
+        id: `decision-${decIdx + 1}`,
+        title: scrubTextAttribution(dec.title, identifiers, blindLabel),
+        purpose: scrubTextAttribution(dec.purpose, identifiers, blindLabel),
+        chosen: scrubTextAttribution(dec.chosen, identifiers, blindLabel),
+      };
+    });
+
+    const strippedSpec: Omit<DesignSystemSpec, 'name' | 'id' | 'metadata'> = {
+      ...baseRestSpec,
+      tokens: anonymizedTokens,
+      decisions: anonymizedDecisions,
+    };
+
+    // Strip source attribution and data-system-id hints from HTML before evaluation,
+    // guarding empty/whitespace sourceAttribution so new RegExp('', 'gi') is never constructed.
+    const trimmedSource = candidate.sourceAttribution.trim();
+    let strippedHtml = candidate.renderedHtml;
+    if (trimmedSource.length > 0) {
+      strippedHtml = strippedHtml.replace(new RegExp(escapeRegExp(trimmedSource), 'gi'), blindLabel);
+    }
+    const trimmedUrn = candidate.spec.urn?.trim() ?? '';
+    if (trimmedUrn.length > 0) {
+      strippedHtml = strippedHtml.replace(new RegExp(escapeRegExp(trimmedUrn), 'gi'), blindLabel);
+    }
+    strippedHtml = strippedHtml.replace(/data-system-id="[^"]*"/gi, `data-blind-label="${blindLabel}"`);
 
     const aiScores: Array<{ evaluatorId: string; score: number; notes?: string }> = [];
     const humanScores: Array<{ evaluatorId: string; score: number; notes?: string }> = [];
