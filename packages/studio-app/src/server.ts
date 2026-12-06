@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   createServer,
   type IncomingMessage,
@@ -20,6 +21,7 @@ import {
   ScopeIsolationError,
   ScopePermissionDeniedError,
   SeparationOfPowersError,
+  type CohortMetricsSnapshot,
 } from '@dss/self-improvement';
 import { StudioStateStore } from './state-store.js';
 import type {
@@ -216,10 +218,19 @@ export async function startStudioServer(
   const store = new StudioStateStore({
     workspaceRoot: options.workspaceRoot,
     projectDir: options.projectDir,
+    stateDir: options.stateDir,
     knowledgeDir: options.knowledgeDir,
     allowPrivateNetwork: options.allowPrivateNetwork,
     npmCommandRunner: options.npmCommandRunner,
   });
+
+  const studioSessionToken = randomBytes(24).toString('hex');
+  const SENSITIVE_STUDIO_ENDPOINTS = new Set([
+    '/api/approvals/issue-token',
+    '/api/self-improvement/decide',
+    '/api/npm/issue-publish-token',
+    '/api/npm/publish',
+  ]);
 
   const allowedHosts = new Set<string>();
   const allowedOrigins = new Set<string>();
@@ -261,6 +272,7 @@ export async function startStudioServer(
     }
 
     const rawOrigin = req.headers.origin;
+    let hasValidSameOrigin = false;
     if (rawOrigin !== undefined) {
       const originVal = Array.isArray(rawOrigin) ? rawOrigin[0] ?? '' : rawOrigin;
       if (!allowedOrigins.has(originVal.trim().toLowerCase())) {
@@ -269,6 +281,7 @@ export async function startStudioServer(
           `Forbidden cross-origin Origin header "${originVal}".`,
         );
       }
+      hasValidSameOrigin = true;
     } else if (STATE_CHANGING_METHODS.has(method)) {
       const rawReferer = req.headers.referer;
       if (rawReferer !== undefined) {
@@ -285,6 +298,21 @@ export async function startStudioServer(
             `Forbidden cross-origin Referer header "${refererOrigin}".`,
           );
         }
+        hasValidSameOrigin = true;
+      }
+    }
+
+    // H7: Sensitive human approval & npm publish endpoints require either a validated
+    // same-origin Origin/Referer header OR the per-session X-DSS-Studio-Session nonce.
+    if (STATE_CHANGING_METHODS.has(method) && SENSITIVE_STUDIO_ENDPOINTS.has(pathname)) {
+      const rawSession = req.headers['x-dss-studio-session'];
+      const sessionVal = Array.isArray(rawSession) ? (rawSession[0] ?? '') : (rawSession ?? '');
+      const hasValidSession = sessionVal.trim() === studioSessionToken;
+      if (!hasValidSameOrigin && !hasValidSession) {
+        throw new HttpBoundaryError(
+          403,
+          `Forbidden: "${pathname}" requires a same-origin Origin/Referer header or valid X-DSS-Studio-Session token.`,
+        );
       }
     }
 
@@ -303,7 +331,7 @@ export async function startStudioServer(
     }
   };
 
-  const htmlPage = renderStudioHtml();
+  const htmlPage = renderStudioHtml({ sessionToken: studioSessionToken });
   const sseClients = new Set<ServerResponse>();
 
   const unsubscribe = store.subscribe((event: StudioSseEvent) => {
@@ -369,7 +397,10 @@ export async function startStudioServer(
       // 3. Bootstrap State
       if (method === 'GET' && pathname === '/api/state') {
         store.reloadFromDiskIfChanged();
-        sendJson(res, 200, store.getBootstrapState());
+        sendJson(res, 200, {
+          ...store.getBootstrapState(),
+          studioSessionToken,
+        });
         return;
       }
 
@@ -551,6 +582,25 @@ export async function startStudioServer(
         return;
       }
 
+      if (method === 'POST' && pathname === '/api/metrics') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const snapshot = (body['snapshot'] ?? body) as unknown as CohortMetricsSnapshot;
+        if (
+          !snapshot ||
+          typeof snapshot.version !== 'string' ||
+          typeof snapshot.taskSetId !== 'string' ||
+          !snapshot.metrics
+        ) {
+          throw new HttpBoundaryError(
+            400,
+            'POST /api/metrics requires a CohortMetricsSnapshot with version, taskSetId, and metrics.',
+          );
+        }
+        const result = store.recordCohortSnapshot(snapshot);
+        sendJson(res, 200, result);
+        return;
+      }
+
       if (method === 'POST' && pathname === '/api/self-improvement/external-opt-in') {
         const body = await readJsonBody<Record<string, unknown>>(req);
         if (typeof body['enabled'] !== 'boolean') {
@@ -679,6 +729,22 @@ export async function startStudioServer(
         const issued = store.issueHumanPublishToken({
           bundleDir: typeof body['bundleDir'] === 'string' ? body['bundleDir'] : undefined,
           packageName: typeof body['packageName'] === 'string' ? body['packageName'] : undefined,
+          version: typeof body['version'] === 'string' ? body['version'] : undefined,
+          access:
+            body['access'] === 'public' || body['access'] === 'restricted'
+              ? body['access']
+              : undefined,
+          registry: typeof body['registry'] === 'string' ? body['registry'] : undefined,
+          visibility:
+            body['visibility'] === 'public' ||
+            body['visibility'] === 'personal' ||
+            body['visibility'] === 'private'
+              ? body['visibility']
+              : undefined,
+          allowPublicPrivateOverride:
+            typeof body['allowPublicPrivateOverride'] === 'boolean'
+              ? body['allowPublicPrivateOverride']
+              : undefined,
           issuedTo: body['issuedTo'].trim(),
           ttlMs: typeof body['ttlMs'] === 'number' ? body['ttlMs'] : undefined,
         });
@@ -720,6 +786,7 @@ export async function startStudioServer(
     url,
     port: boundPort,
     host,
+    sessionToken: studioSessionToken,
     getStateSummary: () => store.getStateSummary(),
     close: async () => {
       if (closed) return;

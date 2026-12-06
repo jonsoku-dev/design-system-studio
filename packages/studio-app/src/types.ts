@@ -52,6 +52,7 @@ export interface StudioServerOptions {
   port?: number;
   workspaceRoot: string;
   projectDir?: string;
+  stateDir?: string;
   knowledgeDir?: string;
   allowPrivateNetwork?: boolean;
   npmCommandRunner?: NpmPublishCommandRunner;
@@ -61,6 +62,7 @@ export interface StudioServerHandle {
   url: string;
   port: number;
   host: string;
+  sessionToken?: string;
   close: () => Promise<void>;
   getStateSummary: () => Record<string, unknown>;
 }
@@ -190,6 +192,7 @@ export interface StudioGraphSummaryPayload {
 export interface StudioBootstrapPayload {
   workspaceId: string;
   stateFilePath: string;
+  studioSessionToken?: string;
   updatedAt: string;
   activeSpec: DesignSystemSpec;
   history: StudioHistoryEntry[];

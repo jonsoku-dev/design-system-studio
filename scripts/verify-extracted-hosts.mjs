@@ -7,9 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { extractZipArchive } from '../packages/plugin-packager/dist/index.js';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const RELEASE_DIR = path.join(rootDir, 'dist', 'releases', 'v1.0.0');
-const CLAUDE_ZIP = path.join(RELEASE_DIR, 'design-system-studio-claude-v1.0.0.zip');
-const CODEX_ZIP = path.join(RELEASE_DIR, 'design-system-studio-codex-v1.0.0.zip');
+const DEFAULT_RELEASE_DIR = path.join(rootDir, 'dist', 'releases', 'v1.0.0');
+const FALLBACK_RELEASE_DIR = path.join(rootDir, 'release-archives');
 
 function parseArgs(argv) {
   const out = {};
@@ -17,9 +16,27 @@ function parseArgs(argv) {
     if (argv[i] === '--report-json' && argv[i + 1]) {
       out.reportJson = path.resolve(argv[i + 1]);
       i += 1;
+    } else if (argv[i] === '--release-dir' && argv[i + 1]) {
+      out.releaseDir = path.resolve(argv[i + 1]);
+      i += 1;
     }
   }
   return out;
+}
+
+function resolveReleaseDir(cliReleaseDir) {
+  if (cliReleaseDir) return cliReleaseDir;
+  const defaultClaude = path.join(DEFAULT_RELEASE_DIR, 'design-system-studio-claude-v1.0.0.zip');
+  const defaultCodex = path.join(DEFAULT_RELEASE_DIR, 'design-system-studio-codex-v1.0.0.zip');
+  if (existsSync(defaultClaude) && existsSync(defaultCodex)) {
+    return DEFAULT_RELEASE_DIR;
+  }
+  const fallbackClaude = path.join(FALLBACK_RELEASE_DIR, 'design-system-studio-claude-v1.0.0.zip');
+  const fallbackCodex = path.join(FALLBACK_RELEASE_DIR, 'design-system-studio-codex-v1.0.0.zip');
+  if (existsSync(fallbackClaude) && existsSync(fallbackCodex)) {
+    return FALLBACK_RELEASE_DIR;
+  }
+  return DEFAULT_RELEASE_DIR;
 }
 
 function assert(condition, message) {
@@ -214,6 +231,9 @@ class StdioMcpClient {
 
 async function run() {
   const cliArgs = parseArgs(process.argv.slice(2));
+  const releaseDir = resolveReleaseDir(cliArgs.releaseDir);
+  const CLAUDE_ZIP = path.join(releaseDir, 'design-system-studio-claude-v1.0.0.zip');
+  const CODEX_ZIP = path.join(releaseDir, 'design-system-studio-codex-v1.0.0.zip');
   assert(existsSync(CLAUDE_ZIP), `Missing Claude release archive: ${CLAUDE_ZIP}`);
   assert(existsSync(CODEX_ZIP), `Missing Codex release archive: ${CODEX_ZIP}`);
 
@@ -549,6 +569,11 @@ async function run() {
           resolve();
         });
       });
+      // L8: cli.mjs studio read-only startup + GET / (200) + SIGTERM MUST leave 0 stray files in empty cwd!
+      assert(
+        readdirSync(cliStudioDir).length === 0,
+        `${hostLabel} cli.mjs studio polluted empty cwd with stray files: ${JSON.stringify(readdirSync(cliStudioDir))}`,
+      );
       assert(
         JSON.stringify(readdirSync(runtimeDir).sort()) === JSON.stringify(runtimeEntriesBefore),
         `${hostLabel} cli.mjs studio wrote stray files into <extracted>/runtime/`,
@@ -889,6 +914,64 @@ async function run() {
     } finally {
       await codexMcpClient.close();
     }
+
+    // B3. H9 Guard: Running Codex runtime/mcp-server.mjs with cwd = codexExtDir (plugin root)
+    // BOTH with DSS_WORKSPACE=userProjDir AND without DSS_WORKSPACE MUST create 0 files in codexExtDir!
+    const codexRootEntriesBefore = readdirSync(codexExtDir).sort();
+    const codexH9UserDir = path.join(tempRoot, 'codex-h9-user-proj');
+    mkdirSync(codexH9UserDir, { recursive: true });
+    for (const [label, extraEnv] of [
+      ['with DSS_WORKSPACE', { ...process.env, DSS_WORKSPACE: codexH9UserDir }],
+      [
+        'without DSS_WORKSPACE',
+        Object.fromEntries(
+          Object.entries(process.env).filter(
+            ([k]) =>
+              k !== 'DSS_WORKSPACE' &&
+              k !== 'CODEX_WORKSPACE_DIR' &&
+              k !== 'CLAUDE_PROJECT_DIR' &&
+              k !== 'INIT_CWD',
+          ),
+        ),
+      ],
+    ]) {
+      const h9Client = new StdioMcpClient(
+        path.join(codexExtDir, 'runtime', 'mcp-server.mjs'),
+        codexExtDir,
+        extraEnv,
+        false,
+      );
+      h9Client.start();
+      try {
+        await h9Client.request('initialize', {
+          protocolVersion: '2024-11-05',
+          clientInfo: { name: `codex-h9-${label}`, version: '1.0.0' },
+        });
+        const statusRes = await h9Client.callTool('dss_studio_status', {});
+        assert(!statusRes.isError, `H9 (${label}) dss_studio_status failed`);
+        assert(
+          realpathSync(statusRes.structuredContent.workspaceRoot) !== realpathSync(codexExtDir),
+          `H9 (${label}): workspaceRoot MUST NOT equal extracted plugin root (${codexExtDir})`,
+        );
+        if (label === 'with DSS_WORKSPACE') {
+          assert(
+            realpathSync(statusRes.structuredContent.workspaceRoot) === realpathSync(codexH9UserDir),
+            `H9 (${label}): expected workspaceRoot=${codexH9UserDir}, got ${statusRes.structuredContent.workspaceRoot}`,
+          );
+        }
+        h9Client.assertCleanFraming();
+      } finally {
+        await h9Client.close();
+      }
+      assert(
+        JSON.stringify(readdirSync(codexExtDir).sort()) === JSON.stringify(codexRootEntriesBefore),
+        `H9 (${label}): running Codex MCP from plugin root created stray files in codexExtDir`,
+      );
+    }
+    report.sectionB_standaloneNodeBundle.codex.mcpChecks.push(
+      'H9 plugin-root cwd guard (with & without DSS_WORKSPACE) -> 0 writes into extracted plugin root',
+    );
+    console.log('  [PASS] Codex H9 plugin-root cwd isolation verified (0 stray files in codexExtDir)!');
 
     report.passed = true;
     if (cliArgs.reportJson) {

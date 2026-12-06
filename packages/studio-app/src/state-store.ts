@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -156,8 +157,57 @@ const MAX_UNDO_DEPTH = 40;
 const MAX_HISTORY_ENTRIES = 120;
 const DEFAULT_FIGMA_FILE_KEY = 'figma-studio-default';
 const DEFAULT_FIGMA_PAGE_ID = '0:1';
-const STUDIO_AUTOMATION_ACTOR_REGEX =
-  /^(?:antigravity|claude|codex|ai|bot|agent|system|assistant|automation|auto|orchestrator)(?:[-_.\s].*|$)/i;
+const GOVERNANCE_STATE_FILENAME = 'governance-state.json';
+
+interface SharedHumanApprovalTokenRecord {
+  token: string;
+  reportId: string;
+  issuedTo: string;
+  expiresAt: number;
+  used: boolean;
+}
+
+interface SharedHumanPublishTokenRecord {
+  token: string;
+  bundleDir: string;
+  packageName?: string;
+  version?: string;
+  access?: 'public' | 'restricted';
+  registry?: string;
+  visibility?: 'public' | 'personal' | 'private';
+  allowPublicPrivateOverride?: boolean;
+  issuedTo: string;
+  expiresAt: number;
+  used: boolean;
+}
+
+interface SharedPersistedGovernanceState {
+  schemaVersion: '1.0.0';
+  updatedAt: string;
+  approvalReports: Record<string, ApprovalReport>;
+  humanApprovalTokens: Record<string, SharedHumanApprovalTokenRecord>;
+  humanPublishTokens: Record<string, SharedHumanPublishTokenRecord>;
+}
+
+function readBundlePackageMeta(bundleDir: string): { name?: string; version?: string } {
+  const pkgPath = path.join(bundleDir, 'package.json');
+  if (!existsSync(pkgPath)) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+      name?: unknown;
+      version?: unknown;
+    };
+    return {
+      name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : undefined,
+      version:
+        typeof parsed.version === 'string' && parsed.version.trim()
+          ? parsed.version.trim()
+          : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
 
 function canonicalizeStudioPath(targetPath: string): string {
   const resolved = path.resolve(targetPath);
@@ -183,7 +233,7 @@ function isInsideCanonicalRoot(candidate: string, root: string): boolean {
 function isNonHumanStudioActor(actor: string | undefined): boolean {
   const trimmed = (actor ?? '').trim();
   if (!trimmed) return true;
-  return isNonHumanApproverId(trimmed) || STUDIO_AUTOMATION_ACTOR_REGEX.test(trimmed);
+  return isNonHumanApproverId(trimmed);
 }
 
 function sha256(content: string): string {
@@ -630,51 +680,9 @@ function createSeedTelemetryEvents(nowIso: string): TelemetryEvent[] {
   ];
 }
 
-function createSeedCohortSnapshots(nowIso: string): CohortMetricsSnapshot[] {
-  return [
-    {
-      version: '1.0.0',
-      taskSetId: 'dss-core-benchmark-v1',
-      taskCount: 12,
-      recordedAt: '2026-12-01T00:00:00.000Z',
-      metrics: {
-        blindEvalScore: 81.5,
-        excessiveSimilarityRate: 0.22,
-        requirementSatisfactionRate: 0.88,
-        humanInterventions: 4.8,
-        regressionRate: 0.12,
-        firstPassApprovalRate: 0.64,
-        editsToCompletion: 5.2,
-        missingEvidenceRate: 0.15,
-        avgDurationMs: 4200,
-        avgCostUnits: 14.5,
-        docCodeMismatchCount: 4,
-        recurrenceRate: 0.24,
-      },
-      notes: 'Baseline release before self-improvement loop.',
-    },
-    {
-      version: '1.1.0',
-      taskSetId: 'dss-core-benchmark-v1',
-      taskCount: 12,
-      recordedAt: nowIso,
-      metrics: {
-        blindEvalScore: 87.2,
-        excessiveSimilarityRate: 0.11,
-        requirementSatisfactionRate: 0.94,
-        humanInterventions: 2.3,
-        regressionRate: 0.04,
-        firstPassApprovalRate: 0.82,
-        editsToCompletion: 2.9,
-        missingEvidenceRate: 0.03,
-        avgDurationMs: 3150,
-        avgCostUnits: 10.8,
-        docCodeMismatchCount: 1,
-        recurrenceRate: 0.08,
-      },
-      notes: 'Current Studio cohort snapshot with Q66 intervention-reduction check.',
-    },
-  ];
+// M10: Never invent seed cohort metrics; start empty until real cohort runs are recorded.
+function createInitialCohortSnapshots(): CohortMetricsSnapshot[] {
+  return [];
 }
 
 function componentKindToEntityKind(
@@ -696,6 +704,8 @@ export class StudioStateStore {
   readonly workspaceRoot: string;
   readonly stateDir: string;
   readonly stateFilePath: string;
+  readonly governanceStateDir: string;
+  readonly governanceStatePath: string;
   readonly knowledgeService: StudioKnowledgeService;
 
   private state: PersistedStudioState;
@@ -714,21 +724,8 @@ export class StudioStateStore {
   private lastWatchEvent: LiveWatchEvent | null = null;
   private readonly allowPrivateNetwork: boolean;
   private readonly loadWarnings: string[] = [];
-  private readonly humanApprovalTokens = new Map<
-    string,
-    { token: string; reportId: string; issuedTo: string; expiresAt: number; used: boolean }
-  >();
-  private readonly humanPublishTokens = new Map<
-    string,
-    {
-      token: string;
-      bundleDir: string;
-      packageName?: string;
-      issuedTo: string;
-      expiresAt: number;
-      used: boolean;
-    }
-  >();
+  private readonly humanApprovalTokens = new Map<string, SharedHumanApprovalTokenRecord>();
+  private readonly humanPublishTokens = new Map<string, SharedHumanPublishTokenRecord>();
   private readonly npmCommandRunner?: NpmPublishCommandRunner;
   private lastAntiSlopAudit: AntiSlopAuditReport | null = null;
   private lastDesignMd: string | null = null;
@@ -736,6 +733,7 @@ export class StudioStateStore {
   constructor(options: {
     workspaceRoot: string;
     projectDir?: string;
+    stateDir?: string;
     knowledgeDir?: string;
     allowPrivateNetwork?: boolean;
     npmCommandRunner?: NpmPublishCommandRunner;
@@ -743,12 +741,21 @@ export class StudioStateStore {
     this.workspaceRoot = path.resolve(options.workspaceRoot);
     this.stateDir = options.projectDir
       ? path.resolve(options.projectDir)
-      : path.join(this.workspaceRoot, '.dss-studio');
+      : options.stateDir
+        ? path.resolve(options.stateDir)
+        : path.join(this.workspaceRoot, '.dss-studio');
     this.stateFilePath = path.join(this.stateDir, 'studio-state.json');
+    this.governanceStateDir = options.stateDir
+      ? path.resolve(options.stateDir)
+      : path.join(
+          options.projectDir ? path.resolve(options.projectDir) : this.workspaceRoot,
+          '.dss',
+        );
+    this.governanceStatePath = path.join(this.governanceStateDir, GOVERNANCE_STATE_FILENAME);
     this.allowPrivateNetwork = options.allowPrivateNetwork === true;
     this.npmCommandRunner = options.npmCommandRunner;
 
-    mkdirSync(this.stateDir, { recursive: true });
+    // L8: Do NOT call mkdirSync or write studio-state.json during startup; persist lazily on first mutation.
 
     this.knowledgeService = new StudioKnowledgeService({
       workspaceRoot: this.workspaceRoot,
@@ -761,6 +768,7 @@ export class StudioStateStore {
     });
 
     this.state = this.loadOrInitializeState();
+    this.syncSharedGovernanceStateFromDisk();
     this.hydrateExtensions();
     this.hydrateDualScope();
     this.graphStore = this.buildHydratedGraphStore();
@@ -865,7 +873,7 @@ export class StudioStateStore {
       lastAiAudit: null,
       approvalReports: [],
       telemetryEvents: createSeedTelemetryEvents(nowIso),
-      cohortSnapshots: createSeedCohortSnapshots(nowIso),
+      cohortSnapshots: createInitialCohortSnapshots(),
       externalOptIn: {
         projectId: 'consumer-app',
         designSystemId: starterSpec.id,
@@ -911,9 +919,83 @@ export class StudioStateStore {
         );
       }
     }
-    const fresh = this.createDefaultState();
-    this.writeStateAtomic(fresh);
-    return fresh;
+    // L8: Lazy persistence — do not create directories or write studio-state.json until a mutation occurs.
+    return this.createDefaultState();
+  }
+
+  private syncSharedGovernanceStateFromDisk(): void {
+    if (!existsSync(this.governanceStatePath)) return;
+    try {
+      const raw = JSON.parse(
+        readFileSync(this.governanceStatePath, 'utf8'),
+      ) as Partial<SharedPersistedGovernanceState>;
+      if (raw.approvalReports && typeof raw.approvalReports === 'object') {
+        const byId = new Map(this.state.approvalReports.map((r) => [r.id, r]));
+        for (const [id, report] of Object.entries(raw.approvalReports)) {
+          if (!report || typeof report !== 'object' || typeof report.id !== 'string') continue;
+          const current = byId.get(id);
+          if (
+            !current ||
+            (typeof report.updatedAt === 'string' &&
+              typeof current.updatedAt === 'string' &&
+              report.updatedAt > current.updatedAt)
+          ) {
+            byId.set(id, report);
+          }
+        }
+        this.state.approvalReports = [...byId.values()];
+      }
+      if (raw.humanApprovalTokens && typeof raw.humanApprovalTokens === 'object') {
+        for (const [tok, rec] of Object.entries(raw.humanApprovalTokens)) {
+          if (!rec || typeof rec !== 'object' || typeof rec.token !== 'string') continue;
+          const current = this.humanApprovalTokens.get(tok);
+          if (!current) {
+            this.humanApprovalTokens.set(tok, { ...rec });
+          } else if (rec.used && !current.used) {
+            current.used = true;
+          }
+        }
+      }
+      if (raw.humanPublishTokens && typeof raw.humanPublishTokens === 'object') {
+        for (const [tok, rec] of Object.entries(raw.humanPublishTokens)) {
+          if (!rec || typeof rec !== 'object' || typeof rec.token !== 'string') continue;
+          const current = this.humanPublishTokens.get(tok);
+          if (!current) {
+            this.humanPublishTokens.set(tok, { ...rec });
+          } else if (rec.used && !current.used) {
+            current.used = true;
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed shared governance-state.json on best-effort read
+    }
+  }
+
+  private persistSharedGovernanceState(): void {
+    this.syncSharedGovernanceStateFromDisk();
+    mkdirSync(path.dirname(this.governanceStatePath), { recursive: true });
+    const payload: SharedPersistedGovernanceState = {
+      schemaVersion: '1.0.0',
+      updatedAt: new Date().toISOString(),
+      approvalReports: Object.fromEntries(this.state.approvalReports.map((r) => [r.id, r])),
+      humanApprovalTokens: Object.fromEntries(this.humanApprovalTokens.entries()),
+      humanPublishTokens: Object.fromEntries(this.humanPublishTokens.entries()),
+    };
+    const serialized = `${JSON.stringify(payload, null, 2)}\n`;
+    const tmpPath = `${this.governanceStatePath}.${process.pid}.${Date.now()}.tmp`;
+    writeFileSync(tmpPath, serialized, { encoding: 'utf8', mode: 0o600 });
+    try {
+      chmodSync(tmpPath, 0o600);
+    } catch {
+      // Best-effort POSIX chmod
+    }
+    renameSync(tmpPath, this.governanceStatePath);
+    try {
+      chmodSync(this.governanceStatePath, 0o600);
+    } catch {
+      // Best-effort POSIX chmod
+    }
   }
 
   private writeStateAtomic(nextState: PersistedStudioState): void {
@@ -923,6 +1005,9 @@ export class StudioStateStore {
     const tmpPath = `${this.stateFilePath}.${process.pid}.${Date.now()}.tmp`;
     writeFileSync(tmpPath, serialized, 'utf8');
     renameSync(tmpPath, this.stateFilePath);
+    if (!this.watcher) {
+      this.startWatchingExternalChanges();
+    }
   }
 
   private persist(eventType: string, payload: Record<string, unknown> = {}): void {
@@ -936,6 +1021,7 @@ export class StudioStateStore {
   }
 
   private startWatchingExternalChanges(): void {
+    if (!existsSync(this.stateDir)) return;
     try {
       this.watcher = watch(this.stateDir, (_eventType, filename) => {
         if (filename && filename !== path.basename(this.stateFilePath)) return;
@@ -1375,23 +1461,64 @@ export class StudioStateStore {
     return [...builtIn, ...this.state.customExtensions];
   }
 
-  private computeCohortComparison(): CohortComparisonReport | null {
+  private loadCohortSnapshotsWithDisk(): CohortMetricsSnapshot[] {
     const tracker = new CohortMetricsTracker();
+    const diskHistoryPath = path.join(this.governanceStateDir, 'self-improvement', 'cohort-history.json');
+    if (existsSync(diskHistoryPath)) {
+      try {
+        const diskTracker = CohortMetricsTracker.fromJSON(
+          JSON.parse(readFileSync(diskHistoryPath, 'utf8')),
+        );
+        for (const snap of diskTracker.listSnapshots()) {
+          tracker.recordSnapshot(snap);
+        }
+      } catch {
+        // Ignore malformed cohort history on disk
+      }
+    }
     for (const snap of this.state.cohortSnapshots) {
       tracker.recordSnapshot(snap);
     }
-    const ordered = tracker.listSnapshots();
+    return tracker.listSnapshots();
+  }
+
+  recordCohortSnapshot(snapshot: CohortMetricsSnapshot): {
+    snapshot: CohortMetricsSnapshot;
+    cohortSnapshots: CohortMetricsSnapshot[];
+    cohortComparison: CohortComparisonReport | null;
+  } {
+    const tracker = new CohortMetricsTracker();
+    for (const existing of this.state.cohortSnapshots) {
+      tracker.recordSnapshot(existing);
+    }
+    const recorded = tracker.recordSnapshot(snapshot);
+    this.state.cohortSnapshots = tracker.listSnapshots();
+    this.persist('cohort-snapshot-recorded', {
+      taskSetId: recorded.taskSetId,
+      version: recorded.version,
+    });
+    return {
+      snapshot: recorded,
+      cohortSnapshots: this.loadCohortSnapshotsWithDisk(),
+      cohortComparison: this.computeCohortComparison(),
+    };
+  }
+
+  private computeCohortComparison(): CohortComparisonReport | null {
+    const ordered = this.loadCohortSnapshotsWithDisk();
     if (ordered.length < 2) return null;
-    const baseline = ordered[0]!;
     const latest = ordered[ordered.length - 1]!;
-    if (baseline.taskSetId !== latest.taskSetId) return null;
-    return compareCohortMetrics(baseline, latest);
+    const sameTaskSet = ordered.filter((s) => s.taskSetId === latest.taskSetId);
+    if (sameTaskSet.length < 2) return null;
+    return compareCohortMetrics(sameTaskSet[0]!, sameTaskSet[sameTaskSet.length - 1]!);
   }
 
   getBootstrapState(): StudioBootstrapPayload {
+    this.syncSharedGovernanceStateFromDisk();
     const knowledge = this.knowledgeService.load();
     const redistributableCount = knowledge.catalog.sources.filter((s) => s.redistributable).length;
     const restrictedCount = knowledge.catalog.sources.length - redistributableCount;
+    const cohortSnapshots = this.loadCohortSnapshotsWithDisk();
 
     return {
       workspaceId: this.state.workspaceId,
@@ -1442,7 +1569,7 @@ export class StudioStateStore {
       lastAiAudit: this.state.lastAiAudit,
       approvals: {
         reports: this.state.approvalReports,
-        cohortSnapshots: this.state.cohortSnapshots,
+        cohortSnapshots,
         cohortComparison: this.computeCohortComparison(),
         externalOptIn: this.state.externalOptIn,
       },
@@ -2348,6 +2475,9 @@ export class StudioStateStore {
       featureCandidates: loopResult.featureCandidates.length,
       totalReports: this.state.approvalReports.length,
     });
+    if (this.state.approvalReports.length > 0) {
+      this.persistSharedGovernanceState();
+    }
 
     return {
       loopResult,
@@ -2361,6 +2491,7 @@ export class StudioStateStore {
     issuedTo: string;
     ttlMs?: number;
   }): { token: string; reportId: string; issuedTo: string; expiresAt: number } {
+    this.syncSharedGovernanceStateFromDisk();
     const reportId = input.reportId.trim();
     const issuedTo = input.issuedTo.trim();
     const existing = this.state.approvalReports.find((r) => r.id === reportId);
@@ -2389,6 +2520,7 @@ export class StudioStateStore {
       expiresAt,
       used: false,
     });
+    this.persistSharedGovernanceState();
     return { token, reportId, issuedTo, expiresAt };
   }
 
@@ -2398,6 +2530,7 @@ export class StudioStateStore {
     report: ApprovalReport;
     reports: ApprovalReport[];
   } {
+    this.syncSharedGovernanceStateFromDisk();
     const idx = this.state.approvalReports.findIndex((r) => r.id === input.reportId);
     if (idx < 0) {
       throw new Error(`Approval report "${input.reportId}" not found.`);
@@ -2405,10 +2538,22 @@ export class StudioStateStore {
     const existing = this.state.approvalReports[idx]!;
     const decidedBy = input.decidedBy?.trim() || 'studio-operator';
 
-    if (input.nextStatus === 'approved' && input.humanApprovalToken !== undefined) {
-      const tok = input.humanApprovalToken.trim();
-      const record = this.humanApprovalTokens.get(tok);
+    if (isNonHumanApproverId(decidedBy)) {
+      throw new SeparationOfPowersError(
+        'HUMAN_APPROVAL_REQUIRED',
+        `Non-human/automation actor "${decidedBy}" cannot transition approval report "${existing.id}".`,
+        existing.actors
+          ? { ...existing.actors, approverId: decidedBy }
+          : { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy },
+      );
+    }
+
+    // H7: humanApprovalToken is MANDATORY (never optional) whenever nextStatus === 'approved'.
+    if (input.nextStatus === 'approved') {
+      const tok = (input.humanApprovalToken ?? '').trim();
+      const record = tok ? this.humanApprovalTokens.get(tok) : undefined;
       if (
+        !tok ||
         !record ||
         record.used ||
         Date.now() > record.expiresAt ||
@@ -2417,7 +2562,7 @@ export class StudioStateStore {
       ) {
         throw new SeparationOfPowersError(
           'HUMAN_APPROVAL_REQUIRED',
-          `Invalid, expired, or already-used humanApprovalToken for report "${existing.id}".`,
+          `Approving report "${existing.id}" requires a valid, unused, unexpired humanApprovalToken from /api/approvals/issue-token bound to reportId and decidedBy.`,
           existing.actors
             ? { ...existing.actors, approverId: decidedBy }
             : { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy },
@@ -2426,15 +2571,11 @@ export class StudioStateStore {
       record.used = true;
     }
 
-    // Studio HTTP workbench is the authenticated local human operator channel
-    // (protected by Host/Origin/Referer + exact JSON Content-Type guards);
-    // pass isHumanApprover: true while applyApprovalDecision still rejects
-    // non-human actor IDs and proposer/implementer/evaluator self-approval.
     const updated = applyApprovalDecision(existing, {
       nextStatus: input.nextStatus,
       decidedBy,
       note: input.note,
-      isHumanApprover: true,
+      isHumanApprover: input.nextStatus === 'approved',
     });
 
     this.state.approvalReports[idx] = updated;
@@ -2450,6 +2591,7 @@ export class StudioStateStore {
       reportId: updated.id,
       status: updated.status,
     });
+    this.persistSharedGovernanceState();
 
     return {
       report: updated,
@@ -2524,15 +2666,13 @@ export class StudioStateStore {
   }): Promise<{ results: IngestedReferenceResult[]; count: number }> {
     let baseDir = input.scope === 'project' ? this.stateDir : this.workspaceRoot;
     if (input.baseDir) {
-      const candidateBase = path.resolve(input.baseDir);
-      const relWs = path.relative(this.workspaceRoot, candidateBase);
-      const relState = path.relative(this.stateDir, candidateBase);
-      const insideWs = !relWs.startsWith('..') && !path.isAbsolute(relWs);
-      const insideState = !relState.startsWith('..') && !path.isAbsolute(relState);
+      const candidateBase = path.resolve(this.workspaceRoot, input.baseDir);
+      const insideWs = isInsideCanonicalRoot(candidateBase, this.workspaceRoot);
+      const insideState = isInsideCanonicalRoot(candidateBase, this.stateDir);
       if (!insideWs && !insideState) {
         throw new ReferencePathTraversalError(input.baseDir, this.workspaceRoot);
       }
-      baseDir = candidateBase;
+      baseDir = canonicalizeStudioPath(candidateBase);
     }
 
     const results = await ingestReferences(input.references, {
@@ -2878,12 +3018,22 @@ export class StudioStateStore {
   issueHumanPublishToken(input: {
     bundleDir?: string;
     packageName?: string;
+    version?: string;
+    access?: 'public' | 'restricted';
+    registry?: string;
+    visibility?: 'public' | 'personal' | 'private';
+    allowPublicPrivateOverride?: boolean;
     issuedTo: string;
     ttlMs?: number;
   }): {
     token: string;
     bundleDir: string;
     packageName?: string;
+    version?: string;
+    access?: 'public' | 'restricted';
+    registry?: string;
+    visibility?: 'public' | 'personal' | 'private';
+    allowPublicPrivateOverride?: boolean;
     issuedTo: string;
     expiresAt: number;
   } {
@@ -2902,21 +3052,44 @@ export class StudioStateStore {
         : 10 * 60_000;
     const token = `hpt_${randomBytes(24).toString('hex')}`;
     const expiresAt = Date.now() + ttlMs;
-    const packageName = input.packageName?.trim() || undefined;
-    this.humanPublishTokens.set(token, {
+    const manifestMeta = readBundlePackageMeta(safeBundleDir);
+    const packageName = input.packageName?.trim() || manifestMeta.name || undefined;
+    const version = input.version?.trim() || manifestMeta.version || undefined;
+    const registry = input.registry?.trim() || undefined;
+    const allowPublicPrivateOverride = input.allowPublicPrivateOverride === true;
+    const record: SharedHumanPublishTokenRecord = {
       token,
       bundleDir: safeBundleDir,
       packageName,
+      version,
+      access: input.access,
+      registry,
+      visibility: input.visibility,
+      allowPublicPrivateOverride,
       issuedTo,
       expiresAt,
       used: false,
-    });
-    return { token, bundleDir: safeBundleDir, packageName, issuedTo, expiresAt };
+    };
+    this.humanPublishTokens.set(token, record);
+    this.persistSharedGovernanceState();
+    return {
+      token,
+      bundleDir: safeBundleDir,
+      packageName,
+      version,
+      access: input.access,
+      registry,
+      visibility: input.visibility,
+      allowPublicPrivateOverride,
+      issuedTo,
+      expiresAt,
+    };
   }
 
   publishNpmPackageForStudio(
-    input: ExecuteNpmPublishOptions & { bundleDir?: string },
+    input: ExecuteNpmPublishOptions & { bundleDir?: string; version?: string },
   ): ExecuteNpmPublishResult {
+    this.syncSharedGovernanceStateFromDisk();
     const safeBundleDir = this.resolveConfinedBundleDir(input.bundleDir);
     const dryRun = input.dryRun ?? true;
     const approvedBy = (input.approvedBy ?? '').trim();
@@ -2939,6 +3112,10 @@ export class StudioStateStore {
       );
     }
 
+    const manifestMeta = readBundlePackageMeta(safeBundleDir);
+    const effectivePackageName = input.packageName?.trim() || manifestMeta.name || undefined;
+    const effectiveVersion = input.version?.trim() || manifestMeta.version || undefined;
+
     const record = confirmationToken ? this.humanPublishTokens.get(confirmationToken) : undefined;
     if (
       !record ||
@@ -2946,14 +3123,23 @@ export class StudioStateStore {
       Date.now() > record.expiresAt ||
       record.bundleDir !== safeBundleDir ||
       normalizeActorId(record.issuedTo) !== normalizeActorId(approvedBy) ||
-      (record.packageName && input.packageName && record.packageName !== input.packageName.trim())
+      (record.packageName && effectivePackageName && record.packageName !== effectivePackageName) ||
+      (record.version && effectiveVersion && record.version !== effectiveVersion) ||
+      (record.access ?? '') !== (input.access ?? '') ||
+      (record.registry ?? '') !== (input.registry?.trim() ?? '') ||
+      (record.visibility ?? '') !== (input.visibility ?? '') ||
+      Boolean(record.allowPublicPrivateOverride) !== Boolean(input.allowPublicPrivateOverride)
     ) {
       throw failGate(
-        'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: a valid, unused, unexpired token from /api/npm/issue-publish-token bound to bundleDir and human approvedBy is required.',
+        'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: a valid, unused, unexpired token from /api/npm/issue-publish-token bound to bundleDir, package/version/access/registry/visibility/override, and human approvedBy is required.',
       );
     }
 
-    record.used = true;
+    // Only burn the single-use hpt_* token on actual non-dry-run publish.
+    if (!dryRun) {
+      record.used = true;
+      this.persistSharedGovernanceState();
+    }
 
     return executeNpmPublish(safeBundleDir, {
       packageName: input.packageName,

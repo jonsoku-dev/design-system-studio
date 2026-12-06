@@ -68,6 +68,19 @@ describe('Proactive Defect Hunter (Q59), Feature Explorer (Q60), Loop Stoppers (
     expect(finding.crossLocaleRegressionMatrix.map((r) => r.locale)).toContain('en-US');
     expect(finding.approvalReport.status).toBe('pending');
     expect(finding.approvalReport.impactGraphUrns).toEqual([buttonUrn]);
+    // H2: Defect hunt proposals must NOT fabricate after=0 / improved=true or hardcoded diff lines before any patch exists
+    expect(finding.approvalReport.beforeAfterMetrics[0]).toEqual({
+      label: 'Observed recurring failures (unpatched)',
+      before: 2,
+      after: 'unverified (patch not yet applied)',
+      improved: false,
+    });
+    expect(finding.approvalReport.codeDiffSummary.filesChanged).toBe(0);
+    expect(finding.approvalReport.codeDiffSummary.insertions).toBe(0);
+    expect(finding.approvalReport.codeDiffSummary.deletions).toBe(0);
+    expect(
+      finding.approvalReport.codeDiffSummary.highlights.some((h) => h.startsWith('Planned target:')),
+    ).toBe(true);
   });
 
   it('mines feature candidates (Q60): allows isolated experiment for within-goal, forces discussion_required for product-direction changes', () => {

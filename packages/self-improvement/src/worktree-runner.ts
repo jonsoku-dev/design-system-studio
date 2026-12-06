@@ -70,8 +70,10 @@ export interface IsolatedWorktreeExperimentOptions {
 
 export interface WorktreeTestExecutionResult {
   command: string[];
-  exitCode: number;
+  exitCode: number | null;
   passed: boolean;
+  executed: boolean;
+  syntaxValidated: boolean;
   stdout: string;
   stderr: string;
   durationMs: number;
@@ -81,6 +83,7 @@ export interface WorktreeExperimentResult {
   experimentId: string;
   passed: boolean;
   executed: boolean;
+  syntaxValidated: boolean;
   executionMode: 'dry-run-validated' | 'sandboxed-executed';
   touchedPaths: string[];
   testResult: WorktreeTestExecutionResult;
@@ -365,7 +368,17 @@ function buildCrossLocaleMatrix(
   locales: readonly string[],
   testPassed: boolean,
   combinedOutput: string,
+  isDryRun = false,
 ): CrossLocaleCheckRow[] {
+  if (isDryRun) {
+    return locales.map((locale) => ({
+      locale,
+      viewport: '1280x800',
+      check: `isolated-worktree-regression(${locale})`,
+      status: 'skipped',
+      detail: 'dry-run: host execution skipped; test not executed',
+    }));
+  }
   const lowerOut = combinedOutput.toLowerCase();
   return locales.map((locale) => {
     const localeLower = locale.toLowerCase();
@@ -461,10 +474,11 @@ export function runIsolatedWorktreeExperiment(
     const executed = !isDryRun;
 
     const startMs = Date.now();
-    let exitCode: number;
+    let exitCode: number | null;
     let stdout: string;
     let stderr: string;
     let passed: boolean;
+    let syntaxValidated: boolean;
 
     if (isDryRun) {
       const syntaxRes = validateDryRunSyntax(
@@ -472,10 +486,12 @@ export function runIsolatedWorktreeExperiment(
         [normalizedReproTest, ...normalizedPatches],
         sanitizedEnv,
       );
-      passed = syntaxRes.passed;
-      exitCode = passed ? 0 : 1;
-      stdout = passed
-        ? 'dry-run-validated: host code execution skipped; isolated worktree diff and syntax validated.'
+      syntaxValidated = syntaxRes.passed;
+      // H1: Never report passed=true or exitCode=0 when no test actually ran on host.
+      passed = false;
+      exitCode = null;
+      stdout = syntaxValidated
+        ? 'dry-run-validated: host execution skipped; isolated worktree diff and syntax validated (reproduction test NOT executed).'
         : '';
       stderr = syntaxRes.stderr;
     } else {
@@ -492,6 +508,7 @@ export function runIsolatedWorktreeExperiment(
       stderr =
         (spawnRes.stderr ?? '') + (spawnRes.error ? `\n${spawnRes.error.message}` : '');
       passed = exitCode === 0 && !spawnRes.error;
+      syntaxValidated = passed;
     }
     const durationMs = Math.max(0, Date.now() - startMs);
 
@@ -499,6 +516,8 @@ export function runIsolatedWorktreeExperiment(
       command: [...options.testCommand],
       exitCode,
       passed,
+      executed,
+      syntaxValidated,
       stdout,
       stderr: stderr.trim(),
       durationMs,
@@ -539,8 +558,9 @@ export function runIsolatedWorktreeExperiment(
       locales,
       passed,
       `${stdout}\n${stderr}`,
+      isDryRun,
     );
-    const crossLocaleSafe = crossLocaleMatrix.every((row) => row.status === 'passed');
+    const crossLocaleSafe = !isDryRun && crossLocaleMatrix.every((row) => row.status === 'passed');
 
     const finding = options.finding;
     const title =
@@ -548,11 +568,116 @@ export function runIsolatedWorktreeExperiment(
       (finding
         ? `Isolated worktree fix for ${finding.clusterKey}`
         : `Isolated worktree experiment ${experimentId}`);
-    const commitReadySummary = `${title}: ${passed ? 'PASS' : 'FAIL'} (${diffSummary.filesChanged} files, +${diffSummary.insertions}/-${diffSummary.deletions}, cross-locale=${crossLocaleSafe ? 'safe' : 'regressed'})`;
+    const commitReadySummary = isDryRun
+      ? `${title}: DRY-RUN ONLY — tests NOT executed (syntaxValidated=${syntaxValidated}, ${diffSummary.filesChanged} files, +${diffSummary.insertions}/-${diffSummary.deletions}, cross-locale=skipped)`
+      : `${title}: ${passed ? 'PASS' : 'FAIL'} (${diffSummary.filesChanged} files, +${diffSummary.insertions}/-${diffSummary.deletions}, cross-locale=${crossLocaleSafe ? 'safe' : 'regressed'})`;
     const summary = options.summary ?? commitReadySummary;
 
     const impactGraphUrns: GraphUrn[] = finding?.approvalReport.impactGraphUrns ?? [];
     const affectedScreens = finding?.approvalReport.affectedScreens ?? ['worktree-isolated-scope'];
+
+    const beforeAfterMetrics = isDryRun
+      ? [
+          {
+            label: 'Tests executed on host',
+            before: 'not run',
+            after: 'SKIPPED (dry-run only)',
+            improved: false,
+          },
+          {
+            label: 'Dry-run syntax validation',
+            before: 'unverified',
+            after: syntaxValidated ? 'valid (tests NOT executed)' : 'syntax error',
+            improved: false,
+          },
+          {
+            label: 'Cross-locale regression safety (ko-KR, ja-JP, en-US)',
+            before: 'pending',
+            after: `0/${crossLocaleMatrix.length} executed (skipped — dry-run only)`,
+            improved: false,
+          },
+          {
+            label: 'Touched files in isolated diff',
+            before: 0,
+            after: diffSummary.filesChanged,
+          },
+        ]
+      : [
+          {
+            label: 'Isolated worktree test exit code',
+            before: 'unverified',
+            after: exitCode ?? -1,
+            improved: passed,
+          },
+          {
+            label: 'Cross-locale regression safety (ko-KR, ja-JP, en-US)',
+            before: 'pending',
+            after: `${crossLocaleMatrix.filter((r) => r.status === 'passed').length}/${crossLocaleMatrix.length} passed`,
+            improved: crossLocaleSafe,
+          },
+          {
+            label: 'Touched files in isolated diff',
+            before: 0,
+            after: diffSummary.filesChanged,
+          },
+        ];
+
+    const remainingRisks = isDryRun
+      ? [
+          'DRY-RUN ONLY: reproduction test was NOT executed; run local sandboxed test execution before human approval.',
+          ...(syntaxValidated
+            ? []
+            : ['Dry-run syntax validation failed; resolve syntax errors before running sandboxed tests.']),
+          'Cross-locale regression checks were skipped in dry-run mode and remain unverified.',
+          'Requires human review/approval before merging outside isolated worktree (Q61/Q62).',
+        ]
+      : [
+          ...(passed ? [] : [`Test command exited with code ${exitCode}.`]),
+          ...(crossLocaleSafe ? [] : ['Cross-locale regression check reported failures.']),
+          'Requires human review/approval before merging outside isolated worktree (Q61/Q62).',
+        ];
+
+    const evidenceRefs = isDryRun
+      ? [
+          {
+            id: `ev_${experimentId}_dry_run`,
+            kind: 'worktree_dry_run_validation',
+            summary: `DRY-RUN ONLY: host execution of "${options.testCommand.join(' ')}" was SKIPPED (not executed; syntaxValidated=${syntaxValidated}) in ${durationMs}ms.`,
+            verifiedAt: new Date().toISOString(),
+          },
+          {
+            id: `ev_${experimentId}_diff`,
+            kind: 'git_worktree_diff',
+            summary: `${diffSummary.filesChanged} files changed (+${diffSummary.insertions}/-${diffSummary.deletions}): ${diffSummary.highlights.join(', ')}`,
+            verifiedAt: new Date().toISOString(),
+          },
+          {
+            id: `ev_${experimentId}_locales`,
+            kind: 'cross_locale_check',
+            summary: `DRY-RUN ONLY (skipped; not executed): ${crossLocaleMatrix.map((r) => `${r.locale}=${r.status}`).join(', ')}`,
+            verifiedAt: new Date().toISOString(),
+          },
+        ]
+      : [
+          {
+            id: `ev_${experimentId}_test`,
+            kind: 'worktree_test_run',
+            summary: `Command "${options.testCommand.join(' ')}" exited ${exitCode} in ${durationMs}ms.`,
+            verifiedAt: new Date().toISOString(),
+          },
+          {
+            id: `ev_${experimentId}_diff`,
+            kind: 'git_worktree_diff',
+            summary: `${diffSummary.filesChanged} files changed (+${diffSummary.insertions}/-${diffSummary.deletions}): ${diffSummary.highlights.join(', ')}`,
+            verifiedAt: new Date().toISOString(),
+          },
+          {
+            id: `ev_${experimentId}_locales`,
+            kind: 'cross_locale_check',
+            summary: crossLocaleMatrix.map((r) => `${r.locale}=${r.status}`).join(', '),
+            verifiedAt: new Date().toISOString(),
+          },
+        ];
 
     const approvalReport = buildApprovalReport({
       id: `apr_${experimentId}`,
@@ -563,54 +688,15 @@ export function runIsolatedWorktreeExperiment(
         `Targeted defect verification and patch experiment (${experimentId}).`,
       rootCause:
         finding?.rootCauseHypothesis ??
-        'Validated via isolated git worktree reproduction test and candidate patch.',
-      beforeAfterMetrics: [
-        {
-          label: 'Isolated worktree test exit code',
-          before: 'unverified',
-          after: exitCode,
-          improved: passed,
-        },
-        {
-          label: 'Cross-locale regression safety (ko-KR, ja-JP, en-US)',
-          before: 'pending',
-          after: `${crossLocaleMatrix.filter((r) => r.status === 'passed').length}/${crossLocaleMatrix.length} passed`,
-          improved: crossLocaleSafe,
-        },
-        {
-          label: 'Touched files in isolated diff',
-          before: 0,
-          after: diffSummary.filesChanged,
-        },
-      ],
-      remainingRisks: [
-        ...(passed ? [] : [`Test command exited with code ${exitCode}.`]),
-        ...(crossLocaleSafe ? [] : ['Cross-locale regression check reported failures.']),
-        'Requires human review/approval before merging outside isolated worktree (Q61/Q62).',
-      ],
+        (isDryRun
+          ? 'Dry-run only: diff and syntax staged in isolated git worktree; reproduction test has NOT been executed yet.'
+          : 'Validated via isolated git worktree reproduction test and candidate patch.'),
+      beforeAfterMetrics,
+      remainingRisks,
       affectedScreens,
       codeDiffSummary: diffSummary,
       impactGraphUrns,
-      evidenceRefs: [
-        {
-          id: `ev_${experimentId}_test`,
-          kind: 'worktree_test_run',
-          summary: `Command "${options.testCommand.join(' ')}" exited ${exitCode} in ${durationMs}ms.`,
-          verifiedAt: new Date().toISOString(),
-        },
-        {
-          id: `ev_${experimentId}_diff`,
-          kind: 'git_worktree_diff',
-          summary: `${diffSummary.filesChanged} files changed (+${diffSummary.insertions}/-${diffSummary.deletions}): ${diffSummary.highlights.join(', ')}`,
-          verifiedAt: new Date().toISOString(),
-        },
-        {
-          id: `ev_${experimentId}_locales`,
-          kind: 'cross_locale_check',
-          summary: crossLocaleMatrix.map((r) => `${r.locale}=${r.status}`).join(', '),
-          verifiedAt: new Date().toISOString(),
-        },
-      ],
+      evidenceRefs,
       action: 'isolated_code_edit',
       actors: isolatedActors,
     });
@@ -627,8 +713,9 @@ export function runIsolatedWorktreeExperiment(
 
     return {
       experimentId,
-      passed: passed && crossLocaleSafe,
+      passed: !isDryRun && passed && crossLocaleSafe,
       executed,
+      syntaxValidated,
       executionMode,
       touchedPaths,
       testResult,

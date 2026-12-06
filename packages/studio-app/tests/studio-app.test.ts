@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -118,11 +127,27 @@ function ensureWorkspaceWithProjectGraph(): { workspaceRoot: string; knowledgeDi
 async function requestJson<T = Record<string, unknown>>(
   baseUrl: string,
   pathname: string,
-  options?: { method?: string; body?: unknown },
+  options?: {
+    method?: string;
+    body?: unknown;
+    headers?: Record<string, string>;
+    omitOrigin?: boolean;
+  },
 ): Promise<{ status: number; data: T }> {
+  const method = options?.method ?? 'GET';
+  const headers: Record<string, string> = {};
+  if (options?.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (method !== 'GET' && !options?.omitOrigin) {
+    headers['Origin'] = baseUrl;
+  }
+  if (options?.headers) {
+    Object.assign(headers, options.headers);
+  }
   const res = await fetch(`${baseUrl}${pathname}`, {
-    method: options?.method ?? 'GET',
-    headers: options?.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    method,
+    headers: Object.keys(headers).length > 0 ? headers : undefined,
     body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
   const text = await res.text();
@@ -616,19 +641,105 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(auditPass.status).toBe(200);
     expect(auditPass.data.report.compliant).toBe(true);
 
-    // 5. Self-Improvement scan -> Approval decision -> Q67 external opt-in
+    // 5. Self-Improvement scan -> Approval decision (H7 mandatory token) -> M10 live cohort metrics -> Q67 external opt-in
     const scanRes = await requestJson<{
       reports: Array<{ id: string; status: string }>;
-      cohortComparison: { primarySuccess: { met: boolean } };
+      cohortComparison: { primarySuccess: { met: boolean } } | null;
     }>(server.url, '/api/self-improvement/scan', {
       method: 'POST',
       body: { trigger: 'periodic' },
     });
     expect(scanRes.status).toBe(200);
     expect(scanRes.data.reports.length).toBeGreaterThanOrEqual(1);
-    expect(scanRes.data.cohortComparison.primarySuccess.met).toBe(true);
+    // M10: Zero invented seed cohort metrics before real cohort runs are recorded
+    expect(scanRes.data.cohortComparison).toBeNull();
+
+    // Recording 2 real cohort snapshots via POST /api/metrics populates cohortComparison honestly
+    const snap1 = await requestJson<{ cohortComparison: null }>(server.url, '/api/metrics', {
+      method: 'POST',
+      body: {
+        version: '1.0.0',
+        taskSetId: 'live-cohort-v1',
+        taskCount: 3,
+        recordedAt: '2026-12-06T00:00:00.000Z',
+        metrics: {
+          blindEvalScore: 80,
+          excessiveSimilarityRate: 0.2,
+          requirementSatisfactionRate: 0.85,
+          humanInterventions: 4,
+          regressionRate: 0.1,
+          firstPassApprovalRate: 0.65,
+          editsToCompletion: 4,
+          missingEvidenceRate: 0.1,
+          avgDurationMs: 3000,
+          avgCostUnits: 15,
+          docCodeMismatchCount: 3,
+          recurrenceRate: 0.2,
+        },
+      },
+    });
+    expect(snap1.status).toBe(200);
+    expect(snap1.data.cohortComparison).toBeNull();
+
+    const snap2 = await requestJson<{ cohortComparison: { primarySuccess: { met: boolean } } }>(
+      server.url,
+      '/api/metrics',
+      {
+        method: 'POST',
+        body: {
+          version: '1.1.0',
+          taskSetId: 'live-cohort-v1',
+          taskCount: 3,
+          recordedAt: '2026-12-07T00:00:00.000Z',
+          metrics: {
+            blindEvalScore: 90,
+            excessiveSimilarityRate: 0.05,
+            requirementSatisfactionRate: 0.96,
+            humanInterventions: 1,
+            regressionRate: 0.02,
+            firstPassApprovalRate: 0.9,
+            editsToCompletion: 1.5,
+            missingEvidenceRate: 0.01,
+            avgDurationMs: 2100,
+            avgCostUnits: 9,
+            docCodeMismatchCount: 0,
+            recurrenceRate: 0.05,
+          },
+        },
+      },
+    );
+    expect(snap2.status).toBe(200);
+    expect(snap2.data.cohortComparison.primarySuccess.met).toBe(true);
 
     const firstReportId = scanRes.data.reports[0]!.id;
+
+    // H7: Approving WITHOUT humanApprovalToken MUST fail closed with 403 HUMAN_APPROVAL_REQUIRED
+    const bareApprove = await requestJson<{ code: string }>(
+      server.url,
+      '/api/self-improvement/decide',
+      {
+        method: 'POST',
+        body: {
+          reportId: firstReportId,
+          nextStatus: 'approved',
+          decidedBy: 'design-director',
+        },
+      },
+    );
+    expect(bareApprove.status).toBe(403);
+    expect(bareApprove.data.code).toBe('HUMAN_APPROVAL_REQUIRED');
+
+    // Issue single-use humanApprovalToken -> decide succeeds
+    const issuedApproval = await requestJson<{ token: string }>(
+      server.url,
+      '/api/approvals/issue-token',
+      {
+        method: 'POST',
+        body: { reportId: firstReportId, issuedTo: 'design-director' },
+      },
+    );
+    expect(issuedApproval.status).toBe(200);
+
     const decideRes = await requestJson<{ report: { id: string; status: string } }>(
       server.url,
       '/api/self-improvement/decide',
@@ -638,6 +749,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
           reportId: firstReportId,
           nextStatus: 'approved',
           decidedBy: 'design-director',
+          humanApprovalToken: issuedApproval.data.token,
           note: 'Verified Japanese mobile typography fix',
         },
       },
@@ -1084,7 +1196,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     );
     expect(replayTok.status).toBe(403);
 
-    // Carbon R2 #2: Real human operator in Studio CAN approve an approval-required report with actors (major_feature_addition) without hitting 400/403
+    // Carbon R2 #2 + H7 + L8: Real human operator in Studio CAN approve an approval-required report with actors (major_feature_addition) using a single-use humanApprovalToken
     const govProjDir = createTempProjectDir('dss-studio-gov-actors-');
     const govStore = new StudioStateStore({
       workspaceRoot: brokenWs,
@@ -1092,6 +1204,11 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       knowledgeDir: path.join(WORKSPACE_ROOT, 'knowledge', 'v1.0.0'),
     });
     try {
+      // L8: studio-state.json is NOT created eagerly before a mutation
+      expect(existsSync(govStore.stateFilePath)).toBe(false);
+      govStore.runSelfImprovementScan({ trigger: 'periodic' });
+      expect(existsSync(govStore.stateFilePath)).toBe(true);
+
       const stateFile = JSON.parse(readFileSync(govStore.stateFilePath, 'utf8')) as {
         approvalReports: Array<Record<string, unknown>>;
       };
@@ -1123,10 +1240,25 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       writeFileSync(govStore.stateFilePath, `${JSON.stringify(stateFile, null, 2)}\n`, 'utf8');
       govStore.reloadFromDiskIfChanged();
 
+      // H7: Approving without token MUST throw SeparationOfPowersError
+      expect(() =>
+        govStore.decideApprovalReport({
+          reportId: 'apr_major_feature_test',
+          nextStatus: 'approved',
+          decidedBy: 'human-product-owner',
+          note: 'Missing token attempt',
+        }),
+      ).toThrow();
+
+      const majorTok = govStore.issueHumanApprovalToken({
+        reportId: 'apr_major_feature_test',
+        issuedTo: 'human-product-owner',
+      });
       const approvedMajor = govStore.decideApprovalReport({
         reportId: 'apr_major_feature_test',
         nextStatus: 'approved',
         decidedBy: 'human-product-owner',
+        humanApprovalToken: majorTok.token,
         note: 'Approved in Studio UI',
       });
       expect(approvedMajor.report.status).toBe('approved');
@@ -1370,12 +1502,34 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(pubDryVerify.data.published).toBe(false);
     expect(mockPublishCalls).toHaveLength(0);
 
-    // Token replay rejected -> 403
+    // Token dryRun: true MUST validate token WITHOUT burning it (Carbon R3 #3), so actual publish succeeds once, then replay is rejected!
+    const pubRealRes = await requestJson<{ published: boolean; dryRun: boolean }>(
+      server.url,
+      '/api/npm/publish',
+      {
+        method: 'POST',
+        body: {
+          bundleDir,
+          packageName: '@studio-demo/ledger-ui',
+          dryRun: false,
+          userExplicitlyApproved: true,
+          approvedBy: 'design-director',
+          confirmationToken: tokRes.data.token,
+        },
+      },
+    );
+    expect(pubRealRes.status).toBe(200);
+    expect(pubRealRes.data.dryRun).toBe(false);
+    expect(pubRealRes.data.published).toBe(true);
+    expect(mockPublishCalls).toHaveLength(1);
+
+    // Token replay after non-dry-run publish is rejected -> 403
     const replayRes = await requestJson<{ code: string }>(server.url, '/api/npm/publish', {
       method: 'POST',
       body: {
         bundleDir,
         packageName: '@studio-demo/ledger-ui',
+        dryRun: false,
         userExplicitlyApproved: true,
         approvedBy: 'design-director',
         confirmationToken: tokRes.data.token,
@@ -1383,5 +1537,119 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     });
     expect(replayRes.status).toBe(403);
     expect(replayRes.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+    expect(mockPublishCalls).toHaveLength(1);
+  });
+
+  it('enforces H7 anonymous non-Origin/session guard, L8 lazy persistence (0 files on read-only), M9 shared governance state, and Carbon R3 symlink baseDir confinement', async () => {
+    const emptyProjDir = createTempProjectDir('dss-studio-lazy-');
+    const sharedStateDir = createTempProjectDir('dss-studio-shared-');
+
+    const server = await startTrackedServer(emptyProjDir, {
+      workspaceRoot: emptyProjDir,
+      stateDir: sharedStateDir,
+    });
+
+    // L8: Startup + GET / + GET /api/state MUST create 0 stray files in emptyProjDir and sharedStateDir!
+    const htmlResp = await fetch(`${server.url}/`);
+    expect(htmlResp.status).toBe(200);
+    const html = await htmlResp.text();
+    const metaMatch = /<meta name="dss-studio-session" content="([^"]+)"/.exec(html);
+    expect(metaMatch?.[1]).toBeTruthy();
+    const sessionToken = metaMatch![1]!;
+
+    const stateRes = await requestJson<StudioBootstrapPayload>(server.url, '/api/state');
+    expect(stateRes.status).toBe(200);
+    expect(stateRes.data.studioSessionToken).toBe(sessionToken);
+    expect(stateRes.data.approvals.cohortSnapshots).toEqual([]);
+    expect(stateRes.data.approvals.cohortComparison).toBeNull();
+    expect(readdirSync(emptyProjDir)).toEqual([]);
+    expect(readdirSync(sharedStateDir)).toEqual([]);
+
+    // M9: External report written into shared governance-state.json is visible to Studio /api/approvals/issue-token
+    const sharedReportId = 'apr_shared_from_mcp';
+    writeFileSync(
+      path.join(sharedStateDir, 'governance-state.json'),
+      JSON.stringify({
+        schemaVersion: '1.0.0',
+        updatedAt: new Date().toISOString(),
+        approvalReports: {
+          [sharedReportId]: {
+            id: sharedReportId,
+            title: 'MCP-created report',
+            summary: 'Pending review',
+            problem: 'Test problem',
+            rootCause: 'Test cause',
+            beforeAfterMetrics: [],
+            remainingRisks: [],
+            affectedScreens: ['Button'],
+            codeDiffSummary: { filesChanged: 0, insertions: 0, deletions: 0, highlights: [] },
+            impactGraphUrns: [],
+            evidenceRefs: [],
+            status: 'pending',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            history: [],
+          },
+        },
+        humanApprovalTokens: {},
+        humanPublishTokens: {},
+      }),
+      'utf8',
+    );
+
+    // H7: Anonymous local POST WITHOUT Origin/Referer/X-DSS-Studio-Session MUST be rejected with 403
+    for (const endpoint of [
+      '/api/approvals/issue-token',
+      '/api/self-improvement/decide',
+      '/api/npm/issue-publish-token',
+      '/api/npm/publish',
+    ]) {
+      const anonRes = await requestJson(server.url, endpoint, {
+        method: 'POST',
+        omitOrigin: true,
+        body: { reportId: sharedReportId, issuedTo: 'Aiko Tanaka', nextStatus: 'on_hold' },
+      });
+      expect(anonRes.status).toBe(403);
+    }
+
+    // H7: Valid X-DSS-Studio-Session header (without Origin) succeeds and persists token to shared governance-state.json
+    const sessionTokRes = await requestJson<{ token: string }>(
+      server.url,
+      '/api/approvals/issue-token',
+      {
+        method: 'POST',
+        omitOrigin: true,
+        headers: { 'X-DSS-Studio-Session': sessionToken },
+        body: { reportId: sharedReportId, issuedTo: 'Aiko Tanaka' },
+      },
+    );
+    expect(sessionTokRes.status).toBe(200);
+    expect(sessionTokRes.data.token).toMatch(/^hat_/);
+    const persistedGov = JSON.parse(
+      readFileSync(path.join(sharedStateDir, 'governance-state.json'), 'utf8'),
+    ) as { humanApprovalTokens: Record<string, { reportId: string }> };
+    expect(persistedGov.humanApprovalTokens[sessionTokRes.data.token]?.reportId).toBe(
+      sharedReportId,
+    );
+
+    // Carbon R3 #1: Symlinked baseDir inside workspace pointing outside workspaceRoot MUST throw 403 ReferencePathTraversalError!
+    const outsideTarget = createTempProjectDir('dss-symlink-outside-');
+    writeFileSync(path.join(outsideTarget, 'secret.md'), '# Secret outside workspace\n', 'utf8');
+    const symlinkBase = path.join(emptyProjDir, 'escape-base');
+    symlinkSync(outsideTarget, symlinkBase);
+
+    const symlinkIngest = await requestJson<{ error?: string }>(
+      server.url,
+      '/api/references/ingest',
+      {
+        method: 'POST',
+        body: {
+          references: ['secret.md'],
+          baseDir: 'escape-base',
+          offline: true,
+        },
+      },
+    );
+    expect(symlinkIngest.status).toBe(403);
   });
 });

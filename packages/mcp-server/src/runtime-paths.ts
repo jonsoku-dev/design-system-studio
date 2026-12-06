@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -7,6 +8,7 @@ export interface StudioStartOptions {
   port?: number;
   workspaceRoot: string;
   projectDir?: string;
+  stateDir?: string;
   knowledgeDir?: string;
 }
 
@@ -30,6 +32,7 @@ export interface ResolvedRuntimePaths {
   knowledgeDir: string;
   graphPath: string;
   stateDir: string;
+  warnings: string[];
 }
 
 export interface ResolveRuntimePathsOptions {
@@ -45,9 +48,49 @@ function getDefaultRuntimeDir(): string {
   return path.dirname(fileURLToPath(import.meta.url));
 }
 
-function findNearestUserWorkspaceRoot(startDir: string): string | null {
+function canonicalIfExists(dir: string): string {
+  const resolved = path.resolve(dir);
+  try {
+    return existsSync(resolved) ? realpathSync(resolved) : resolved;
+  } catch {
+    return resolved;
+  }
+}
+
+export function isPluginInstallDirectory(candidateDir: string, runtimeDir: string): boolean {
+  const resolvedCandidate = canonicalIfExists(candidateDir);
+  const resolvedRuntime = canonicalIfExists(runtimeDir);
+  const runtimeParent = path.resolve(resolvedRuntime, '..');
+
+  if (
+    existsSync(path.join(resolvedCandidate, '.codex-plugin', 'plugin.json')) ||
+    existsSync(path.join(resolvedCandidate, '.claude-plugin', 'plugin.json'))
+  ) {
+    return true;
+  }
+
+  // Extracted plugin layout: <pluginRoot>/runtime/{mcp-server,cli,studio-server}.mjs
+  // Avoid false positives when running from monorepo source (<repo>/packages/mcp-server).
+  const isMonorepoMcpPkg = existsSync(path.join(resolvedCandidate, 'src', 'runtime-paths.ts'));
+  if (
+    !isMonorepoMcpPkg &&
+    (resolvedCandidate === resolvedRuntime || resolvedCandidate === runtimeParent)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function findNearestUserWorkspaceRoot(startDir: string, runtimeDir: string): string | null {
+  if (isPluginInstallDirectory(startDir, runtimeDir)) {
+    return null;
+  }
   let current = path.resolve(startDir);
   for (let depth = 0; depth < 8; depth += 1) {
+    if (isPluginInstallDirectory(current, runtimeDir)) {
+      return null;
+    }
     const hasGraph = existsSync(path.join(current, 'graph', 'project-graph.json'));
     const hasWorkspaceYaml = existsSync(path.join(current, 'pnpm-workspace.yaml'));
     const hasGit = existsSync(path.join(current, '.git'));
@@ -76,15 +119,68 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
   const env = options.env ?? process.env;
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const runtimeDir = path.resolve(options.runtimeDir ?? getDefaultRuntimeDir());
+  const warnings: string[] = [];
 
-  // Strictly separate user workspace root from pluginRuntimeDir:
-  // never fall back to runtimeDir or match bundled runtime/knowledge/v1.0.0 as a user workspace.
-  const workspaceRoot = path.resolve(
-    options.workspaceRoot ??
-      env['DSS_WORKSPACE'] ??
-      findNearestUserWorkspaceRoot(cwd) ??
-      cwd,
-  );
+  const envWorkspaceKeys = [
+    'DSS_WORKSPACE',
+    'CODEX_WORKSPACE_DIR',
+    'CLAUDE_PROJECT_DIR',
+    'INIT_CWD',
+  ] as const;
+
+  const findEnvWorkspace = (): { key: string; dir: string } | null => {
+    for (const key of envWorkspaceKeys) {
+      const raw = env[key]?.trim();
+      if (!raw) continue;
+      const resolved = path.resolve(raw);
+      if (!isPluginInstallDirectory(resolved, runtimeDir)) {
+        return { key, dir: resolved };
+      }
+    }
+    return null;
+  };
+
+  // H9: Strictly separate user workspace root from plugin install directory.
+  // Never let workspaceRoot or stateDir resolve to a plugin install root.
+  const cwdIsPluginRoot = isPluginInstallDirectory(cwd, runtimeDir);
+  let workspaceRoot: string;
+
+  if (options.workspaceRoot) {
+    const explicitWs = path.resolve(options.workspaceRoot);
+    if (isPluginInstallDirectory(explicitWs, runtimeDir)) {
+      const fallbackEnv = findEnvWorkspace();
+      if (fallbackEnv) {
+        workspaceRoot = fallbackEnv.dir;
+        warnings.push(
+          `workspaceRoot cannot be the plugin install directory; redirected to ${fallbackEnv.key} ("${workspaceRoot}").`,
+        );
+      } else {
+        workspaceRoot = path.join(os.tmpdir(), `dss-mcp-session-${process.pid}`);
+        warnings.push(
+          `workspaceRoot cannot be the plugin install directory; using isolated temp sandbox "${workspaceRoot}". Set DSS_WORKSPACE to your project directory.`,
+        );
+      }
+    } else {
+      workspaceRoot = explicitWs;
+    }
+  } else if (env['DSS_WORKSPACE']?.trim() && !isPluginInstallDirectory(env['DSS_WORKSPACE'].trim(), runtimeDir)) {
+    workspaceRoot = path.resolve(env['DSS_WORKSPACE'].trim());
+  } else if (cwdIsPluginRoot) {
+    const fallbackEnv = findEnvWorkspace();
+    if (fallbackEnv) {
+      workspaceRoot = fallbackEnv.dir;
+      warnings.push(
+        `cwd is the plugin install directory; resolved workspaceRoot from ${fallbackEnv.key} to avoid writing into plugin root.`,
+      );
+    } else {
+      workspaceRoot = path.join(os.tmpdir(), `dss-mcp-session-${process.pid}`);
+      warnings.push(
+        `cwd is the plugin install directory; workspaceRoot cannot be the plugin install directory. Using isolated temp sandbox "${workspaceRoot}". Set DSS_WORKSPACE (or --workspace) to your project directory.`,
+      );
+    }
+  } else {
+    workspaceRoot = path.resolve(findNearestUserWorkspaceRoot(cwd, runtimeDir) ?? cwd);
+  }
 
   const knowledgeCandidates: string[] = [];
   if (options.knowledgeDir) knowledgeCandidates.push(options.knowledgeDir);
@@ -103,17 +199,20 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
     path.join(workspaceRoot, 'graph', 'project-graph.json'),
     path.join(runtimeDir, 'graph', 'project-graph.json'),
     path.join(runtimeDir, '..', 'graph', 'project-graph.json'),
-    path.join(cwd, 'graph', 'project-graph.json'),
+    ...(cwdIsPluginRoot ? [] : [path.join(cwd, 'graph', 'project-graph.json')]),
   ];
   const graphPath =
     graphCandidates.find((candidate) => existsSync(candidate)) ??
     path.join(workspaceRoot, 'graph', 'project-graph.json');
 
-  const stateDir = path.resolve(
+  const candidateStateDir = path.resolve(
     options.stateDir ??
       env['DSS_STATE_DIR'] ??
       path.join(workspaceRoot, '.dss'),
   );
+  const stateDir = isPluginInstallDirectory(candidateStateDir, runtimeDir)
+    ? path.join(os.tmpdir(), `dss-mcp-session-${process.pid}`, '.dss')
+    : candidateStateDir;
 
   return {
     runtimeDir,
@@ -121,6 +220,7 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
     knowledgeDir,
     graphPath,
     stateDir,
+    warnings,
   };
 }
 

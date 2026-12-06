@@ -1,5 +1,13 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import {
   ChangeDetector,
@@ -68,9 +76,22 @@ export interface HumanPublishTokenRecord {
   token: string;
   bundleDir: string;
   packageName?: string;
+  version?: string;
+  access?: 'public' | 'restricted';
+  registry?: string;
+  visibility?: 'public' | 'personal' | 'private';
+  allowPublicPrivateOverride?: boolean;
   issuedTo: string;
   expiresAt: number;
   used: boolean;
+}
+
+export interface PersistedGovernanceState {
+  schemaVersion: '1.0.0';
+  updatedAt: string;
+  approvalReports: Record<string, ApprovalReport>;
+  humanApprovalTokens: Record<string, HumanApprovalTokenRecord>;
+  humanPublishTokens: Record<string, HumanPublishTokenRecord>;
 }
 
 export interface StudioRuntimeState {
@@ -122,8 +143,7 @@ export interface CreateRuntimeStateOptions {
 }
 
 const DEFAULT_HUMAN_APPROVAL_TOKEN_TTL_MS = 10 * 60_000;
-const PUBLISH_AUTOMATION_ACTOR_REGEX =
-  /^(?:antigravity|claude|codex|ai|bot|agent|system|assistant|automation|auto|orchestrator)(?:[-_.\s].*|$)/i;
+export const GOVERNANCE_STATE_FILENAME = 'governance-state.json';
 
 function canonicalizeTokenPath(targetPath: string): string {
   const resolved = path.resolve(targetPath);
@@ -139,20 +159,140 @@ function canonicalizeTokenPath(targetPath: string): string {
   return tail.length > 0 ? path.join(base, ...tail) : base;
 }
 
+function readBundlePackageMeta(bundleDir: string): { name?: string; version?: string } {
+  const pkgPath = path.join(bundleDir, 'package.json');
+  if (!existsSync(pkgPath)) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+      name?: unknown;
+      version?: unknown;
+    };
+    return {
+      name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : undefined,
+      version:
+        typeof parsed.version === 'string' && parsed.version.trim()
+          ? parsed.version.trim()
+          : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+export function getGovernanceStatePath(state: Pick<StudioRuntimeState, 'paths'>): string {
+  return path.join(state.paths.stateDir, GOVERNANCE_STATE_FILENAME);
+}
+
+/**
+ * Lazily read shared governance state (approvalReports + human tokens) from disk if present.
+ * Never writes to disk so read-only calls create zero files.
+ */
+export function syncGovernanceStateFromDisk(state: StudioRuntimeState): void {
+  const filePath = getGovernanceStatePath(state);
+  if (!existsSync(filePath)) return;
+  try {
+    const raw = JSON.parse(readFileSync(filePath, 'utf8')) as Partial<PersistedGovernanceState>;
+    if (raw.approvalReports && typeof raw.approvalReports === 'object') {
+      for (const [id, report] of Object.entries(raw.approvalReports)) {
+        if (!report || typeof report !== 'object' || typeof report.id !== 'string') continue;
+        const current = state.approvalReports.get(id);
+        if (
+          !current ||
+          (typeof report.updatedAt === 'string' &&
+            typeof current.updatedAt === 'string' &&
+            report.updatedAt > current.updatedAt)
+        ) {
+          state.approvalReports.set(id, report);
+        }
+      }
+    }
+    if (raw.humanApprovalTokens && typeof raw.humanApprovalTokens === 'object') {
+      for (const [tok, rec] of Object.entries(raw.humanApprovalTokens)) {
+        if (!rec || typeof rec !== 'object' || typeof rec.token !== 'string') continue;
+        const current = state.humanApprovalTokens.get(tok);
+        if (!current) {
+          state.humanApprovalTokens.set(tok, { ...rec });
+        } else if (rec.used && !current.used) {
+          current.used = true;
+        }
+      }
+    }
+    if (raw.humanPublishTokens && typeof raw.humanPublishTokens === 'object') {
+      for (const [tok, rec] of Object.entries(raw.humanPublishTokens)) {
+        if (!rec || typeof rec !== 'object' || typeof rec.token !== 'string') continue;
+        const current = state.humanPublishTokens.get(tok);
+        if (!current) {
+          state.humanPublishTokens.set(tok, { ...rec });
+        } else if (rec.used && !current.used) {
+          current.used = true;
+        }
+      }
+    }
+  } catch {
+    // Ignore corrupted governance-state.json on best-effort sync
+  }
+}
+
+/**
+ * Lazily persist shared governance state (mode 0o600) ONLY when reports or human tokens
+ * are created or modified. Syncs from disk first so cross-process Studio/CLI/MCP state merges cleanly.
+ */
+export function persistGovernanceState(state: StudioRuntimeState): void {
+  syncGovernanceStateFromDisk(state);
+  const filePath = getGovernanceStatePath(state);
+  mkdirSync(path.dirname(filePath), { recursive: true });
+  const payload: PersistedGovernanceState = {
+    schemaVersion: '1.0.0',
+    updatedAt: new Date().toISOString(),
+    approvalReports: Object.fromEntries(state.approvalReports.entries()),
+    humanApprovalTokens: Object.fromEntries(state.humanApprovalTokens.entries()),
+    humanPublishTokens: Object.fromEntries(state.humanPublishTokens.entries()),
+  };
+  const serialized = `${JSON.stringify(payload, null, 2)}\n`;
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  writeFileSync(tmpPath, serialized, { encoding: 'utf8', mode: 0o600 });
+  try {
+    chmodSync(tmpPath, 0o600);
+  } catch {
+    // Best-effort on filesystems without POSIX chmod
+  }
+  renameSync(tmpPath, filePath);
+  try {
+    chmodSync(filePath, 0o600);
+  } catch {
+    // Best-effort on filesystems without POSIX chmod
+  }
+}
+
+export function saveApprovalReport(state: StudioRuntimeState, report: ApprovalReport): void {
+  state.approvalReports.set(report.id, report);
+  persistGovernanceState(state);
+}
+
 export function isNonHumanPublishActor(actor: string | undefined): boolean {
   const trimmed = (actor ?? '').trim();
   if (!trimmed) return true;
-  return isNonHumanApproverId(trimmed) || PUBLISH_AUTOMATION_ACTOR_REGEX.test(trimmed);
+  return isNonHumanApproverId(trimmed);
 }
 
 /**
  * Out-of-band server/operator helper (intentionally NOT exposed as an MCP tool)
- * that mints a single-use human npm publish confirmation token bound to a canonical
- * bundleDir and human operator.
+ * that mints a single-use human npm publish confirmation token bound to canonical
+ * bundleDir, package/version/access/registry/visibility/override parameters, and human operator.
  */
 export function issueHumanPublishToken(
   state: StudioRuntimeState,
-  input: { bundleDir: string; packageName?: string; issuedTo: string; ttlMs?: number },
+  input: {
+    bundleDir: string;
+    packageName?: string;
+    version?: string;
+    access?: 'public' | 'restricted';
+    registry?: string;
+    visibility?: 'public' | 'personal' | 'private';
+    allowPublicPrivateOverride?: boolean;
+    issuedTo: string;
+    ttlMs?: number;
+  },
 ): string {
   const rawBundleDir = input.bundleDir?.trim();
   const issuedTo = input.issuedTo?.trim();
@@ -171,24 +311,42 @@ export function issueHumanPublishToken(
       ? input.ttlMs
       : DEFAULT_HUMAN_APPROVAL_TOKEN_TTL_MS;
   const canonicalBundleDir = canonicalizeTokenPath(rawBundleDir);
+  const manifestMeta = readBundlePackageMeta(canonicalBundleDir);
   const token = `hpt_${randomBytes(24).toString('hex')}`;
   state.humanPublishTokens.set(token, {
     token,
     bundleDir: canonicalBundleDir,
-    packageName: input.packageName?.trim() || undefined,
+    packageName: input.packageName?.trim() || manifestMeta.name || undefined,
+    version: input.version?.trim() || manifestMeta.version || undefined,
+    access: input.access,
+    registry: input.registry?.trim() || undefined,
+    visibility: input.visibility,
+    allowPublicPrivateOverride: input.allowPublicPrivateOverride === true,
     issuedTo,
     expiresAt: Date.now() + ttlMs,
     used: false,
   });
+  persistGovernanceState(state);
   return token;
 }
 
 export function consumeHumanPublishToken(
   state: StudioRuntimeState,
-  input: { token: string | undefined; bundleDir: string; approvedBy: string; packageName?: string },
+  input: {
+    token: string | undefined;
+    bundleDir: string;
+    approvedBy: string;
+    packageName?: string;
+    version?: string;
+    access?: 'public' | 'restricted';
+    registry?: string;
+    visibility?: 'public' | 'personal' | 'private';
+    allowPublicPrivateOverride?: boolean;
+  },
 ): boolean {
   const token = input.token?.trim();
   if (!token) return false;
+  syncGovernanceStateFromDisk(state);
   const record = state.humanPublishTokens.get(token);
   if (!record) return false;
   if (record.used) return false;
@@ -198,14 +356,29 @@ export function consumeHumanPublishToken(
   if (normalizeActorId(record.issuedTo) !== normalizeActorId(input.approvedBy)) {
     return false;
   }
-  if (
-    record.packageName &&
-    input.packageName &&
-    record.packageName !== input.packageName.trim()
-  ) {
+  const manifestMeta = readBundlePackageMeta(canonicalBundleDir);
+  const effectivePackageName = input.packageName?.trim() || manifestMeta.name || undefined;
+  if (record.packageName && effectivePackageName && record.packageName !== effectivePackageName) {
+    return false;
+  }
+  const effectiveVersion = input.version?.trim() || manifestMeta.version || undefined;
+  if (record.version && effectiveVersion && record.version !== effectiveVersion) {
+    return false;
+  }
+  if ((record.access ?? '') !== (input.access ?? '')) {
+    return false;
+  }
+  if ((record.registry ?? '') !== (input.registry?.trim() ?? '')) {
+    return false;
+  }
+  if ((record.visibility ?? '') !== (input.visibility ?? '')) {
+    return false;
+  }
+  if (Boolean(record.allowPublicPrivateOverride) !== Boolean(input.allowPublicPrivateOverride)) {
     return false;
   }
   record.used = true;
+  persistGovernanceState(state);
   return true;
 }
 
@@ -241,6 +414,7 @@ export function issueHumanApprovalToken(
     expiresAt: Date.now() + ttlMs,
     used: false,
   });
+  persistGovernanceState(state);
   return token;
 }
 
@@ -250,6 +424,7 @@ export function consumeHumanApprovalToken(
 ): boolean {
   const token = input.token?.trim();
   if (!token) return false;
+  syncGovernanceStateFromDisk(state);
   const record = state.humanApprovalTokens.get(token);
   if (!record) return false;
   if (record.used) return false;
@@ -259,6 +434,7 @@ export function consumeHumanApprovalToken(
     return false;
   }
   record.used = true;
+  persistGovernanceState(state);
   return true;
 }
 
@@ -350,7 +526,7 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
     runtimeDir: options.runtimeDir,
   });
 
-  const loadWarnings: string[] = [];
+  const loadWarnings: string[] = [...paths.warnings];
 
   const catalog =
     readJsonIfExists<KnowledgeCatalog>(
@@ -435,6 +611,9 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
       return entry;
     },
   };
+
+  // Lazily hydrate any existing durable governance state (read-only; never writes on init)
+  syncGovernanceStateFromDisk(state);
 
   return state;
 }

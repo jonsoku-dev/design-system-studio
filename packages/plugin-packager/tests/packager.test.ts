@@ -1,5 +1,15 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -337,6 +347,81 @@ describe('@dss/plugin-packager', () => {
       await handle.close();
     }
     expect(readdirSync(emptyCwd)).toEqual([]);
+    // L8: Read-only Studio startup + GET /api/state + close MUST create 0 files in studioStateDir too!
+    expect(readdirSync(studioStateDir)).toEqual([]);
+
+    // 4. H9: Running bundled Codex runtime/mcp-server.mjs from cwd = plugin root (containing .codex-plugin/plugin.json)
+    // BOTH with DSS_WORKSPACE=userDir and WITHOUT DSS_WORKSPACE MUST create 0 stray files inside bundleDir!
+    mkdirSync(path.join(bundleDir, '.codex-plugin'), { recursive: true });
+    writeFileSync(
+      path.join(bundleDir, '.codex-plugin', 'plugin.json'),
+      JSON.stringify({ name: 'design-system-studio', version: '1.0.0' }),
+    );
+    const pluginRootBefore = readdirSync(bundleDir).sort();
+    const h9UserDir = makeTempDir('dss-codex-h9-user-');
+
+    for (const [mode, envOverride] of [
+      ['with-env', { ...process.env, DSS_WORKSPACE: h9UserDir }],
+      [
+        'without-env',
+        Object.fromEntries(
+          Object.entries(process.env).filter(
+            ([k]) =>
+              k !== 'DSS_WORKSPACE' &&
+              k !== 'CODEX_WORKSPACE_DIR' &&
+              k !== 'CLAUDE_PROJECT_DIR' &&
+              k !== 'INIT_CWD',
+          ),
+        ),
+      ],
+    ] as const) {
+      const h9Out = await new Promise<string>((resolve, reject) => {
+        const proc = spawn(process.execPath, [mcpScript], {
+          cwd: bundleDir,
+          env: envOverride,
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+        let stdout = '';
+        let stderr = '';
+        const timer = setTimeout(() => {
+          proc.kill('SIGTERM');
+          reject(new Error(`H9 (${mode}) timed out. Stdout: ${stdout}\nStderr: ${stderr}`));
+        }, 20_000);
+        proc.stderr.on('data', (chunk: Buffer) => {
+          stderr += chunk.toString('utf8');
+        });
+        proc.stdout.on('data', (chunk: Buffer) => {
+          stdout += chunk.toString('utf8');
+          if (stdout.split('\n').filter((l) => l.trim().length > 0).length >= 2) {
+            proc.stdin.end();
+          }
+        });
+        proc.once('exit', () => {
+          clearTimeout(timer);
+          resolve(stdout);
+        });
+        proc.stdin.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } })}\n`,
+        );
+        proc.stdin.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'dss_studio_status', arguments: {} } })}\n`,
+        );
+      });
+      const lines = h9Out
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const statusMsg = JSON.parse(lines[1]!) as {
+        result?: { structuredContent?: { workspaceRoot?: string } };
+      };
+      const resolvedWs = statusMsg.result?.structuredContent?.workspaceRoot ?? '';
+      expect(resolvedWs).not.toBe('');
+      expect(path.resolve(resolvedWs)).not.toBe(path.resolve(bundleDir));
+      if (mode === 'with-env') {
+        expect(realpathSync(resolvedWs)).toBe(realpathSync(h9UserDir));
+      }
+      expect(readdirSync(bundleDir).sort()).toEqual(pluginRootBefore);
+    }
   }, 45_000);
 
   it('builds reproducible Claude & Codex release archives, passes leak scan, and writes manifest/checksums/guide', async () => {

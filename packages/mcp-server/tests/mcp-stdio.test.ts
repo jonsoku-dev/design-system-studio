@@ -12,11 +12,10 @@ import {
   type FramingMode,
   type JsonRpcResponse,
 } from '../src/index.js';
+import { resolveBuiltOrBundledEntry } from './entry-helper.js';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '..', '..', '..');
-const cliDistPath = path.resolve(testDir, '..', 'dist', 'cli-entry.js');
-const mcpEntryDistPath = path.resolve(testDir, '..', 'dist', 'mcp-entry.js');
 
 interface StdioRpcClient {
   sendRequest: (method: string, params?: Record<string, unknown>, mode?: FramingMode) => Promise<JsonRpcResponse>;
@@ -167,7 +166,7 @@ describe('MCP Server over real child stdio', () => {
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-mcp-e2e-'));
     tempDirs.push(tmpDir);
 
-    const client = createChildMcpClient(cliDistPath, [
+    const client = createChildMcpClient(resolveBuiltOrBundledEntry('cli-entry'), [
       'mcp',
       '--workspace',
       repoRoot,
@@ -518,7 +517,7 @@ describe('MCP Server over real child stdio', () => {
   });
 
   it('supports Content-Length framed messages with multi-byte UTF-8 payloads on mcp-entry.js', async () => {
-    const client = createChildMcpClient(mcpEntryDistPath, ['--workspace', repoRoot]);
+    const client = createChildMcpClient(resolveBuiltOrBundledEntry('mcp-entry'), ['--workspace', repoRoot]);
     try {
       const initRes = await client.sendRequest(
         'initialize',

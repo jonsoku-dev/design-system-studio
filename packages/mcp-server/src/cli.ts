@@ -1,10 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import readline from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import type { FigmaPermissionPolicy } from '@dss/integrations';
+import { isNonHumanApproverId } from '@dss/self-improvement';
 import { createMcpServer, MCP_SERVER_NAME, MCP_SERVER_VERSION, runMcpStdio } from './server.js';
 import type { StudioModuleLoader } from './runtime-paths.js';
-import { issueHumanApprovalToken, issueHumanPublishToken } from './state.js';
+import {
+  isNonHumanPublishActor,
+  issueHumanApprovalToken,
+  issueHumanPublishToken,
+} from './state.js';
 
 export interface ParsedCliArgs {
   positionals: string[];
@@ -108,6 +114,35 @@ export interface RunCliOptions {
   cwd?: string;
   studioLoader?: StudioModuleLoader;
   keepAlive?: boolean;
+  isInteractiveTty?: boolean;
+  interactiveConfirm?: (prompt: string) => Promise<boolean>;
+}
+
+function isInteractiveTtyPair(input: Readable, output: Writable): boolean {
+  return Boolean(
+    (input as { isTTY?: boolean }).isTTY === true &&
+      (output as { isTTY?: boolean }).isTTY === true,
+  );
+}
+
+async function promptInteractiveYes(
+  prompt: string,
+  stdin: Readable,
+  stderr: Writable,
+  override?: (prompt: string) => Promise<boolean>,
+): Promise<boolean> {
+  if (override) {
+    return await override(prompt);
+  }
+  const rl = readline.createInterface({ input: stdin, output: stderr });
+  try {
+    const answer = await new Promise<string>((resolve) => {
+      rl.question(prompt, resolve);
+    });
+    return answer.trim().toLowerCase() === 'yes';
+  } finally {
+    rl.close();
+  }
 }
 
 function writeOut(stream: Writable, text: string): void {
@@ -392,16 +427,27 @@ export async function runCli(
           const nextStatus = getStringFlag(flags, 'status') ?? getStringFlag(flags, 'next-status');
           const decidedBy = getStringFlag(flags, 'decided-by') ?? 'cli-operator';
           let humanApprovalToken = getStringFlag(flags, 'human-token');
+          const isTty =
+            options.isInteractiveTty ?? isInteractiveTtyPair(options.stdin ?? process.stdin, stdout);
           if (
             !humanApprovalToken &&
             nextStatus === 'approved' &&
-            getBoolFlag(flags, 'confirm-human-approval') &&
-            reportId
+            reportId &&
+            !isNonHumanApproverId(decidedBy) &&
+            isTty
           ) {
-            humanApprovalToken = issueHumanApprovalToken(server.state, {
-              reportId,
-              issuedTo: decidedBy,
-            });
+            const confirmed = await promptInteractiveYes(
+              `Confirm human approval of report "${reportId}" as "${decidedBy}"? Type "yes" to proceed: `,
+              options.stdin ?? process.stdin,
+              stderr,
+              options.interactiveConfirm,
+            );
+            if (confirmed) {
+              humanApprovalToken = issueHumanApprovalToken(server.state, {
+                reportId,
+                issuedTo: decidedBy,
+              });
+            }
           }
           return await invokeTool('dss_improve_decide', {
             reportId,
@@ -595,6 +641,16 @@ export async function runCli(
         }
         if (sub === 'publish') {
           const approvedBy = getStringFlag(flags, 'approved-by');
+          const packageName = getStringFlag(flags, 'package-name');
+          const version = getStringFlag(flags, 'version');
+          const registry = getStringFlag(flags, 'registry');
+          const access = getStringFlag(flags, 'access') as 'public' | 'restricted' | undefined;
+          const visibility = getStringFlag(flags, 'visibility') as
+            | 'public'
+            | 'personal'
+            | 'private'
+            | undefined;
+          const allowPublicPrivateOverride = getBoolFlag(flags, 'allow-public-private-override');
           const dryRunFlag = flags['dry-run'];
           const dryRun =
             dryRunFlag === undefined
@@ -605,27 +661,49 @@ export async function runCli(
           const userExplicitlyApproved = getBoolFlag(flags, 'user-explicitly-approved');
           let confirmationToken =
             getStringFlag(flags, 'confirmation-token') ?? getStringFlag(flags, 'human-token');
+
+          // H5: NEVER auto-mint publish confirmation tokens from non-TTY CLI flags.
+          // Accept ONLY either a pre-issued single-use --confirmation-token persisted in stateDir
+          // OR true interactive human TTY confirmation (with a valid human approvedBy).
+          const isTty =
+            options.isInteractiveTty ?? isInteractiveTtyPair(options.stdin ?? process.stdin, stdout);
           if (
             !confirmationToken &&
             !dryRun &&
             userExplicitlyApproved &&
-            getBoolFlag(flags, 'confirm-human-publish') &&
-            approvedBy
+            approvedBy &&
+            !isNonHumanPublishActor(approvedBy) &&
+            isTty
           ) {
-            confirmationToken = issueHumanPublishToken(server.state, {
-              bundleDir: path.resolve(server.state.paths.workspaceRoot, bundleDir),
-              packageName: getStringFlag(flags, 'package-name'),
-              issuedTo: approvedBy,
-            });
+            const targetDesc = `${packageName ?? path.basename(bundleDir)}${version ? `@${version}` : ''} (access=${access ?? 'default'}${registry ? `, registry=${registry}` : ''})`;
+            const confirmed = await promptInteractiveYes(
+              `Confirm human npm publish of ${targetDesc} as "${approvedBy}"? Type "yes" to proceed: `,
+              options.stdin ?? process.stdin,
+              stderr,
+              options.interactiveConfirm,
+            );
+            if (confirmed) {
+              confirmationToken = issueHumanPublishToken(server.state, {
+                bundleDir: path.resolve(server.state.paths.workspaceRoot, bundleDir),
+                packageName,
+                version,
+                access,
+                registry,
+                visibility,
+                allowPublicPrivateOverride,
+                issuedTo: approvedBy,
+              });
+            }
           }
           return await invokeTool('dss_npm_publish', {
             action: 'publish',
             bundleDir,
-            packageName: getStringFlag(flags, 'package-name'),
-            registry: getStringFlag(flags, 'registry'),
-            access: getStringFlag(flags, 'access'),
-            visibility: getStringFlag(flags, 'visibility'),
-            allowPublicPrivateOverride: getBoolFlag(flags, 'allow-public-private-override'),
+            packageName,
+            version,
+            registry,
+            access,
+            visibility,
+            allowPublicPrivateOverride,
             dryRun,
             userExplicitlyApproved,
             approvedBy,

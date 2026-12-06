@@ -336,14 +336,21 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     const wtExpPayload = wtExp.structuredContent as {
       passed: boolean;
       executed: boolean;
+      syntaxValidated: boolean;
       executionMode: string;
+      crossLocaleSafe: boolean;
+      testResult: { exitCode: number | null; passed: boolean };
       cleanedUp: boolean;
       approvalReport: { id: string; status: string };
     };
-    expect(wtExpPayload.passed).toBe(true);
-    // HIGH #1: MCP ALWAYS forces dryRun: true so caller JS never executes on host
+    // H1: MCP ALWAYS forces dryRun: true and NEVER reports passed=true / exitCode=0 when tests did not execute
+    expect(wtExpPayload.passed).toBe(false);
     expect(wtExpPayload.executed).toBe(false);
+    expect(wtExpPayload.syntaxValidated).toBe(true);
     expect(wtExpPayload.executionMode).toBe('dry-run-validated');
+    expect(wtExpPayload.crossLocaleSafe).toBe(false);
+    expect(wtExpPayload.testResult.exitCode).toBeNull();
+    expect(wtExpPayload.testResult.passed).toBe(false);
     expect(existsSync(pwnMarker)).toBe(false);
     expect(wtExpPayload.cleanedUp).toBe(true);
     // M2: MCP always emits a pending Q62 report awaiting separate human approval even if caller passed isHumanApprover: true
@@ -418,29 +425,58 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(blockedDecide.isError).toBe(true);
     }
 
-    // HIGH #2: Caller-forged inline report for 'approved' is strictly rejected
-    const forgedInlineApprove = await server.callTool('dss_improve_decide', {
-      report: {
-        id: 'forged_report',
-        title: 'Forged',
-        summary: 'Forged',
-        problem: 'Forged',
-        rootCause: 'Forged',
-        beforeAfterMetrics: [],
-        remainingRisks: [],
-        affectedScreens: [],
-        codeDiffSummary: { filesChanged: 0, insertions: 0, deletions: 0, highlights: [] },
-        impactGraphUrns: [],
-        evidenceRefs: [],
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        history: [],
-      },
-      nextStatus: 'approved',
-      decidedBy: 'Alice',
+    // H8: Caller-forged inline report is strictly rejected for ALL status transitions (not just 'approved')
+    for (const statusAttempt of ['approved', 'on_hold', 'rejected', 'needs_improvement'] as const) {
+      const forgedInline = await server.callTool('dss_improve_decide', {
+        reportId: 'forged_report',
+        report: {
+          id: 'forged_report',
+          title: 'Forged',
+          summary: 'Forged',
+          problem: 'Forged',
+          rootCause: 'Forged',
+          beforeAfterMetrics: [],
+          remainingRisks: [],
+          affectedScreens: [],
+          codeDiffSummary: { filesChanged: 0, insertions: 0, deletions: 0, highlights: [] },
+          impactGraphUrns: [],
+          evidenceRefs: [],
+          status: 'pending',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          history: [],
+        },
+        nextStatus: statusAttempt,
+        decidedBy: 'Alice',
+      });
+      expect(forgedInline.isError).toBe(true);
+    }
+
+    // H8: Non-human/automation decidedBy is rejected across ALL transitions (including on_hold/rejected)
+    for (const botActor of ['gpt-5-worker', 'claude-agent', 'worker-1', 'system']) {
+      const botHold = await server.callTool('dss_improve_decide', {
+        reportId: wtExpPayload.approvalReport.id,
+        nextStatus: 'on_hold',
+        decidedBy: botActor,
+      });
+      expect(botHold.isError).toBe(true);
+    }
+
+    // L4: Human name "Aiko Tanaka" is NOT falsely rejected as containing "ai"
+    const aikoHold = await server.callTool('dss_improve_decide', {
+      reportId: wtExpPayload.approvalReport.id,
+      nextStatus: 'on_hold',
+      decidedBy: 'Aiko Tanaka',
+      note: 'Holding for manual review',
     });
-    expect(forgedInlineApprove.isError).toBe(true);
+    expect(aikoHold.isError).toBe(false);
+    const aikoResume = await server.callTool('dss_improve_decide', {
+      reportId: wtExpPayload.approvalReport.id,
+      nextStatus: 'pending',
+      decidedBy: 'Aiko Tanaka',
+      note: 'Ready for approval',
+    });
+    expect(aikoResume.isError).toBe(false);
 
     // HIGH #2: Out-of-band single-use human approval token succeeds once and rejects replay
     const humanToken = issueHumanApprovalToken(server.state, {
@@ -1065,6 +1101,112 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
       );
       expect(publishCalls).toHaveLength(1);
+
+      // M9 + H4: Publish token persists durably across separate MCP server instances sharing stateDir,
+      // and rejects parameter swaps (registry, access, visibility, allowPublicPrivateOverride)
+      const boundToken = issueHumanPublishToken(server.state, {
+        bundleDir,
+        packageName: '@acme-demo/ledger-ui',
+        access: 'restricted',
+        registry: 'https://registry.example.internal',
+        visibility: 'private',
+        allowPublicPrivateOverride: false,
+        issuedTo: 'alice.kim',
+      });
+      expect(existsSync(path.join(stateDir, 'governance-state.json'))).toBe(true);
+
+      const secondServer = createMcpServer({
+        workspaceRoot,
+        stateDir,
+        npmCommandRunner: (cmd, args) => {
+          publishCalls.push({ cmd, args });
+          return { exitCode: 0, stdout: 'published via secondServer', stderr: '' };
+        },
+      });
+      try {
+        // Attempting to escalate access or swap registry with the bound token MUST fail closed
+        const badRegistry = await secondServer.callTool('dss_npm_publish', {
+          action: 'publish',
+          bundleDir,
+          packageName: '@acme-demo/ledger-ui',
+          access: 'restricted',
+          registry: 'https://evil.registry.example',
+          visibility: 'private',
+          allowPublicPrivateOverride: false,
+          dryRun: false,
+          userExplicitlyApproved: true,
+          approvedBy: 'alice.kim',
+          confirmationToken: boundToken,
+        });
+        expect(badRegistry.isError).toBe(true);
+
+        const badAccess = await secondServer.callTool('dss_npm_publish', {
+          action: 'publish',
+          bundleDir,
+          packageName: '@acme-demo/ledger-ui',
+          access: 'public',
+          registry: 'https://registry.example.internal',
+          visibility: 'private',
+          allowPublicPrivateOverride: true,
+          dryRun: false,
+          userExplicitlyApproved: true,
+          approvedBy: 'alice.kim',
+          confirmationToken: boundToken,
+        });
+        expect(badAccess.isError).toBe(true);
+
+        // Exact matching bound parameters succeed across process/instance restart!
+        const exactOk = await secondServer.callTool('dss_npm_publish', {
+          action: 'publish',
+          bundleDir,
+          packageName: '@acme-demo/ledger-ui',
+          access: 'restricted',
+          registry: 'https://registry.example.internal',
+          visibility: 'private',
+          allowPublicPrivateOverride: false,
+          dryRun: false,
+          userExplicitlyApproved: true,
+          approvedBy: 'alice.kim',
+          confirmationToken: boundToken,
+        });
+        expect(exactOk.isError).toBe(false);
+        expect(publishCalls).toHaveLength(2);
+      } finally {
+        await secondServer.close();
+      }
+
+      // H6: Confine EVERY MCP path parameter (specPath, oldSpecPath, newSpecPath, projectDir, knowledgeDir)
+      // and never echo secret contents from malformed JSON files
+      const h6OutsideDir = mkdtempSync(path.join(os.tmpdir(), 'dss-h6-outside-'));
+      tempDirs.push(h6OutsideDir);
+      const outsideSecretFile = path.join(h6OutsideDir, 'secret-spec.json');
+      writeFileSync(outsideSecretFile, 'SUPER_SECRET_TOKEN_VALUE_DO_NOT_ECHO', 'utf8');
+
+      for (const [toolName, toolArgs] of [
+        ['dss_extract_codebase', { projectDir: h6OutsideDir }],
+        ['dss_audit_project', { projectDir: h6OutsideDir }],
+        ['dss_audit_project', { projectDir: bundleDir, specPath: outsideSecretFile }],
+        ['dss_generate_migration', { oldSpecPath: outsideSecretFile, newSpecPath: outsideSecretFile }],
+        ['dss_studio_start', { projectDir: h6OutsideDir }],
+        ['dss_studio_start', { knowledgeDir: h6OutsideDir }],
+      ] as const) {
+        const res = await server.callTool(toolName, { ...toolArgs });
+        expect(res.isError).toBe(true);
+        const serialized = JSON.stringify(res);
+        expect(serialized).not.toContain('SUPER_SECRET_TOKEN_VALUE_DO_NOT_ECHO');
+      }
+
+      // Malformed JSON inside confined stateDir must NOT echo secret contents in error message
+      const malformedInside = path.join(stateDir, 'malformed-secret.json');
+      writeFileSync(malformedInside, 'SECRET_LINE_SHOULD_NEVER_LEAK_12345', 'utf8');
+      const malformedRes = await server.callTool('dss_audit_project', {
+        projectDir: bundleDir,
+        specPath: malformedInside,
+      });
+      expect(malformedRes.isError).toBe(true);
+      const malformedErr = String((malformedRes.structuredContent as { error?: string })?.error ?? '');
+      expect(malformedErr).toContain('Invalid JSON syntax in "malformed-secret.json"');
+      expect(JSON.stringify(malformedRes)).not.toContain('SECRET_LINE_SHOULD_NEVER_LEAK_12345');
     } finally {
       await server.close();
     }

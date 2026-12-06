@@ -9,6 +9,7 @@ import {
   evaluateActionPolicy,
   GOVERNANCE_ACTION_CATEGORIES,
   GovernanceTamperError,
+  isNonHumanApproverId,
   listActionPolicies,
   PrivacyViolationError,
   scrubSensitiveText,
@@ -276,6 +277,68 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
 
     // Non-calendar 13-digit numbers (invalid MM/DD) must NOT be false-flagged as unhyphenated RRN
     expect(scrubSensitiveText('order id 9013451234567 ok')).toContain('9013451234567');
+
+    // M6: International unhyphenated E.164 numbers, escaped-JSON secrets, generic env assignments,
+    // fine-grained GitHub PATs, and GitLab PATs with hyphens/dots.
+    const m6Samples = [
+      'Contact +821012345678 immediately',
+      'Support line +12025550199',
+      'Payload {\\"password\\":\\"s3cr3tPass\\",\\"apiKey\\":\\"key_abcdef12345\\"}',
+      'Escaped {\\"secret\\":\\"mySecretVal\\",\\"token\\":\\"tok_987654321\\"}',
+      'Env DB_PASSWORD=super_secret_pw and AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+      'GitHub fine-grained token github_pat_11ABCDEF0123456789_xyz9876543210',
+      'GitLab token glpat-AbCdEf1234.56-7890',
+    ];
+    for (const sample of m6Samples) {
+      expect(() => assertPrivacySafeExport({ summary: sample })).toThrow(PrivacyViolationError);
+    }
+    const scrubbedM6 = scrubSensitiveText(m6Samples.join(' | '));
+    expect(scrubbedM6).not.toContain('+821012345678');
+    expect(scrubbedM6).not.toContain('+12025550199');
+    expect(scrubbedM6).not.toContain('s3cr3tPass');
+    expect(scrubbedM6).not.toContain('key_abcdef12345');
+    expect(scrubbedM6).not.toContain('mySecretVal');
+    expect(scrubbedM6).not.toContain('tok_987654321');
+    expect(scrubbedM6).not.toContain('super_secret_pw');
+    expect(scrubbedM6).not.toContain('wJalrXUtnFEMI');
+    expect(scrubbedM6).not.toContain('github_pat_11ABCDEF');
+    expect(scrubbedM6).not.toContain('glpat-AbCdEf1234');
+  });
+
+  it('distinguishes human names like "Aiko Tanaka" from AI/automation IDs (L4) and protects MCP/Studio/publisher security boundaries (L5)', () => {
+    // L4: Clean token boundaries prevent false rejection of human names containing "ai"
+    expect(isNonHumanApproverId('Aiko Tanaka')).toBe(false);
+    expect(isNonHumanApproverId('Saito Kenji')).toBe(false);
+    expect(isNonHumanApproverId('Alice Kim')).toBe(false);
+    expect(isNonHumanApproverId('design-director')).toBe(false);
+
+    for (const nonHuman of [
+      'gpt-5-worker',
+      'gpt-4',
+      'gemini-bot',
+      'claude-opus',
+      'codex-agent',
+      'worker-1',
+      'system',
+      'ai-reviewer',
+      'ai',
+      '',
+    ]) {
+      expect(isNonHumanApproverId(nonHuman)).toBe(true);
+    }
+
+    // L5: Protected security boundary paths across mcp-server, design-intelligence, and studio-app
+    for (const protectedPath of [
+      'packages/mcp-server/src/state.ts',
+      'packages/mcp-server/src/cli.ts',
+      'packages/design-intelligence/src/npm-publisher.ts',
+      'packages/studio-app/src/server.ts',
+      'packages/studio-app/src/state-store.ts',
+    ]) {
+      expect(() =>
+        assertNoGovernanceTampering({ touchedPaths: [protectedPath] }),
+      ).toThrow(GovernanceTamperError);
+    }
   });
 });
 

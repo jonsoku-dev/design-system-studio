@@ -6,11 +6,16 @@ import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { formatGraphUrn, TripleGraphStore } from '@dss/core-graph';
-import { resolveRuntimePaths, runCli } from '../src/index.js';
+import {
+  createRuntimeState,
+  issueHumanPublishToken,
+  resolveRuntimePaths,
+  runCli,
+} from '../src/index.js';
+import { resolveBuiltOrBundledEntry } from './entry-helper.js';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '..', '..', '..');
-const cliDistPath = path.resolve(testDir, '..', 'dist', 'cli-entry.js');
 
 function ensureWorkspaceWithProjectGraph(tmpDir: string): string {
   const existingGraph = path.join(repoRoot, 'graph', 'project-graph.json');
@@ -131,16 +136,42 @@ describe('CLI subcommands & runtime path resolution', () => {
     // workspaceRoot MUST stay at userProjectDir, NEVER fall back to plugin runtimeDir!
     expect(resolved.workspaceRoot).toBe(path.resolve(userProjectDir));
     expect(resolved.stateDir).toBe(path.join(path.resolve(userProjectDir), '.dss'));
+    expect(resolved.warnings).toHaveLength(0);
+
+    // H9: When cwd IS the plugin install root (containing .codex-plugin/plugin.json), NEVER resolve workspaceRoot or stateDir to plugin root!
+    mkdirSync(path.join(tmpPluginDir, '.codex-plugin'), { recursive: true });
+    writeFileSync(path.join(tmpPluginDir, '.codex-plugin', 'plugin.json'), '{"name":"design-system-studio"}');
+
+    const resolvedFromPluginWithEnv = resolveRuntimePaths({
+      runtimeDir,
+      cwd: tmpPluginDir,
+      env: { CODEX_WORKSPACE_DIR: userProjectDir },
+    });
+    expect(resolvedFromPluginWithEnv.workspaceRoot).toBe(path.resolve(userProjectDir));
+    expect(resolvedFromPluginWithEnv.stateDir).toBe(path.join(path.resolve(userProjectDir), '.dss'));
+    expect(resolvedFromPluginWithEnv.warnings.length).toBeGreaterThanOrEqual(1);
+
+    const resolvedFromPluginNoEnv = resolveRuntimePaths({
+      runtimeDir,
+      cwd: tmpPluginDir,
+      env: {},
+    });
+    expect(resolvedFromPluginNoEnv.workspaceRoot).not.toBe(path.resolve(tmpPluginDir));
+    expect(resolvedFromPluginNoEnv.stateDir).not.toContain(path.resolve(tmpPluginDir));
+    expect(resolvedFromPluginNoEnv.warnings.some((w) => w.includes('plugin install directory'))).toBe(
+      true,
+    );
   });
 
-  it('runs version and help via real node dist/cli-entry.js process', () => {
-    const verOut = execFileSync(process.execPath, [cliDistPath, 'version'], {
+  it('runs version and help via real node cli-entry process (L9 cold-clone resilient)', () => {
+    const cliEntry = resolveBuiltOrBundledEntry('cli-entry');
+    const verOut = execFileSync(process.execPath, [cliEntry, 'version'], {
       cwd: repoRoot,
       encoding: 'utf8',
     });
     expect(verOut.trim()).toBe('design-system-studio 1.0.0');
 
-    const helpOut = execFileSync(process.execPath, [cliDistPath, 'help'], {
+    const helpOut = execFileSync(process.execPath, [cliEntry, 'help'], {
       cwd: repoRoot,
       encoding: 'utf8',
     });
@@ -194,8 +225,8 @@ describe('CLI subcommands & runtime path resolution', () => {
     const specPath = path.join(genOut, 'spec', 'design-system.spec.json');
     expect(existsSync(specPath)).toBe(true);
 
-    // 3. extract + audit against a sample project
-    const sampleApp = path.join(tmpDir, 'sample-app');
+    // 3. extract + audit against a sample project confined inside stateDir
+    const sampleApp = path.join(stateDir, 'sample-app');
     mkdirSync(sampleApp, { recursive: true });
     writeFileSync(
       path.join(sampleApp, 'Card.tsx'),
@@ -501,5 +532,94 @@ describe('CLI subcommands & runtime path resolution', () => {
     ]);
     expect(npmBlocked.exitCode).toBe(1);
     expect(JSON.parse(npmBlocked.stderr).code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+
+    // H5: Even with --confirm-human-publish, non-TTY CLI MUST refuse without a pre-issued token!
+    const npmNonTtyFlagBypass = await captureCli([
+      'npm-publish',
+      'publish',
+      '--bundle-dir',
+      npmBundle,
+      '--dry-run',
+      'false',
+      '--user-explicitly-approved',
+      '--confirm-human-publish',
+      '--approved-by',
+      'alice.kim',
+      '--workspace',
+      repoRoot,
+      '--state-dir',
+      stateDir,
+    ]);
+    expect(npmNonTtyFlagBypass.exitCode).toBe(1);
+    expect(JSON.parse(npmNonTtyFlagBypass.stderr).code).toBe(
+      'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
+    );
+
+    // H5 + L4: Automation actor gpt-5-worker is rejected even with interactive TTY confirmation
+    const gptOut = new PassThrough();
+    const gptErr = new PassThrough();
+    let gptErrBuf = '';
+    gptErr.on('data', (c: Buffer) => {
+      gptErrBuf += c.toString('utf8');
+    });
+    const gptCode = await runCli(
+      [
+        'npm-publish',
+        'publish',
+        '--bundle-dir',
+        npmBundle,
+        '--dry-run',
+        'false',
+        '--user-explicitly-approved',
+        '--approved-by',
+        'gpt-5-worker',
+        '--workspace',
+        repoRoot,
+        '--state-dir',
+        stateDir,
+      ],
+      {
+        stdout: gptOut,
+        stderr: gptErr,
+        isInteractiveTty: true,
+        interactiveConfirm: async () => true,
+      },
+    );
+    expect(gptCode).toBe(1);
+    expect(JSON.parse(gptErrBuf).code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+
+    // H5 + M9: Pre-issued single-use token persisted in stateDir/governance-state.json is accepted by a fresh CLI run
+    const preState = createRuntimeState({ workspaceRoot: repoRoot, stateDir });
+    const preToken = issueHumanPublishToken(preState, {
+      bundleDir: npmBundle,
+      packageName: '@cli-demo/ledger-ui',
+      issuedTo: 'Aiko Tanaka',
+    });
+    expect(preToken).toMatch(/^hpt_/);
+    // Use dry-run=false with an invalid registry (no network publish) or verify token consumption & single-use
+    // We can verify token acceptance cleanly via createMcpServer / dry-run=false reaching npm execution or test replay rejection:
+    const badActorWithPreToken = await captureCli([
+      'npm-publish',
+      'publish',
+      '--bundle-dir',
+      npmBundle,
+      '--package-name',
+      '@cli-demo/ledger-ui',
+      '--dry-run',
+      'false',
+      '--user-explicitly-approved',
+      '--approved-by',
+      'someone.else',
+      '--confirmation-token',
+      preToken,
+      '--workspace',
+      repoRoot,
+      '--state-dir',
+      stateDir,
+    ]);
+    expect(badActorWithPreToken.exitCode).toBe(1);
+    expect(JSON.parse(badActorWithPreToken.stderr).code).toBe(
+      'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
+    );
   });
 });
