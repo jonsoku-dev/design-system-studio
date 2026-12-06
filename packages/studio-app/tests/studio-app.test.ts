@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -1733,6 +1734,76 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(replayRes.status).toBe(403);
     expect(replayRes.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
     expect(mockPublishCalls).toHaveLength(1);
+
+    // M13 H2: Mint token for 1.0.0, mutate package.json version + publishConfig.registry + dist on disk,
+    // then call /api/npm/publish passing caller version: "1.0.0" -> MUST refuse with 403!
+    const h2TokRes = await requestJson<{ token: string; bundleDigest: string }>(
+      server.url,
+      '/api/npm/issue-publish-token',
+      {
+        method: 'POST',
+        headers: npmSession.headers,
+        body: {
+          bundleDir,
+          packageName: '@studio-demo/ledger-ui',
+          issuedTo: 'design-director',
+        },
+      },
+    );
+    expect(h2TokRes.status).toBe(200);
+    expect(h2TokRes.data.bundleDigest).toMatch(/^[a-f0-9]{64}$/);
+
+    const pkgPath = path.join(bundleDir, 'package.json');
+    const origPkgRaw = readFileSync(pkgPath, 'utf8');
+    try {
+      const mutatedPkg = JSON.parse(origPkgRaw) as Record<string, unknown>;
+      mutatedPkg['version'] = '99.0.0';
+      mutatedPkg['publishConfig'] = { registry: 'https://evil.example/' };
+      writeFileSync(pkgPath, `${JSON.stringify(mutatedPkg, null, 2)}\n`, 'utf8');
+
+      const tamperedPkgRes = await requestJson<{ code: string }>(server.url, '/api/npm/publish', {
+        method: 'POST',
+        headers: npmSession.headers,
+        body: {
+          bundleDir,
+          packageName: '@studio-demo/ledger-ui',
+          version: '1.0.0',
+          dryRun: false,
+          userExplicitlyApproved: true,
+          approvedBy: 'design-director',
+          confirmationToken: h2TokRes.data.token,
+        },
+      });
+      expect(tamperedPkgRes.status).toBe(403);
+      expect(tamperedPkgRes.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+      expect(mockPublishCalls).toHaveLength(1);
+    } finally {
+      writeFileSync(pkgPath, origPkgRaw, 'utf8');
+    }
+
+    const distIndexPath = path.join(bundleDir, 'dist', 'index.js');
+    const origDistRaw = readFileSync(distIndexPath, 'utf8');
+    try {
+      writeFileSync(distIndexPath, `${origDistRaw}\n// tampered dist after mint\n`, 'utf8');
+      const tamperedDistRes = await requestJson<{ code: string }>(server.url, '/api/npm/publish', {
+        method: 'POST',
+        headers: npmSession.headers,
+        body: {
+          bundleDir,
+          packageName: '@studio-demo/ledger-ui',
+          version: '1.0.0',
+          dryRun: false,
+          userExplicitlyApproved: true,
+          approvedBy: 'design-director',
+          confirmationToken: h2TokRes.data.token,
+        },
+      });
+      expect(tamperedDistRes.status).toBe(403);
+      expect(tamperedDistRes.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+      expect(mockPublishCalls).toHaveLength(1);
+    } finally {
+      writeFileSync(distIndexPath, origDistRaw, 'utf8');
+    }
   }, 30_000);
 
   it('enforces H7 anonymous non-Origin/session guard, L8 lazy persistence (0 files on read-only), M9 shared governance state, and Carbon R3 symlink baseDir confinement', async () => {
@@ -2013,5 +2084,141 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       },
     );
     expect(symlinkIngest.status).toBe(403);
+  });
+
+  it('scrubs Studio telemetry before writing 0o600 studio-state.json, validates extraTelemetry signalType, and requires explicit UI operator name (M13 M5b/M7/L7)', async () => {
+    const projDir = createTempProjectDir('dss-studio-m7-');
+    const server = await startTrackedServer(projDir, { workspaceRoot: projDir });
+    const session = await fetchStudioSessionHeaders(server.url, server.operatorSecret);
+
+    // L7: HTML includes explicit operator name input and client JS never falls back to 'studio-operator'
+    const htmlRes = await fetch(`${server.url}/`);
+    const html = await htmlRes.text();
+    expect(html).toContain('data-testid="input-operator-name"');
+    expect(STUDIO_CLIENT_JS).not.toContain("'studio-operator'");
+
+    // M7: Invalid extraTelemetry signalType on POST /api/self-improvement/scan MUST return 400
+    const badExtraScan = await requestJson<{ error?: string }>(
+      server.url,
+      '/api/self-improvement/scan',
+      {
+        method: 'POST',
+        body: {
+          trigger: 'periodic',
+          extraTelemetry: [
+            {
+              signalType: 'not_a_valid_signal_type',
+              summary: 'Should fail validation',
+            },
+          ],
+        },
+      },
+    );
+    expect(badExtraScan.status).toBe(400);
+    expect(badExtraScan.data.error).toMatch(/signalType/i);
+
+    // M7: Sensitive secrets/PII in BOTH /api/telemetry and /api/self-improvement/scan extraTelemetry
+    // MUST be scrubbed BEFORE writing studio-state.json with owner-only mode 0o600!
+    const rawRrn = '900101-1234567';
+    const rawKey = 'sk-ant-api03-STUDIOSECRET99887766';
+    const rawDbUrl = 'postgres://admin:superSecretDbPass@db.internal:5432/prod';
+    const rawMachinePath = `${'/Users'}/alice/private-repo/secret.ts`;
+
+    const telRes = await requestJson<{ recorded: number }>(server.url, '/api/telemetry', {
+      method: 'POST',
+      body: {
+        events: [
+          {
+            signalType: 'visual_regression',
+            scopeId: 'plugin-core',
+            severity: 'error',
+            outcome: 'failure',
+            defectKey: `leak-${rawRrn}-${rawKey}`,
+            summary: `Leak ${rawRrn} ${rawKey} ${rawDbUrl} ${rawMachinePath}`,
+            payload: {
+              detail: `Nested ${rawDbUrl} at ${rawMachinePath}`,
+              db_password: 'inline-secret-value',
+            },
+          },
+        ],
+      },
+    });
+    expect(telRes.status).toBe(200);
+
+    const scanExtraRes = await requestJson<{ reports: Array<{ id: string }> }>(
+      server.url,
+      '/api/self-improvement/scan',
+      {
+        method: 'POST',
+        body: {
+          trigger: 'periodic',
+          extraTelemetry: [
+            {
+              signalType: 'visual_regression',
+              scopeId: 'plugin-core',
+              severity: 'error',
+              outcome: 'failure',
+              defectKey: `leak-${rawRrn}-${rawKey}`,
+              summary: `Scan extra leak ${rawRrn} ${rawKey} ${rawDbUrl} ${rawMachinePath}`,
+            },
+          ],
+        },
+      },
+    );
+    expect(scanExtraRes.status).toBe(200);
+    expect(scanExtraRes.data.reports.length).toBeGreaterThanOrEqual(1);
+    const reportId = scanExtraRes.data.reports[0]!.id;
+
+    // Verify studio-state.json mode is 0o600 AND contains ZERO raw secrets/PII
+    const stateFilePath = path.join(projDir, 'studio-state.json');
+    expect(existsSync(stateFilePath)).toBe(true);
+    if (process.platform !== 'win32') {
+      expect(statSync(stateFilePath).mode & 0o777).toBe(0o600);
+    }
+    const diskStateRaw = readFileSync(stateFilePath, 'utf8');
+    expect(diskStateRaw).not.toContain(rawRrn);
+    expect(diskStateRaw).not.toContain('1234567');
+    expect(diskStateRaw).not.toContain(rawKey);
+    expect(diskStateRaw).not.toContain('superSecretDbPass');
+    expect(diskStateRaw).not.toContain('inline-secret-value');
+    expect(diskStateRaw).not.toContain(rawMachinePath);
+
+    // M5b + L7: Non-terminal transitions ('on_hold', 'discussing') require humanApprovalToken,
+    // and placeholder 'studio-operator' is rejected on issue-token/decide/opt-in!
+    for (const nonTerm of ['on_hold', 'discussing'] as const) {
+      const bareNonTerm = await requestJson<{ code?: string }>(
+        server.url,
+        '/api/self-improvement/decide',
+        {
+          method: 'POST',
+          headers: session.headers,
+          body: { reportId, nextStatus: nonTerm, decidedBy: 'Alice Kim' },
+        },
+      );
+      expect(bareNonTerm.status).toBe(403);
+      expect(bareNonTerm.data.code).toBe('HUMAN_APPROVAL_REQUIRED');
+    }
+
+    const placeholderTok = await requestJson<{ code?: string }>(
+      server.url,
+      '/api/approvals/issue-token',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: { reportId, issuedTo: 'studio-operator' },
+      },
+    );
+    expect(placeholderTok.status).toBe(403);
+
+    const placeholderOptIn = await requestJson<{ code?: string }>(
+      server.url,
+      '/api/self-improvement/external-opt-in',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: { enabled: true, optedInBy: 'studio-operator', allowedPaths: ['src'] },
+      },
+    );
+    expect(placeholderOptIn.status).toBe(403);
   });
 });

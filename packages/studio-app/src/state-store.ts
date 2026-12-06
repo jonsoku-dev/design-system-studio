@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   realpathSync,
@@ -130,6 +131,7 @@ import {
   isTelemetrySignalType,
   mergeScannedApprovalReports,
   normalizeActorId,
+  scrubSensitiveText,
   type ApprovalReport,
   type CohortComparisonReport,
   type CohortMetricsSnapshot,
@@ -189,14 +191,17 @@ interface SharedHumanApprovalTokenRecord {
 interface SharedHumanPublishTokenRecord {
   tokenHash: string;
   bundleDir: string;
-  packageName?: string;
-  version?: string;
-  access?: 'public' | 'restricted';
-  registry?: string;
+  packageName: string;
+  version: string;
+  access: 'public' | 'restricted';
+  registry: string;
   visibility?: 'public' | 'personal' | 'private';
   allowPublicPrivateOverride?: boolean;
+  bundleDigest: string;
   issuedTo: string;
+  issuedAt: number;
   expiresAt: number;
+  usedAt: number | null;
   used: boolean;
 }
 
@@ -208,24 +213,128 @@ interface SharedPersistedGovernanceState {
   humanPublishTokens: Record<string, SharedHumanPublishTokenRecord>;
 }
 
-function readBundlePackageMeta(bundleDir: string): { name?: string; version?: string } {
-  const pkgPath = path.join(bundleDir, 'package.json');
-  if (!existsSync(pkgPath)) return {};
-  try {
-    const parsed = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
-      name?: unknown;
-      version?: unknown;
-    };
-    return {
-      name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : undefined,
-      version:
-        typeof parsed.version === 'string' && parsed.version.trim()
-          ? parsed.version.trim()
-          : undefined,
-    };
-  } catch {
-    return {};
+function normalizePublishRegistry(raw: string | undefined): string {
+  return (raw ?? '').trim().replace(/\/+$/, '');
+}
+
+interface StudioDiskPublishBinding {
+  packageName: string;
+  version: string;
+  access: 'public' | 'restricted';
+  registry: string;
+  diskPackageName?: string;
+  diskVersion?: string;
+  diskRegistry?: string;
+  bundleDigest: string;
+}
+
+function computeStudioOnDiskPublishBinding(
+  canonicalBundleDir: string,
+  options: {
+    packageName?: string;
+    access?: 'public' | 'restricted';
+    registry?: string;
+    visibility?: 'public' | 'personal' | 'private';
+    allowPublicPrivateOverride?: boolean;
+  } = {},
+): StudioDiskPublishBinding {
+  const pkgPath = path.join(canonicalBundleDir, 'package.json');
+  let pkgJsonSha256 = 'missing';
+  let diskPackageName: string | undefined;
+  let diskVersion: string | undefined;
+  let diskRegistry: string | undefined;
+
+  if (existsSync(pkgPath)) {
+    try {
+      const rawBytes = readFileSync(pkgPath);
+      pkgJsonSha256 = createHash('sha256').update(rawBytes).digest('hex');
+      const parsed = JSON.parse(rawBytes.toString('utf8')) as {
+        name?: unknown;
+        version?: unknown;
+        publishConfig?: { registry?: unknown } | null;
+      };
+      if (typeof parsed.name === 'string' && parsed.name.trim()) {
+        diskPackageName = parsed.name.trim();
+      }
+      if (typeof parsed.version === 'string' && parsed.version.trim()) {
+        diskVersion = parsed.version.trim();
+      }
+      if (
+        parsed.publishConfig &&
+        typeof parsed.publishConfig === 'object' &&
+        typeof parsed.publishConfig.registry === 'string' &&
+        parsed.publishConfig.registry.trim()
+      ) {
+        diskRegistry = normalizePublishRegistry(parsed.publishConfig.registry);
+      }
+    } catch {
+      // Malformed package.json still hashed from raw bytes if readable
+    }
   }
+
+  const plan = planNpmPublish(canonicalBundleDir, {
+    packageName: options.packageName,
+    access: options.access,
+    registry: options.registry,
+    visibility: options.visibility,
+    allowPublicPrivateOverride: options.allowPublicPrivateOverride,
+  });
+
+  const packageName = diskPackageName ?? plan.packageName;
+  const version = diskVersion ?? plan.version;
+  const access = plan.access;
+  const registry = normalizePublishRegistry(plan.registry);
+
+  const fileSet = new Set<string>(plan.tarballFiles);
+  if (existsSync(pkgPath)) {
+    fileSet.add('package.json');
+  }
+  const sortedFiles = [...fileSet].sort((a, b) => a.localeCompare(b));
+  const fileHashes: Array<[string, string]> = [];
+  for (const rel of sortedFiles) {
+    const fullPath = path.join(canonicalBundleDir, rel);
+    if (!existsSync(fullPath)) {
+      fileHashes.push([rel, 'missing']);
+      continue;
+    }
+    try {
+      const stat = lstatSync(fullPath);
+      if (!stat.isFile()) {
+        fileHashes.push([rel, `non-file:${stat.isSymbolicLink() ? 'symlink' : 'other'}`]);
+        continue;
+      }
+      const bytes = readFileSync(fullPath);
+      fileHashes.push([rel, createHash('sha256').update(bytes).digest('hex')]);
+    } catch {
+      fileHashes.push([rel, 'unreadable']);
+    }
+  }
+
+  const bundleDigest = createHash('sha256')
+    .update(
+      JSON.stringify({
+        packageName,
+        version,
+        access,
+        registry,
+        diskRegistry: diskRegistry ?? '',
+        packageJsonSha256: pkgJsonSha256,
+        files: fileHashes,
+      }),
+      'utf8',
+    )
+    .digest('hex');
+
+  return {
+    packageName,
+    version,
+    access,
+    registry,
+    diskPackageName,
+    diskVersion,
+    diskRegistry,
+    bundleDigest,
+  };
 }
 
 function canonicalizeStudioPath(targetPath: string): string {
@@ -326,15 +435,21 @@ function normalizeSharedPublishTokenRecord(
       : rawToken
         ? sha256(rawToken)
         : key;
+  const usedAt =
+    typeof raw['usedAt'] === 'number'
+      ? raw['usedAt']
+      : raw['used'] === true
+        ? Date.now()
+        : null;
 
   return {
     tokenHash,
     bundleDir,
-    packageName: typeof raw['packageName'] === 'string' ? raw['packageName'] : undefined,
-    version: typeof raw['version'] === 'string' ? raw['version'] : undefined,
+    packageName: typeof raw['packageName'] === 'string' ? raw['packageName'] : '',
+    version: typeof raw['version'] === 'string' ? raw['version'] : '',
     access:
-      raw['access'] === 'public' || raw['access'] === 'restricted' ? raw['access'] : undefined,
-    registry: typeof raw['registry'] === 'string' ? raw['registry'] : undefined,
+      raw['access'] === 'public' || raw['access'] === 'restricted' ? raw['access'] : 'restricted',
+    registry: typeof raw['registry'] === 'string' ? normalizePublishRegistry(raw['registry']) : '',
     visibility:
       raw['visibility'] === 'public' ||
       raw['visibility'] === 'personal' ||
@@ -342,9 +457,83 @@ function normalizeSharedPublishTokenRecord(
         ? raw['visibility']
         : undefined,
     allowPublicPrivateOverride: raw['allowPublicPrivateOverride'] === true,
+    bundleDigest: typeof raw['bundleDigest'] === 'string' ? raw['bundleDigest'] : '',
     issuedTo,
+    issuedAt: typeof raw['issuedAt'] === 'number' ? raw['issuedAt'] : 0,
     expiresAt,
-    used: raw['used'] === true,
+    usedAt,
+    used: raw['used'] === true || usedAt !== null,
+  };
+}
+
+const SENSITIVE_TELEMETRY_KEY_PATTERN =
+  /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?token|secret|password|passwd|db[_-]?pass|database[_-]?url|authorization|private[_-]?key|figma[_-]?token|bearer|auth[_-]?token|user[_-]?email|email[_-]?address|phone[_-]?number|social[_-]?security|\bssn\b|\brrn\b)/i;
+
+function scrubTelemetryPayloadValue(value: unknown, depth = 0): unknown {
+  if (depth > 8) return '[TRUNCATED]';
+  if (typeof value === 'string') return scrubSensitiveText(value);
+  if (Array.isArray(value)) {
+    return value.map((item) => scrubTelemetryPayloadValue(item, depth + 1));
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (SENSITIVE_TELEMETRY_KEY_PATTERN.test(k) && typeof v === 'string') {
+        out[k] = '[REDACTED_SECRET]';
+      } else {
+        out[k] = scrubTelemetryPayloadValue(v, depth + 1);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
+function sanitizeStudioTelemetryEvent(
+  raw: Omit<TelemetryEvent, 'id' | 'timestamp' | 'visibility'> & {
+    id?: string;
+    timestamp?: string;
+    visibility?: TelemetryEvent['visibility'];
+  },
+  nowIso: string,
+): TelemetryEvent {
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('Telemetry event must be an object.');
+  }
+  if (!isTelemetrySignalType(raw.signalType)) {
+    throw new Error(
+      `Invalid telemetry signalType "${String(raw.signalType)}". Allowed values: ${TELEMETRY_SIGNAL_TYPES.join(', ')}.`,
+    );
+  }
+  if (typeof raw.summary !== 'string' || !raw.summary.trim()) {
+    throw new Error('Telemetry event requires a non-empty string "summary".');
+  }
+  return {
+    ...raw,
+    id: raw.id?.trim() ? scrubSensitiveText(raw.id.trim()) : `tel_${randomBytes(6).toString('hex')}`,
+    timestamp: raw.timestamp?.trim() || nowIso,
+    scopeId: scrubSensitiveText(raw.scopeId?.trim() || 'plugin-core'),
+    visibility: raw.visibility ?? 'local-only',
+    summary: scrubSensitiveText(raw.summary),
+    defectKey: typeof raw.defectKey === 'string' ? scrubSensitiveText(raw.defectKey) : undefined,
+    featureRequestKey:
+      typeof raw.featureRequestKey === 'string'
+        ? scrubSensitiveText(raw.featureRequestKey)
+        : undefined,
+    componentId:
+      typeof raw.componentId === 'string' ? scrubSensitiveText(raw.componentId) : undefined,
+    tags: Array.isArray(raw.tags)
+      ? raw.tags.map((t) => (typeof t === 'string' ? scrubSensitiveText(t) : String(t)))
+      : undefined,
+    targetUrns: Array.isArray(raw.targetUrns)
+      ? (raw.targetUrns.map((u) =>
+          typeof u === 'string' ? scrubSensitiveText(u) : u,
+        ) as TelemetryEvent['targetUrns'])
+      : undefined,
+    payload:
+      raw.payload && typeof raw.payload === 'object'
+        ? (scrubTelemetryPayloadValue(raw.payload) as Record<string, unknown>)
+        : undefined,
   };
 }
 
@@ -1017,8 +1206,9 @@ export class StudioStateStore {
           const current = this.humanPublishTokens.get(normalized.tokenHash);
           if (!current) {
             this.humanPublishTokens.set(normalized.tokenHash, normalized);
-          } else if (normalized.used && !current.used) {
+          } else if ((normalized.used || normalized.usedAt !== null) && !current.used) {
             current.used = true;
+            current.usedAt = normalized.usedAt ?? Date.now();
           }
         }
       }
@@ -1058,8 +1248,19 @@ export class StudioStateStore {
     const serialized = `${JSON.stringify(nextState, null, 2)}\n`;
     this.lastWrittenHash = sha256(serialized);
     const tmpPath = `${this.stateFilePath}.${process.pid}.${Date.now()}.tmp`;
-    writeFileSync(tmpPath, serialized, 'utf8');
+    // M13 M7: Write studio-state.json strictly with owner-only mode 0o600
+    writeFileSync(tmpPath, serialized, { encoding: 'utf8', mode: 0o600 });
+    try {
+      chmodSync(tmpPath, 0o600);
+    } catch {
+      // Best-effort POSIX chmod
+    }
     renameSync(tmpPath, this.stateFilePath);
+    try {
+      chmodSync(this.stateFilePath, 0o600);
+    } catch {
+      // Best-effort POSIX chmod
+    }
     if (!this.watcher) {
       this.startWatchingExternalChanges();
     }
@@ -2497,24 +2698,7 @@ export class StudioStateStore {
     const nowIso = new Date().toISOString();
     const added: TelemetryEvent[] = [];
     for (const raw of list) {
-      if (!raw || typeof raw !== 'object') {
-        throw new Error('Telemetry event must be an object.');
-      }
-      if (!isTelemetrySignalType(raw.signalType)) {
-        throw new Error(
-          `Invalid telemetry signalType "${String(raw.signalType)}". Allowed values: ${TELEMETRY_SIGNAL_TYPES.join(', ')}.`,
-        );
-      }
-      if (typeof raw.summary !== 'string' || !raw.summary.trim()) {
-        throw new Error('Telemetry event requires a non-empty string "summary".');
-      }
-      const normalized: TelemetryEvent = {
-        ...raw,
-        id: raw.id?.trim() || `tel_${randomBytes(6).toString('hex')}`,
-        timestamp: raw.timestamp?.trim() || nowIso,
-        scopeId: raw.scopeId?.trim() || 'plugin-core',
-        visibility: raw.visibility ?? 'local-only',
-      };
+      const normalized = sanitizeStudioTelemetryEvent(raw, nowIso);
       this.state.telemetryEvents.push(normalized);
       added.push(normalized);
     }
@@ -2545,17 +2729,18 @@ export class StudioStateStore {
     reports: ApprovalReport[];
     cohortComparison: CohortComparisonReport | null;
   } {
-    if (input?.extraTelemetry && input.extraTelemetry.length > 0) {
-      const nowIso = new Date().toISOString();
-      for (const raw of input.extraTelemetry) {
-        if (!raw || typeof raw.signalType !== 'string' || typeof raw.summary !== 'string') continue;
-        this.state.telemetryEvents.push({
-          ...raw,
-          id: raw.id?.trim() || `tel_${randomBytes(6).toString('hex')}`,
-          timestamp: raw.timestamp?.trim() || nowIso,
-          scopeId: raw.scopeId?.trim() || 'plugin-core',
-          visibility: raw.visibility ?? 'local-only',
-        });
+    if (input?.extraTelemetry !== undefined) {
+      if (!Array.isArray(input.extraTelemetry)) {
+        throw new Error('Field "extraTelemetry" must be an array of telemetry events.');
+      }
+      if (input.extraTelemetry.length > 0) {
+        const nowIso = new Date().toISOString();
+        const sanitizedExtra = input.extraTelemetry.map((raw) =>
+          sanitizeStudioTelemetryEvent(raw, nowIso),
+        );
+        for (const evt of sanitizedExtra) {
+          this.state.telemetryEvents.push(evt);
+        }
       }
     }
 
@@ -2619,10 +2804,10 @@ export class StudioStateStore {
     if (!existing) {
       throw new Error(`Approval report "${reportId}" not found.`);
     }
-    if (!issuedTo || isNonHumanApproverId(issuedTo)) {
+    if (!issuedTo || isDisallowedPublishActor(issuedTo)) {
       throw new SeparationOfPowersError(
         'HUMAN_APPROVAL_REQUIRED',
-        `Cannot issue human approval token to non-human/automation actor "${issuedTo}".`,
+        `Cannot issue human approval token to non-human/placeholder actor "${issuedTo}"; specify a real human operator name.`,
         existing.actors
           ? { ...existing.actors, approverId: issuedTo }
           : { proposerId: '', implementerId: '', evaluatorId: '', approverId: issuedTo },
@@ -2659,57 +2844,53 @@ export class StudioStateStore {
       throw new Error(`Approval report "${input.reportId}" not found.`);
     }
     const existing = this.state.approvalReports[idx]!;
-    const decidedBy = input.decidedBy?.trim() || 'studio-operator';
+    const tok = (input.humanApprovalToken ?? '').trim();
+    const allowedNext = VALID_APPROVAL_TRANSITIONS[existing.status];
+    if (!tok && !allowedNext.includes(input.nextStatus)) {
+      throw new InvalidApprovalTransitionError(
+        existing.status,
+        input.nextStatus,
+        `Invalid approval report transition: "${existing.status}" -> "${input.nextStatus}". Allowed: ${
+          allowedNext.length > 0 ? allowedNext.join(', ') : '(terminal state)'
+        }.`,
+      );
+    }
 
-    if (isNonHumanApproverId(decidedBy)) {
+    const decidedBy = (input.decidedBy ?? '').trim();
+    if (!decidedBy || isDisallowedPublishActor(decidedBy)) {
       throw new SeparationOfPowersError(
         'HUMAN_APPROVAL_REQUIRED',
-        `Non-human/automation actor "${decidedBy}" cannot transition approval report "${existing.id}".`,
+        `Non-human/placeholder actor "${decidedBy}" cannot transition approval report "${existing.id}"; specify an explicit human operator name.`,
         existing.actors
           ? { ...existing.actors, approverId: decidedBy }
           : { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy },
       );
     }
 
-    // H1 + H7 + L3: humanApprovalToken (bound to reportId + contentHash + issuedTo) is MANDATORY
-    // for BOTH terminal transitions ('approved' and 'rejected').
-    const isTerminalTransition = input.nextStatus === 'approved' || input.nextStatus === 'rejected';
-    const tok = (input.humanApprovalToken ?? '').trim();
-    if (isTerminalTransition) {
-      const allowedNext = VALID_APPROVAL_TRANSITIONS[existing.status];
-      if (!tok && !allowedNext.includes(input.nextStatus)) {
-        throw new InvalidApprovalTransitionError(
-          existing.status,
-          input.nextStatus,
-          `Invalid approval report transition: "${existing.status}" -> "${input.nextStatus}". Allowed: ${
-            allowedNext.length > 0 ? allowedNext.join(', ') : '(terminal state)'
-          }.`,
-        );
-      }
-
-      const tokenHash = tok ? sha256(tok) : '';
-      const record = tokenHash ? this.humanApprovalTokens.get(tokenHash) : undefined;
-      const expectedContentHash = computeReportContentHash(existing);
-      if (
-        !tok ||
-        !record ||
-        record.usedAt !== null ||
-        Date.now() > record.expiresAt ||
-        record.reportId !== existing.id ||
-        !record.contentHash ||
-        record.contentHash !== expectedContentHash ||
-        normalizeActorId(record.issuedTo) !== normalizeActorId(decidedBy)
-      ) {
-        throw new SeparationOfPowersError(
-          'HUMAN_APPROVAL_REQUIRED',
-          `Transitioning report "${existing.id}" to "${input.nextStatus}" requires a valid, unused, unexpired humanApprovalToken from /api/approvals/issue-token bound to reportId, contentHash, and decidedBy.`,
-          existing.actors
-            ? { ...existing.actors, approverId: decidedBy }
-            : { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy },
-        );
-      }
-      record.usedAt = Date.now();
+    // H1 + H7 + L3 + M13 M5b: humanApprovalToken (bound to reportId + contentHash + issuedTo) is MANDATORY
+    // for ALL report status transitions ('approved', 'rejected', 'on_hold', 'discussing', 'needs_improvement', 'pending').
+    const tokenHash = tok ? sha256(tok) : '';
+    const record = tokenHash ? this.humanApprovalTokens.get(tokenHash) : undefined;
+    const expectedContentHash = computeReportContentHash(existing);
+    if (
+      !tok ||
+      !record ||
+      record.usedAt !== null ||
+      Date.now() > record.expiresAt ||
+      record.reportId !== existing.id ||
+      !record.contentHash ||
+      record.contentHash !== expectedContentHash ||
+      normalizeActorId(record.issuedTo) !== normalizeActorId(decidedBy)
+    ) {
+      throw new SeparationOfPowersError(
+        'HUMAN_APPROVAL_REQUIRED',
+        `Transitioning report "${existing.id}" to "${input.nextStatus}" requires a valid, unused, unexpired humanApprovalToken from /api/approvals/issue-token bound to reportId, contentHash, and decidedBy.`,
+        existing.actors
+          ? { ...existing.actors, approverId: decidedBy }
+          : { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy },
+      );
     }
+    record.usedAt = Date.now();
 
     const updated = applyApprovalDecision(existing, {
       nextStatus: input.nextStatus,
@@ -2745,7 +2926,7 @@ export class StudioStateStore {
     // - reject permissions.autoApplyLowRisk === true
     // - canonicalize & confine dataDir (if supplied) and every allowedPaths entry inside workspaceRoot/stateDir
     const optedInBy = typeof input.optedInBy === 'string' ? input.optedInBy.trim() : '';
-    if (!optedInBy || isNonHumanStudioActor(optedInBy)) {
+    if (!optedInBy || isDisallowedPublishActor(optedInBy)) {
       throw new SeparationOfPowersError(
         'HUMAN_APPROVAL_REQUIRED',
         `Studio Scope B external opt-in requires an explicit human "optedInBy" actor; rejected "${String(input.optedInBy ?? '')}" (Q61/Q67).`,
@@ -3223,13 +3404,15 @@ export class StudioStateStore {
   }): {
     token: string;
     bundleDir: string;
-    packageName?: string;
-    version?: string;
-    access?: 'public' | 'restricted';
-    registry?: string;
+    packageName: string;
+    version: string;
+    access: 'public' | 'restricted';
+    registry: string;
     visibility?: 'public' | 'personal' | 'private';
     allowPublicPrivateOverride?: boolean;
+    bundleDigest: string;
     issuedTo: string;
+    issuedAt: number;
     expiresAt: number;
   } {
     const safeBundleDir = this.resolveConfinedBundleDir(input.bundleDir);
@@ -3241,26 +3424,66 @@ export class StudioStateStore {
       err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
       throw err;
     }
+    const binding = computeStudioOnDiskPublishBinding(safeBundleDir, {
+      packageName: input.packageName,
+      access: input.access,
+      registry: input.registry,
+      visibility: input.visibility,
+      allowPublicPrivateOverride: input.allowPublicPrivateOverride,
+    });
+    const failMismatch = (reason: string): never => {
+      const err = new Error(reason) as Error & { code?: string };
+      err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
+      throw err;
+    };
+    if (
+      input.packageName?.trim() &&
+      binding.diskPackageName &&
+      input.packageName.trim() !== binding.diskPackageName
+    ) {
+      failMismatch(
+        `Cannot issue publish token: requested packageName "${input.packageName.trim()}" does not match on-disk package.json name "${binding.diskPackageName}".`,
+      );
+    }
+    if (
+      input.version?.trim() &&
+      binding.diskVersion &&
+      input.version.trim() !== binding.diskVersion
+    ) {
+      failMismatch(
+        `Cannot issue publish token: requested version "${input.version.trim()}" does not match on-disk package.json version "${binding.diskVersion}".`,
+      );
+    }
+    if (
+      input.registry?.trim() &&
+      binding.diskRegistry &&
+      normalizePublishRegistry(input.registry) !== binding.diskRegistry
+    ) {
+      failMismatch(
+        `Cannot issue publish token: requested registry "${input.registry.trim()}" does not match on-disk package.json publishConfig.registry "${binding.diskRegistry}".`,
+      );
+    }
+
     const ttlMs = clampHumanTokenTtlMs(input.ttlMs);
+    const now = Date.now();
     const token = `hpt_${randomBytes(24).toString('hex')}`;
     const tokenHash = sha256(token);
-    const expiresAt = Date.now() + ttlMs;
-    const manifestMeta = readBundlePackageMeta(safeBundleDir);
-    const packageName = input.packageName?.trim() || manifestMeta.name || undefined;
-    const version = input.version?.trim() || manifestMeta.version || undefined;
-    const registry = input.registry?.trim() || undefined;
+    const expiresAt = now + ttlMs;
     const allowPublicPrivateOverride = input.allowPublicPrivateOverride === true;
     const record: SharedHumanPublishTokenRecord = {
       tokenHash,
       bundleDir: safeBundleDir,
-      packageName,
-      version,
-      access: input.access,
-      registry,
+      packageName: binding.packageName,
+      version: binding.version,
+      access: binding.access,
+      registry: binding.registry,
       visibility: input.visibility,
       allowPublicPrivateOverride,
+      bundleDigest: binding.bundleDigest,
       issuedTo,
+      issuedAt: now,
       expiresAt,
+      usedAt: null,
       used: false,
     };
     this.humanPublishTokens.set(tokenHash, record);
@@ -3268,13 +3491,15 @@ export class StudioStateStore {
     return {
       token,
       bundleDir: safeBundleDir,
-      packageName,
-      version,
-      access: input.access,
-      registry,
+      packageName: binding.packageName,
+      version: binding.version,
+      access: binding.access,
+      registry: binding.registry,
       visibility: input.visibility,
       allowPublicPrivateOverride,
+      bundleDigest: binding.bundleDigest,
       issuedTo,
+      issuedAt: now,
       expiresAt,
     };
   }
@@ -3305,34 +3530,58 @@ export class StudioStateStore {
       );
     }
 
-    const manifestMeta = readBundlePackageMeta(safeBundleDir);
-    const effectivePackageName = input.packageName?.trim() || manifestMeta.name || undefined;
-    const effectiveVersion = input.version?.trim() || manifestMeta.version || undefined;
+    // M13 H2: Always re-read package.json + compute plan & SHA-256 bundleDigest directly from disk.
+    // NEVER trust caller-supplied version/packageName/registry over on-disk files!
+    const current = computeStudioOnDiskPublishBinding(safeBundleDir, {
+      packageName: input.packageName,
+      access: input.access,
+      registry: input.registry,
+      visibility: input.visibility,
+      allowPublicPrivateOverride: input.allowPublicPrivateOverride,
+    });
 
     const record = confirmationToken
       ? this.humanPublishTokens.get(sha256(confirmationToken))
       : undefined;
+    const callerVersionMismatch =
+      Boolean(input.version?.trim()) && input.version!.trim() !== current.version;
+    const callerPkgMismatch =
+      Boolean(input.packageName?.trim()) && input.packageName!.trim() !== current.packageName;
+    const callerRegMismatch =
+      Boolean(input.registry?.trim()) &&
+      normalizePublishRegistry(input.registry) !== current.registry;
+    const diskRegConflict =
+      Boolean(current.diskRegistry) && current.diskRegistry !== current.registry;
+
     if (
       !record ||
       record.used ||
+      record.usedAt !== null ||
       Date.now() > record.expiresAt ||
+      !record.bundleDigest ||
       record.bundleDir !== safeBundleDir ||
       normalizeActorId(record.issuedTo) !== normalizeActorId(approvedBy) ||
-      (record.packageName && effectivePackageName && record.packageName !== effectivePackageName) ||
-      (record.version && effectiveVersion && record.version !== effectiveVersion) ||
-      (record.access ?? '') !== (input.access ?? '') ||
-      (record.registry ?? '') !== (input.registry?.trim() ?? '') ||
+      callerVersionMismatch ||
+      callerPkgMismatch ||
+      callerRegMismatch ||
+      diskRegConflict ||
+      record.packageName !== current.packageName ||
+      record.version !== current.version ||
+      record.access !== current.access ||
+      normalizePublishRegistry(record.registry) !== current.registry ||
       (record.visibility ?? '') !== (input.visibility ?? '') ||
-      Boolean(record.allowPublicPrivateOverride) !== Boolean(input.allowPublicPrivateOverride)
+      Boolean(record.allowPublicPrivateOverride) !== Boolean(input.allowPublicPrivateOverride) ||
+      record.bundleDigest !== current.bundleDigest
     ) {
       throw failGate(
-        'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: a valid, unused, unexpired token from /api/npm/issue-publish-token bound to bundleDir, package/version/access/registry/visibility/override, and human approvedBy is required.',
+        'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: on-disk bundle identity/version/access/registry/digest mismatch or invalid token; explicit human re-confirmation via /api/npm/issue-publish-token is required.',
       );
     }
 
     // Only burn the single-use hpt_* token on actual non-dry-run publish.
     if (!dryRun) {
       record.used = true;
+      record.usedAt = Date.now();
       this.persistSharedGovernanceState();
     }
 

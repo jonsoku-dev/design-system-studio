@@ -337,9 +337,12 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
   });
 
   it('distinguishes human names like "Claude Martin" and "Aiko Tanaka" from AI/automation IDs (L1/L4) and protects expanded security boundaries (M9/L5)', () => {
-    // L1 + L4 + H2: Clean token boundaries allow real multi-word human names
+    // L1 + L4 + H2 + M13 M3: Clean Unicode token boundaries allow real ASCII and non-ASCII human names
     expect(isNonHumanApproverId('Claude Martin')).toBe(false);
     expect(isNonHumanApproverId('Aiko Tanaka')).toBe(false);
+    expect(isNonHumanApproverId('김철수')).toBe(false);
+    expect(isNonHumanApproverId('田中愛子')).toBe(false);
+    expect(isNonHumanApproverId('홍길동')).toBe(false);
     expect(isNonHumanApproverId('Grace Hopper')).toBe(false);
     expect(isNonHumanApproverId('David Kim')).toBe(false);
     expect(isNonHumanApproverId('alice-reviewer')).toBe(false);
@@ -348,14 +351,21 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
     expect(isNonHumanApproverId('design-director')).toBe(false);
 
     for (const nonHuman of [
-      // H2 audit bypasses — model display names & CI/bot handles
+      // H2 + M13 L1 audit bypasses — model display names, CamelCase handles, dotted versions & CI/bot handles
       'Claude Opus 5.5',
       'Opus 5.5',
+      'Fable 5.2',
       'Claude Code',
+      'ClaudeCode',
+      'GitHubActions',
+      'Anthropic',
+      'Llama 4',
       'GPT 5',
       'Gemini Pro',
       'Grok 4',
       'GitHub Actions',
+      '12345',
+      '---',
       'dependabot',
       'renovate',
       'snyk-bot',

@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -421,8 +422,169 @@ const HARDENED_GIT_CONFIG_ARGS = [
   '-c',
   'credential.helper=',
   '-c',
+  'diff.external=',
+  '-c',
   'protocol.ext.allow=never',
 ] as const;
+
+function unescapeGitConfigSubsection(raw: string): string {
+  return raw.replace(/\\(.)/g, '$1');
+}
+
+function discoverRepoGitConfigFiles(startDir: string): string[] {
+  const found: string[] = [];
+  let current = path.resolve(startDir);
+  let dotGitPath: string | null = null;
+
+  for (let depth = 0; depth < 64; depth += 1) {
+    const candidate = path.join(current, '.git');
+    if (existsSync(candidate)) {
+      dotGitPath = candidate;
+      break;
+    }
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+
+  if (!dotGitPath) return found;
+
+  let gitDir: string | null = null;
+  try {
+    const stat = lstatSync(dotGitPath);
+    if (stat.isDirectory()) {
+      gitDir = dotGitPath;
+    } else if (stat.isFile()) {
+      const content = readFileSync(dotGitPath, 'utf8');
+      const match = /^\s*gitdir:\s*(.+?)\s*$/im.exec(content);
+      if (match?.[1]) {
+        gitDir = path.resolve(path.dirname(dotGitPath), match[1].trim());
+      }
+    }
+  } catch {
+    return found;
+  }
+
+  if (!gitDir) return found;
+
+  const candidateDirs = [gitDir];
+  const commonDirFile = path.join(gitDir, 'commondir');
+  if (existsSync(commonDirFile)) {
+    try {
+      const commonRel = readFileSync(commonDirFile, 'utf8').trim();
+      if (commonRel) {
+        candidateDirs.push(path.resolve(gitDir, commonRel));
+      }
+    } catch {
+      // Ignore unreadable commondir
+    }
+  }
+
+  const seen = new Set<string>();
+  for (const dir of candidateDirs) {
+    for (const fileName of ['config', 'config.worktree']) {
+      const cfgPath = path.join(dir, fileName);
+      if (existsSync(cfgPath)) {
+        const resolved = path.resolve(cfgPath);
+        if (!seen.has(resolved)) {
+          seen.add(resolved);
+          found.push(resolved);
+        }
+      }
+    }
+  }
+  return found;
+}
+
+function collectRepoGitConfigNeutralizationArgs(startDirs: readonly string[]): string[] {
+  const filterNames = new Set<string>();
+  const diffNames = new Set<string>();
+  const visitedFiles = new Set<string>();
+
+  const scanConfigFile = (filePath: string, depth: number): void => {
+    if (depth > 5) return;
+    const resolved = path.resolve(filePath);
+    if (visitedFiles.has(resolved) || !existsSync(resolved)) return;
+    visitedFiles.add(resolved);
+
+    let content = '';
+    try {
+      content = readFileSync(resolved, 'utf8');
+    } catch {
+      return;
+    }
+
+    let inIncludeSection = false;
+    for (const rawLine of content.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#') || line.startsWith(';')) continue;
+
+      if (line.startsWith('[')) {
+        inIncludeSection = /^\[\s*include(?:if\b[^\]]*)?\s*\]/i.test(line);
+        const sectionMatch =
+          /^\[\s*(filter|diff)(?:\s+"((?:\\.|[^"\\])*)"|\.([^\s\]]+))\s*\]/i.exec(line);
+        if (sectionMatch) {
+          const kind = sectionMatch[1]!.toLowerCase();
+          const name =
+            sectionMatch[2] !== undefined
+              ? unescapeGitConfigSubsection(sectionMatch[2])
+              : sectionMatch[3]!;
+          if (name) {
+            if (kind === 'filter') filterNames.add(name);
+            else if (kind === 'diff') diffNames.add(name);
+          }
+        }
+        continue;
+      }
+
+      if (inIncludeSection) {
+        const incMatch = /^path\s*=\s*(.+?)\s*(?:[#;].*)?$/i.exec(line);
+        if (incMatch?.[1]) {
+          let incPath = incMatch[1].trim();
+          if (
+            (incPath.startsWith('"') && incPath.endsWith('"')) ||
+            (incPath.startsWith("'") && incPath.endsWith("'"))
+          ) {
+            incPath = incPath.slice(1, -1);
+          }
+          if (incPath && !incPath.startsWith('~')) {
+            scanConfigFile(path.resolve(path.dirname(resolved), incPath), depth + 1);
+          }
+        }
+      }
+    }
+  };
+
+  for (const dir of startDirs) {
+    if (!dir) continue;
+    for (const cfgFile of discoverRepoGitConfigFiles(dir)) {
+      scanConfigFile(cfgFile, 0);
+    }
+  }
+
+  const dynamicArgs: string[] = [];
+  for (const name of [...filterNames].sort((a, b) => a.localeCompare(b))) {
+    dynamicArgs.push(
+      '-c',
+      `filter.${name}.smudge=`,
+      '-c',
+      `filter.${name}.clean=`,
+      '-c',
+      `filter.${name}.process=`,
+      '-c',
+      `filter.${name}.required=false`,
+    );
+  }
+  for (const name of [...diffNames].sort((a, b) => a.localeCompare(b))) {
+    dynamicArgs.push(
+      '-c',
+      `diff.${name}.textconv=`,
+      '-c',
+      `diff.${name}.command=`,
+    );
+  }
+  return dynamicArgs;
+}
 
 function buildHardenedGitEnv(): NodeJS.ProcessEnv {
   return {
@@ -436,14 +598,23 @@ function buildHardenedGitEnv(): NodeJS.ProcessEnv {
 
 function runHardenedGit(
   args: readonly string[],
-  options: { cwd: string; stdio?: 'pipe' | 'ignore' },
+  options: { cwd: string; repoRoot?: string; stdio?: 'pipe' | 'ignore' },
 ): string {
-  const res = execFileSync('git', [...HARDENED_GIT_CONFIG_ARGS, ...args], {
-    cwd: options.cwd,
-    encoding: 'utf8',
-    stdio: options.stdio ?? 'pipe',
-    env: buildHardenedGitEnv(),
-  });
+  const neutralizationArgs = collectRepoGitConfigNeutralizationArgs(
+    options.repoRoot && options.repoRoot !== options.cwd
+      ? [options.repoRoot, options.cwd]
+      : [options.cwd],
+  );
+  const res = execFileSync(
+    'git',
+    [...HARDENED_GIT_CONFIG_ARGS, ...neutralizationArgs, ...args],
+    {
+      cwd: options.cwd,
+      encoding: 'utf8',
+      stdio: options.stdio ?? 'pipe',
+      env: buildHardenedGitEnv(),
+    },
+  );
   return typeof res === 'string' ? res : '';
 }
 
@@ -599,7 +770,7 @@ function diffWorktreeFilesSnapshot(
   return [...changed].sort((a, b) => a.localeCompare(b));
 }
 
-function collectObservedWorktreeDirtyPaths(worktreeDir: string): string[] {
+function collectObservedWorktreeDirtyPaths(worktreeDir: string, repoRoot?: string): string[] {
   const observed = new Set<string>();
   const addPath = (raw: string): void => {
     const cleaned = raw.replace(/\\/g, '/').trim().replace(/^\.\//, '');
@@ -609,6 +780,7 @@ function collectObservedWorktreeDirtyPaths(worktreeDir: string): string[] {
   // git status --porcelain -z -uall reports all modified, deleted, renamed, copied, and untracked files
   const porcelainZ = runHardenedGit(['status', '--porcelain', '-z', '-uall'], {
     cwd: worktreeDir,
+    repoRoot,
     stdio: 'pipe',
   });
   const tokens = porcelainZ.split('\0');
@@ -626,13 +798,14 @@ function collectObservedWorktreeDirtyPaths(worktreeDir: string): string[] {
     }
   }
 
-  // Also check git diff --no-ext-diff --name-only (unstaged & staged) as defense in depth
+  // Also check git diff --no-ext-diff --no-textconv --name-only (unstaged & staged) as defense in depth
   for (const diffArgs of [
-    ['diff', '--no-ext-diff', '--name-only'],
-    ['diff', '--no-ext-diff', '--cached', '--name-only'],
+    ['diff', '--no-ext-diff', '--no-textconv', '--name-only'],
+    ['diff', '--no-ext-diff', '--no-textconv', '--cached', '--name-only'],
   ]) {
     const diffOut = runHardenedGit(diffArgs, {
       cwd: worktreeDir,
+      repoRoot,
       stdio: 'pipe',
     });
     for (const line of diffOut.split(/\r?\n/)) {
@@ -786,7 +959,7 @@ export function runIsolatedWorktreeExperiment(
     });
 
     // Defense in depth: after .git integrity and pure-Node tamper checks pass, collect hardened git status/diff
-    const gitDirtyPaths = collectObservedWorktreeDirtyPaths(tmpWorktree);
+    const gitDirtyPaths = collectObservedWorktreeDirtyPaths(tmpWorktree, repoDir);
     const observedTouchedPaths = [
       ...new Set([...preGitObservedPaths, ...gitDirtyPaths]),
     ].sort((a, b) => a.localeCompare(b));
@@ -809,6 +982,7 @@ export function runIsolatedWorktreeExperiment(
 
     const gitStatusShort = runHardenedGit(['status', '--short'], {
       cwd: tmpWorktree,
+      repoRoot: repoDir,
       stdio: 'pipe',
     }).trim();
 
@@ -816,19 +990,22 @@ export function runIsolatedWorktreeExperiment(
     try {
       runHardenedGit(['add', '-N', '--', ...observedTouchedPaths], {
         cwd: tmpWorktree,
+        repoRoot: repoDir,
         stdio: 'pipe',
       });
     } catch {
       // Best effort for untracked files
     }
 
-    const gitDiff = runHardenedGit(['diff', '--no-ext-diff'], {
+    const gitDiff = runHardenedGit(['diff', '--no-ext-diff', '--no-textconv'], {
       cwd: tmpWorktree,
+      repoRoot: repoDir,
       stdio: 'pipe',
     });
 
-    const numstat = runHardenedGit(['diff', '--no-ext-diff', '--numstat'], {
+    const numstat = runHardenedGit(['diff', '--no-ext-diff', '--no-textconv', '--numstat'], {
       cwd: tmpWorktree,
+      repoRoot: repoDir,
       stdio: 'pipe',
     });
 

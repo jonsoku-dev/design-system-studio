@@ -14,7 +14,11 @@ import {
   type GovernanceActorRecord,
   type TamperViolation,
 } from './governance.js';
-import type { TelemetryEvent, TelemetrySignalType } from './telemetry.js';
+import {
+  scrubSensitiveText,
+  type TelemetryEvent,
+  type TelemetrySignalType,
+} from './telemetry.js';
 
 export const IMPROVEMENT_TRIGGERS = [
   'post-task',
@@ -203,8 +207,10 @@ export function huntRecurringDefects(
     ]
       .sort()
       .join(',');
-    const slug = slugifyIdentityKey(clusterKey);
-    const idHash = shortIdentityHash(scopeKey, clusterKey);
+    // M13 L6: Scrub PII/secrets from clusterKey BEFORE computing slug/report.id/title/summary
+    const safeClusterKey = scrubSensitiveText(clusterKey);
+    const slug = slugifyIdentityKey(safeClusterKey);
+    const idHash = shortIdentityHash(scopeKey, safeClusterKey);
     const reportId = `imp_defect_${slug}_${idHash}`;
     const touchedPaths =
       affectedComponents.length > 0
@@ -215,7 +221,7 @@ export function huntRecurringDefects(
       branchName: `self-imp/fix-${slug}`,
       touchedPaths,
       targetKinds: ['design-quality', 'source-code', 'regression-test'],
-      changeSummary: `Apply isolated fix for recurring defect "${clusterKey}" observed ${clusterEvents.length} times.`,
+      changeSummary: `Apply isolated fix for recurring defect "${safeClusterKey}" observed ${clusterEvents.length} times.`,
     };
 
     // M10: Check candidate touchedPaths against structural tamper guard BEFORE emitting a patch proposal.
@@ -228,7 +234,7 @@ export function huntRecurringDefects(
           branchName: `self-imp/discussion-${idHash}`,
           touchedPaths: [],
           targetKinds: ['design-quality'],
-          changeSummary: `Blocked by governance tamper guard for "${clusterKey}" — requires human discussion before modifying protected paths (Q57/Q64).`,
+          changeSummary: `Blocked by governance tamper guard for "${safeClusterKey}" — requires human discussion before modifying protected paths (Q57/Q64).`,
           blockedByGovernance: true,
           governanceBlockReasons: tamperCheck.violations.map(
             (v) => `${v.surface}=${v.value}: ${v.reason}`,
@@ -238,13 +244,13 @@ export function huntRecurringDefects(
 
     const localeHint = affectedLocales.length > 0 ? affectedLocales.join(', ') : 'multi-locale';
     const rootCauseHypothesis =
-      affectedLocales.includes('ja-JP') || clusterKey.toLowerCase().includes('overflow')
+      affectedLocales.includes('ja-JP') || safeClusterKey.toLowerCase().includes('overflow')
         ? `Locale-specific line-breaking and intrinsic container sizing rules are missing for ${localeHint}, causing text overflow across repeated runs.`
-        : `Recurring failure in "${clusterKey}" (${clusterEvents.length} occurrences) caused by unhandled edge case in layout/token resolution.`;
+        : `Recurring failure in "${safeClusterKey}" (${clusterEvents.length} occurrences) caused by unhandled edge case in layout/token resolution.`;
 
     const reproducibleTestSpec: ReproducibleTestSpec = {
       id: `repro_${slug}_${idHash}`,
-      title: `Reproduce ${clusterKey}`,
+      title: `Reproduce ${safeClusterKey}`,
       locale: affectedLocales[0],
       steps: [
         `Render affected component(s) [${affectedComponents.join(', ') || 'default'}] with locale ${localeHint}.`,
@@ -259,22 +265,22 @@ export function huntRecurringDefects(
       crossLocaleRegressionMatrix.push({
         locale: loc,
         viewport: 'desktop-1280x800',
-        check: `No overflow or layout regression for ${clusterKey}`,
+        check: `No overflow or layout regression for ${safeClusterKey}`,
         status: 'pending',
       });
       crossLocaleRegressionMatrix.push({
         locale: loc,
         viewport: 'mobile-390x844',
-        check: `No overflow or layout regression for ${clusterKey}`,
+        check: `No overflow or layout regression for ${safeClusterKey}`,
         status: 'pending',
       });
     }
 
     const approvalReport = buildApprovalReport({
       id: reportId,
-      title: `Proactive Fix: ${clusterKey}`,
-      summary: `Detected ${clusterEvents.length} recurring failures for "${clusterKey}" without waiting for user report (Q59).`,
-      problem: clusterEvents.map((e) => e.summary).slice(0, 3).join(' | '),
+      title: `Proactive Fix: ${safeClusterKey}`,
+      summary: `Detected ${clusterEvents.length} recurring failures for "${safeClusterKey}" without waiting for user report (Q59).`,
+      problem: clusterEvents.map((e) => scrubSensitiveText(e.summary)).slice(0, 3).join(' | '),
       rootCause: rootCauseHypothesis,
       beforeAfterMetrics: [
         {
@@ -334,7 +340,7 @@ export function huntRecurringDefects(
     });
 
     findings.push({
-      clusterKey,
+      clusterKey: safeClusterKey,
       occurrenceCount: clusterEvents.length,
       eventIds: clusterEvents.map((e) => e.id),
       affectedLocales,
@@ -422,8 +428,10 @@ export function exploreFeatureCandidates(
     ]
       .sort()
       .join(',');
-    const slug = slugifyIdentityKey(featureKey);
-    const idHash = shortIdentityHash(scopeKey, featureKey);
+    // M13 L6: Scrub PII/secrets from featureKey BEFORE computing slug/report.id/title
+    const safeFeatureKey = scrubSensitiveText(featureKey);
+    const slug = slugifyIdentityKey(safeFeatureKey);
+    const idHash = shortIdentityHash(scopeKey, safeFeatureKey);
 
     const uniqueScopes = new Set(reqEvents.map((e) => e.scopeId)).size;
     const explicitImpact = reqEvents.reduce(
@@ -442,6 +450,7 @@ export function exploreFeatureCandidates(
 
     const altersDirection =
       blockedByGovernance ||
+      directionKeys.has(safeFeatureKey.toLowerCase()) ||
       directionKeys.has(featureKey.toLowerCase()) ||
       reqEvents.some(
         (e) =>
@@ -449,7 +458,7 @@ export function exploreFeatureCandidates(
           (e.tags ?? []).includes('alters-product-direction') ||
           (e.tags ?? []).includes('scope-change'),
       ) ||
-      DIRECTION_CHANGE_KEYWORDS.some((kw) => featureKey.toLowerCase().includes(kw));
+      DIRECTION_CHANGE_KEYWORDS.some((kw) => safeFeatureKey.toLowerCase().includes(kw));
 
     const scopeClassification = altersDirection ? 'alters-product-direction' : 'within-goal';
     const gate = altersDirection ? 'discussion_required' : 'isolated_experiment_allowed';
@@ -457,11 +466,11 @@ export function exploreFeatureCandidates(
     const approvalReport = altersDirection
       ? buildApprovalReport({
           id: `imp_feat_${slug}_${idHash}`,
-          title: `Feature Direction Discussion: ${featureKey}`,
+          title: `Feature Direction Discussion: ${safeFeatureKey}`,
           summary: blockedByGovernance
             ? `Mined ${reqEvents.length} repeated requests across ${uniqueScopes} scope(s); candidate key collided with governance-protected pattern so human discussion is required (Q57/Q60).`
             : `Mined ${reqEvents.length} repeated requests across ${uniqueScopes} scope(s); alters product direction/scope so user discussion is required before implementation (Q60).`,
-          problem: `Users/agents repeatedly requested "${featureKey}" (${reqEvents.length} times).`,
+          problem: `Users/agents repeatedly requested "${safeFeatureKey}" (${reqEvents.length} times).`,
           rootCause: 'Current design system scope does not cover this capability.',
           beforeAfterMetrics: [
             {
@@ -501,8 +510,8 @@ export function exploreFeatureCandidates(
       : undefined;
 
     candidates.push({
-      featureKey,
-      title: `Feature Candidate: ${featureKey}`,
+      featureKey: safeFeatureKey,
+      title: `Feature Candidate: ${safeFeatureKey}`,
       frequency: reqEvents.length,
       uniqueScopes,
       impactWeight,

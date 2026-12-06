@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   realpathSync,
@@ -25,6 +26,7 @@ import {
   type LicenseInspectionResult,
 } from '@dss/benchmark-pipeline';
 import {
+  planNpmPublish,
   PreferenceStore,
   type DirectionCandidate,
   type InterviewSession,
@@ -79,14 +81,17 @@ export interface HumanApprovalTokenRecord {
 export interface HumanPublishTokenRecord {
   tokenHash: string;
   bundleDir: string;
-  packageName?: string;
-  version?: string;
-  access?: 'public' | 'restricted';
-  registry?: string;
+  packageName: string;
+  version: string;
+  access: 'public' | 'restricted';
+  registry: string;
   visibility?: 'public' | 'personal' | 'private';
   allowPublicPrivateOverride?: boolean;
+  bundleDigest: string;
   issuedTo: string;
+  issuedAt: number;
   expiresAt: number;
+  usedAt: number | null;
   used: boolean;
 }
 
@@ -163,6 +168,10 @@ function sha256Hex(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
+function normalizePublishRegistry(raw: string | undefined): string {
+  return (raw ?? '').trim().replace(/\/+$/, '');
+}
+
 function normalizePersistedPublishTokenRecord(
   key: string,
   raw: Record<string, unknown>,
@@ -179,15 +188,21 @@ function normalizePersistedPublishTokenRecord(
       : rawToken
         ? sha256Hex(rawToken)
         : key;
+  const usedAt =
+    typeof raw['usedAt'] === 'number'
+      ? raw['usedAt']
+      : raw['used'] === true
+        ? Date.now()
+        : null;
 
   return {
     tokenHash,
     bundleDir,
-    packageName: typeof raw['packageName'] === 'string' ? raw['packageName'] : undefined,
-    version: typeof raw['version'] === 'string' ? raw['version'] : undefined,
+    packageName: typeof raw['packageName'] === 'string' ? raw['packageName'] : '',
+    version: typeof raw['version'] === 'string' ? raw['version'] : '',
     access:
-      raw['access'] === 'public' || raw['access'] === 'restricted' ? raw['access'] : undefined,
-    registry: typeof raw['registry'] === 'string' ? raw['registry'] : undefined,
+      raw['access'] === 'public' || raw['access'] === 'restricted' ? raw['access'] : 'restricted',
+    registry: typeof raw['registry'] === 'string' ? normalizePublishRegistry(raw['registry']) : '',
     visibility:
       raw['visibility'] === 'public' ||
       raw['visibility'] === 'personal' ||
@@ -195,9 +210,12 @@ function normalizePersistedPublishTokenRecord(
         ? raw['visibility']
         : undefined,
     allowPublicPrivateOverride: raw['allowPublicPrivateOverride'] === true,
+    bundleDigest: typeof raw['bundleDigest'] === 'string' ? raw['bundleDigest'] : '',
     issuedTo,
+    issuedAt: typeof raw['issuedAt'] === 'number' ? raw['issuedAt'] : 0,
     expiresAt,
-    used: raw['used'] === true,
+    usedAt,
+    used: raw['used'] === true || usedAt !== null,
   };
 }
 
@@ -251,24 +269,129 @@ function canonicalizeTokenPath(targetPath: string): string {
   return tail.length > 0 ? path.join(base, ...tail) : base;
 }
 
-function readBundlePackageMeta(bundleDir: string): { name?: string; version?: string } {
-  const pkgPath = path.join(bundleDir, 'package.json');
-  if (!existsSync(pkgPath)) return {};
-  try {
-    const parsed = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
-      name?: unknown;
-      version?: unknown;
-    };
-    return {
-      name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : undefined,
-      version:
-        typeof parsed.version === 'string' && parsed.version.trim()
-          ? parsed.version.trim()
-          : undefined,
-    };
-  } catch {
-    return {};
+interface DiskPublishBinding {
+  packageName: string;
+  version: string;
+  access: 'public' | 'restricted';
+  registry: string;
+  diskPackageName?: string;
+  diskVersion?: string;
+  diskRegistry?: string;
+  bundleDigest: string;
+}
+
+/**
+ * Pure-Node cryptographic binding of an on-disk npm publish bundle:
+ * reads package.json + computes SHA-256 over package.json and sorted tarball files
+ * alongside disk packageName, version, access, and effective/disk registry (M13 H2).
+ */
+export function computeOnDiskPublishBinding(
+  canonicalBundleDir: string,
+  options: {
+    packageName?: string;
+    access?: 'public' | 'restricted';
+    registry?: string;
+    visibility?: 'public' | 'personal' | 'private';
+    allowPublicPrivateOverride?: boolean;
+  } = {},
+): DiskPublishBinding {
+  const pkgPath = path.join(canonicalBundleDir, 'package.json');
+  let pkgJsonSha256 = 'missing';
+  let diskPackageName: string | undefined;
+  let diskVersion: string | undefined;
+  let diskRegistry: string | undefined;
+
+  if (existsSync(pkgPath)) {
+    try {
+      const rawBytes = readFileSync(pkgPath);
+      pkgJsonSha256 = createHash('sha256').update(rawBytes).digest('hex');
+      const parsed = JSON.parse(rawBytes.toString('utf8')) as {
+        name?: unknown;
+        version?: unknown;
+        publishConfig?: { registry?: unknown } | null;
+      };
+      if (typeof parsed.name === 'string' && parsed.name.trim()) {
+        diskPackageName = parsed.name.trim();
+      }
+      if (typeof parsed.version === 'string' && parsed.version.trim()) {
+        diskVersion = parsed.version.trim();
+      }
+      if (
+        parsed.publishConfig &&
+        typeof parsed.publishConfig === 'object' &&
+        typeof parsed.publishConfig.registry === 'string' &&
+        parsed.publishConfig.registry.trim()
+      ) {
+        diskRegistry = normalizePublishRegistry(parsed.publishConfig.registry);
+      }
+    } catch {
+      // Malformed package.json still hashed from raw bytes if readable
+    }
   }
+
+  const plan = planNpmPublish(canonicalBundleDir, {
+    packageName: options.packageName,
+    access: options.access,
+    registry: options.registry,
+    visibility: options.visibility,
+    allowPublicPrivateOverride: options.allowPublicPrivateOverride,
+  });
+
+  const packageName = diskPackageName ?? plan.packageName;
+  const version = diskVersion ?? plan.version;
+  const access = plan.access;
+  const registry = normalizePublishRegistry(plan.registry);
+
+  const fileSet = new Set<string>(plan.tarballFiles);
+  if (existsSync(pkgPath)) {
+    fileSet.add('package.json');
+  }
+  const sortedFiles = [...fileSet].sort((a, b) => a.localeCompare(b));
+  const fileHashes: Array<[string, string]> = [];
+  for (const rel of sortedFiles) {
+    const fullPath = path.join(canonicalBundleDir, rel);
+    if (!existsSync(fullPath)) {
+      fileHashes.push([rel, 'missing']);
+      continue;
+    }
+    try {
+      const stat = lstatSync(fullPath);
+      if (!stat.isFile()) {
+        fileHashes.push([rel, `non-file:${stat.isSymbolicLink() ? 'symlink' : 'other'}`]);
+        continue;
+      }
+      const bytes = readFileSync(fullPath);
+      fileHashes.push([rel, createHash('sha256').update(bytes).digest('hex')]);
+    } catch {
+      fileHashes.push([rel, 'unreadable']);
+    }
+  }
+
+  const bundleDigest = createHash('sha256')
+    .update(
+      JSON.stringify({
+        packageName,
+        version,
+        access,
+        registry,
+        diskRegistry: diskRegistry ?? '',
+        packageJsonSha256: pkgJsonSha256,
+        files: fileHashes,
+      }),
+      'utf8',
+    )
+    .digest('hex');
+
+  return {
+    packageName,
+    version,
+    access,
+    registry,
+    diskPackageName,
+    diskVersion,
+    diskRegistry,
+    bundleDigest,
+  };
 }
 
 export function getGovernanceStatePath(state: Pick<StudioRuntimeState, 'paths'>): string {
@@ -335,8 +458,9 @@ export function syncGovernanceStateFromDisk(state: StudioRuntimeState): void {
         const current = state.humanPublishTokens.get(normalized.tokenHash);
         if (!current) {
           state.humanPublishTokens.set(normalized.tokenHash, normalized);
-        } else if (normalized.used && !current.used) {
+        } else if ((normalized.used || normalized.usedAt !== null) && !current.used) {
           current.used = true;
+          current.usedAt = normalized.usedAt ?? Date.now();
         }
       }
     }
@@ -428,21 +552,57 @@ export function issueHumanPublishToken(
     throw err;
   }
   const ttlMs = clampHumanTokenTtlMs(input.ttlMs);
+  const now = Date.now();
   const canonicalBundleDir = canonicalizeTokenPath(rawBundleDir);
-  const manifestMeta = readBundlePackageMeta(canonicalBundleDir);
+  const binding = computeOnDiskPublishBinding(canonicalBundleDir, {
+    packageName: input.packageName,
+    access: input.access,
+    registry: input.registry,
+    visibility: input.visibility,
+    allowPublicPrivateOverride: input.allowPublicPrivateOverride,
+  });
+
+  const failMismatch = (reason: string): never => {
+    const err = new Error(reason) as Error & { code?: string };
+    err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
+    throw err;
+  };
+  if (input.packageName?.trim() && binding.diskPackageName && input.packageName.trim() !== binding.diskPackageName) {
+    failMismatch(
+      `Cannot issue publish token: requested packageName "${input.packageName.trim()}" does not match on-disk package.json name "${binding.diskPackageName}".`,
+    );
+  }
+  if (input.version?.trim() && binding.diskVersion && input.version.trim() !== binding.diskVersion) {
+    failMismatch(
+      `Cannot issue publish token: requested version "${input.version.trim()}" does not match on-disk package.json version "${binding.diskVersion}".`,
+    );
+  }
+  if (
+    input.registry?.trim() &&
+    binding.diskRegistry &&
+    normalizePublishRegistry(input.registry) !== binding.diskRegistry
+  ) {
+    failMismatch(
+      `Cannot issue publish token: requested registry "${input.registry.trim()}" does not match on-disk package.json publishConfig.registry "${binding.diskRegistry}".`,
+    );
+  }
+
   const token = `hpt_${randomBytes(24).toString('hex')}`;
   const tokenHash = sha256Hex(token);
   state.humanPublishTokens.set(tokenHash, {
     tokenHash,
     bundleDir: canonicalBundleDir,
-    packageName: input.packageName?.trim() || manifestMeta.name || undefined,
-    version: input.version?.trim() || manifestMeta.version || undefined,
-    access: input.access,
-    registry: input.registry?.trim() || undefined,
+    packageName: binding.packageName,
+    version: binding.version,
+    access: binding.access,
+    registry: binding.registry,
     visibility: input.visibility,
     allowPublicPrivateOverride: input.allowPublicPrivateOverride === true,
+    bundleDigest: binding.bundleDigest,
     issuedTo,
-    expiresAt: Date.now() + ttlMs,
+    issuedAt: now,
+    expiresAt: now + ttlMs,
+    usedAt: null,
     used: false,
   });
   persistGovernanceState(state);
@@ -468,35 +628,50 @@ export function consumeHumanPublishToken(
   syncGovernanceStateFromDisk(state);
   const record = state.humanPublishTokens.get(sha256Hex(token));
   if (!record) return false;
-  if (record.used) return false;
+  if (record.used || record.usedAt !== null) return false;
   if (Date.now() > record.expiresAt) return false;
+  if (!record.bundleDigest) return false;
   const canonicalBundleDir = canonicalizeTokenPath(input.bundleDir);
   if (record.bundleDir !== canonicalBundleDir) return false;
   if (normalizeActorId(record.issuedTo) !== normalizeActorId(input.approvedBy)) {
     return false;
   }
-  const manifestMeta = readBundlePackageMeta(canonicalBundleDir);
-  const effectivePackageName = input.packageName?.trim() || manifestMeta.name || undefined;
-  if (record.packageName && effectivePackageName && record.packageName !== effectivePackageName) {
+
+  // M13 H2: Always re-read package.json + compute plan & SHA-256 bundleDigest directly from disk.
+  // NEVER trust caller-supplied version/packageName/registry over on-disk files!
+  const current = computeOnDiskPublishBinding(canonicalBundleDir, {
+    packageName: input.packageName,
+    access: input.access,
+    registry: input.registry,
+    visibility: input.visibility,
+    allowPublicPrivateOverride: input.allowPublicPrivateOverride,
+  });
+
+  if (input.packageName?.trim() && input.packageName.trim() !== current.packageName) {
     return false;
   }
-  const effectiveVersion = input.version?.trim() || manifestMeta.version || undefined;
-  if (record.version && effectiveVersion && record.version !== effectiveVersion) {
+  if (input.version?.trim() && input.version.trim() !== current.version) {
     return false;
   }
-  if ((record.access ?? '') !== (input.access ?? '')) {
+  if (input.registry?.trim() && normalizePublishRegistry(input.registry) !== current.registry) {
     return false;
   }
-  if ((record.registry ?? '') !== (input.registry?.trim() ?? '')) {
+  if (current.diskRegistry && current.diskRegistry !== current.registry) {
     return false;
   }
-  if ((record.visibility ?? '') !== (input.visibility ?? '')) {
-    return false;
-  }
+
+  if (record.packageName !== current.packageName) return false;
+  if (record.version !== current.version) return false;
+  if (record.access !== current.access) return false;
+  if (normalizePublishRegistry(record.registry) !== current.registry) return false;
+  if ((record.visibility ?? '') !== (input.visibility ?? '')) return false;
   if (Boolean(record.allowPublicPrivateOverride) !== Boolean(input.allowPublicPrivateOverride)) {
     return false;
   }
+  if (record.bundleDigest !== current.bundleDigest) return false;
+
   record.used = true;
+  record.usedAt = Date.now();
   persistGovernanceState(state);
   return true;
 }

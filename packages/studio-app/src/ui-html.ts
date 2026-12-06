@@ -81,7 +81,8 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
       font-variant-numeric: tabular-nums;
     }
     .topbar-right { display: flex; align-items: center; gap: 10px; }
-    .operator-secret-input {
+    .operator-secret-input,
+    .operator-name-input {
       width: 136px;
       padding: 4px 8px;
       border-radius: var(--radius-sm);
@@ -436,6 +437,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
       </div>
       <div class="topbar-right">
         <span id="header-counts" class="small muted"></span>
+        <input id="input-operator-name" data-testid="input-operator-name" class="operator-name-input" type="text" placeholder="Operator name" aria-label="Studio human operator name" autocomplete="off" />
         <input id="input-operator-secret" data-testid="input-operator-secret" class="operator-secret-input" type="password" placeholder="Operator code" aria-label="Studio operator secret" autocomplete="off" />
         <span id="sse-status-badge" class="sse-pill" data-connected="false">SSE Connecting</span>
         <button id="btn-header-undo" class="btn btn-sm" type="button" disabled>Undo (0)</button>
