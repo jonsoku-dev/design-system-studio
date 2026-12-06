@@ -1,0 +1,712 @@
+import { STUDIO_CLIENT_JS } from './ui-client.js';
+
+export function renderStudioHtml(): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Design System Studio — Authoring Workbench</title>
+  <style>
+    :root {
+      --bg: #0c111b;
+      --panel: #131a29;
+      --panel-alt: #182133;
+      --border: #253047;
+      --ink: #e5ecf6;
+      --muted: #93a3bc;
+      --accent: #38bdf8;
+      --accent-strong: #0ea5e9;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Noto Sans KR", "Hiragino Sans", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    code { font-family: var(--mono); font-size: 12px; color: #bae6fd; }
+    .small { font-size: 12px; }
+    .muted { color: var(--muted); }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .err { color: var(--err); }
+    .block { display: block; margin-bottom: 6px; word-break: break-all; }
+
+    /* Q23 Workbench Shell */
+    .workbench {
+      display: grid;
+      grid-template-rows: 52px 1fr 66px;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      background: #0f1624;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+    .brand-group { display: flex; align-items: center; gap: 10px; }
+    .brand-mark {
+      width: 24px; height: 24px; border-radius: 6px;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 12px; color: #fff;
+    }
+    .brand-title { font-weight: 700; letter-spacing: -0.01em; }
+    .workbench-badge {
+      font-size: 11px; padding: 2px 8px; border-radius: 999px;
+      background: #1e293b; border: 1px solid var(--border); color: var(--accent);
+    }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .sse-pill {
+      font-size: 11px; padding: 3px 9px; border-radius: 999px;
+      border: 1px solid var(--border); background: #162033; color: var(--muted);
+    }
+    .sse-pill[data-connected="true"] { border-color: rgba(52,211,153,.4); color: var(--ok); }
+
+    .body-grid {
+      display: grid;
+      grid-template-columns: 224px 1fr 310px;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .left-rail {
+      background: #101725;
+      border-right: 1px solid var(--border);
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      overflow-y: auto;
+    }
+    .rail-section-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding: 8px 10px 4px;
+    }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .nav-btn:hover { background: var(--panel); color: var(--ink); }
+    .nav-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .center-canvas {
+      padding: 18px 20px;
+      overflow-y: auto;
+      background: var(--bg);
+    }
+    .right-inspector {
+      background: #101725;
+      border-left: 1px solid var(--border);
+      padding: 14px;
+      overflow-y: auto;
+    }
+    .inspector-title {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); margin-bottom: 10px;
+    }
+    .inspector-section {
+      margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);
+    }
+
+    .bottom-bar {
+      background: #0f1624;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      padding: 6px 14px;
+      gap: 14px;
+    }
+    .bottom-tabs { display: flex; gap: 6px; }
+    .bottom-tab-btn {
+      background: transparent; border: 1px solid var(--border); color: var(--muted);
+      padding: 4px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;
+    }
+    .bottom-tab-btn.active { background: var(--panel-alt); color: var(--ink); border-color: var(--accent); }
+    .bottom-drawer-content {
+      font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Controls & Cards */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 12px;
+    }
+    .panel-head h2, .panel-head h3 { margin: 0; font-size: 16px; }
+    .panel-subhead { font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 8px; }
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px; margin-bottom: 12px;
+    }
+    label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
+    input[type="text"], textarea, select {
+      background: #0b101a; color: var(--ink); border: 1px solid var(--border);
+      border-radius: 7px; padding: 8px 10px; font-family: inherit; font-size: 13px;
+    }
+    textarea { min-height: 64px; resize: vertical; }
+    input[type="color"] { width: 48px; height: 34px; border: 1px solid var(--border); background: transparent; border-radius: 6px; cursor: pointer; }
+    input[type="range"] { accent-color: var(--accent); }
+    .btn {
+      background: var(--panel-alt); color: var(--ink); border: 1px solid var(--border);
+      border-radius: 7px; padding: 8px 13px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--accent); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent-strong); border-color: var(--accent); color: #041322; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .inline-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .pill {
+      display: inline-block; padding: 2px 7px; border-radius: 999px;
+      background: #1e293b; color: #cbd5e1; font-size: 11px; font-weight: 600;
+    }
+    .chip {
+      display: inline-block; padding: 3px 8px; border-radius: 6px;
+      background: #0f172a; border: 1px solid var(--border); font-size: 11px; color: #cbd5e1;
+    }
+    .token-chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .badge-ok { background: rgba(52,211,153,.16); color: var(--ok); }
+    .badge-warn { background: rgba(251,191,36,.16); color: var(--warn); }
+    .badge-muted { background: #1e293b; color: var(--muted); }
+    .badge-status-approved { background: rgba(52,211,153,.2); color: var(--ok); }
+    .badge-status-rejected { background: rgba(248,113,113,.2); color: var(--err); }
+    .badge-status-pending, .badge-status-discussing, .badge-status-on_hold, .badge-status-needs_improvement {
+      background: rgba(251,191,36,.18); color: var(--warn);
+    }
+
+    .alert { padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 10px; border: 1px solid var(--border); }
+    .alert-ok { background: rgba(52,211,153,.1); border-color: rgba(52,211,153,.35); }
+    .alert-warn { background: rgba(251,191,36,.1); border-color: rgba(251,191,36,.35); }
+    .alert-error { background: rgba(248,113,113,.12); border-color: rgba(248,113,113,.45); color: #fecaca; }
+    .alert-muted { background: #101725; color: var(--muted); }
+    .empty-state {
+      padding: 24px; text-align: center; color: var(--muted);
+      border: 1px dashed var(--border); border-radius: 10px;
+    }
+
+    /* Directions */
+    .directions-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+    }
+    .direction-card {
+      background: #0f1624; border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .direction-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .direction-card-head h4 { margin: 4px 0 0; font-size: 15px; }
+    .proto-frame {
+      width: 100%; height: 270px; border: 1px solid var(--border); border-radius: 8px; background: #fff;
+    }
+    .proto-frame.mobile { max-width: 390px; margin: 0 auto; }
+
+    /* Foundations & Motion Stage */
+    .foundations-live-stage {
+      --preview-primary: #2563EB;
+      --preview-radius: 10px;
+      --preview-padding: 20px;
+      --preview-font: system-ui, sans-serif;
+      --preview-duration: 220ms;
+      --preview-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+      background: #f8fafc;
+      color: #0f172a;
+      border-radius: var(--preview-radius);
+      padding: var(--preview-padding);
+      font-family: var(--preview-font);
+      border: 1px solid #cbd5e1;
+      margin-bottom: 12px;
+    }
+    .foundations-sample-btn {
+      background: var(--preview-primary);
+      color: #fff;
+      border: none;
+      border-radius: var(--preview-radius);
+      padding: 10px 18px;
+      font-weight: 600;
+      font-family: var(--preview-font);
+      cursor: pointer;
+      transition: transform var(--preview-duration) var(--preview-easing), filter var(--preview-duration) var(--preview-easing);
+    }
+    .foundations-sample-btn:hover { transform: translateY(-2px); filter: brightness(1.06); }
+    .motion-track {
+      margin-top: 12px; background: #e2e8f0; border-radius: 999px; padding: 6px;
+      position: relative; height: 40px; display: flex; align-items: center;
+    }
+    .motion-puck {
+      width: 110px; height: 28px; border-radius: var(--preview-radius);
+      background: var(--preview-primary); color: #fff; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center;
+      transform: translateX(0);
+      transition: transform var(--preview-duration) var(--preview-easing);
+    }
+    .motion-puck.is-active { transform: translateX(180px); }
+
+    /* Components split */
+    .components-split { display: grid; grid-template-columns: 200px 1fr; gap: 14px; }
+    .comp-group { margin-bottom: 12px; }
+    .comp-group-title { font-size: 10px; color: var(--muted); margin-bottom: 4px; letter-spacing: 0.08em; }
+    .comp-list-item {
+      width: 100%; display: flex; justify-content: space-between; align-items: center;
+      background: transparent; border: 1px solid transparent; color: var(--ink);
+      padding: 7px 9px; border-radius: 6px; cursor: pointer; font-size: 13px;
+    }
+    .comp-list-item.active { background: rgba(56,189,248,.16); border-color: rgba(56,189,248,.4); }
+    .comp-preview-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .component-stage-canvas {
+      min-height: 200px; border-radius: 10px; border: 1px solid var(--border);
+      background: radial-gradient(circle at 1px 1px, #233049 1px, #0d1422 0);
+      background-size: 18px 18px;
+      display: flex; align-items: center; justify-content: center; padding: 24px;
+      margin-bottom: 12px;
+    }
+
+    /* Graph & Benchmarks & Tables */
+    .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .stat-card {
+      background: #0f1624; border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .stat-card strong { font-size: 18px; }
+    .graph-node-list { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
+    .graph-node-row {
+      display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+      background: #0f1624; border: 1px solid var(--border); color: var(--ink);
+      border-radius: 8px; padding: 8px 10px; cursor: pointer;
+    }
+    .graph-node-row.active { border-color: var(--accent); background: rgba(56,189,248,.1); }
+    .node-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .status-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .status-verified { background: var(--ok); }
+    .status-stale { background: var(--warn); }
+    .status-failed { background: var(--err); }
+    .status-unknown { background: #64748b; }
+
+    .sources-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .source-card, .conflict-card, .approval-card {
+      background: #0f1624; border: 1px solid var(--border); border-radius: 9px; padding: 12px; margin-bottom: 10px;
+    }
+    .source-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .source-head h4 { margin: 0; font-size: 14px; }
+
+    .data-table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0; }
+    .data-table th, .data-table td {
+      border-bottom: 1px solid var(--border); padding: 7px 8px; text-align: left; vertical-align: top;
+    }
+    .data-table th { color: var(--muted); font-weight: 600; }
+
+    .kv-row { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(37,48,71,.5); }
+    .history-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid rgba(37,48,71,.5); font-size: 12px; }
+    .mini-form { display: flex; gap: 6px; margin-top: 8px; }
+    .mini-form input { flex: 1; min-width: 0; }
+
+    .toast {
+      position: fixed; right: 18px; bottom: 78px; z-index: 50;
+      background: #1e293b; color: #fff; border: 1px solid var(--accent);
+      padding: 10px 14px; border-radius: 8px; font-size: 13px;
+      opacity: 0; pointer-events: none; transition: opacity 180ms ease;
+    }
+    .toast.visible { opacity: 1; }
+    .toast[data-tone="error"] { border-color: var(--err); background: #3b1219; }
+    .toast[data-tone="ok"] { border-color: var(--ok); }
+  </style>
+</head>
+<body>
+  <div class="workbench" data-studio-workbench="true">
+    <header class="topbar">
+      <div class="brand-group">
+        <span class="brand-mark">DS</span>
+        <span class="brand-title">Design System Studio</span>
+        <span class="workbench-badge">Authoring Workbench · Claude &amp; Codex Shared SSOT</span>
+        <span id="header-system-name" class="pill">Loading…</span>
+        <span id="header-system-version" class="pill">v1.0.0</span>
+      </div>
+      <div class="topbar-right">
+        <span id="header-counts" class="small muted"></span>
+        <span id="sse-status-badge" class="sse-pill" data-connected="false">SSE Connecting</span>
+        <button id="btn-header-undo" class="btn btn-sm" type="button" disabled>Undo (0)</button>
+      </div>
+    </header>
+
+    <div class="body-grid">
+      <nav class="left-rail" aria-label="Studio workflows">
+        <div class="rail-section-label">Authoring Workflows</div>
+        <button class="nav-btn active" type="button" data-tab-target="generate" data-testid="tab-generate">1. Generate &amp; Remix</button>
+        <button class="nav-btn" type="button" data-tab-target="foundations" data-testid="tab-foundations">2. Foundations &amp; Motion</button>
+        <button class="nav-btn" type="button" data-tab-target="components" data-testid="tab-components">3. Components &amp; Diff</button>
+        <div class="rail-section-label">SSOT &amp; Intelligence</div>
+        <button class="nav-btn" type="button" data-tab-target="graph" data-testid="tab-graph">4. Graph SSOT Explorer</button>
+        <button class="nav-btn" type="button" data-tab-target="benchmarks" data-testid="tab-benchmarks">5. Benchmarks &amp; Knowledge</button>
+        <div class="rail-section-label">Ecosystem &amp; Governance</div>
+        <button class="nav-btn" type="button" data-tab-target="integrations" data-testid="tab-integrations">6. Figma &amp; Integrations</button>
+        <button class="nav-btn" type="button" data-tab-target="approvals" data-testid="tab-approvals">7. Self-Improvement</button>
+      </nav>
+
+      <main class="center-canvas">
+        <!-- 1. Generate & Remix -->
+        <section data-tab-panel="generate">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Direction Generation &amp; Full System Authoring</h2>
+              <div class="inline-controls">
+                <button id="btn-viewport-desktop" class="btn btn-sm" type="button">Desktop 1280px</button>
+                <button id="btn-viewport-mobile" class="btn btn-sm" type="button">Mobile 390px</button>
+              </div>
+            </div>
+            <label class="field" style="margin-bottom:10px;">
+              Design Prompt (5-level specificity: vibe, service description, references, constraints, or existing assets)
+              <textarea id="input-prompt" data-testid="input-prompt">20대 여성을 위한 미니멀하고 고급스러운 뷰티 커머스 디자인 시스템</textarea>
+            </label>
+            <div class="form-grid">
+              <label class="field">Interview Mode
+                <select id="select-mode" data-testid="select-mode">
+                  <option value="guided" selected>Guided (Default 3-7 Qs)</option>
+                  <option value="quick">Quick</option>
+                  <option value="deep">Deep</option>
+                  <option value="autonomous">Autonomous</option>
+                </select>
+              </label>
+              <label class="field">Domain
+                <select id="select-domain" data-testid="select-domain">
+                  <option value="beauty-commerce" selected>Beauty Commerce</option>
+                  <option value="fintech">Fintech</option>
+                  <option value="commerce">Commerce</option>
+                  <option value="b2b-saas">B2B SaaS</option>
+                  <option value="game">Game</option>
+                  <option value="universal">Universal</option>
+                </select>
+              </label>
+              <label class="field">Culture / Locale
+                <select id="select-locale" data-testid="select-locale">
+                  <option value="ko-KR" selected>ko-KR (한국어)</option>
+                  <option value="ja-JP">ja-JP (日本語)</option>
+                  <option value="en-US">en-US (English)</option>
+                </select>
+              </label>
+              <label class="field">References (comma-separated URLs/repos)
+                <input id="input-references" data-testid="input-references" type="text" placeholder="https://github.com/..., Figma URL" />
+              </label>
+            </div>
+            <div class="inline-controls">
+              <button id="btn-generate-directions" data-testid="btn-generate-directions" class="btn btn-primary" type="button">Generate 3 Directions</button>
+              <button id="btn-generate-system" data-testid="btn-generate-system" class="btn" type="button">Generate Full System</button>
+            </div>
+          </div>
+
+          <div id="generated-bundle-banner" class="alert alert-ok" hidden></div>
+          <div id="generate-diversity-banner" class="alert alert-ok" hidden></div>
+          <div id="directions-grid" class="directions-grid" style="margin-bottom:14px;"></div>
+
+          <div id="remix-controls" class="panel" hidden>
+            <div class="panel-head"><h3>Partial Direction Remix (Q16)</h3></div>
+            <div class="form-grid">
+              <label class="field">Atmosphere <select id="remix-atmosphere"></select></label>
+              <label class="field">Buttons <select id="remix-buttons"></select></label>
+              <label class="field">Cards <select id="remix-cards"></select></label>
+              <label class="field">Motion <select id="remix-motion"></select></label>
+              <label class="field">Motion Feel
+                <select id="remix-motion-adj">
+                  <option value="more-restrained">More Restrained</option>
+                  <option value="keep">Keep</option>
+                  <option value="more-expressive">More Expressive</option>
+                </select>
+              </label>
+            </div>
+            <button id="btn-remix" data-testid="btn-remix" class="btn" type="button">Remix Selected Traits</button>
+            <div id="remix-result" style="margin-top:12px;" hidden></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h3>Emotional Feedback Interpreter (Q17)</h3></div>
+            <div class="inline-controls">
+              <input id="input-feedback" data-testid="input-feedback" type="text" style="flex:1;min-width:240px;" value="뭔가 답답해. 좀 더 쫀득한 인터랙션으로" placeholder="e.g. 너무 AI가 만든 것 같아 / 뭔가 답답해 / 좀 더 일본 서비스스럽게" />
+              <button id="btn-apply-feedback" data-testid="btn-apply-feedback" class="btn btn-primary" type="button">Apply Feedback</button>
+            </div>
+            <div id="feedback-result" style="margin-top:12px;" hidden></div>
+          </div>
+        </section>
+
+        <!-- 2. Foundations & Motion -->
+        <section data-tab-panel="foundations" hidden>
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Foundations &amp; Motion Direct Editor (Q24 · Q38)</h2>
+              <div class="inline-controls">
+                <button id="btn-save-token-edit" data-testid="btn-save-token-edit" class="btn btn-primary" type="button">Save Direct Edit</button>
+                <button id="btn-undo-edit" data-testid="btn-undo-edit" class="btn" type="button">Undo</button>
+              </div>
+            </div>
+
+            <div id="foundations-live-stage" class="foundations-live-stage">
+              <h3 style="margin:0 0 6px;">Live Foundation &amp; Motion Preview</h3>
+              <p style="margin:0 0 12px;color:#475569;font-size:13px;">Adjust brand color, border radius, typography, spacing, and motion tokens below — updates render instantly and persist directly into the shared SSOT.</p>
+              <div class="inline-controls">
+                <button type="button" class="foundations-sample-btn">Primary CTA Button</button>
+                <button id="btn-play-motion" type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;">Trigger Motion Demo</button>
+                <span id="motion-stage-meta" class="small" style="color:#334155;"></span>
+              </div>
+              <div class="motion-track">
+                <div id="motion-demo-puck" class="motion-puck">Motion Cue</div>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">Brand Primary Color (<code id="input-primary-color-hex">#2563EB</code>)
+                <input id="input-primary-color" data-testid="input-primary-color" type="color" value="#2563EB" />
+              </label>
+              <label class="field">Border Radius (<code id="input-radius-val">10px</code>)
+                <input id="input-radius" data-testid="input-radius" type="range" min="0" max="28" value="10" />
+              </label>
+              <label class="field">Card Spacing Scale (<code id="input-spacing-val">20px</code>)
+                <input id="input-spacing" data-testid="input-spacing" type="range" min="8" max="40" value="20" />
+              </label>
+              <label class="field">Body Font Stack
+                <select id="select-font-family" data-testid="select-font-family">
+                  <option value="Pretendard Variable, Inter, system-ui, sans-serif">Pretendard Variable / Inter</option>
+                  <option value="Noto Sans JP, Hiragino Sans, system-ui, sans-serif">Noto Sans JP / Hiragino</option>
+                  <option value="Georgia, Noto Serif KR, serif">Editorial Serif Stack</option>
+                  <option value="IBM Plex Sans, system-ui, sans-serif">IBM Plex Sans</option>
+                </select>
+              </label>
+              <label class="field">Motion Duration (<code id="input-motion-duration-val">220ms</code>)
+                <input id="input-motion-duration" data-testid="input-motion-duration" type="range" min="80" max="600" step="10" value="220" />
+              </label>
+              <label class="field">Motion Easing
+                <select id="select-motion-easing" data-testid="select-motion-easing">
+                  <option value="cubic-bezier(0.2, 0.8, 0.2, 1)">Responsive Decelerate</option>
+                  <option value="cubic-bezier(0.34, 1.56, 0.64, 1)">Spring Tactile</option>
+                  <option value="cubic-bezier(0.4, 0, 0.2, 1)">Standard Material</option>
+                  <option value="linear">Linear</option>
+                </select>
+              </label>
+              <label class="field">Playback Speed
+                <select id="select-motion-speed">
+                  <option value="1" selected>1.0x Normal</option>
+                  <option value="0.5">0.5x Slow Inspect</option>
+                  <option value="0.25">0.25x Frame Inspect</option>
+                </select>
+              </label>
+              <label class="field">Accessibility
+                <span class="inline-controls" style="padding-top:6px;">
+                  <input id="toggle-reduced-motion" data-testid="toggle-reduced-motion" type="checkbox" />
+                  <span>Reduced Motion Mode</span>
+                </span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Components & Diff -->
+        <section data-tab-panel="components" hidden>
+          <div class="panel">
+            <div class="panel-head"><h2>Components, Patterns, Domain &amp; Templates</h2></div>
+            <div class="components-split">
+              <div id="components-list"></div>
+              <div id="component-live-preview"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Graph SSOT Explorer -->
+        <section data-tab-panel="graph" hidden>
+          <div class="panel">
+            <div class="panel-head"><h2>Graph SSOT Explorer (Q56)</h2></div>
+            <div id="graph-stats-bar" class="stats-row"></div>
+            <div class="inline-controls" style="margin-bottom:10px;">
+              <button class="btn btn-sm active" type="button" data-graph-status="all" data-testid="filter-graph-all">All</button>
+              <button class="btn btn-sm" type="button" data-graph-status="verified" data-testid="filter-graph-verified">Verified</button>
+              <button class="btn btn-sm" type="button" data-graph-status="stale" data-testid="filter-graph-stale">Stale</button>
+              <button class="btn btn-sm" type="button" data-graph-status="failed" data-testid="filter-graph-failed">Failed</button>
+              <button class="btn btn-sm" type="button" data-graph-status="unknown" data-testid="filter-graph-unknown">Unknown</button>
+            </div>
+            <div class="inline-controls" style="margin-bottom:12px;">
+              <input id="input-graph-query" data-testid="input-graph-query" type="text" style="flex:1;" placeholder="e.g. 검증되지 않은 기능만 보여줘 / Why was Q23 decided? / What breaks if I delete Button?" />
+              <button id="btn-graph-query" data-testid="btn-graph-query" class="btn btn-primary" type="button">Run Query</button>
+            </div>
+            <div id="graph-nl-result" class="alert alert-ok" hidden></div>
+            <div id="graph-node-list" class="graph-node-list"></div>
+          </div>
+        </section>
+
+        <!-- 5. Benchmarks & Knowledge -->
+        <section data-tab-panel="benchmarks" hidden>
+          <div class="panel">
+            <div class="panel-head"><h2>Benchmark Knowledge Catalog (knowledge/v1.0.0)</h2></div>
+            <div id="benchmarks-summary-bar" class="stats-row"></div>
+            <div id="benchmark-sources-grid" class="sources-grid"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Component Cross-Comparison Matrix (Q42)</h3>
+              <select id="select-compare-component" data-testid="select-compare-component"></select>
+            </div>
+            <div id="benchmark-compare-table"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h3>Custom Benchmark Registration (Q45 Visibility Isolation)</h3></div>
+            <div id="custom-benchmarks-list" style="margin-bottom:10px;"></div>
+            <form id="form-register-benchmark">
+              <div class="form-grid">
+                <label class="field">Slug <input id="input-bm-slug" type="text" required placeholder="acme-ui" /></label>
+                <label class="field">Name <input id="input-bm-name" type="text" required placeholder="Acme Internal UI" /></label>
+                <label class="field">Source Kind
+                  <select id="select-bm-kind">
+                    <option value="github-repo">github-repo</option>
+                    <option value="local-library">local-library</option>
+                    <option value="service-reference">service-reference</option>
+                  </select>
+                </label>
+                <label class="field">Location / URL <input id="input-bm-location" type="text" required placeholder="https://github.com/org/repo" /></label>
+                <label class="field">Visibility Boundary
+                  <select id="select-bm-visibility">
+                    <option value="private">private (Company Internal)</option>
+                    <option value="personal">personal</option>
+                    <option value="public">public</option>
+                  </select>
+                </label>
+                <label class="field">Notes <input id="input-bm-notes" type="text" placeholder="Design principles to learn" /></label>
+              </div>
+              <button class="btn btn-primary" type="submit" data-testid="btn-register-benchmark">Register Custom Benchmark</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- 6. Figma & Integrations -->
+        <section data-tab-panel="integrations" hidden>
+          <div class="panel">
+            <div class="panel-head"><h2>Figma Flow Integration &amp; Permission Guardrails (Q9 · Q28)</h2></div>
+            <div class="inline-controls" style="margin-bottom:12px;">
+              <label><input id="toggle-figma-read" data-testid="toggle-figma-read" type="checkbox" /> readEnabled</label>
+              <label><input id="toggle-figma-write" data-testid="toggle-figma-write" type="checkbox" /> writeEnabled</label>
+              <label><input id="toggle-figma-livesync" data-testid="toggle-figma-livesync" type="checkbox" /> liveSyncEnabled</label>
+            </div>
+            <div class="inline-controls" style="margin-bottom:12px;">
+              <select id="select-figma-mode">
+                <option value="live-sync">Live Change Sync (Ingest)</option>
+                <option value="write-plan">Native Edit Plan (Write)</option>
+              </select>
+              <label class="small"><input id="toggle-figma-conflict" type="checkbox" checked /> Simulate Concurrent Code Conflict</label>
+              <button id="btn-figma-sync" data-testid="btn-figma-sync" class="btn btn-primary" type="button">Test Figma Write/Sync</button>
+            </div>
+            <div id="figma-sync-status"></div>
+            <div class="panel-subhead" style="margin-top:12px;">SSOT Merge Conflicts</div>
+            <div id="figma-conflicts-list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h3>External Adapter &amp; Extension Registry</h3></div>
+            <div id="extensions-list" style="margin-bottom:12px;"></div>
+            <form id="form-register-extension" class="inline-controls">
+              <input id="input-ext-id" type="text" required placeholder="ext-id (e.g. token-css-exporter)" />
+              <input id="input-ext-name" type="text" required placeholder="Extension Name" />
+              <select id="select-ext-kind">
+                <option value="exporter">exporter</option>
+                <option value="validator">validator</option>
+                <option value="style">style</option>
+                <option value="type">type</option>
+                <option value="consumer">consumer</option>
+              </select>
+              <button class="btn" type="submit" data-testid="btn-register-extension">Register Extension</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>AI Consumer Project Violation Audit (Q26)</h3>
+              <button id="btn-ai-audit" data-testid="btn-ai-audit" class="btn btn-primary" type="button">Run AI Consumer Audit</button>
+            </div>
+            <div id="ai-audit-result"></div>
+          </div>
+        </section>
+
+        <!-- 7. Self-Improvement & Approvals -->
+        <section data-tab-panel="approvals" hidden>
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Self-Improvement Loop &amp; Approval Reports (Q59 · Q62)</h2>
+              <button id="btn-improve-scan" data-testid="btn-improve-scan" class="btn btn-primary" type="button">Run Self-Improvement Scan</button>
+            </div>
+            <div id="approval-reports-list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h3>Q66 Longitudinal Cohort Metrics Trend</h3></div>
+            <div id="cohort-metrics-panel"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h3>Q67 External Project Self-Improvement Opt-In (Scope B)</h3></div>
+            <label class="inline-controls" style="margin-bottom:8px;">
+              <input id="toggle-external-opt-in" data-testid="toggle-external-opt-in" type="checkbox" />
+              <strong>Enable Scope B Self-Improvement for External Consumer Project</strong>
+            </label>
+            <div id="external-opt-in-meta" class="small muted"></div>
+          </div>
+        </section>
+      </main>
+
+      <aside class="right-inspector" aria-label="Inspector">
+        <div class="inspector-title">Live Inspector · Properties / Variants / States / Tokens</div>
+        <div id="right-inspector-body"></div>
+      </aside>
+    </div>
+
+    <footer class="bottom-bar">
+      <div class="bottom-tabs">
+        <button class="bottom-tab-btn active" type="button" data-bottom-tab="changes">Changes</button>
+        <button class="bottom-tab-btn" type="button" data-bottom-tab="history">History</button>
+        <button class="bottom-tab-btn" type="button" data-bottom-tab="compare">Compare</button>
+        <button class="bottom-tab-btn" type="button" data-bottom-tab="validation">Validation</button>
+      </div>
+      <div id="bottom-drawer-content" class="bottom-drawer-content">Initializing Studio workspace…</div>
+    </footer>
+  </div>
+
+  <div id="studio-toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>${STUDIO_CLIENT_JS}</script>
+</body>
+</html>`;
+}

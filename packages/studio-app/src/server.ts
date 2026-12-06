@@ -1,0 +1,448 @@
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { URL } from 'node:url';
+import { PrivacyIsolationError } from '@dss/benchmark-pipeline';
+import { ExtensionConflictError, PermissionDeniedError } from '@dss/integrations';
+import {
+  ExternalProjectNotOptedInError,
+  InvalidApprovalTransitionError,
+  ScopeIsolationError,
+  ScopePermissionDeniedError,
+} from '@dss/self-improvement';
+import { StudioStateStore } from './state-store.js';
+import type {
+  AiAuditRequestInput,
+  ExternalOptInUpdateInput,
+  FigmaResolveRequestInput,
+  FigmaSyncRequestInput,
+  GenerateDirectionsInput,
+  GenerateFeedbackInput,
+  GenerateRemixInput,
+  GenerateSystemInput,
+  RegisterBenchmarkInput,
+  RegisterExtensionInput,
+  SelfImprovementDecideInput,
+  SsotEditInput,
+  StudioServerHandle,
+  StudioServerOptions,
+  StudioSseEvent,
+} from './types.js';
+import { renderStudioHtml } from './ui-html.js';
+
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
+
+function sendJson(res: ServerResponse, statusCode: number, body: unknown): void {
+  const payload = JSON.stringify(body);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Content-Length': Buffer.byteLength(payload),
+  });
+  res.end(payload);
+}
+
+function sendHtml(res: ServerResponse, statusCode: number, html: string): void {
+  res.writeHead(statusCode, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Content-Length': Buffer.byteLength(html),
+  });
+  res.end(html);
+}
+
+async function readJsonBody<T extends Record<string, unknown>>(
+  req: IncomingMessage,
+): Promise<T> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.length;
+    if (total > MAX_BODY_BYTES) {
+      throw new HttpBoundaryError(413, 'Request payload exceeds 2MB limit.');
+    }
+    chunks.push(buf);
+  }
+
+  const raw = Buffer.concat(chunks).toString('utf8').trim();
+  if (!raw) {
+    return {} as T;
+  }
+
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw new HttpBoundaryError(400, 'Request JSON body must be an object.');
+    }
+    return parsed as T;
+  } catch (err) {
+    if (err instanceof HttpBoundaryError) throw err;
+    throw new HttpBoundaryError(400, 'Malformed JSON request body.');
+  }
+}
+
+class HttpBoundaryError extends Error {
+  readonly statusCode: number;
+
+  constructor(statusCode: number, message: string) {
+    super(message);
+    this.name = 'HttpBoundaryError';
+    this.statusCode = statusCode;
+  }
+}
+
+function sendMappedError(res: ServerResponse, err: unknown): void {
+  if (err instanceof HttpBoundaryError) {
+    sendJson(res, err.statusCode, { error: err.message });
+    return;
+  }
+  if (err instanceof PermissionDeniedError) {
+    sendJson(res, 403, {
+      error: err.message,
+      code: err.code,
+      operation: err.operation,
+      fileKey: err.fileKey,
+    });
+    return;
+  }
+  if (err instanceof PrivacyIsolationError) {
+    sendJson(res, 403, {
+      error: err.message,
+      code: err.code,
+      violations: err.violations,
+    });
+    return;
+  }
+  if (err instanceof ExtensionConflictError) {
+    sendJson(res, 409, {
+      error: err.message,
+      extensionKind: err.extensionKind,
+      extensionId: err.extensionId,
+    });
+    return;
+  }
+  if (err instanceof InvalidApprovalTransitionError) {
+    sendJson(res, 409, {
+      error: err.message,
+      from: err.from,
+      to: err.to,
+    });
+    return;
+  }
+  if (
+    err instanceof ExternalProjectNotOptedInError ||
+    err instanceof ScopePermissionDeniedError ||
+    err instanceof ScopeIsolationError
+  ) {
+    sendJson(res, 403, { error: err.message, name: err.name });
+    return;
+  }
+
+  const message = err instanceof Error ? err.message : String(err);
+  const status = /not found/i.test(message) ? 404 : 400;
+  sendJson(res, status, { error: message });
+}
+
+export async function startStudioServer(
+  options: StudioServerOptions,
+): Promise<StudioServerHandle> {
+  const host = options.host ?? '127.0.0.1';
+  const requestedPort = options.port ?? 0;
+
+  const store = new StudioStateStore({
+    workspaceRoot: options.workspaceRoot,
+    projectDir: options.projectDir,
+    knowledgeDir: options.knowledgeDir,
+  });
+
+  const htmlPage = renderStudioHtml();
+  const sseClients = new Set<ServerResponse>();
+
+  const unsubscribe = store.subscribe((event: StudioSseEvent) => {
+    const frame = `data: ${JSON.stringify(event)}\n\n`;
+    for (const client of sseClients) {
+      try {
+        client.write(frame);
+      } catch {
+        sseClients.delete(client);
+      }
+    }
+  });
+
+  const keepaliveTimer = setInterval(() => {
+    for (const client of sseClients) {
+      try {
+        client.write(': keepalive\n\n');
+      } catch {
+        sseClients.delete(client);
+      }
+    }
+  }, 25000);
+  keepaliveTimer.unref();
+
+  const server: Server = createServer(async (req, res) => {
+    try {
+      const method = (req.method ?? 'GET').toUpperCase();
+      const parsedUrl = new URL(req.url ?? '/', `http://${host}`);
+      const pathname = parsedUrl.pathname;
+
+      // 1. UI Shell
+      if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
+        sendHtml(res, 200, htmlPage);
+        return;
+      }
+
+      // 2. Live SSE Stream
+      if (method === 'GET' && pathname === '/api/events') {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no',
+        });
+        res.flushHeaders?.();
+        sseClients.add(res);
+
+        const hello: StudioSseEvent = {
+          type: 'connected',
+          timestamp: new Date().toISOString(),
+          payload: store.getStateSummary(),
+        };
+        res.write(`data: ${JSON.stringify(hello)}\n\n`);
+
+        req.on('close', () => {
+          sseClients.delete(res);
+        });
+        return;
+      }
+
+      // 3. Bootstrap State
+      if (method === 'GET' && pathname === '/api/state') {
+        store.reloadFromDiskIfChanged();
+        sendJson(res, 200, store.getBootstrapState());
+        return;
+      }
+
+      // 4. Generation & Direction Workflows
+      if (method === 'POST' && pathname === '/api/generate/directions') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        if (typeof body['prompt'] !== 'string' || !body['prompt'].trim()) {
+          throw new HttpBoundaryError(400, 'Field "prompt" must be a non-empty string.');
+        }
+        const result = store.generateDirections(body as unknown as GenerateDirectionsInput);
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/generate/remix') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const selection = (body['selection'] ?? body) as GenerateRemixInput['selection'];
+        if (!selection || typeof selection.atmosphereFrom !== 'string') {
+          throw new HttpBoundaryError(
+            400,
+            'Remix requires "selection.atmosphereFrom" candidate id.',
+          );
+        }
+        const result = store.remix({ selection });
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/generate/feedback') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        if (typeof body['feedback'] !== 'string' || !body['feedback'].trim()) {
+          throw new HttpBoundaryError(400, 'Field "feedback" must be a non-empty string.');
+        }
+        const result = store.applyEmotionalFeedback(body as unknown as GenerateFeedbackInput);
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/generate/system') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.generateSystem(body as unknown as GenerateSystemInput);
+        sendJson(res, 200, result);
+        return;
+      }
+
+      // 5. Direct SSOT Edit & Undo
+      if (method === 'POST' && pathname === '/api/ssot/edit') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.editSsot(body as unknown as SsotEditInput);
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/ssot/undo') {
+        const result = store.undoSsot();
+        sendJson(res, 200, result);
+        return;
+      }
+
+      // 6. Graph SSOT Explorer & NL Query
+      if (method === 'POST' && pathname === '/api/graph/query') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.queryGraph({
+          query: typeof body['query'] === 'string' ? body['query'] : undefined,
+          status:
+            body['status'] === 'all' ||
+            body['status'] === 'verified' ||
+            body['status'] === 'stale' ||
+            body['status'] === 'failed' ||
+            body['status'] === 'unknown'
+              ? body['status']
+              : undefined,
+        });
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'GET' && pathname.startsWith('/api/graph/node/')) {
+        const encodedUrn = pathname.slice('/api/graph/node/'.length);
+        const urn = decodeURIComponent(encodedUrn);
+        const details = store.getGraphNode(urn);
+        if (!details) {
+          sendJson(res, 404, { error: `Graph node not found: ${urn}` });
+          return;
+        }
+        sendJson(res, 200, details);
+        return;
+      }
+
+      // 7. Benchmarks & Knowledge Catalog
+      if (method === 'GET' && pathname === '/api/benchmarks') {
+        sendJson(res, 200, store.getBenchmarks());
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/benchmarks/register') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.registerBenchmark(body as unknown as RegisterBenchmarkInput);
+        sendJson(res, 200, result);
+        return;
+      }
+
+      // 8. Integrations (Figma Flow, Extensions, AI Consumer Audit)
+      if (method === 'POST' && pathname === '/api/integrations/figma/permissions') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const policy = store.updateFigmaPermissions(body);
+        sendJson(res, 200, { policy });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/integrations/figma/sync') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.syncFigma(body as unknown as FigmaSyncRequestInput);
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/integrations/figma/resolve') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        if (typeof body['conflictId'] !== 'string' || !body['conflictId'].trim()) {
+          throw new HttpBoundaryError(400, 'Field "conflictId" is required.');
+        }
+        const result = store.resolveFigmaConflict(body as unknown as FigmaResolveRequestInput);
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/integrations/extensions/register') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.registerExtension(body as unknown as RegisterExtensionInput);
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/integrations/audit') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.runAiAudit(body as unknown as AiAuditRequestInput);
+        sendJson(res, 200, result);
+        return;
+      }
+
+      // 9. Self-Improvement Loop, Approvals & Q67 External Opt-In
+      if (method === 'POST' && pathname === '/api/self-improvement/scan') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.runSelfImprovementScan(
+          body as Parameters<StudioStateStore['runSelfImprovementScan']>[0],
+        );
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/self-improvement/decide') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        if (typeof body['reportId'] !== 'string' || typeof body['nextStatus'] !== 'string') {
+          throw new HttpBoundaryError(400, 'Fields "reportId" and "nextStatus" are required.');
+        }
+        const result = store.decideApprovalReport(body as unknown as SelfImprovementDecideInput);
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/self-improvement/external-opt-in') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        if (typeof body['enabled'] !== 'boolean') {
+          throw new HttpBoundaryError(400, 'Field "enabled" (boolean) is required.');
+        }
+        const externalOptIn = store.updateExternalOptIn(
+          body as unknown as ExternalOptInUpdateInput,
+        );
+        sendJson(res, 200, { externalOptIn });
+        return;
+      }
+
+      sendJson(res, 404, { error: `Route not found: ${method} ${pathname}` });
+    } catch (err) {
+      sendMappedError(res, err);
+    }
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(requestedPort, host, () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+
+  const addr = server.address() as AddressInfo;
+  const boundPort = addr.port;
+  const url = `http://${host}:${boundPort}`;
+  let closed = false;
+
+  return {
+    url,
+    port: boundPort,
+    host,
+    getStateSummary: () => store.getStateSummary(),
+    close: async () => {
+      if (closed) return;
+      closed = true;
+      clearInterval(keepaliveTimer);
+      unsubscribe();
+      for (const client of sseClients) {
+        try {
+          client.end();
+        } catch {
+          // Ignore closing errors
+        }
+      }
+      sseClients.clear();
+      store.close();
+      await new Promise<void>((resolve, reject) => {
+        server.close((err) => {
+          if (err) reject(err);
+          else resolve();
+        });
+      });
+    },
+  };
+}
