@@ -649,6 +649,12 @@ function invokeRustJson<T>(
   if (mode === 'js') return null;
   if (mode === 'auto' && isRustDisabled(options?.env)) return null;
 
+  // Rust CLI splits `--exclude` on commas; bypass Rust CLI when any exclude entry
+  // contains a literal comma so directory/file names with commas preserve exact JS parity (R6 L3).
+  if (options?.exclude?.some((entry) => entry.includes(','))) {
+    return null;
+  }
+
   const binPath = resolveRustBinaryPath({
     binaryPath: options?.binaryPath,
     repoRoot: options?.repoRoot,

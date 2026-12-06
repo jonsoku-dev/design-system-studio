@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -57,6 +57,7 @@ export interface PlanNpmPublishResult {
   access: 'public' | 'restricted';
   registry: string;
   tarballFiles: string[];
+  publishPlanDigest: string;
   warnings: string[];
   blockers: string[];
   manualCommand: string;
@@ -90,23 +91,157 @@ export interface ExecuteNpmPublishResult {
 
 const DEFAULT_NPM_REGISTRY = 'https://registry.npmjs.org/';
 
-const HUMAN_FIRST_NAME_COLLISIONS = new Set(['claude']);
-const NON_HUMAN_EXACT_OR_TOKEN_REGEX =
-  /(?:^|[\s._:/@-])(?:antigravity|anthropic|codex|openai|gpt|chatgpt|gemini|grok|opus|sonnet|haiku|deepseek|mistral|qwen|llm|ai|bot|agent|worker|system|assistant|automation|auto|orchestrator|copilot|cursor|devin|dependabot|renovate|circleci|jenkins|gitlab-ci|travis-ci|buildkite|teamcity)(?=$|[\s._:/@-]|\d)/i;
-const NON_HUMAN_PHRASE_REGEX =
-  /\b(?:claude[\s._-]+(?:code|cli|desktop|opus|sonnet|haiku|ai|bot|agent|model|\d+(?:\.\d+)*)|github[\s._-]+actions?|gitlab[\s._-]+(?:ci|runner)|bitbucket[\s._-]+pipelines?|azure[\s._-]+pipelines?)\b/i;
-const NON_HUMAN_MODEL_PREFIX_REGEX =
-  /(?:^|[\s._:/@-])(?:gpt|opus|grok|gemini|sonnet|haiku|claude)(?:[-_./]\S+|\s*\d+(?:\.\d+)*)(?=$|[\s._:/@-])/i;
+const NON_HUMAN_EXACT_TOKENS: ReadonlySet<string> = new Set([
+  // AI assistants / coding agents / automation actors
+  'antigravity',
+  'anthropic',
+  'codex',
+  'openai',
+  'chatgpt',
+  'llm',
+  'ai',
+  'bot',
+  'agent',
+  'worker',
+  'system',
+  'assistant',
+  'automation',
+  'auto',
+  'orchestrator',
+  'copilot',
+  'cursor',
+  'devin',
+  'claudecode',
+  'githubactions',
+  'gitlabci',
+  'travisci',
+  // CI / dependency bots
+  'dependabot',
+  'renovate',
+  'circleci',
+  'jenkins',
+  'buildkite',
+  'teamcity',
+  // Model families (standalone or with version/tier words)
+  'opus',
+  'sonnet',
+  'haiku',
+  'gpt',
+  'gemini',
+  'grok',
+  'llama',
+  'mistral',
+  'qwen',
+  'deepseek',
+  'o1',
+  'o3',
+]);
+
+const NON_HUMAN_FUSED_DIGIT_TOKEN_PATTERN =
+  /^(?:gpt|opus|sonnet|haiku|claude|gemini|grok|llama|mistral|qwen|deepseek|codex|antigravity|anthropic|copilot|cursor|devin|chatgpt|openai|llm|bot|agent|worker|assistant|automation|orchestrator|system|ai|o[134])\d+[a-z0-9]*$/i;
+
+const CLAUDE_NON_HUMAN_COMPANION_TOKENS: ReadonlySet<string> = new Set([
+  'code',
+  'opus',
+  'sonnet',
+  'haiku',
+  'bot',
+  'agent',
+  'cli',
+  'ai',
+  'worker',
+  'assistant',
+  'automation',
+  'orchestrator',
+  'pro',
+  'ultra',
+  'flash',
+  'turbo',
+  'mini',
+  'nano',
+  'max',
+  'instant',
+  'desktop',
+  'studio',
+  'api',
+  'sdk',
+  'dev',
+  'model',
+  'llm',
+]);
+
+const O4_MODEL_TIER_TOKENS: ReadonlySet<string> = new Set([
+  'mini',
+  'pro',
+  'preview',
+  'high',
+  'turbo',
+  'nano',
+]);
+
+const DOTTED_MODEL_VERSION_REGEX =
+  /(?:^|[\s._:/@-])\p{L}[\p{L}\p{N}_-]*\s+\d+\.\d+(?:\.\d+)?(?=$|[\s._:/@-])/iu;
 const BOT_BRACKET_SUFFIX_REGEX = /\[bot\]$/i;
 
 export function isNonHumanApproverId(id: string | undefined): boolean {
   const normalized = typeof id === 'string' ? id.trim() : '';
   if (!normalized) return true;
+  if (!/\p{L}/u.test(normalized)) return true;
   if (BOT_BRACKET_SUFFIX_REGEX.test(normalized)) return true;
-  if (NON_HUMAN_EXACT_OR_TOKEN_REGEX.test(normalized)) return true;
-  if (NON_HUMAN_PHRASE_REGEX.test(normalized)) return true;
-  if (NON_HUMAN_MODEL_PREFIX_REGEX.test(normalized)) return true;
-  if (HUMAN_FIRST_NAME_COLLISIONS.has(normalized.toLowerCase())) return true;
+  if (DOTTED_MODEL_VERSION_REGEX.test(normalized)) return true;
+
+  const rawTokens = normalized
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((tok) => tok.length > 0);
+  if (rawTokens.length === 0) return true;
+
+  const camelSplitTokens = normalized
+    .replace(/([\p{Ll}\p{N}])([\p{Lu}])/gu, '$1 $2')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((tok) => tok.length > 0);
+
+  for (const tokenList of [rawTokens, camelSplitTokens]) {
+    for (const tok of tokenList) {
+      if (NON_HUMAN_EXACT_TOKENS.has(tok)) return true;
+      if (NON_HUMAN_FUSED_DIGIT_TOKEN_PATTERN.test(tok)) return true;
+    }
+
+    for (let i = 0; i < tokenList.length; i += 1) {
+      const cur = tokenList[i]!;
+      const next = tokenList[i + 1];
+      if (cur === 'github' && (next === 'actions' || next === 'action')) return true;
+      if (cur === 'gitlab' && (next === 'ci' || next === 'runner')) return true;
+      if (cur === 'travis' && next === 'ci') return true;
+      if (cur === 'bitbucket' && (next === 'pipelines' || next === 'pipeline')) return true;
+      if (cur === 'azure' && (next === 'pipelines' || next === 'pipeline')) return true;
+      if (cur === 'snyk' && next === 'bot') return true;
+      if (cur === 'ci' && next === 'bot') return true;
+      if (cur === 'o4' && next && (O4_MODEL_TIER_TOKENS.has(next) || /^\d/.test(next))) {
+        return true;
+      }
+    }
+
+    if (tokenList.includes('claude')) {
+      if (tokenList.length === 1) return true;
+      for (let i = 0; i < tokenList.length; i += 1) {
+        if (tokenList[i] !== 'claude') continue;
+        const otherTokens = tokenList.filter((_, idx) => idx !== i);
+        if (
+          otherTokens.some(
+            (other) =>
+              CLAUDE_NON_HUMAN_COMPANION_TOKENS.has(other) ||
+              /^\d/.test(other) ||
+              /^v\d/.test(other),
+          )
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+
   return false;
 }
 
@@ -136,10 +271,11 @@ const SECRET_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }> = [
     label: 'Credentialed database URL',
     regex: /(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?):\/\/[^/\s:@]+:[^@\s]+@[^\s]+/i,
   },
-  { label: 'AWS access key', regex: /AKIA[0-9A-Z]{16}/ },
+  { label: 'AWS access key', regex: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/ },
+  { label: 'Azure Storage account key', regex: /\bAccountKey=[A-Za-z0-9+/=]{16,}/ },
   {
     label: 'Private key block',
-    regex: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/,
+    regex: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----/,
   },
   {
     label: 'Named secret assignment',
@@ -151,12 +287,34 @@ const SECRET_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }> = [
     regex:
       /(?<![-A-Za-z0-9_])(?:[A-Za-z0-9_]*?(?:db_password|db_pass|aws_secret_access_key|database_url|api_key|secret_key|access_token|auth_token|private_key|nextauth_secret|client_secret|jwt_secret|stripe_secret_key|passwd|password))\s*=\s*['"]?(?!(?:your[_-]|example|placeholder|changeme|replace[_-]|dummy|test[_-]|fake[_-]|xxx|\*\*\*|\$|process\.env|import\.meta))[^\s'",}\\]{4,}/i,
   },
+  {
+    label: 'JSON/JS key-value secret',
+    regex:
+      /["'](?:password|passwd|apiKey|api_key|secret|secretKey|secret_key|token|accessToken|access_token|authToken|auth_token|privateKey|private_key|clientSecret|client_secret|signingKey|signing_key|jwtSecret|sessionSecret|webhookSecret|dbPassword|dbPass)["']\s*:\s*["'](?!(?:your[_-]|example|placeholder|changeme|replace[_-]|dummy|test[_-]|fake[_-]|xxx|\*\*\*|\$|process\.env|import\.meta|true|false|null|undefined|string|number|boolean|var\(--|--|#))[^"'\r\n]{4,}["']/i,
+  },
+  {
+    label: 'YAML/config key-value secret',
+    regex:
+      /(?:^|[\r\n])\s*(?:password|passwd|apiKey|api_key|secret|secretKey|secret_key|token|accessToken|access_token|authToken|auth_token|privateKey|private_key|clientSecret|client_secret|signingKey|signing_key|jwtSecret|sessionSecret|webhookSecret|dbPassword|dbPass)\s*:\s*['"]?(?!(?:your[_-]|example|placeholder|changeme|replace[_-]|dummy|test[_-]|fake[_-]|xxx|\*\*\*|\$|process\.env|import\.meta|true|false|null|undefined|string|number|boolean|var\(--|--|#))[^\s'",}\]\r\n]{4,}/i,
+  },
 ];
 
 const RESTRICTED_TARBALL_BASENAME_REGEX =
   /^(?:\.npmrc|\.env(?:\..+)?|\.pypirc|\.netrc|\.htpasswd|id_(?:rsa|ed25519|ecdsa|dsa)(?:\..*)?)$/i;
 const RESTRICTED_TARBALL_EXT_REGEX = /\.(?:pem|key|p12|pfx)$/i;
+const ALLOWED_PUBLISH_CONFIG_KEYS: ReadonlySet<string> = new Set([
+  'access',
+  'registry',
+  'tag',
+  'provenance',
+]);
 const RISKY_NPM_LIFECYCLE_SCRIPTS = [
+  'preinstall',
+  'install',
+  'postinstall',
+  'preuninstall',
+  'uninstall',
+  'postuninstall',
   'prepublish',
   'prepare',
   'prepublishOnly',
@@ -164,6 +322,10 @@ const RISKY_NPM_LIFECYCLE_SCRIPTS = [
   'postpack',
   'publish',
   'postpublish',
+  'preversion',
+  'version',
+  'postversion',
+  'dependencies',
 ] as const;
 
 function isRestrictedSecretTarballFile(relPath: string): boolean {
@@ -741,7 +903,7 @@ interface EsbuildApiLike {
 
 function tryLoadCompiler<T>(
   moduleName: 'typescript' | 'esbuild',
-  bundleDir: string,
+  _bundleDir: string,
   customResolver?: PrepareNpmPackageOptions['compilerResolver'],
 ): T | null {
   if (customResolver) {
@@ -749,20 +911,14 @@ function tryLoadCompiler<T>(
     return (resolved as T | null | undefined) ?? null;
   }
 
-  const anchorCandidates = [
-    path.join(bundleDir, 'package.json'),
-    import.meta.url,
-    path.join(process.cwd(), 'package.json'),
-  ];
-
-  for (const anchor of anchorCandidates) {
-    try {
-      const req = createRequire(anchor);
-      const loaded = req(moduleName) as T | undefined;
-      if (loaded) return loaded;
-    } catch {
-      // Try next resolution root
-    }
+  // Resolve verifying compiler strictly from trusted host package context; NEVER load
+  // untrusted bundleDir/node_modules or arbitrary cwd modules (R6 M8).
+  try {
+    const req = createRequire(import.meta.url);
+    const loaded = req(moduleName) as T | undefined;
+    if (loaded) return loaded;
+  } catch {
+    // Host compiler unavailable; fail closed
   }
   return null;
 }
@@ -1082,6 +1238,58 @@ export function prepareNpmPackage(
   };
 }
 
+function normalizePackageEntrypointTarget(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (path.isAbsolute(trimmed) || /^[A-Za-z]:[\\/]/.test(trimmed)) return null;
+  const slashNormalized = trimmed.replace(/\\/g, '/').replace(/^\.\//, '');
+  const posixNormalized = path.posix.normalize(slashNormalized);
+  if (
+    !posixNormalized ||
+    posixNormalized === '.' ||
+    posixNormalized === '..' ||
+    posixNormalized.startsWith('../') ||
+    posixNormalized.startsWith('/')
+  ) {
+    return null;
+  }
+  return posixNormalized;
+}
+
+function isAllowedStyleOrTokenExportTarget(relPath: string, absDir: string): boolean {
+  if (!(relPath.startsWith('tokens/') || relPath.startsWith('styles/'))) return false;
+  if (!/\.(?:css|json)$/i.test(relPath)) return false;
+  return existsSync(path.join(absDir, relPath));
+}
+
+function collectExportLeafTargets(
+  node: unknown,
+  currentPath: string,
+  out: Array<{ pathLabel: string; exportKey?: string; target: unknown }>,
+  exportKey?: string,
+): void {
+  if (typeof node === 'string') {
+    out.push({ pathLabel: currentPath, exportKey, target: node });
+    return;
+  }
+  if (Array.isArray(node)) {
+    for (let i = 0; i < node.length; i += 1) {
+      collectExportLeafTargets(node[i], `${currentPath}[${i}]`, out, exportKey);
+    }
+    return;
+  }
+  if (node && typeof node === 'object') {
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      const nextExportKey = k.startsWith('.') ? k : exportKey;
+      collectExportLeafTargets(v, `${currentPath}["${k}"]`, out, nextExportKey);
+    }
+    return;
+  }
+  if (node !== null && node !== undefined) {
+    out.push({ pathLabel: currentPath, exportKey, target: node });
+  }
+}
+
 export function planNpmPublish(
   bundleDir: string,
   options: PlanNpmPublishOptions = {},
@@ -1119,10 +1327,30 @@ export function planNpmPublish(
     (typeof pkg?.['version'] === 'string' ? pkg['version'] : undefined) ?? spec?.version ?? '1.0.0';
 
   const specVisibility = spec?.metadata?.['visibility'] as 'public' | 'personal' | 'private' | undefined;
+  const rawPublishConfig = pkg?.['publishConfig'];
+  if (
+    rawPublishConfig !== undefined &&
+    (typeof rawPublishConfig !== 'object' || rawPublishConfig === null || Array.isArray(rawPublishConfig))
+  ) {
+    blockers.push('package.json publishConfig must be a plain object with allowlisted keys only.');
+  }
   const pkgPublishConfig =
-    pkg && typeof pkg['publishConfig'] === 'object' && pkg['publishConfig'] !== null
-      ? (pkg['publishConfig'] as Record<string, unknown>)
+    rawPublishConfig && typeof rawPublishConfig === 'object' && !Array.isArray(rawPublishConfig)
+      ? (rawPublishConfig as Record<string, unknown>)
       : null;
+  if (pkgPublishConfig) {
+    for (const key of Object.keys(pkgPublishConfig)) {
+      if (/^@[^:]+:registry$/i.test(key) || /:registry$/i.test(key)) {
+        blockers.push(
+          `package.json publishConfig contains forbidden scoped registry override "${key}"; remove scoped registry overrides before publishing.`,
+        );
+      } else if (!ALLOWED_PUBLISH_CONFIG_KEYS.has(key)) {
+        blockers.push(
+          `package.json publishConfig contains unapproved key "${key}"; allowed keys are: access, registry, tag, provenance.`,
+        );
+      }
+    }
+  }
   const pkgRegistry =
     typeof pkgPublishConfig?.['registry'] === 'string' && pkgPublishConfig['registry'].trim().length > 0
       ? pkgPublishConfig['registry'].trim()
@@ -1186,7 +1414,7 @@ export function planNpmPublish(
     );
   }
 
-  // Check compiled dist/ artifacts exist and are NOT empty export stubs
+  // Check compiled dist/ artifacts exist and match TypeScript emit of components/ sources (unskippable)
   const componentsDir = path.join(absDir, 'components');
   const componentFiles = existsSync(componentsDir)
     ? readdirSync(componentsDir)
@@ -1199,8 +1427,13 @@ export function planNpmPublish(
   const distDir = path.join(absDir, 'dist');
   const distIndexPath = path.join(distDir, 'index.js');
   const distDtsPath = path.join(distDir, 'index.d.ts');
+  const expectedDistArtifacts = new Map<string, string>();
 
-  if (hasComponentSources) {
+  if (!hasComponentSources) {
+    blockers.push(
+      'Source-to-dist verification failed: components/ directory is missing or contains no .ts/.tsx source files; cannot verify dist/ artifacts.',
+    );
+  } else {
     const tsCheck = compileComponentsWithTypeScript(absDir, componentFiles, options.compilerResolver, {
       emit: true,
       captureInMemory: true,
@@ -1217,39 +1450,104 @@ export function planNpmPublish(
       blockers.push(
         'TypeScript compiler verification failed to produce valid ESM/declaration output for components/ sources.',
       );
-    } else if (existsSync(distDir)) {
-      const expectedDistArtifacts = new Map<string, string>();
+    } else {
       for (const [rel, emittedContent] of tsCheck.emittedFiles.entries()) {
-        if (rel.endsWith('.js') || rel.endsWith('.d.ts')) {
-          expectedDistArtifacts.set(rel, emittedContent);
+        const normalizedRel = rel.replace(/\\/g, '/');
+        if (normalizedRel.startsWith('dist/')) {
+          expectedDistArtifacts.set(normalizedRel, emittedContent);
         }
       }
 
-      for (const [rel, expectedContent] of expectedDistArtifacts.entries()) {
-        const diskPath = path.join(absDir, rel);
-        if (!existsSync(diskPath)) {
+      if (existsSync(distDir)) {
+        for (const [rel, expectedContent] of expectedDistArtifacts.entries()) {
+          const diskPath = path.join(absDir, rel);
+          if (!existsSync(diskPath)) {
+            blockers.push(
+              `Dist integrity mismatch: expected compiled artifact "${rel}" is missing from dist/; run "npm run build" before publishing.`,
+            );
+            continue;
+          }
+          const diskContent = readFileSync(diskPath, 'utf8');
+          if (normalizeEmittedText(diskContent) !== normalizeEmittedText(expectedContent)) {
+            blockers.push(
+              `Dist integrity mismatch: "${rel}" does not match TypeScript emit of components/ sources; re-run prepareNpmPackage() or "npm run build" before publishing.`,
+            );
+          }
+        }
+
+        // Scan EVERY file inside dist/ regardless of extension (.mjs, .cjs, .d.mts, .d.cts, etc.)
+        const actualDistArtifacts = listFilesRecursive(distDir, absDir);
+        for (const rel of actualDistArtifacts) {
+          if (!expectedDistArtifacts.has(rel)) {
+            blockers.push(
+              `Dist integrity mismatch: unexpected uncompiled file "${rel}" in dist/ does not match components/ sources.`,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  // Validate package.json entrypoints (main, module, types, typings, bin, exports)
+  if (pkg) {
+    const checkCodeOrTypeEntry = (fieldLabel: string, rawTarget: unknown): void => {
+      if (rawTarget === undefined) return;
+      if (typeof rawTarget !== 'string') {
+        blockers.push(
+          `Entrypoint validation failed: package.json "${fieldLabel}" must be a string pointing to an expected dist/ artifact.`,
+        );
+        return;
+      }
+      const norm = normalizePackageEntrypointTarget(rawTarget);
+      if (!norm || !expectedDistArtifacts.has(norm)) {
+        blockers.push(
+          `Entrypoint validation failed: package.json "${fieldLabel}" ("${rawTarget}") does not point to an expected TypeScript-emitted file in dist/.`,
+        );
+      }
+    };
+
+    checkCodeOrTypeEntry('main', pkg['main']);
+    checkCodeOrTypeEntry('module', pkg['module']);
+    checkCodeOrTypeEntry('types', pkg['types']);
+    checkCodeOrTypeEntry('typings', pkg['typings']);
+
+    const pkgBin = pkg['bin'];
+    if (pkgBin !== undefined) {
+      if (typeof pkgBin === 'string') {
+        checkCodeOrTypeEntry('bin', pkgBin);
+      } else if (pkgBin && typeof pkgBin === 'object' && !Array.isArray(pkgBin)) {
+        for (const [binName, binTarget] of Object.entries(pkgBin as Record<string, unknown>)) {
+          checkCodeOrTypeEntry(`bin.${binName}`, binTarget);
+        }
+      } else {
+        blockers.push('Entrypoint validation failed: package.json "bin" must be a string or object map.');
+      }
+    }
+
+    const pkgExports = pkg['exports'];
+    if (pkgExports !== undefined) {
+      const leafTargets: Array<{ pathLabel: string; exportKey?: string; target: unknown }> = [];
+      collectExportLeafTargets(pkgExports, 'exports', leafTargets);
+      for (const leaf of leafTargets) {
+        if (typeof leaf.target !== 'string') {
           blockers.push(
-            `Dist integrity mismatch: expected compiled artifact "${rel}" is missing from dist/; run "npm run build" before publishing.`,
+            `Entrypoint validation failed: package.json ${leaf.pathLabel} must be a string target.`,
           );
           continue;
         }
-        const diskContent = readFileSync(diskPath, 'utf8');
-        if (normalizeEmittedText(diskContent) !== normalizeEmittedText(expectedContent)) {
+        const norm = normalizePackageEntrypointTarget(leaf.target);
+        if (!norm) {
           blockers.push(
-            `Dist integrity mismatch: "${rel}" does not match TypeScript emit of components/ sources; re-run prepareNpmPackage() or "npm run build" before publishing.`,
+            `Entrypoint validation failed: package.json ${leaf.pathLabel} ("${leaf.target}") is not a valid package-relative path.`,
           );
+          continue;
         }
-      }
-
-      const actualDistArtifacts = listFilesRecursive(distDir, absDir).filter(
-        (rel) => rel.endsWith('.js') || rel.endsWith('.d.ts'),
-      );
-      for (const rel of actualDistArtifacts) {
-        if (!expectedDistArtifacts.has(rel)) {
-          blockers.push(
-            `Dist integrity mismatch: unexpected uncompiled file "${rel}" in dist/ does not match components/ sources.`,
-          );
-        }
+        if (expectedDistArtifacts.has(norm)) continue;
+        if (leaf.exportKey === './package.json' && norm === 'package.json') continue;
+        if (isAllowedStyleOrTokenExportTarget(norm, absDir)) continue;
+        blockers.push(
+          `Entrypoint validation failed: package.json ${leaf.pathLabel} ("${leaf.target}") must point strictly to an expected TypeScript-emitted dist/ file or allowed tokens/styles asset.`,
+        );
       }
     }
   }
@@ -1308,7 +1606,13 @@ export function planNpmPublish(
             'Bundle .npmrc contains embedded authentication credentials (_authToken/_auth/_password); remove credentials before publishing.',
           );
         }
-        const regMatch = /^(?:@[a-z0-9._-]+:)?registry\s*=\s*(.+)$/i.exec(line);
+        if (/^@[^:=]+:registry\s*=/i.test(line)) {
+          blockers.push(
+            `Bundle .npmrc defines forbidden scoped registry override ("${line}"); remove scoped registry overrides before publishing.`,
+          );
+          continue;
+        }
+        const regMatch = /^registry\s*=\s*(.+)$/i.exec(line);
         if (regMatch?.[1]) {
           const npmrcReg = regMatch[1].trim().replace(/^['"]|['"]$/g, '');
           if (
@@ -1360,6 +1664,32 @@ export function planNpmPublish(
     );
   }
 
+  const pkgJsonSha256 = existsSync(pkgPath)
+    ? createHash('sha256').update(readFileSync(pkgPath)).digest('hex')
+    : '';
+  const tarballFileHashes: Record<string, string> = {};
+  for (const rel of [...tarballFiles].sort((a, b) => a.localeCompare(b))) {
+    const full = path.join(absDir, rel);
+    if (!existsSync(full)) continue;
+    try {
+      tarballFileHashes[rel] = createHash('sha256').update(readFileSync(full)).digest('hex');
+    } catch {
+      // Skip unreadable file for hashing
+    }
+  }
+  const publishPlanDigest = createHash('sha256')
+    .update(
+      JSON.stringify({
+        packageName,
+        version,
+        access,
+        registry,
+        pkgJsonSha256,
+        tarballFileHashes,
+      }),
+    )
+    .digest('hex');
+
   const manualCommand = `npm publish --access ${access} --ignore-scripts --registry ${registry}`;
 
   return {
@@ -1369,6 +1699,7 @@ export function planNpmPublish(
     access,
     registry,
     tarballFiles,
+    publishPlanDigest,
     warnings,
     blockers,
     manualCommand,

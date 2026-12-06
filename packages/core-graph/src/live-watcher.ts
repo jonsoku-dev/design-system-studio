@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs';
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  watch,
+  type FSWatcher,
+} from 'node:fs';
 import path from 'node:path';
 import {
   ChangeDetector,
@@ -224,6 +232,117 @@ function safeCollectDirs(
   }
 }
 
+function collectRepoGitConfigPaths(rootDir: string): string[] {
+  const dotGitPath = path.join(rootDir, '.git');
+  if (!existsSync(dotGitPath)) return [];
+  const configPaths: string[] = [];
+  try {
+    const st = statSync(dotGitPath);
+    let gitDir = dotGitPath;
+    if (st.isFile()) {
+      const content = readFileSync(dotGitPath, 'utf8');
+      const m = content.match(/^gitdir:\s*(.+)$/im);
+      if (!m) return [];
+      gitDir = path.resolve(rootDir, m[1]!.trim());
+    }
+    const localCfg = path.join(gitDir, 'config');
+    if (existsSync(localCfg)) configPaths.push(localCfg);
+    const commonDirFile = path.join(gitDir, 'commondir');
+    if (existsSync(commonDirFile)) {
+      const commonRel = readFileSync(commonDirFile, 'utf8').trim();
+      if (commonRel) {
+        const commonCfg = path.resolve(gitDir, commonRel, 'config');
+        if (existsSync(commonCfg) && !configPaths.includes(commonCfg)) {
+          configPaths.push(commonCfg);
+        }
+      }
+    }
+  } catch {
+    return [];
+  }
+  return configPaths;
+}
+
+function buildDynamicGitFilterAndDiffOverrides(rootDir: string): string[] {
+  const filterNames = new Set<string>();
+  const diffNames = new Set<string>();
+  const seenConfigs = new Set<string>();
+  const queue = collectRepoGitConfigPaths(rootDir);
+
+  while (queue.length > 0) {
+    const cfgPath = queue.shift()!;
+    if (seenConfigs.has(cfgPath)) continue;
+    seenConfigs.add(cfgPath);
+    let text = '';
+    try {
+      text = readFileSync(cfgPath, 'utf8');
+    } catch {
+      continue;
+    }
+    for (const match of text.matchAll(/^\s*\[\s*(filter|diff)\s+"([^"\r\n]+)"\s*\]/gim)) {
+      const kind = match[1]!.toLowerCase();
+      const name = match[2]!.trim();
+      if (!name) continue;
+      if (kind === 'filter') filterNames.add(name);
+      else diffNames.add(name);
+    }
+    for (const match of text.matchAll(/^\s*\[\s*(filter|diff)\s+([^\s"\]]+)\s*\]/gim)) {
+      const kind = match[1]!.toLowerCase();
+      const name = match[2]!.trim();
+      if (!name) continue;
+      if (kind === 'filter') filterNames.add(name);
+      else diffNames.add(name);
+    }
+  }
+
+  const args: string[] = [];
+  for (const name of filterNames) {
+    args.push('-c', `filter.${name}.smudge=`);
+    args.push('-c', `filter.${name}.clean=`);
+    args.push('-c', `filter.${name}.process=`);
+  }
+  for (const name of diffNames) {
+    args.push('-c', `diff.${name}.textconv=`);
+    args.push('-c', `diff.${name}.command=`);
+    args.push('-c', `diff.${name}.external=`);
+  }
+  return args;
+}
+
+function buildHardenedGitExecArgs(rootDir: string, gitCommandArgs: string[]): string[] {
+  return [
+    '-c',
+    'core.quotepath=false',
+    '-c',
+    'core.fsmonitor=false',
+    '-c',
+    'core.hooksPath=/dev/null',
+    '-c',
+    'core.sshCommand=false',
+    '-c',
+    'core.editor=false',
+    '-c',
+    'core.pager=cat',
+    '-c',
+    'credential.helper=',
+    '-c',
+    'protocol.ext.allow=never',
+    '-c',
+    'diff.external=',
+    ...buildDynamicGitFilterAndDiffOverrides(rootDir),
+    ...gitCommandArgs,
+  ];
+}
+
+function buildHardenedGitEnv(): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_TERMINAL_PROMPT: '0',
+  };
+}
+
 interface GitWorkingEntry {
   relPath: string;
   kind: ChangeKind;
@@ -359,12 +478,14 @@ export class LiveChangeWatcher {
   private readGitWorkingEntries(): GitWorkingEntry[] {
     if (!this.includeGitDiff) return [];
     if (!existsSync(path.join(this.rootDir, '.git'))) return [];
+    const safeEnv = buildHardenedGitEnv();
     try {
       const output = execFileSync(
         'git',
-        ['-c', 'core.quotepath=false', 'status', '--porcelain', '-z', '-uall'],
+        buildHardenedGitExecArgs(this.rootDir, ['status', '--porcelain', '-z', '-uall']),
         {
           cwd: this.rootDir,
+          env: safeEnv,
           encoding: 'utf8',
           stdio: ['ignore', 'pipe', 'ignore'],
         },
@@ -374,9 +495,10 @@ export class LiveChangeWatcher {
       try {
         const output = execFileSync(
           'git',
-          ['-c', 'core.quotepath=false', 'diff', '--name-only', '-z'],
+          buildHardenedGitExecArgs(this.rootDir, ['diff', '--no-textconv', '--name-only', '-z']),
           {
             cwd: this.rootDir,
+            env: safeEnv,
             encoding: 'utf8',
             stdio: ['ignore', 'pipe', 'ignore'],
           },

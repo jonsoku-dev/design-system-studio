@@ -559,4 +559,135 @@ describe('license inspector', () => {
     expect(triageLicenseCompliance({ name: 'apache-kit', licenseField: 'Apache-2.0', licenseText: apacheText }).category).toBe('mit-permissive');
     expect(triageLicenseCompliance({ name: 'bsd3-kit', licenseField: 'BSD-3-Clause', licenseText: bsd3Text }).category).toBe('mit-permissive');
   });
+
+  it('R6 H5 regression: fails closed on compound SPDX AND non-permissive, unseen/multilingual riders, extra clauses, and riders past 12,000 chars', () => {
+    const fullMit = `MIT License
+
+Copyright (c) 2026 Example Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
+
+    // Verbatim full MIT, BSD-2, BSD-3, ISC, and Apache-2.0 remain permissive
+    expect(detectLicenseFromText(fullMit)?.permissive).toBe(true);
+    expect(
+      detectLicenseFromText(
+        `ISC License\n\nCopyright (c) 2026 Example Org\n\nPermission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.`,
+      )?.permissive,
+    ).toBe(true);
+    expect(
+      detectLicenseFromText(
+        `BSD 2-Clause License\n\nCopyright (c) 2026 Example Org\n\nRedistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.`,
+      )?.permissive,
+    ).toBe(true);
+
+    // (a) Compound SPDX AND with non-permissive license MUST NEVER become split-license with commercialSaaSAllowed=true
+    const compoundCases = [
+      'MIT AND BUSL-1.1',
+      'MIT AND SSPL-1.0',
+      'MIT AND CC-BY-NC-4.0',
+      'Apache-2.0 AND FSL-1.1-MIT',
+      'MIT AND Custom-Restricted-1.0',
+    ];
+    for (const spdx of compoundCases) {
+      const triaged = triageLicenseCompliance({
+        name: `compound-${spdx}`,
+        licenseField: spdx,
+        licenseText: fullMit,
+      });
+      expect(triaged.category, `Expected non-split fail-closed category for ${spdx}`).not.toBe('split-license');
+      expect(triaged.category, `Expected non-permissive category for ${spdx}`).not.toBe('mit-permissive');
+      expect(triaged.redistributionAllowed, `redistributionAllowed for ${spdx}`).toBe(false);
+      expect(triaged.commercialSaaSAllowed, `commercialSaaSAllowed for ${spdx}`).toBe(false);
+      expect(triaged.selfHostedKitResaleAllowed, `selfHostedKitResaleAllowed for ${spdx}`).toBe(false);
+    }
+
+    // (b) Specific R6 riders + completely novel unknown extra clauses at start OR end MUST fail closed
+    const r6Riders = [
+      'The components may not be redistributed as part of a UI kit or component library.',
+      'You may not use this Software to build a product that competes with Acme.',
+      '상업적 용도로 사용하실 수 없습니다.',
+      '商用利用は認めておりません。',
+      'Custom clause: Usage is strictly restricted to Tuesday demonstrations by Acme partners.',
+    ];
+    for (const rider of r6Riders) {
+      const appended = `${fullMit}\n\n${rider}\n`;
+      const prepended = `${rider}\n\n${fullMit}`;
+      for (const variant of [appended, prepended]) {
+        const detected = detectLicenseFromText(variant);
+        expect(detected?.permissive, `detectLicenseFromText must fail closed for: ${rider}`).toBe(false);
+        const triaged = triageLicenseCompliance({
+          name: 'rider-test',
+          licenseField: 'MIT',
+          licenseText: variant,
+        });
+        expect(triaged.category).not.toBe('mit-permissive');
+        expect(triaged.redistributionAllowed).toBe(false);
+        expect(triaged.commercialSaaSAllowed).toBe(false);
+        expect(triaged.selfHostedKitResaleAllowed).toBe(false);
+      }
+    }
+
+    // Unknown extra clause specifically yields restricted-modified-license classification
+    const novelModified = `${fullMit}\n\nAddendum: Distribution requires monthly written approval from Example Legal.\n`;
+    const novelDetected = detectLicenseFromText(novelModified);
+    expect(novelDetected?.permissive).toBe(false);
+    expect(novelDetected?.classificationOverride).toBe('restricted-modified-license');
+
+    const root = createTempDir();
+    const novelRepo = path.join(root, 'novel-modified-mit');
+    mkdirSync(novelRepo, { recursive: true });
+    writeFileSync(path.join(novelRepo, 'LICENSE'), novelModified, 'utf8');
+    writeFileSync(path.join(novelRepo, 'package.json'), JSON.stringify({ name: 'novel', license: 'MIT' }));
+    const novelInspected = inspectRepoLicense(SAMPLE_TARGET, novelRepo);
+    expect(novelInspected.classification).toBe('restricted-modified-license');
+    expect(novelInspected.redistributionAllowed).toBe(false);
+
+    // (c) Riders / Commons Clause / unknown extra clauses AFTER 12,000 characters MUST NOT be ignored
+    const padding = `\n${' '.repeat(13000)}\n`;
+    const lateCommons = `${fullMit}${padding}"Commons Clause" License Condition v1.0: The Software itself may not be sold.\n`;
+    const lateRider = `${fullMit}${padding}You may not use this Software to build a product that competes with Acme.\n`;
+    const lateUnknown = `${fullMit}${padding}Extra unseen addendum past 12000 characters restricting distribution.\n`;
+
+    for (const lateText of [lateCommons, lateRider, lateUnknown]) {
+      expect(detectLicenseFromText(lateText)?.permissive).toBe(false);
+      const triaged = triageLicenseCompliance({
+        name: 'late-rider',
+        licenseField: 'MIT',
+        licenseText: lateText,
+      });
+      expect(triaged.category).not.toBe('mit-permissive');
+      expect(triaged.redistributionAllowed).toBe(false);
+      expect(triaged.commercialSaaSAllowed).toBe(false);
+      expect(triaged.selfHostedKitResaleAllowed).toBe(false);
+    }
+
+    // Late rider past 12,000 chars in README.md inspected by inspectRepoLicense MUST also fail closed
+    const lateReadmeRepo = path.join(root, 'late-readme-rider');
+    mkdirSync(lateReadmeRepo, { recursive: true });
+    writeFileSync(path.join(lateReadmeRepo, 'LICENSE'), fullMit, 'utf8');
+    writeFileSync(
+      path.join(lateReadmeRepo, 'README.md'),
+      `# Kit\n${'Documentation paragraph.\n'.repeat(600)}\n상업적 용도로 사용하실 수 없습니다.\n`,
+      'utf8',
+    );
+    const lateReadmeRes = inspectRepoLicense(SAMPLE_TARGET, lateReadmeRepo);
+    expect(lateReadmeRes.redistributionAllowed).toBe(false);
+    expect(lateReadmeRes.classification).toBe('restricted-reference-only');
+  });
 });
