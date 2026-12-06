@@ -342,7 +342,7 @@ const DECISION_COVERAGE_OVERRIDES = {
       'docs/release/v1.0.0/VERIFICATION_REPORT.md',
     ],
     evidenceSuites: ['M2', 'M7'],
-    gap: 'Two-track runtime benchmark evidence verified: 6/7 permitted MIT/Apache-2.0 OSS libraries (radix-primitives, headlessui, shadcn-ui, material-ui, magicui, seed-design) compiled & executed from real upstream source in isolated temp Chrome CDP; 1/7 (astryx) explicitly recorded as unverified-upstream-build (missing build-time generated i18n modules & StyleX compiler transform); 7/7 clean-room behavioral control specimens executed separately; 2 restricted proprietary references (toss-tds, line-design-system) strictly unexecuted metadata-only (Q44).',
+    gap: 'Two-track runtime benchmark evidence verified: 7/7 permitted MIT/Apache-2.0 OSS libraries (radix-primitives, headlessui, shadcn-ui, material-ui, magicui, seed-design, astryx — including Astryx official upstream i18n, Babel/StyleX, and CSS pre-build in an isolated temp copy) compiled & executed from real upstream source in isolated temp Chrome CDP (0/7 unverified); 7/7 clean-room behavioral control specimens executed separately; 2 restricted proprietary references (toss-tds, line-design-system) strictly unexecuted metadata-only (Q44).',
   },
   Q07: {
     status: 'verified',
@@ -977,7 +977,7 @@ const DECISION_COVERAGE_OVERRIDES = {
       'docs/release/v1.0.0/VERIFICATION_REPORT.md',
     ],
     evidenceSuites: ['M2', 'M7'],
-    gap: '12-dimension source/structural analysis plus strict two-track Chrome CDP runtime profiling verified: 6/7 permitted OSS libraries built & executed directly from upstream source (with distinct bundle bytes, DOM, ARIA, keyboard, contrast, overflow metrics), 1/7 (astryx) honestly marked unverified-upstream-build without clean-room fallback, 7/7 clean-room control specimens separated in Track 2, and Toss/LINE strictly unexecuted metadata-only.',
+    gap: '12-dimension source/structural analysis plus strict two-track Chrome CDP runtime profiling verified: 7/7 permitted OSS libraries built & executed directly from upstream source (including Astryx via official upstream i18n, Babel/StyleX, and CSS pre-build with zero hand-written stubs; distinct bundle bytes, DOM, ARIA, keyboard, contrast, overflow metrics), 0/7 unverified, 7/7 clean-room control specimens separated in Track 2, and Toss/LINE strictly unexecuted metadata-only.',
   },
   Q42: {
     status: 'verified',
