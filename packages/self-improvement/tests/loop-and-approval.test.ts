@@ -864,4 +864,80 @@ describe('Approval Report State Machine (Q62)', () => {
       }),
     ).not.toBe(baseHash);
   });
+
+  it('scrubs PII and secret tokens from clusterKey and featureKey before deriving report.id (M13 L6)', () => {
+    const rrn = '900101-1234567';
+    const apiKey = 'sk-ant-api03-SECRETTOKEN1234567890';
+    const defectEvents: TelemetryEvent[] = [
+      {
+        id: 'pii_d1',
+        signalType: 'visual_regression',
+        timestamp: '2026-12-06T10:00:00Z',
+        scopeId: 'plugin-core',
+        visibility: 'local-only',
+        severity: 'error',
+        outcome: 'failure',
+        defectKey: `user-${rrn}-key-${apiKey}`,
+        summary: `Failure for ${rrn} with ${apiKey}`,
+      },
+      {
+        id: 'pii_d2',
+        signalType: 'visual_regression',
+        timestamp: '2026-12-06T10:05:00Z',
+        scopeId: 'plugin-core',
+        visibility: 'local-only',
+        severity: 'error',
+        outcome: 'failure',
+        defectKey: `user-${rrn}-key-${apiKey}`,
+        summary: `Failure for ${rrn} with ${apiKey}`,
+      },
+    ];
+
+    const defectFindings = huntRecurringDefects(defectEvents, { nowIso: '2026-12-06T10:10:00Z' });
+    expect(defectFindings).toHaveLength(1);
+    const defectReport = defectFindings[0]!.approvalReport;
+    expect(defectReport.id).not.toContain('900101');
+    expect(defectReport.id).not.toContain('1234567');
+    expect(defectReport.id).not.toContain('sk-ant');
+    expect(defectReport.id).not.toContain('secrettoken');
+    expect(defectReport.title).not.toContain(rrn);
+    expect(defectReport.title).not.toContain(apiKey);
+    expect(defectReport.problem).not.toContain(rrn);
+    expect(defectReport.problem).not.toContain(apiKey);
+
+    const featEvents: TelemetryEvent[] = [
+      {
+        id: 'pii_f1',
+        signalType: 'edit_iteration',
+        timestamp: '2026-12-06T10:00:00Z',
+        scopeId: 'plugin-core',
+        visibility: 'local-only',
+        severity: 'info',
+        outcome: 'partial',
+        featureRequestKey: `billing-${rrn}-${apiKey}`,
+        summary: 'Feature request #1',
+      },
+      {
+        id: 'pii_f2',
+        signalType: 'edit_iteration',
+        timestamp: '2026-12-06T10:05:00Z',
+        scopeId: 'plugin-core',
+        visibility: 'local-only',
+        severity: 'info',
+        outcome: 'partial',
+        featureRequestKey: `billing-${rrn}-${apiKey}`,
+        summary: 'Feature request #2',
+      },
+    ];
+
+    const featCandidates = exploreFeatureCandidates(featEvents, { nowIso: '2026-12-06T10:10:00Z' });
+    expect(featCandidates).toHaveLength(1);
+    const featReport = featCandidates[0]!.approvalReport!;
+    expect(featReport).toBeTruthy();
+    expect(featReport.id).not.toContain('900101');
+    expect(featReport.id).not.toContain('1234567');
+    expect(featReport.id).not.toContain('sk-ant');
+    expect(featReport.title).not.toContain(rrn);
+    expect(featReport.title).not.toContain(apiKey);
+  });
 });

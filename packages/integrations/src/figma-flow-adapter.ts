@@ -744,10 +744,17 @@ export function ingestLiveChangeSync(
     }
   }
 
-  // M9: Integrity failures (non-active listener, graph/web hash mismatch, or pending binding repair)
-  // hard-block automatic mutation of spec tokens/components until explicit human resolution.
+  // M9 + M13 H1: Integrity failures (non-active listener, epoch reset, feed gap, truncated batch,
+  // graph/web hash mismatch, or pending binding repair) hard-block automatic mutation of spec
+  // tokens/components until explicit human resolution.
   const cleanApplyBlocked =
-    listenerBlocked || graphHashMismatch || webHashMismatch || hasBindingRepair;
+    listenerBlocked ||
+    epochReset ||
+    Boolean(batch.gap) ||
+    eventsTruncated ||
+    graphHashMismatch ||
+    webHashMismatch ||
+    hasBindingRepair;
 
   const figmaProposals: PropertyEditProposal[] = [];
   const changeEvents: ChangeEvent[] = [];

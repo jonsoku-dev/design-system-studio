@@ -112,6 +112,7 @@ import {
   compareCohortMetrics,
   computeReportContentHash,
   DEFAULT_COORDINATOR_NAME,
+  ExternalProjectNotOptedInError,
   InvalidApprovalTransitionError,
   isNonHumanApproverId,
   mergeScannedApprovalReports,
@@ -231,6 +232,33 @@ export function resolveSafeOutputPath(
     throw err;
   }
   return canonical;
+}
+
+function assertNotProtectedStudioDir(
+  rawPath: string,
+  canonical: string,
+  state: StudioRuntimeState,
+  label: 'projectDir' | 'knowledgeDir',
+): void {
+  const posixCanonical = canonical.replace(/\\/g, '/');
+  const posixRaw = rawPath.replace(/\\/g, '/');
+  const insideInternalDir =
+    isPathInsideRoot(canonical, path.join(state.paths.workspaceRoot, '.git')) ||
+    isPathInsideRoot(canonical, path.join(state.paths.workspaceRoot, '.dss')) ||
+    isPathInsideRoot(canonical, path.join(state.paths.workspaceRoot, '.dss-studio'));
+  if (
+    insideInternalDir ||
+    /(^|\/)\.git(\/|$)/i.test(posixCanonical) ||
+    /(^|\/)\.git(\/|$)/i.test(posixRaw) ||
+    /(^|\/)\.dss(-studio)?(\/|$)/i.test(posixCanonical) ||
+    /(^|\/)\.dss(-studio)?(\/|$)/i.test(posixRaw) ||
+    /(^|\/)\.env(\.[^/]*)?(\/|$)/i.test(posixCanonical) ||
+    /(^|\/)\.env(\.[^/]*)?(\/|$)/i.test(posixRaw)
+  ) {
+    const err = new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
+    err.message = `Studio ${label} rejected: "${rawPath}" targets protected directory or sensitive path (.git/.dss/.dss-studio/.env*).`;
+    throw err;
+  }
 }
 
 export function resolveSafeStateHistoryPath(
@@ -2255,54 +2283,20 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         },
       },
       handler: (args, state) => {
+        // M13 M5a: MCP callers MUST NEVER self-register Scope B optInManifest inline.
+        // External project opt-in is strictly restricted to the human-authenticated Studio route
+        // POST /api/self-improvement/external-opt-in (with X-DSS-Operator-Secret) or pre-registered state.
         const optInArg = asRecord(args['optInManifest']) as unknown as ExternalProjectOptIn | undefined;
         if (optInArg) {
-          // M8: Strictly validate Scope B optInManifest over MCP before registration:
-          // - require non-empty human optedInBy (reject bots/LLMs/agents)
-          // - reject autoApplyLowRisk === true over MCP
-          // - canonicalize & confine dataDir and every allowedPaths entry inside workspace/stateDir
-          const optedInBy = typeof optInArg.optedInBy === 'string' ? optInArg.optedInBy.trim() : '';
-          if (!optedInBy || isNonHumanApproverId(optedInBy)) {
-            throw new SeparationOfPowersError(
-              'HUMAN_APPROVAL_REQUIRED',
-              `MCP Scope B optInManifest requires an explicit human "optedInBy" actor; rejected "${String(optInArg.optedInBy ?? '')}" (Q61/Q67).`,
-              { proposerId: '', implementerId: '', evaluatorId: '', approverId: optedInBy },
-            );
-          }
-          if (optInArg.permissions?.autoApplyLowRisk === true) {
-            throw new SeparationOfPowersError(
-              'HUMAN_APPROVAL_REQUIRED',
-              'MCP Scope B optInManifest cannot set permissions.autoApplyLowRisk=true; auto-apply must remain false over MCP (Q61/Q67).',
-              { proposerId: '', implementerId: '', evaluatorId: '', approverId: optedInBy },
-            );
-          }
-          const rawDataDir = typeof optInArg.dataDir === 'string' ? optInArg.dataDir.trim() : '';
-          if (!rawDataDir) {
-            throw new Error('MCP Scope B optInManifest requires a non-empty "dataDir" inside workspaceRoot/stateDir.');
-          }
-          const confinedDataDir = resolveSafeOutputPath(rawDataDir, state);
-
-          if (!Array.isArray(optInArg.allowedPaths) || optInArg.allowedPaths.length === 0) {
-            throw new Error('MCP Scope B optInManifest requires a non-empty "allowedPaths" array confined to workspaceRoot/stateDir.');
-          }
-          const confinedAllowedPaths: string[] = [];
-          for (const rawAllowed of optInArg.allowedPaths) {
-            if (typeof rawAllowed !== 'string' || !rawAllowed.trim()) {
-              throw new Error('MCP Scope B optInManifest "allowedPaths" entries must be non-empty strings.');
-            }
-            confinedAllowedPaths.push(resolveSafeOutputPath(rawAllowed.trim(), state));
-          }
-
-          state.dualScopeManager.optInExternalProject({
-            ...optInArg,
-            optedInBy,
-            dataDir: confinedDataDir,
-            allowedPaths: confinedAllowedPaths,
-            permissions: {
-              ...optInArg.permissions,
-              autoApplyLowRisk: false,
-            },
-          });
+          const attemptedProjectId =
+            (typeof optInArg.projectId === 'string' && optInArg.projectId.trim()) ||
+            asString(args['projectId']) ||
+            'external-project';
+          const err = new ExternalProjectNotOptedInError(attemptedProjectId);
+          err.message =
+            `External project "${attemptedProjectId}" cannot self-register Scope B optInManifest via MCP dss_improve_scan (Q67 / M13 M5a). ` +
+            'Register external opt-in out-of-band via human-authenticated Studio POST /api/self-improvement/external-opt-in (with X-DSS-Operator-Secret) or pre-registered governance state.';
+          throw err;
         }
 
         const scope = (asString(args['scope']) ?? 'plugin-self-improvement') as SelfImprovementScopeKind;
@@ -2426,7 +2420,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       definition: {
         name: 'dss_improve_decide',
         description:
-          'Apply a Q62 user decision (approved, needs_improvement, on_hold, rejected, discussing, pending) to a Self-Improvement ApprovalReport with strict transition validation. Terminal transitions ("approved" and "rejected") require an out-of-band server-issued single-use humanApprovalToken bound to reportId, contentHash, and decidedBy.',
+          'Apply a Q62 user decision (approved, needs_improvement, on_hold, rejected, discussing, pending) to a Self-Improvement ApprovalReport with strict transition validation. ALL transitions over MCP require an out-of-band server-issued single-use humanApprovalToken bound to reportId, contentHash, and decidedBy.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -2438,7 +2432,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             decidedBy: { type: 'string' },
             humanApprovalToken: {
               type: 'string',
-              description: 'Single-use out-of-band human approval token required for terminal transitions ("approved" and "rejected").',
+              description: 'Single-use out-of-band human approval token required for ALL approval report transitions.',
             },
             note: { type: 'string' },
           },
@@ -2490,54 +2484,52 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const providedToken = asString(args['humanApprovalToken']);
         const expectedContentHash = computeReportContentHash(existing);
 
-        let isHumanApprover = false;
-        if (isTerminalTransition) {
-          if (nextStatus === 'approved' && existing.actors) {
-            const normalizedDecider = normalizeActorId(decidedBy);
-            const proposerId = normalizeActorId(existing.actors.proposerId);
-            const implementerId = normalizeActorId(existing.actors.implementerId);
-            const evaluatorId = normalizeActorId(existing.actors.evaluatorId);
-            if (
-              normalizedDecider === proposerId ||
-              normalizedDecider === implementerId ||
-              normalizedDecider === evaluatorId
-            ) {
-              throw new SeparationOfPowersError(
-                'SELF_APPROVAL_FORBIDDEN',
-                `Actor "${decidedBy}" cannot self-approve report "${existing.id}" after acting as proposer/implementer/evaluator (Q64).`,
-                fallbackActors,
-              );
-            }
-          }
-
-          // Reject invalid transitions before consuming a fresh token, while still
-          // rejecting missing/replayed/mismatched tokens with SeparationOfPowersError (L3 + H1).
-          const allowedNext = VALID_APPROVAL_TRANSITIONS[existing.status];
-          if (!providedToken && !allowedNext.includes(nextStatus)) {
-            throw new InvalidApprovalTransitionError(
-              existing.status,
-              nextStatus,
-              `Invalid approval report transition: "${existing.status}" -> "${nextStatus}". Allowed: ${
-                allowedNext.length > 0 ? allowedNext.join(', ') : '(terminal state)'
-              }.`,
-            );
-          }
-
-          const tokenValid = consumeHumanApprovalToken(state, {
-            token: providedToken,
-            reportId: existing.id,
-            contentHash: expectedContentHash,
-            decidedBy,
-          });
-          if (!tokenValid) {
+        if (nextStatus === 'approved' && existing.actors) {
+          const normalizedDecider = normalizeActorId(decidedBy);
+          const proposerId = normalizeActorId(existing.actors.proposerId);
+          const implementerId = normalizeActorId(existing.actors.implementerId);
+          const evaluatorId = normalizeActorId(existing.actors.evaluatorId);
+          if (
+            normalizedDecider === proposerId ||
+            normalizedDecider === implementerId ||
+            normalizedDecider === evaluatorId
+          ) {
             throw new SeparationOfPowersError(
-              'HUMAN_APPROVAL_REQUIRED',
-              `Transitioning report "${existing.id}" to terminal status "${nextStatus}" over MCP requires a valid, unused out-of-band humanApprovalToken bound to reportId, contentHash, and decidedBy (Q61/Q64).`,
+              'SELF_APPROVAL_FORBIDDEN',
+              `Actor "${decidedBy}" cannot self-approve report "${existing.id}" after acting as proposer/implementer/evaluator (Q64).`,
               fallbackActors,
             );
           }
-          isHumanApprover = true;
         }
+
+        // M13 M5b: Reject invalid transitions before consuming a fresh token, and require a valid,
+        // unused out-of-band humanApprovalToken on ALL dss_improve_decide transitions (including
+        // 'on_hold', 'discussing', 'needs_improvement', 'pending', 'approved', and 'rejected').
+        const allowedNext = VALID_APPROVAL_TRANSITIONS[existing.status];
+        if (!providedToken && !allowedNext.includes(nextStatus)) {
+          throw new InvalidApprovalTransitionError(
+            existing.status,
+            nextStatus,
+            `Invalid approval report transition: "${existing.status}" -> "${nextStatus}". Allowed: ${
+              allowedNext.length > 0 ? allowedNext.join(', ') : '(terminal state)'
+            }.`,
+          );
+        }
+
+        const tokenValid = consumeHumanApprovalToken(state, {
+          token: providedToken,
+          reportId: existing.id,
+          contentHash: expectedContentHash,
+          decidedBy,
+        });
+        if (!tokenValid) {
+          throw new SeparationOfPowersError(
+            'HUMAN_APPROVAL_REQUIRED',
+            `Transitioning report "${existing.id}" to "${nextStatus}" over MCP requires a valid, unused out-of-band humanApprovalToken bound to reportId, contentHash, and decidedBy (Q61/Q64/M13 M5b).`,
+            fallbackActors,
+          );
+        }
+        const isHumanApprover = isTerminalTransition;
 
         const updated = applyApprovalDecision(existing, {
           nextStatus,
@@ -2650,10 +2642,16 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const safeProjectDir = projectDirArg
           ? resolveSafeInputPath(projectDirArg, state)
           : undefined;
+        if (projectDirArg && safeProjectDir) {
+          assertNotProtectedStudioDir(projectDirArg, safeProjectDir, state, 'projectDir');
+        }
         const knowledgeDirArg = asString(args['knowledgeDir']);
         const safeKnowledgeDir = knowledgeDirArg
           ? resolveSafeInputPath(knowledgeDirArg, state, [state.paths.knowledgeDir])
           : state.paths.knowledgeDir;
+        if (knowledgeDirArg) {
+          assertNotProtectedStudioDir(knowledgeDirArg, safeKnowledgeDir, state, 'knowledgeDir');
+        }
 
         const handle = await mod.startStudioServer({
           host: asString(args['host']) ?? '127.0.0.1',
@@ -3694,7 +3692,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         });
         if (!tokenValid) {
           failPublishGate(
-            'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: publishing over MCP requires a valid, unused, unexpired out-of-band server-issued confirmationToken bound to the canonical bundleDir and human approvedBy.',
+            'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: on-disk bundle identity/version/access/registry/digest mismatch or invalid confirmationToken; explicit human re-confirmation is required.',
           );
         }
 

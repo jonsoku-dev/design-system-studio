@@ -284,10 +284,14 @@ export const NON_HUMAN_APPROVER_PATTERN =
   /(?:^|[\s._:/@-])(?:antigravity|codex|openai|chatgpt|llm|ai|bot|agent|worker|system|assistant|automation|auto|orchestrator|copilot|cursor|devin|dependabot|renovate|circleci|jenkins|buildkite)(?=$|[\s._:/@-]|\d)/i;
 
 const BOT_BRACKET_SUFFIX_PATTERN = /\[bot\]/i;
+const UNICODE_LETTER_PATTERN = /\p{L}/u;
+// Matches dotted model version numbers such as "Fable 5.2", "Opus 5.5", "Gemini 2.5", "v4.1"
+const DOTTED_MODEL_VERSION_PATTERN = /(?:\b|v)\d+\.\d+\b/i;
 
 const NON_HUMAN_EXACT_TOKENS: ReadonlySet<string> = new Set([
   // Automation / agent / bot roles
   'antigravity',
+  'anthropic',
   'codex',
   'openai',
   'chatgpt',
@@ -304,6 +308,13 @@ const NON_HUMAN_EXACT_TOKENS: ReadonlySet<string> = new Set([
   'copilot',
   'cursor',
   'devin',
+  // Unspaced/CamelCase bot & product handles
+  'claudecode',
+  'githubactions',
+  'gitlabci',
+  'snykbot',
+  'cibot',
+  'o4mini',
   // CI / dependency bots
   'dependabot',
   'renovate',
@@ -369,20 +380,11 @@ const O4_MODEL_TIER_TOKENS: ReadonlySet<string> = new Set([
   'nano',
 ]);
 
-export function isNonHumanApproverId(id: string | undefined): boolean {
-  const normalized = typeof id === 'string' ? id.trim() : '';
-  if (normalized.length === 0) return true;
-  if (BOT_BRACKET_SUFFIX_PATTERN.test(normalized)) return true;
-
-  const tokens = normalized
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((tok) => tok.length > 0);
-  if (tokens.length === 0) return true;
-
+function checkTokenSequenceNonHuman(tokens: readonly string[]): boolean {
   for (const tok of tokens) {
     if (NON_HUMAN_EXACT_TOKENS.has(tok)) return true;
     if (NON_HUMAN_FUSED_DIGIT_TOKEN_PATTERN.test(tok)) return true;
+    if (/^o[134](?:mini|pro|preview|high|turbo|nano|\d.*)$/i.test(tok)) return true;
   }
 
   // Compound CI/bot handles & multi-token model names
@@ -416,6 +418,36 @@ export function isNonHumanApproverId(id: string | undefined): boolean {
         return true;
       }
     }
+  }
+
+  return false;
+}
+
+export function isNonHumanApproverId(id: string | undefined): boolean {
+  const normalized = typeof id === 'string' ? id.trim() : '';
+  if (normalized.length === 0) return true;
+  // M13 M3: Require at least one Unicode letter so non-ASCII human names (e.g. "김철수", "田中愛子")
+  // are accepted while empty/punctuation/numeric-only IDs are rejected.
+  if (!UNICODE_LETTER_PATTERN.test(normalized)) return true;
+  if (BOT_BRACKET_SUFFIX_PATTERN.test(normalized)) return true;
+  // M13 L1: Reject dotted model version labels (e.g. "Fable 5.2", "Opus 5.5")
+  if (DOTTED_MODEL_VERSION_PATTERN.test(normalized)) return true;
+
+  const tokens = normalized
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((tok) => tok.length > 0);
+  if (tokens.length === 0) return true;
+  if (checkTokenSequenceNonHuman(tokens)) return true;
+
+  // Also inspect CamelCase-split tokens (e.g. "ClaudeCode" -> ["claude", "code"], "ClaudeBot" -> ["claude", "bot"])
+  const camelSplitTokens = normalized
+    .replace(/([\p{Ll}\p{N}])([\p{Lu}])/gu, '$1 $2')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((tok) => tok.length > 0);
+  if (camelSplitTokens.length !== tokens.length && checkTokenSequenceNonHuman(camelSplitTokens)) {
+    return true;
   }
 
   return NON_HUMAN_APPROVER_PATTERN.test(normalized);

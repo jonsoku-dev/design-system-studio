@@ -66,6 +66,24 @@ export const STUDIO_CLIENT_JS = String.raw`
     return el && typeof el.value === 'string' ? el.value.trim() : '';
   }
 
+  function getOperatorName() {
+    const topEl = document.getElementById('input-operator-name');
+    const topVal = topEl && typeof topEl.value === 'string' ? topEl.value.trim() : '';
+    if (topVal) return topVal;
+    const npmEl = document.getElementById('input-npm-operator');
+    return npmEl && typeof npmEl.value === 'string' ? npmEl.value.trim() : '';
+  }
+
+  function requireOperatorName(actionLabel) {
+    const name = getOperatorName();
+    if (!name) {
+      const topEl = document.getElementById('input-operator-name');
+      if (topEl && typeof topEl.focus === 'function') topEl.focus();
+      throw new Error('Enter your human operator name (e.g. Alice Kim) before ' + actionLabel + '.');
+    }
+    return name;
+  }
+
   async function apiFetch(url, options) {
     const opts = options || {};
     const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
@@ -1467,7 +1485,7 @@ export const STUDIO_CLIENT_JS = String.raw`
     const getNpmInputs = () => ({
       bundleDir: ($('input-npm-bundle-dir') && $('input-npm-bundle-dir').value.trim()) || undefined,
       packageName: ($('input-npm-package-name') && $('input-npm-package-name').value.trim()) || undefined,
-      operator: ($('input-npm-operator') && $('input-npm-operator').value.trim()) || '',
+      operator: (($('input-npm-operator') && $('input-npm-operator').value.trim()) || getOperatorName()),
     });
 
     if ($('btn-npm-prepare')) {
@@ -1588,22 +1606,18 @@ export const STUDIO_CLIENT_JS = String.raw`
       try {
         const reportId = btn.getAttribute('data-decide-report');
         const nextStatus = btn.getAttribute('data-decide-status');
-        const decidedBy = 'studio-operator';
-        let humanApprovalToken;
-        if (nextStatus === 'approved' || nextStatus === 'rejected') {
-          const issued = await apiFetch('/api/approvals/issue-token', {
-            method: 'POST',
-            body: JSON.stringify({ reportId, issuedTo: decidedBy }),
-          });
-          humanApprovalToken = issued.token;
-        }
+        const decidedBy = requireOperatorName('submitting approval report decisions');
+        const issued = await apiFetch('/api/approvals/issue-token', {
+          method: 'POST',
+          body: JSON.stringify({ reportId, issuedTo: decidedBy }),
+        });
         await apiFetch('/api/self-improvement/decide', {
           method: 'POST',
           body: JSON.stringify({
             reportId,
             nextStatus,
             decidedBy,
-            humanApprovalToken,
+            humanApprovalToken: issued.token,
           }),
         });
         showToast('Updated approval report decision', 'ok');
@@ -1615,16 +1629,18 @@ export const STUDIO_CLIENT_JS = String.raw`
 
     $('toggle-external-opt-in').addEventListener('change', async (e) => {
       try {
+        const optedInBy = requireOperatorName('updating Q67 External Project Opt-In');
         await apiFetch('/api/self-improvement/external-opt-in', {
           method: 'POST',
           body: JSON.stringify({
             enabled: e.target.checked,
-            optedInBy: 'studio-operator',
+            optedInBy,
           }),
         });
         showToast('Updated Q67 External Project Opt-In', 'ok');
         await loadBootstrap();
       } catch (err) {
+        e.target.checked = !e.target.checked;
         showToast(err.message, 'error');
       }
     });

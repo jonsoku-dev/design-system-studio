@@ -194,7 +194,7 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
     expect(plan.asset_exchange?.mode).toBe('export');
   });
 
-  it('ingests live-change-sync batches, ignores plugin-origin events, detects ownership violations and concurrent conflicts, and handles gap/epoch resets', () => {
+  it('ingests clean contiguous live-change-sync batches, ignores plugin-origin events, auto-merges clean edits, and detects ownership violations and concurrent conflicts', () => {
     const spec = makeSpec();
     const store = new TripleGraphStore();
     const radiusUrn = spec.tokens[1]!.urn!;
@@ -210,9 +210,9 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
         file_key: 'FILE_ALLOWED_1',
         page_id: '12:1',
         cursor: 'cur-102',
-        epoch: 'ep-2',
+        epoch: 'ep-1',
         previous_epoch: 'ep-1',
-        gap: true,
+        gap: false,
         listener_status: 'active',
         events: [
           // Self-origin event must be ignored per live-change-sync spec
@@ -283,7 +283,8 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
       },
     );
 
-    expect(res.cacheInvalidated).toBe(true);
+    expect(res.cacheInvalidated).toBe(false);
+    expect(res.cleanApplyBlocked).toBe(false);
     expect(res.reviewRequired).toBe(true);
     expect(res.ignoredPluginOriginCount).toBe(1);
     expect(res.unsupportedProperties).toEqual(['unknownVendorField']);
@@ -399,7 +400,9 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
     expect(res.eventsTruncated).toBe(true);
     expect(res.overflowEventsCount).toBe(6);
     expect(res.reviewRequired).toBe(true);
+    expect(res.cleanApplyBlocked).toBe(true);
     expect(res.cacheInvalidated).toBe(true);
+    expect(res.mergeResult.autoMerged).toEqual([]);
     expect(res.invalidatedNodeIds).toContain('70:1');
     expect(res.reviewReasons.some((r) => r.includes('maxBatchEvents'))).toBe(true);
     // Overflowed node evicted from cache while unaffected node stays cached
@@ -509,6 +512,174 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
     expect(res.reviewReasons.some((r) => r.includes('Pairing graph hash differs'))).toBe(true);
     expect(res.mergeResult.autoMerged).toEqual([]);
     // CRITICAL M9 invariant: blocked token value MUST remain 8 (NOT mutated to 99)
+    expect(res.updatedSpec.tokens.find((t) => t.id === 'spacing.pad')?.value).toBe(8);
+  });
+
+  it('independently blocks token mutation on epochReset alone even with active listener and gap=false (M13 H1)', () => {
+    const spec = makeSpec();
+    spec.tokens = spec.tokens.map((t) => {
+      if (t.id === 'radius.button') return { ...t, value: 4 };
+      if (t.id === 'spacing.pad') return { ...t, value: 8 };
+      return t;
+    });
+
+    const res = ingestLiveChangeSync(
+      {
+        file_key: 'FILE_ALLOWED_1',
+        page_id: '12:1',
+        cursor: 'cur-epoch-reset',
+        epoch: 'ep-2',
+        previous_epoch: 'ep-1',
+        gap: false,
+        listener_status: 'active',
+        events: [
+          {
+            type: 'nodechange',
+            node_id: '10:1',
+            properties: ['cornerRadius', 'paddingLeft'],
+            sequence: 1,
+            origin: 'user',
+          },
+        ],
+        details: [
+          {
+            node_id: '10:1',
+            fields: { cornerRadius: 77, paddingLeft: 88 },
+          },
+        ],
+        graph_preview: {
+          property_mapping: {
+            '10:1:cornerRadius': 'tokens.radius.button',
+            '10:1:paddingLeft': 'tokens.spacing.pad',
+          },
+          pairing_graph_hash: 'same-hash',
+          current_graph_hash: 'same-hash',
+        },
+      },
+      spec,
+      { policy: fullPolicy },
+    );
+
+    expect(res.cleanApplyBlocked).toBe(true);
+    expect(res.reviewRequired).toBe(true);
+    expect(res.cacheInvalidated).toBe(true);
+    expect(res.mergeResult.autoMerged).toEqual([]);
+    expect(res.updatedSpec.tokens.find((t) => t.id === 'radius.button')?.value).toBe(4);
+    expect(res.updatedSpec.tokens.find((t) => t.id === 'spacing.pad')?.value).toBe(8);
+  });
+
+  it('independently blocks token mutation on batch.gap=true alone even with active listener and matching epoch (M13 H1)', () => {
+    const spec = makeSpec();
+    spec.tokens = spec.tokens.map((t) => {
+      if (t.id === 'radius.button') return { ...t, value: 4 };
+      if (t.id === 'spacing.pad') return { ...t, value: 8 };
+      return t;
+    });
+
+    const res = ingestLiveChangeSync(
+      {
+        file_key: 'FILE_ALLOWED_1',
+        page_id: '12:1',
+        cursor: 'cur-gap-only',
+        epoch: 'ep-1',
+        previous_epoch: 'ep-1',
+        gap: true,
+        listener_status: 'active',
+        events: [
+          {
+            type: 'nodechange',
+            node_id: '10:1',
+            properties: ['cornerRadius', 'paddingLeft'],
+            sequence: 2,
+            origin: 'user',
+          },
+        ],
+        details: [
+          {
+            node_id: '10:1',
+            fields: { cornerRadius: 77, paddingLeft: 88 },
+          },
+        ],
+        graph_preview: {
+          property_mapping: {
+            '10:1:cornerRadius': 'tokens.radius.button',
+            '10:1:paddingLeft': 'tokens.spacing.pad',
+          },
+          pairing_graph_hash: 'same-hash',
+          current_graph_hash: 'same-hash',
+        },
+      },
+      spec,
+      { policy: fullPolicy },
+    );
+
+    expect(res.cleanApplyBlocked).toBe(true);
+    expect(res.reviewRequired).toBe(true);
+    expect(res.cacheInvalidated).toBe(true);
+    expect(res.mergeResult.autoMerged).toEqual([]);
+    expect(res.updatedSpec.tokens.find((t) => t.id === 'radius.button')?.value).toBe(4);
+    expect(res.updatedSpec.tokens.find((t) => t.id === 'spacing.pad')?.value).toBe(8);
+  });
+
+  it('independently blocks token mutation on eventsTruncated alone even for non-overflowed nodes with active listener (M13 H1)', () => {
+    const spec = makeSpec();
+    spec.tokens = spec.tokens.map((t) => {
+      if (t.id === 'radius.button') return { ...t, value: 4 };
+      if (t.id === 'spacing.pad') return { ...t, value: 8 };
+      return t;
+    });
+
+    const events = [
+      {
+        type: 'nodechange' as const,
+        node_id: '10:1',
+        properties: ['cornerRadius', 'paddingLeft'],
+        sequence: 1,
+        origin: 'user' as const,
+      },
+      ...Array.from({ length: 65 }, (_, idx) => ({
+        type: 'nodechange' as const,
+        node_id: `20:${idx + 1}`,
+        properties: ['opacity'],
+        sequence: idx + 2,
+        origin: 'user' as const,
+      })),
+    ];
+
+    const res = ingestLiveChangeSync(
+      {
+        file_key: 'FILE_ALLOWED_1',
+        page_id: '12:1',
+        cursor: 'cur-truncated-only',
+        epoch: 'ep-1',
+        previous_epoch: 'ep-1',
+        gap: false,
+        listener_status: 'active',
+        events,
+        details: [
+          {
+            node_id: '10:1',
+            fields: { cornerRadius: 77, paddingLeft: 88 },
+          },
+        ],
+        graph_preview: {
+          property_mapping: {
+            '10:1:cornerRadius': 'tokens.radius.button',
+            '10:1:paddingLeft': 'tokens.spacing.pad',
+          },
+          pairing_graph_hash: 'same-hash',
+          current_graph_hash: 'same-hash',
+        },
+      },
+      spec,
+      { policy: fullPolicy },
+    );
+
+    expect(res.eventsTruncated).toBe(true);
+    expect(res.cleanApplyBlocked).toBe(true);
+    expect(res.reviewRequired).toBe(true);
+    expect(res.mergeResult.autoMerged).toEqual([]);
+    expect(res.updatedSpec.tokens.find((t) => t.id === 'radius.button')?.value).toBe(4);
     expect(res.updatedSpec.tokens.find((t) => t.id === 'spacing.pad')?.value).toBe(8);
   });
 });

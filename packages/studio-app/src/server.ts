@@ -702,9 +702,7 @@ export async function startStudioServer(
         if (typeof body['reportId'] !== 'string' || typeof body['nextStatus'] !== 'string') {
           throw new HttpBoundaryError(400, 'Fields "reportId" and "nextStatus" are required.');
         }
-        if (body['nextStatus'] === 'approved' || body['nextStatus'] === 'rejected') {
-          assertPrivilegedOperatorAuth(req, pathname, boundary.hasValidSameOrigin);
-        }
+        assertPrivilegedOperatorAuth(req, pathname, boundary.hasValidSameOrigin);
         const result = store.decideApprovalReport(
           body as unknown as SelfImprovementDecideInput & { humanApprovalToken?: string },
         );

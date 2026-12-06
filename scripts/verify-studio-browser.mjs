@@ -329,8 +329,12 @@ async function run() {
     })()`);
     assert(apiStateLeaksSecret === false, 'GET /api/state MUST NOT expose out-of-band operatorSecret');
 
-    // Simulate human operator entering out-of-band operatorSecret into the Studio topbar input
+    // Simulate human operator entering out-of-band operatorSecret + explicit human operator name (M13 L7)
     await cdp.evaluate(`(() => {
+      const nameEl = document.querySelector('[data-testid="input-operator-name"]');
+      if (!nameEl) throw new Error('Missing input-operator-name');
+      nameEl.value = 'Alice Kim';
+      nameEl.dispatchEvent(new Event('input', { bubbles: true }));
       const opEl = document.querySelector('[data-testid="input-operator-secret"]');
       if (!opEl) throw new Error('Missing input-operator-secret');
       opEl.value = ${JSON.stringify(studio.operatorSecret)};
@@ -446,8 +450,12 @@ async function run() {
       `document.getElementById('header-system-name')?.textContent !== 'Loading…'`,
       'Studio reloaded bootstrap',
     );
-    // Re-enter out-of-band operatorSecret into the topbar input after Page.reload (never persisted in DOM/storage)
+    // Re-enter out-of-band operatorSecret + human operator name into the topbar inputs after Page.reload
     await cdp.evaluate(`(() => {
+      const nameEl = document.querySelector('[data-testid="input-operator-name"]');
+      if (!nameEl) throw new Error('Missing input-operator-name after reload');
+      nameEl.value = 'Alice Kim';
+      nameEl.dispatchEvent(new Event('input', { bubbles: true }));
       const opEl = document.querySelector('[data-testid="input-operator-secret"]');
       if (!opEl) throw new Error('Missing input-operator-secret after reload');
       if (opEl.value !== '') throw new Error('Expected operatorSecret input to clear across Page.reload');

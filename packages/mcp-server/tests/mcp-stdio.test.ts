@@ -478,20 +478,22 @@ describe('MCP Server over real child stdio', () => {
       expect(bareApprovePayload.isError).toBe(true);
       expect(bareApprovePayload.data['code']).toBe('HUMAN_APPROVAL_REQUIRED');
 
-      // Non-approval status transition (needs_improvement) over MCP still works cleanly
-      const decideRes = await client.sendRequest('tools/call', {
-        name: 'dss_improve_decide',
-        arguments: {
-          reportId: reportIds[0]!,
-          nextStatus: 'needs_improvement',
-          decidedBy: 'product-owner',
-          note: 'Needs narrower 360px viewport verification first.',
-        },
-      });
-      const decidePayload = parseToolPayload(decideRes);
-      expect(decidePayload.isError).toBe(false);
-      expect((decidePayload.data['report'] as { status: string }).status).toBe('needs_improvement');
-      expect(String(decidePayload.data['markdown'])).toContain('Status: **needs_improvement**');
+      // M13 M5b: ALL dss_improve_decide transitions over MCP (including non-terminal needs_improvement/on_hold/discussing)
+      // MUST fail closed without an out-of-band humanApprovalToken!
+      for (const nonTerminalStatus of ['needs_improvement', 'on_hold', 'discussing'] as const) {
+        const bareNonTermRes = await client.sendRequest('tools/call', {
+          name: 'dss_improve_decide',
+          arguments: {
+            reportId: reportIds[0]!,
+            nextStatus: nonTerminalStatus,
+            decidedBy: 'product-owner',
+            note: `Attempt ${nonTerminalStatus} without token.`,
+          },
+        });
+        const bareNonTermPayload = parseToolPayload(bareNonTermRes);
+        expect(bareNonTermPayload.isError).toBe(true);
+        expect(bareNonTermPayload.data['code']).toBe('HUMAN_APPROVAL_REQUIRED');
+      }
 
       // 11. resources/list + resources/read
       const resList = await client.sendRequest('resources/list');

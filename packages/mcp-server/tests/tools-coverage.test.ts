@@ -472,18 +472,39 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(botHold.isError).toBe(true);
     }
 
-    // L4: Human name "Aiko Tanaka" is NOT falsely rejected as containing "ai"
+    // M13 M5b: Non-terminal transitions ('on_hold', 'discussing') ALSO fail closed without a humanApprovalToken!
+    for (const nonTerminalStatus of ['on_hold', 'discussing'] as const) {
+      const bareNonTerminal = await server.callTool('dss_improve_decide', {
+        reportId: wtExpPayload.approvalReport.id,
+        nextStatus: nonTerminalStatus,
+        decidedBy: 'Aiko Tanaka',
+        note: `Attempt ${nonTerminalStatus} without token`,
+      });
+      expect(bareNonTerminal.isError).toBe(true);
+    }
+
+    // L4 + M13 M5b: Human name "Aiko Tanaka" succeeds on non-terminal transitions WITH valid single-use tokens
+    const aikoHoldTok = issueHumanApprovalToken(server.state, {
+      reportId: wtExpPayload.approvalReport.id,
+      issuedTo: 'Aiko Tanaka',
+    });
     const aikoHold = await server.callTool('dss_improve_decide', {
       reportId: wtExpPayload.approvalReport.id,
       nextStatus: 'on_hold',
       decidedBy: 'Aiko Tanaka',
+      humanApprovalToken: aikoHoldTok,
       note: 'Holding for manual review',
     });
     expect(aikoHold.isError).toBe(false);
+    const aikoResumeTok = issueHumanApprovalToken(server.state, {
+      reportId: wtExpPayload.approvalReport.id,
+      issuedTo: 'Aiko Tanaka',
+    });
     const aikoResume = await server.callTool('dss_improve_decide', {
       reportId: wtExpPayload.approvalReport.id,
       nextStatus: 'pending',
       decidedBy: 'Aiko Tanaka',
+      humanApprovalToken: aikoResumeTok,
       note: 'Ready for approval',
     });
     expect(aikoResume.isError).toBe(false);
@@ -1181,6 +1202,64 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         });
         expect(exactOk.isError).toBe(false);
         expect(publishCalls).toHaveLength(2);
+
+        // M13 H2: Mint token for 1.0.0, mutate package.json version/registry/dist on disk,
+        // then call publish passing caller version: "1.0.0" -> MUST refuse!
+        const h2Token = issueHumanPublishToken(secondServer.state, {
+          bundleDir,
+          packageName: '@acme-demo/ledger-ui',
+          issuedTo: 'alice.kim',
+        });
+        const pkgJsonPath = path.join(bundleDir, 'package.json');
+        const originalPkgRaw = readFileSync(pkgJsonPath, 'utf8');
+        try {
+          const tamperedPkg = JSON.parse(originalPkgRaw) as Record<string, unknown>;
+          tamperedPkg['version'] = '99.0.0';
+          tamperedPkg['publishConfig'] = { registry: 'https://evil.example/' };
+          writeFileSync(pkgJsonPath, `${JSON.stringify(tamperedPkg, null, 2)}\n`, 'utf8');
+
+          const tamperedPkgPub = await secondServer.callTool('dss_npm_publish', {
+            action: 'publish',
+            bundleDir,
+            packageName: '@acme-demo/ledger-ui',
+            version: '1.0.0',
+            dryRun: false,
+            userExplicitlyApproved: true,
+            approvedBy: 'alice.kim',
+            confirmationToken: h2Token,
+          });
+          expect(tamperedPkgPub.isError).toBe(true);
+          expect((tamperedPkgPub.structuredContent as { code?: string })?.code).toBe(
+            'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
+          );
+          expect(publishCalls).toHaveLength(2);
+        } finally {
+          writeFileSync(pkgJsonPath, originalPkgRaw, 'utf8');
+        }
+
+        // Also prove mutating dist/index.js invalidates the minted bundleDigest token!
+        const distIdxPath = path.join(bundleDir, 'dist', 'index.js');
+        const originalDistRaw = readFileSync(distIdxPath, 'utf8');
+        try {
+          writeFileSync(distIdxPath, `${originalDistRaw}\n// tampered after human review\n`, 'utf8');
+          const tamperedDistPub = await secondServer.callTool('dss_npm_publish', {
+            action: 'publish',
+            bundleDir,
+            packageName: '@acme-demo/ledger-ui',
+            version: '1.0.0',
+            dryRun: false,
+            userExplicitlyApproved: true,
+            approvedBy: 'alice.kim',
+            confirmationToken: h2Token,
+          });
+          expect(tamperedDistPub.isError).toBe(true);
+          expect((tamperedDistPub.structuredContent as { code?: string })?.code).toBe(
+            'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
+          );
+          expect(publishCalls).toHaveLength(2);
+        } finally {
+          writeFileSync(distIdxPath, originalDistRaw, 'utf8');
+        }
       } finally {
         await secondServer.close();
       }
@@ -1199,12 +1278,23 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         ['dss_generate_migration', { oldSpecPath: outsideSecretFile, newSpecPath: outsideSecretFile }],
         ['dss_studio_start', { projectDir: h6OutsideDir }],
         ['dss_studio_start', { knowledgeDir: h6OutsideDir }],
+        // M13 M6: Reject protected internal directories & dotfiles (.git, .dss, .dss-studio, .env*)
+        ['dss_studio_start', { projectDir: '.git' }],
+        ['dss_studio_start', { projectDir: '.git/hooks' }],
+        ['dss_studio_start', { projectDir: '.dss' }],
+        ['dss_studio_start', { projectDir: '.dss-studio' }],
+        ['dss_studio_start', { projectDir: '.env' }],
+        ['dss_studio_start', { projectDir: '.env.local' }],
+        ['dss_studio_start', { knowledgeDir: '.git' }],
+        ['dss_studio_start', { knowledgeDir: '.dss' }],
+        ['dss_studio_start', { knowledgeDir: '.env' }],
       ] as const) {
         const res = await server.callTool(toolName, { ...toolArgs });
         expect(res.isError).toBe(true);
         const serialized = JSON.stringify(res);
         expect(serialized).not.toContain('SUPER_SECRET_TOKEN_VALUE_DO_NOT_ECHO');
       }
+      expect(existsSync(path.join(workspaceRoot, '.git', 'studio-state.json'))).toBe(false);
 
       // Malformed JSON inside confined stateDir must NOT echo secret contents in error message
       const malformedInside = path.join(stateDir, 'malformed-secret.json');
@@ -1220,7 +1310,7 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     } finally {
       await server.close();
     }
-  });
+  }, 30_000);
 
   it('enforces M11 R4 security fixes: H1 deterministic reports & contentHash tokens, M8 Scope B opt-in guards, M11 plugin-root fallback error, L3 reject token, and L4 .dss write protection', async () => {
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-m11-mcp-'));
@@ -1399,8 +1489,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       });
       expect(escapeDataDirOptIn.isError).toBe(true);
 
-      // Legitimate confined human Scope B opt-in with autoApplyLowRisk=false succeeds!
-      const validOptIn = await server.callTool('dss_improve_scan', {
+      // M13 M5a: MCP dss_improve_scan MUST NOT allow self-registering Scope B optInManifest inline
+      // (even with a human name and confined paths); must fail closed with ExternalProjectNotOptedInError!
+      const inlineOptInRefused = await server.callTool('dss_improve_scan', {
         scope: 'external-design-system-self-improvement',
         projectId: 'ext-app',
         optInManifest: {
@@ -1414,7 +1505,32 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
           permissions: { readTelemetry: true, proposeComponentFixes: false, proposeTokenUpdates: false, detectUnusedOrDuplicateComponents: false, runA11yAudits: false, autoApplyLowRisk: false },
         },
       });
-      expect(validOptIn.isError).toBe(false);
+      expect(inlineOptInRefused.isError).toBe(true);
+      expect(JSON.stringify(inlineOptInRefused)).toContain('ExternalProjectNotOptedInError');
+
+      // Pre-registered out-of-band opt-in in server governance state still permits Scope B scan cleanly!
+      server.state.dualScopeManager.optInExternalProject({
+        projectId: 'ext-app',
+        designSystemId: 'ds-1',
+        enabled: true,
+        optedInBy: 'Claude Martin',
+        optedInAt: new Date().toISOString(),
+        dataDir: path.join(workspaceDir, 'external-ds-data'),
+        allowedPaths: [path.join(workspaceDir, 'src')],
+        permissions: {
+          readTelemetry: true,
+          proposeComponentFixes: false,
+          proposeTokenUpdates: false,
+          detectUnusedOrDuplicateComponents: false,
+          runA11yAudits: false,
+          autoApplyLowRisk: false,
+        },
+      });
+      const preRegisteredScopeB = await server.callTool('dss_improve_scan', {
+        scope: 'external-design-system-self-improvement',
+        projectId: 'ext-app',
+      });
+      expect(preRegisteredScopeB.isError).toBe(false);
 
       // L4 + M12 Isolation: Protect .dss/, .dss-studio/, .git/, .env*, .npmrc, and internal state files from outPath overwrite
       for (const forbiddenOutPath of [

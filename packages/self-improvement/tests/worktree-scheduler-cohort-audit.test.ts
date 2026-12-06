@@ -397,6 +397,43 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       // CRITICAL H1 invariant: malicious core.fsmonitor command MUST NEVER execute on host
       expect(existsSync(fsmonitorMarker)).toBe(false);
     });
+
+    it('neutralizes hostile repo filter.*.smudge and diff.*.textconv in .git/config even under dryRun: true (M13 M1)', () => {
+      const repoDir = createTempGitRepo();
+      tempDirs.push(repoDir);
+      const smudgeMarker = path.join(repoDir, '..', `smudge-pwn-${Date.now()}.txt`);
+      const textconvMarker = path.join(repoDir, '..', `textconv-pwn-${Date.now()}.txt`);
+      tempDirs.push(smudgeMarker, textconvMarker);
+
+      // Commit .gitattributes binding *.mjs to filter=evil and diff=evil
+      writeFileSync(path.join(repoDir, '.gitattributes'), '*.mjs filter=evil diff=evil\n', 'utf8');
+      execFileSync('git', ['add', '.gitattributes'], { cwd: repoDir, stdio: 'ignore' });
+      execFileSync('git', ['commit', '-m', 'add gitattributes'], { cwd: repoDir, stdio: 'ignore' });
+
+      // Configure hostile filter.evil.smudge + filter.evil.clean + diff.evil.textconv in repo .git/config
+      const gitConfigPath = path.join(repoDir, '.git', 'config');
+      const existingConfig = readFileSync(gitConfigPath, 'utf8');
+      writeFileSync(
+        gitConfigPath,
+        `${existingConfig}\n[filter "evil"]\n\tsmudge = touch ${JSON.stringify(smudgeMarker)} && cat\n\tclean = touch ${JSON.stringify(smudgeMarker)} && cat\n\trequired = true\n[diff "evil"]\n\ttextconv = touch ${JSON.stringify(textconvMarker)} && cat\n`,
+        'utf8',
+      );
+
+      const dryRes = runIsolatedWorktreeExperiment({
+        repoDir,
+        dryRun: true,
+        patchFiles: [{ path: 'src/contrast.mjs', content: 'export const height = 52;\n' }],
+        reproTestFile: { path: 'tests/ok.test.mjs', content: '// noop\n' },
+        testCommand: [process.execPath, '--test', 'tests/ok.test.mjs'],
+        actors: VALID_ACTORS,
+      });
+
+      expect(dryRes.cleanedUp).toBe(true);
+      expect(dryRes.gitDiff).toContain('export const height = 52;');
+      // CRITICAL M13 M1 invariant: neither filter.evil.smudge nor diff.evil.textconv may execute
+      expect(existsSync(smudgeMarker)).toBe(false);
+      expect(existsSync(textconvMarker)).toBe(false);
+    });
   });
 
   describe('Q63 TriggerScheduler', () => {
