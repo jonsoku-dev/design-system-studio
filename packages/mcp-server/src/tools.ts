@@ -1,0 +1,2235 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  analyzeImpact,
+  checkConsistency,
+  getExplorerSummary,
+  getNodeDetails,
+  invalidateEvidence,
+  mergeSpecChanges,
+  queryNaturalLanguage,
+  resolveMergeConflict,
+  type DesignSystemSpec,
+  type GraphScope,
+  type GraphUrn,
+  type KnowledgeVisibility,
+  type PropertyEditProposal,
+  type SsotMergeResult,
+} from '@dss/core-graph';
+import type { CustomBenchmarkRegistrationInput } from '@dss/benchmark-pipeline';
+import {
+  answerInterviewQuestion,
+  auditProjectAgainstSystem,
+  checkStructuralSimilarity,
+  classifyInputSpecificity,
+  createInterviewSession,
+  detectAiCliches,
+  evaluateDesignSystem,
+  extractFromCodebase,
+  finalizeInterviewToBrief,
+  generateDesignSystemBundle,
+  generateMigrationGuide,
+  generateThreeDirections,
+  interpretEmotionalFeedback,
+  parseReferences,
+  recordDecisionRationale,
+  remixDirections,
+  researchDomain,
+  runAutoImprovementLoop,
+  runBlindComparison,
+  runRoleCritique,
+  slugify,
+  updateDecisionRationale,
+  validateDirectionDiversity,
+  type AiClicheContext,
+  type BlindComparisonCandidate,
+  type BlindEvaluator,
+  type ComponentScale,
+  type DirectionCandidate,
+  type DomainKind,
+  type EvaluationPurpose,
+  type InterviewMode,
+  type LocaleCode,
+  type PreferenceScope,
+  type PreferenceScopeContext,
+  type ProjectBrief,
+  type RawReferenceInput,
+  type RemixSelection,
+  type SimilarityCandidateProfile,
+} from '@dss/design-intelligence';
+import {
+  DEFAULT_RESTRICTIVE_FIGMA_POLICY,
+  applyMergedPropertiesToSpec,
+  auditForViolations,
+  buildNativeEditPlan,
+  collectSpecOwnershipRules,
+  composeWithAllowedTokens,
+  createCommonSpecEnvelope,
+  discoverSystems,
+  extractSpecPropertyMap,
+  handleMissingComponent,
+  ingestLiveChangeSync,
+  inspectPrinciples,
+  reconcileOfflineDisconnect,
+  runAiConsumerPipeline,
+  searchExistingComponents,
+  type AiUsageAuditInput,
+  type ComponentSearchQuery,
+  type CompositionRequest,
+  type FigmaPermissionPolicy,
+  type LatestFigmaReadback,
+  type LiveChangeSyncBatch,
+  type MissingComponentApprovalPolicy,
+  type MissingComponentRequest,
+  type SyncedFigmaSnapshot,
+} from '@dss/integrations';
+import {
+  applyApprovalDecision,
+  compareCohortMetrics,
+  renderApprovalReportMarkdown,
+  type ApprovalReport,
+  type ApprovalReportStatus,
+  type CohortMetricsSnapshot,
+  type ExternalProjectOptIn,
+  type ImprovementTrigger,
+  type SelfImprovementScopeKind,
+  type TelemetryEvent,
+} from '@dss/self-improvement';
+import type { StudioRuntimeState } from './state.js';
+
+export interface McpToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+}
+
+export type McpToolHandler = (
+  args: Record<string, unknown>,
+  state: StudioRuntimeState,
+) => Promise<unknown> | unknown;
+
+export interface RegisteredMcpTool {
+  definition: McpToolDefinition;
+  handler: McpToolHandler;
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+function asNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function asBoolean(value: unknown): boolean | undefined {
+  return typeof value === 'boolean' ? value : undefined;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function asStringArray(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.filter((item): item is string => typeof item === 'string');
+}
+
+function resolveBrief(args: Record<string, unknown>, fallbackPrompt = 'Modern web design system'): ProjectBrief {
+  const briefArg = asRecord(args['brief']);
+  const prompt =
+    asString(briefArg?.['prompt']) ??
+    asString(args['prompt']) ??
+    fallbackPrompt;
+
+  const classified = classifyInputSpecificity(prompt);
+  const domain =
+    (asString(briefArg?.['domain']) ??
+      asString(args['domain']) ??
+      classified.signals.domain ??
+      'universal') as DomainKind;
+  const locale =
+    (asString(briefArg?.['locale']) ??
+      asString(args['locale']) ??
+      classified.signals.locale ??
+      'ko-KR') as LocaleCode;
+
+  return {
+    projectId:
+      asString(briefArg?.['projectId']) ??
+      asString(args['projectId']) ??
+      `proj-${slugify(domain)}-${slugify(locale)}`,
+    prompt,
+    domain,
+    locale,
+    targetAudience: asString(briefArg?.['targetAudience']) ?? classified.signals.audience,
+    platforms: asStringArray(briefArg?.['platforms']) ?? (classified.signals.platforms.length > 0 ? classified.signals.platforms : ['web', 'mobile']),
+    accessibilityTarget:
+      asString(briefArg?.['accessibilityTarget']) ??
+      classified.signals.accessibilityTargets[0] ??
+      'WCAG-AA',
+    constraints: asStringArray(briefArg?.['constraints']) ?? classified.signals.constraints,
+    typePresetIds: asStringArray(briefArg?.['typePresetIds']) ?? asStringArray(args['typePresetIds']),
+    styleIds: asStringArray(briefArg?.['styleIds']) ?? asStringArray(args['styleIds']),
+    brandFamilyId: asString(briefArg?.['brandFamilyId']) ?? asString(args['brandFamilyId']),
+    visibility: (asString(briefArg?.['visibility']) as KnowledgeVisibility | undefined) ?? 'public',
+  };
+}
+
+function resolveSpec(args: Record<string, unknown>, state: StudioRuntimeState): DesignSystemSpec {
+  const inlineSpec = asRecord(args['spec']);
+  if (inlineSpec) {
+    return inlineSpec as unknown as DesignSystemSpec;
+  }
+  const specPath = asString(args['specPath']);
+  if (specPath) {
+    const resolved = path.resolve(state.paths.workspaceRoot, specPath);
+    if (!existsSync(resolved)) {
+      throw new Error(`Spec file not found: ${resolved}`);
+    }
+    return JSON.parse(readFileSync(resolved, 'utf8')) as DesignSystemSpec;
+  }
+  if (state.activeSpec) {
+    return state.activeSpec;
+  }
+  throw new Error(
+    'No active DesignSystemSpec in session. Pass "spec", "specPath", or call dss_generate_system / dss_extract_codebase first.',
+  );
+}
+
+function resolveRenderedHtml(args: Record<string, unknown>, state: StudioRuntimeState, spec: DesignSystemSpec): string {
+  const html = asString(args['renderedHtml']) ?? asString(args['html']);
+  if (html) return html;
+  if (state.directions.length > 0) {
+    return state.directions[0]!.prototypeHtml;
+  }
+  return `<!doctype html><html><body><header role="banner"><nav aria-label="Main"></nav></header><main><h1>${spec.name}</h1><p>${spec.description}</p><button type="button" style="min-height:44px;padding:10px 16px;">Action</button></main></body></html>`;
+}
+
+export function createToolRegistry(): Map<string, RegisteredMcpTool> {
+  const tools: RegisteredMcpTool[] = [
+    // 1. dss_classify_and_interview
+    {
+      definition: {
+        name: 'dss_classify_and_interview',
+        description:
+          'Classify natural-language design system requests (Level 1-5), parse typed references, create or advance Guided/Quick/Deep/Autonomous interview sessions, and finalize a ProjectBrief.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            input: { type: 'string', description: 'Natural-language request text.' },
+            mode: { type: 'string', enum: ['quick', 'guided', 'deep', 'autonomous'] },
+            sessionId: { type: 'string', description: 'Existing interview session ID to answer/finalize.' },
+            answers: { type: 'object', description: 'Map of questionId -> answer string.' },
+            references: { type: 'array', items: { type: 'object' }, description: 'Optional raw references to parse.' },
+            finalize: { type: 'boolean', description: 'If true, also emit finalized ProjectBrief.' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const sessionId = asString(args['sessionId']);
+        let session = sessionId ? state.interviews.get(sessionId) : undefined;
+
+        if (!session) {
+          const input = asString(args['input']) ?? asString(args['prompt']);
+          if (!input) {
+            throw new Error('Provide "input" (or existing "sessionId") for dss_classify_and_interview.');
+          }
+          const mode = asString(args['mode']) as InterviewMode | undefined;
+          session = createInterviewSession(input, mode);
+        }
+
+        const answersObj = asRecord(args['answers']);
+        if (answersObj) {
+          for (const [qId, ans] of Object.entries(answersObj)) {
+            if (typeof ans === 'string') {
+              session = answerInterviewQuestion(session, qId, ans);
+            }
+          }
+        }
+
+        state.interviews.set(session.id, session);
+
+        const rawRefs = Array.isArray(args['references'])
+          ? (args['references'] as RawReferenceInput[])
+          : undefined;
+        const parsedReferences = rawRefs ? parseReferences(rawRefs) : [];
+        const brief =
+          asBoolean(args['finalize']) || session.readyToGenerate
+            ? finalizeInterviewToBrief(session, asString(args['projectId']))
+            : undefined;
+
+        return {
+          session,
+          classification: session.classification,
+          parsedReferences,
+          brief,
+        };
+      },
+    },
+
+    // 2. dss_research
+    {
+      definition: {
+        name: 'dss_research',
+        description:
+          'Run market, competitor, target user, UI library, and KnowledgeCatalog research for a domain/locale brief (supports offline local-only mode).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            prompt: { type: 'string' },
+            domain: { type: 'string' },
+            locale: { type: 'string' },
+            brief: { type: 'object' },
+            offline: { type: 'boolean' },
+            maxPatterns: { type: 'number' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const brief = resolveBrief(args);
+        return researchDomain(brief, state.catalog, {
+          offline: asBoolean(args['offline']) ?? false,
+          maxPatterns: asNumber(args['maxPatterns']) ?? 10,
+        });
+      },
+    },
+
+    // 3. dss_propose_directions
+    {
+      definition: {
+        name: 'dss_propose_directions',
+        description:
+          'Generate 3 structurally distinct, interactive desktop/mobile design direction prototypes using identical service content and validate structural diversity.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            prompt: { type: 'string' },
+            domain: { type: 'string' },
+            locale: { type: 'string' },
+            brief: { type: 'object' },
+            outDir: { type: 'string', description: 'Optional directory to write interactive HTML prototypes.' },
+            includeHtml: { type: 'boolean', description: 'Include full prototypeHtml in JSON response (default false for compactness).' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const brief = resolveBrief(args);
+        const candidates = generateThreeDirections({ brief });
+        const diversity = validateDirectionDiversity(candidates);
+        state.directions = candidates;
+
+        const writtenFiles: string[] = [];
+        const outDirArg = asString(args['outDir']);
+        if (outDirArg) {
+          const outDir = path.resolve(state.paths.workspaceRoot, outDirArg);
+          mkdirSync(outDir, { recursive: true });
+          for (const c of candidates) {
+            const file = path.join(outDir, `${c.id}.html`);
+            writeFileSync(file, c.prototypeHtml, 'utf8');
+            writtenFiles.push(file);
+          }
+          const summaryFile = path.join(outDir, 'directions.json');
+          writeFileSync(
+            summaryFile,
+            `${JSON.stringify({ brief, diversity, candidates: candidates.map(({ prototypeHtml: _h, viewports: _v, ...rest }) => rest) }, null, 2)}\n`,
+            'utf8',
+          );
+          writtenFiles.push(summaryFile);
+        }
+
+        const includeHtml = asBoolean(args['includeHtml']) ?? false;
+        return {
+          brief,
+          diversity,
+          writtenFiles,
+          directions: candidates.map((c) => ({
+            id: c.id,
+            label: c.label,
+            concept: c.concept,
+            summary: c.summary,
+            tokens: c.tokens,
+            interactiveFeatures: c.interactiveFeatures,
+            desktopViewportWidth: c.viewports.desktop.width,
+            mobileViewportWidth: c.viewports.mobile.width,
+            ...(includeHtml ? { prototypeHtml: c.prototypeHtml } : {}),
+          })),
+        };
+      },
+    },
+
+    // 4. dss_remix_directions
+    {
+      definition: {
+        name: 'dss_remix_directions',
+        description:
+          'Combine elements (atmosphere, typography, buttons, cards, layout, colors, motion) from proposed design directions and reconcile style/geometry conflicts.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            atmosphereFrom: { type: 'string', description: 'Direction candidate ID for base atmosphere.' },
+            typographyFrom: { type: 'string' },
+            buttonsFrom: { type: 'string' },
+            cardsFrom: { type: 'string' },
+            layoutFrom: { type: 'string' },
+            colorsFrom: { type: 'string' },
+            motionFrom: { type: 'string' },
+            motionAdjustment: { type: 'string', enum: ['more-restrained', 'keep', 'more-expressive'] },
+            densityAdjustment: { type: 'string', enum: ['more-airy', 'keep', 'more-dense'] },
+            candidates: { type: 'array', items: { type: 'object' } },
+          },
+          required: ['atmosphereFrom'],
+        },
+      },
+      handler: (args, state) => {
+        const candidates = Array.isArray(args['candidates'])
+          ? (args['candidates'] as DirectionCandidate[])
+          : state.directions;
+        if (candidates.length === 0) {
+          throw new Error('No direction candidates available. Call dss_propose_directions first or pass "candidates".');
+        }
+        const atmosphereFrom = asString(args['atmosphereFrom']);
+        if (!atmosphereFrom) {
+          throw new Error('Missing required parameter "atmosphereFrom".');
+        }
+        const selection: RemixSelection = {
+          atmosphereFrom,
+          typographyFrom: asString(args['typographyFrom']),
+          buttonsFrom: asString(args['buttonsFrom']),
+          cardsFrom: asString(args['cardsFrom']),
+          layoutFrom: asString(args['layoutFrom']),
+          colorsFrom: asString(args['colorsFrom']),
+          motionFrom: asString(args['motionFrom']),
+          motionAdjustment: asString(args['motionAdjustment']) as RemixSelection['motionAdjustment'],
+          densityAdjustment: asString(args['densityAdjustment']) as RemixSelection['densityAdjustment'],
+        };
+        const result = remixDirections(candidates, selection);
+        state.directions = [...candidates.filter((c) => c.id !== result.candidate.id), result.candidate];
+        return {
+          candidate: {
+            id: result.candidate.id,
+            label: result.candidate.label,
+            concept: result.candidate.concept,
+            summary: result.candidate.summary,
+            tokens: result.candidate.tokens,
+            interactiveFeatures: result.candidate.interactiveFeatures,
+          },
+          sourceMap: result.sourceMap,
+          conflictsDetected: result.conflictsDetected,
+          reconciliations: result.reconciliations,
+        };
+      },
+    },
+
+    // 5. dss_apply_feedback
+    {
+      definition: {
+        name: 'dss_apply_feedback',
+        description:
+          'Interpret subjective/emotional feedback (e.g., "너무 AI 같아", "좀 더 쫀득하게", "답답해") into concrete token, layout, typography, and motion deltas with before/after preview.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            feedback: { type: 'string', description: 'Emotional/subjective feedback in Korean, Japanese, or English.' },
+            spec: { type: 'object', description: 'Optional DesignSystemSpec; defaults to active session spec.' },
+            specPath: { type: 'string' },
+          },
+          required: ['feedback'],
+        },
+      },
+      handler: (args, state) => {
+        const feedback = asString(args['feedback']);
+        if (!feedback) {
+          throw new Error('Missing required parameter "feedback".');
+        }
+        let spec: DesignSystemSpec;
+        try {
+          spec = resolveSpec(args, state);
+        } catch {
+          // If no active spec yet, synthesize a minimal spec from the first cached direction if available
+          const dir = state.directions[0];
+          if (!dir) {
+            throw new Error(
+              'No active DesignSystemSpec found. Call dss_generate_system first or pass "spec".',
+            );
+          }
+          spec = {
+            id: dir.id,
+            name: dir.concept,
+            version: '0.1.0',
+            description: dir.summary,
+            principles: ['Intentional hierarchy', 'Accessible contrast'],
+            tokens: [
+              { id: 'color-brand-primary', name: 'color.brand.primary', category: 'color', tier: 'semantic', value: dir.tokens.colors.primary },
+              { id: 'color-surface-default', name: 'color.surface.default', category: 'color', tier: 'semantic', value: dir.tokens.colors.surface },
+              { id: 'radius-md', name: 'radius.md', category: 'radius', tier: 'semantic', value: `${dir.tokens.shape.radiusMdPx}px` },
+              { id: 'space-card-padding', name: 'space.cardPadding', category: 'spacing', tier: 'semantic', value: `${dir.tokens.spacing.cardPaddingPx}px` },
+              { id: 'typography-line-height-body', name: 'typography.lineHeight.body', category: 'typography', tier: 'semantic', value: String(dir.tokens.typography.lineHeight) },
+            ],
+            components: [],
+            decisions: [],
+          };
+        }
+
+        const result = interpretEmotionalFeedback(feedback, spec);
+        const rev = state.pushSpecRevision(
+          result.updatedSpec,
+          'emotional-feedback',
+          `Applied feedback "${feedback}" (${result.matchedCues.join(', ')})`,
+        );
+
+        return {
+          revision: rev.revision,
+          feedback: result.feedback,
+          matchedCues: result.matchedCues,
+          interpretation: result.interpretation,
+          rationale: result.rationale,
+          tokenDeltas: result.tokenDeltas,
+          layoutDeltas: result.layoutDeltas,
+          motionDeltas: result.motionDeltas,
+          typographyDeltas: result.typographyDeltas,
+          beforeAfterPreview: {
+            beforeSummary: result.beforeAfterPreview.beforeSummary,
+            afterSummary: result.beforeAfterPreview.afterSummary,
+            cssDiff: result.beforeAfterPreview.cssDiff,
+          },
+          specId: result.updatedSpec.id,
+          tokenCount: result.updatedSpec.tokens.length,
+        };
+      },
+    },
+
+    // 6. dss_generate_system
+    {
+      definition: {
+        name: 'dss_generate_system',
+        description:
+          'Generate a complete Design System bundle (SSOT spec, AI manifest, DTCG tokens, CSS custom properties, React TSX components, branded Docs Site + Playground, Figma assets JSON, and desktop/mobile service examples).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            prompt: { type: 'string' },
+            domain: { type: 'string' },
+            locale: { type: 'string' },
+            brief: { type: 'object' },
+            scale: { type: 'string', enum: ['starter', 'standard', 'professional', 'enterprise', 'adaptive'] },
+            version: { type: 'string' },
+            directionId: { type: 'string', description: 'Optional cached direction/remix candidate ID to apply.' },
+            outDir: { type: 'string', description: 'Output directory path (defaults to <stateDir>/generated/<id>).' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const brief = resolveBrief(args);
+        const scale = (asString(args['scale']) as ComponentScale | undefined) ?? 'adaptive';
+        const version = asString(args['version']) ?? '1.0.0';
+        const directionId = asString(args['directionId']);
+        const chosenDirection = directionId
+          ? state.directions.find((d) => d.id === directionId)
+          : state.directions[state.directions.length - 1];
+
+        const outDirArg = asString(args['outDir']);
+        const outDir = outDirArg
+          ? path.resolve(state.paths.workspaceRoot, outDirArg)
+          : path.join(state.paths.stateDir, 'generated', slugify(brief.projectId));
+
+        const report = generateDesignSystemBundle(
+          {
+            brief,
+            version,
+            scale,
+            chosenDirection,
+            knowledgeCatalog: state.catalog,
+          },
+          outDir,
+        );
+
+        const rev = state.pushSpecRevision(
+          report.spec,
+          'dss_generate_system',
+          `Generated ${report.spec.name} v${report.spec.version} (${scale})`,
+        );
+
+        return {
+          revision: rev.revision,
+          outputDir: report.outputDir,
+          systemId: report.spec.id,
+          systemName: report.spec.name,
+          version: report.spec.version,
+          urn: report.spec.urn,
+          tokenCount: report.spec.tokens.length,
+          componentCount: report.spec.components.length,
+          writtenFilesCount: report.writtenFiles.length,
+          writtenFiles: report.writtenFiles,
+          brand: {
+            name: report.brand.name,
+            philosophy: report.brand.philosophy,
+            identityAnchorHash: report.brand.identityAnchorHash,
+          },
+          specPath: path.join(report.outputDir, 'spec', 'design-system.spec.json'),
+          spec: report.spec,
+        };
+      },
+    },
+
+    // 7. dss_extract_codebase
+    {
+      definition: {
+        name: 'dss_extract_codebase',
+        description:
+          'Scan an existing project codebase (CSS/SCSS/TS/TSX/JS/JSX) to extract draft tokens, components, and styling inconsistencies into a draft DesignSystemSpec.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            projectDir: { type: 'string', description: 'Directory to scan.' },
+            outPath: { type: 'string', description: 'Optional file path to save the extracted draftSpec JSON.' },
+            setActive: { type: 'boolean', description: 'Set extracted draft spec as active session spec (default true).' },
+          },
+          required: ['projectDir'],
+        },
+      },
+      handler: (args, state) => {
+        const projectDirArg = asString(args['projectDir']);
+        if (!projectDirArg) {
+          throw new Error('Missing required parameter "projectDir".');
+        }
+        const projectDir = path.resolve(state.paths.workspaceRoot, projectDirArg);
+        const report = extractFromCodebase(projectDir);
+
+        const outPathArg = asString(args['outPath']);
+        let writtenPath: string | undefined;
+        if (outPathArg) {
+          writtenPath = path.resolve(state.paths.workspaceRoot, outPathArg);
+          mkdirSync(path.dirname(writtenPath), { recursive: true });
+          writeFileSync(writtenPath, `${JSON.stringify(report.draftSpec, null, 2)}\n`, 'utf8');
+        }
+
+        if (asBoolean(args['setActive']) ?? true) {
+          state.pushSpecRevision(
+            report.draftSpec,
+            'dss_extract_codebase',
+            `Extracted draft spec from ${projectDir}`,
+          );
+        }
+
+        return {
+          ...report,
+          writtenPath,
+        };
+      },
+    },
+
+    // 8. dss_audit_project
+    {
+      definition: {
+        name: 'dss_audit_project',
+        description:
+          'Audit a target project directory against an approved DesignSystemSpec for raw hex colors, hardcoded radii, untokenized inline styles, and duplicate component definitions.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            projectDir: { type: 'string' },
+            spec: { type: 'object' },
+            specPath: { type: 'string' },
+          },
+          required: ['projectDir'],
+        },
+      },
+      handler: (args, state) => {
+        const projectDirArg = asString(args['projectDir']);
+        if (!projectDirArg) {
+          throw new Error('Missing required parameter "projectDir".');
+        }
+        const projectDir = path.resolve(state.paths.workspaceRoot, projectDirArg);
+        const spec = resolveSpec(args, state);
+        return auditProjectAgainstSystem(projectDir, spec);
+      },
+    },
+
+    // 9. dss_generate_migration
+    {
+      definition: {
+        name: 'dss_generate_migration',
+        description:
+          'Diff two DesignSystemSpec versions and generate a structured migration guide with breaking changes, token/prop/variant diffs, and codemod hints.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            oldSpec: { type: 'object' },
+            newSpec: { type: 'object' },
+            oldSpecPath: { type: 'string' },
+            newSpecPath: { type: 'string' },
+            fromRevision: { type: 'number' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const loadFromPath = (p?: string): DesignSystemSpec | undefined => {
+          if (!p) return undefined;
+          const resolved = path.resolve(state.paths.workspaceRoot, p);
+          return JSON.parse(readFileSync(resolved, 'utf8')) as DesignSystemSpec;
+        };
+
+        const fromRevision = asNumber(args['fromRevision']);
+        const oldSpec =
+          (asRecord(args['oldSpec']) as unknown as DesignSystemSpec | undefined) ??
+          loadFromPath(asString(args['oldSpecPath'])) ??
+          (fromRevision
+            ? state.specHistory.find((h) => h.revision === fromRevision)?.spec
+            : state.specHistory.length >= 2
+              ? state.specHistory[state.specHistory.length - 2]?.spec
+              : undefined);
+
+        const newSpec =
+          (asRecord(args['newSpec']) as unknown as DesignSystemSpec | undefined) ??
+          loadFromPath(asString(args['newSpecPath'])) ??
+          state.activeSpec ??
+          undefined;
+
+        if (!oldSpec || !newSpec) {
+          throw new Error(
+            'Provide both "oldSpec"/"oldSpecPath" and "newSpec"/"newSpecPath", or have at least 2 spec revisions in session history.',
+          );
+        }
+
+        return generateMigrationGuide(oldSpec, newSpec);
+      },
+    },
+
+    // 10. dss_edit_ssot
+    {
+      definition: {
+        name: 'dss_edit_ssot',
+        description:
+          'Directly edit Design System SSOT token/component properties with ownership checking, merge conflict detection, revision history recording, and optional graph evidence invalidation.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            edits: {
+              type: 'array',
+              description: 'Array of { propertyPath, value, channel?, actor?, rationale?, targetUrns? }',
+              items: { type: 'object' },
+            },
+            spec: { type: 'object' },
+            specPath: { type: 'string' },
+            autoResolveByExclusiveOwner: { type: 'boolean' },
+          },
+          required: ['edits'],
+        },
+      },
+      handler: (args, state) => {
+        const spec = resolveSpec(args, state);
+        const rawEdits = Array.isArray(args['edits']) ? args['edits'] : [];
+        if (rawEdits.length === 0) {
+          throw new Error('Provide non-empty "edits" array for dss_edit_ssot.');
+        }
+
+        const now = new Date().toISOString();
+        const proposals: PropertyEditProposal[] = rawEdits.map((raw) => {
+          const item = asRecord(raw);
+          const propertyPath = asString(item?.['propertyPath']);
+          if (!propertyPath) {
+            throw new Error('Each edit requires a non-empty "propertyPath".');
+          }
+          const channel = (asString(item?.['channel']) ?? 'studio') as PropertyEditProposal['change']['channel'];
+          return {
+            propertyPath,
+            targetUrns: (asStringArray(item?.['targetUrns']) as GraphUrn[] | undefined) ?? [],
+            change: {
+              actor: asString(item?.['actor']) ?? 'mcp-user',
+              channel,
+              value: item?.['value'],
+              rationale: asString(item?.['rationale']) ?? `SSOT edit on ${propertyPath}`,
+              timestamp: now,
+            },
+          };
+        });
+
+        const baseProperties = extractSpecPropertyMap(spec);
+        const ownershipRules = collectSpecOwnershipRules(
+          spec,
+          proposals.map((p) => p.propertyPath),
+        );
+        const mergeResult = mergeSpecChanges({
+          baseProperties,
+          ownershipRules,
+          proposals,
+          graphStore: state.graphStore,
+          autoResolveByExclusiveOwner: asBoolean(args['autoResolveByExclusiveOwner']) ?? false,
+        });
+
+        const updatedSpec = applyMergedPropertiesToSpec(spec, mergeResult.mergedProperties);
+        const rev = state.pushSpecRevision(
+          updatedSpec,
+          'dss_edit_ssot',
+          `Edited ${mergeResult.autoMerged.length} property(s), ${mergeResult.conflicts.length} conflict(s)`,
+        );
+
+        let mergeId: string | undefined;
+        if (mergeResult.conflicts.length > 0) {
+          mergeId = `merge_${Date.now()}_${state.pendingMerges.size + 1}`;
+          state.pendingMerges.set(mergeId, { mergeResult, spec: updatedSpec });
+        }
+
+        return {
+          revision: rev.revision,
+          mergeId,
+          status: mergeResult.status,
+          autoMerged: mergeResult.autoMerged,
+          conflicts: mergeResult.conflicts,
+          updatedSpec,
+        };
+      },
+    },
+
+    // 11. dss_history_rollback
+    {
+      definition: {
+        name: 'dss_history_rollback',
+        description:
+          'Inspect SSOT revision history or roll back the active DesignSystemSpec to a previous revision.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            action: { type: 'string', enum: ['list', 'rollback'] },
+            targetRevision: { type: 'number', description: 'Revision number to restore when action is "rollback".' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const action = asString(args['action']) ?? 'list';
+        if (action === 'list') {
+          return {
+            currentRevision: state.specHistory.length,
+            revisions: state.specHistory.map((entry) => ({
+              revision: entry.revision,
+              timestamp: entry.timestamp,
+              actor: entry.actor,
+              summary: entry.summary,
+              specId: entry.spec.id,
+              version: entry.spec.version,
+              tokenCount: entry.spec.tokens.length,
+            })),
+          };
+        }
+
+        const targetRevision = asNumber(args['targetRevision']);
+        if (!targetRevision) {
+          throw new Error('Provide "targetRevision" when action is "rollback".');
+        }
+        const found = state.specHistory.find((h) => h.revision === targetRevision);
+        if (!found) {
+          throw new Error(`Revision ${targetRevision} not found in session history.`);
+        }
+        const restored = state.pushSpecRevision(
+          found.spec,
+          'dss_history_rollback',
+          `Rolled back to revision ${targetRevision} (${found.summary})`,
+        );
+        return {
+          rolledBackTo: targetRevision,
+          newRevision: restored.revision,
+          specId: restored.spec.id,
+          version: restored.spec.version,
+        };
+      },
+    },
+
+    // 12. dss_preferences
+    {
+      definition: {
+        name: 'dss_preferences',
+        description:
+          'Manage Personal, Organization, and Project design preferences with strict scope isolation (Q18): list, upsert, delete, or resolve effective preferences.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            action: { type: 'string', enum: ['list', 'upsert', 'delete', 'resolve'] },
+            id: { type: 'string' },
+            scope: { type: 'string', enum: ['personal', 'organization', 'project'] },
+            ownerId: { type: 'string' },
+            key: { type: 'string' },
+            value: {},
+            polarity: { type: 'string', enum: ['prefer', 'avoid', 'rule'] },
+            category: { type: 'string' },
+            confidential: { type: 'boolean' },
+            rationale: { type: 'string' },
+            tags: { type: 'array', items: { type: 'string' } },
+            context: { type: 'object', description: '{ userId?, organizationId?, projectId? }' },
+          },
+          required: ['action'],
+        },
+      },
+      handler: (args, state) => {
+        const action = asString(args['action']);
+        const ctx = asRecord(args['context']) as PreferenceScopeContext | undefined;
+
+        if (action === 'upsert') {
+          const scope = asString(args['scope']) as PreferenceScope | undefined;
+          const ownerId = asString(args['ownerId']);
+          const key = asString(args['key']);
+          if (!scope || !ownerId || !key) {
+            throw new Error('Preference upsert requires "scope", "ownerId", and "key".');
+          }
+          const entry = state.preferenceStore.upsert({
+            id: asString(args['id']),
+            scope,
+            ownerId,
+            key,
+            value: (args['value'] ?? true) as string | number | boolean | Record<string, unknown>,
+            polarity: asString(args['polarity']) as 'prefer' | 'avoid' | 'rule' | undefined,
+            category: asString(args['category']) as
+              | 'visual'
+              | 'layout'
+              | 'typography'
+              | 'motion'
+              | 'writing'
+              | 'brand'
+              | 'general'
+              | undefined,
+            confidential: asBoolean(args['confidential']),
+            rationale: asString(args['rationale']),
+            tags: asStringArray(args['tags']),
+          });
+          return { entry };
+        }
+
+        if (action === 'delete') {
+          const id = asString(args['id']);
+          if (!id) throw new Error('Preference delete requires "id".');
+          const deleted = state.preferenceStore.delete(id, ctx);
+          return { id, deleted };
+        }
+
+        if (action === 'resolve') {
+          if (!ctx) throw new Error('Preference resolve requires "context" ({ userId?, organizationId?, projectId? }).');
+          return {
+            context: ctx,
+            effectivePreferences: state.preferenceStore.resolveEffectivePreferences(ctx),
+          };
+        }
+
+        return {
+          entries: state.preferenceStore.list({
+            scope: asString(args['scope']) as PreferenceScope | undefined,
+            ownerId: asString(args['ownerId']),
+            key: asString(args['key']),
+            context: ctx,
+          }),
+        };
+      },
+    },
+
+    // 13. dss_evaluate_design
+    {
+      definition: {
+        name: 'dss_evaluate_design',
+        description:
+          'Evaluate a DesignSystemSpec + rendered HTML across 12 quality dimensions with purpose-weighted scoring, hard accessibility floor (Q29/Q30), and optional 8-role independent critique (Q47).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            spec: { type: 'object' },
+            specPath: { type: 'string' },
+            renderedHtml: { type: 'string' },
+            purpose: { type: 'string' },
+            includeRoleCritique: { type: 'boolean' },
+            executionMode: { type: 'string', enum: ['lightweight', 'standard', 'independent'] },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const spec = resolveSpec(args, state);
+        const renderedHtml = resolveRenderedHtml(args, state, spec);
+        const purpose = (asString(args['purpose']) ??
+          (typeof spec.metadata?.['domain'] === 'string' ? spec.metadata['domain'] : 'universal')) as EvaluationPurpose;
+
+        const evaluation = evaluateDesignSystem(spec, renderedHtml, purpose);
+        const roleCritique = asBoolean(args['includeRoleCritique'])
+          ? runRoleCritique(spec, renderedHtml, {
+              purpose,
+              executionMode: (asString(args['executionMode']) as 'lightweight' | 'standard' | 'independent' | undefined) ?? 'independent',
+            })
+          : undefined;
+
+        return { evaluation, roleCritique };
+      },
+    },
+
+    // 14. dss_check_cliches
+    {
+      definition: {
+        name: 'dss_check_cliches',
+        description:
+          'Detect AI design clichés (purple gradients, needless glassmorphism, generic cards, excessive radii, default fonts) while respecting project context justification (Q31).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            spec: { type: 'object' },
+            specPath: { type: 'string' },
+            renderedHtml: { type: 'string' },
+            context: { type: 'object' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const spec = resolveSpec(args, state);
+        const renderedHtml = resolveRenderedHtml(args, state, spec);
+        const context = (asRecord(args['context']) ?? {
+          domain: typeof spec.metadata?.['domain'] === 'string' ? spec.metadata['domain'] : undefined,
+        }) as AiClicheContext;
+        return detectAiCliches(spec, renderedHtml, context);
+      },
+    },
+
+    // 15. dss_check_similarity
+    {
+      definition: {
+        name: 'dss_check_similarity',
+        description:
+          'Check structural similarity (monochrome silhouette, typography, density, layout grammar, motion, graphics) against existing systems while honoring brand families and private boundaries (Q33).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            candidate: { type: 'object' },
+            existingSystems: { type: 'array', items: { type: 'object' } },
+            allowPrivate: { type: 'boolean' },
+            requestingOrganizationId: { type: 'string' },
+            threshold: { type: 'number' },
+          },
+          required: ['existingSystems'],
+        },
+      },
+      handler: (args, state) => {
+        const candidateArg = asRecord(args['candidate']) as unknown as SimilarityCandidateProfile | undefined;
+        const candidate: SimilarityCandidateProfile = candidateArg ?? {
+          id: resolveSpec(args, state).id,
+          name: resolveSpec(args, state).name,
+          spec: resolveSpec(args, state),
+        };
+        const existingSystems = Array.isArray(args['existingSystems'])
+          ? (args['existingSystems'] as SimilarityCandidateProfile[])
+          : [];
+        return checkStructuralSimilarity(candidate, existingSystems, {
+          allowPrivate: asBoolean(args['allowPrivate']) ?? false,
+          requestingOrganizationId: asString(args['requestingOrganizationId']),
+          threshold: asNumber(args['threshold']),
+        });
+      },
+    },
+
+    // 16. dss_auto_improve_design
+    {
+      definition: {
+        name: 'dss_auto_improve_design',
+        description:
+          'Run the bounded automatic design improvement loop (Q48) with quality target, max iterations, cost/time budgets, and guaranteed rollback on regression.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            spec: { type: 'object' },
+            specPath: { type: 'string' },
+            renderedHtml: { type: 'string' },
+            purpose: { type: 'string' },
+            qualityTarget: { type: 'number' },
+            minDelta: { type: 'number' },
+            maxIterations: { type: 'number' },
+            maxWallTimeMs: { type: 'number' },
+            maxCostUnits: { type: 'number' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const spec = resolveSpec(args, state);
+        const renderedHtml = resolveRenderedHtml(args, state, spec);
+        const purpose = (asString(args['purpose']) ??
+          (typeof spec.metadata?.['domain'] === 'string' ? spec.metadata['domain'] : 'universal')) as EvaluationPurpose;
+
+        const result = runAutoImprovementLoop(
+          { spec, renderedHtml },
+          {
+            purpose,
+            qualityTarget: asNumber(args['qualityTarget']),
+            minDelta: asNumber(args['minDelta']),
+            maxIterations: asNumber(args['maxIterations']),
+            maxWallTimeMs: asNumber(args['maxWallTimeMs']),
+            maxCostUnits: asNumber(args['maxCostUnits']),
+          },
+        );
+
+        const rev = state.pushSpecRevision(
+          result.bestState.spec,
+          'dss_auto_improve_design',
+          `Auto-improved design (${result.initialScore} -> ${result.bestScore}, stop: ${result.stopReason})`,
+        );
+
+        return {
+          revision: rev.revision,
+          initialScore: result.initialScore,
+          finalScore: result.finalScore,
+          bestScore: result.bestScore,
+          bestIteration: result.bestIteration,
+          rolledBackToBest: result.rolledBackToBest,
+          stopReason: result.stopReason,
+          iterationsRun: result.iterationsRun,
+          totalCostUnits: result.totalCostUnits,
+          totalElapsedMs: result.totalElapsedMs,
+          history: result.history,
+          bestEvaluation: result.bestEvaluation,
+        };
+      },
+    },
+
+    // 17. dss_blind_compare
+    {
+      definition: {
+        name: 'dss_blind_compare',
+        description:
+          'Run a blind comparison across design system candidates with attribution stripping, fairness checks (identical contentHash & viewport), and separated AI vs human scores (Q49).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            candidates: { type: 'array', items: { type: 'object' } },
+            purpose: { type: 'string' },
+            humanScores: {
+              type: 'object',
+              description: 'Optional map of candidateId -> numeric score (0-100) representing human evaluator ratings.',
+            },
+          },
+          required: ['candidates'],
+        },
+      },
+      handler: (args) => {
+        const candidates = Array.isArray(args['candidates'])
+          ? (args['candidates'] as BlindComparisonCandidate[])
+          : [];
+        if (candidates.length < 2) {
+          throw new Error('dss_blind_compare requires at least 2 candidates.');
+        }
+        const purpose = (asString(args['purpose']) ?? 'universal') as EvaluationPurpose;
+
+        const evaluators: BlindEvaluator[] = [
+          {
+            id: 'ai-evaluator-12d',
+            evaluatorType: 'ai',
+            scoreCandidate: (view) => {
+              const syntheticSpec: DesignSystemSpec = {
+                ...view.spec,
+                id: view.blindLabel.toLowerCase().replace(/\s+/g, '-'),
+                name: view.blindLabel,
+              };
+              const report = evaluateDesignSystem(syntheticSpec, view.renderedHtml, purpose);
+              return { score: report.overallScore, notes: report.summary };
+            },
+          },
+        ];
+
+        const humanMap = asRecord(args['humanScores']);
+        if (humanMap && Object.keys(humanMap).length > 0) {
+          // Match human scores back using candidate html/token fingerprint without leaking attribution
+          const byHtml = new Map<string, number>();
+          for (const c of candidates) {
+            const scoreVal = humanMap[c.id];
+            if (typeof scoreVal === 'number') {
+              byHtml.set(c.spec.tokens.map((t) => `${t.name}:${String(t.value)}`).join('|'), scoreVal);
+            }
+          }
+          evaluators.push({
+            id: 'human-evaluator-panel',
+            evaluatorType: 'human',
+            scoreCandidate: (view) => {
+              const key = view.spec.tokens.map((t) => `${t.name}:${String(t.value)}`).join('|');
+              const score = byHtml.get(key) ?? 75;
+              return { score, notes: 'Recorded human blind rating' };
+            },
+          });
+        }
+
+        return runBlindComparison(candidates, evaluators);
+      },
+    },
+
+    // 18. dss_record_decision
+    {
+      definition: {
+        name: 'dss_record_decision',
+        description:
+          'Record or update a structured Design Decision Rationale (purpose, alternatives, impact, verificationStatus) on the active DesignSystemSpec and Graph SSOT (Q32).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            title: { type: 'string' },
+            purpose: { type: 'string' },
+            chosen: { type: 'string' },
+            alternatives: { type: 'array', items: { type: 'object' } },
+            impact: { type: 'array', items: { type: 'string' } },
+            verificationStatus: { type: 'string', enum: ['verified', 'stale', 'failed', 'unknown'] },
+            sources: { type: 'array', items: { type: 'string' } },
+            author: { type: 'string' },
+            updateExisting: { type: 'boolean' },
+          },
+          required: ['title', 'purpose', 'chosen'],
+        },
+      },
+      handler: (args, state) => {
+        const title = asString(args['title']);
+        const purpose = asString(args['purpose']);
+        const chosen = asString(args['chosen']);
+        if (!title || !purpose || !chosen) {
+          throw new Error('dss_record_decision requires non-empty "title", "purpose", and "chosen".');
+        }
+        const alternatives = Array.isArray(args['alternatives'])
+          ? (args['alternatives'] as Array<{ option: string; rejectedReason?: string }>)
+          : [];
+        const impact = asStringArray(args['impact']) ?? [];
+        const verificationStatus = asString(args['verificationStatus']) as
+          | 'verified'
+          | 'stale'
+          | 'failed'
+          | 'unknown'
+          | undefined;
+
+        const existingId = asString(args['id']);
+        let decision =
+          asBoolean(args['updateExisting']) &&
+          existingId &&
+          state.activeSpec?.decisions.find((d) => d.id === existingId)
+            ? updateDecisionRationale(
+                state.activeSpec.decisions.find((d) => d.id === existingId)!,
+                {
+                  title,
+                  purpose,
+                  chosen,
+                  alternatives,
+                  impact,
+                  verificationStatus,
+                  sources: asStringArray(args['sources']),
+                  author: asString(args['author']),
+                },
+              )
+            : recordDecisionRationale({
+                id: existingId,
+                title,
+                purpose,
+                chosen,
+                alternatives,
+                impact,
+                verificationStatus,
+                sources: asStringArray(args['sources']),
+                author: asString(args['author']),
+              });
+
+        if (state.activeSpec) {
+          const nextDecisions = state.activeSpec.decisions.filter((d) => d.id !== decision.id);
+          nextDecisions.push(decision);
+          state.pushSpecRevision(
+            { ...state.activeSpec, decisions: nextDecisions },
+            'dss_record_decision',
+            `Recorded decision "${decision.title}"`,
+          );
+        }
+
+        if (decision.decisionUrn) {
+          state.graphStore.upsertNode({
+            id: decision.decisionUrn,
+            scope: 'design-system',
+            kind: 'DesignDecision',
+            slug: decision.id,
+            version: '1',
+            title: decision.title,
+            summary: `${decision.purpose} -> ${decision.chosen}`,
+            status: decision.verificationStatus,
+            tags: ['decision-rationale'],
+          });
+        }
+
+        return { decision };
+      },
+    },
+
+    // 19. dss_benchmark_query
+    {
+      definition: {
+        name: 'dss_benchmark_query',
+        description:
+          'Query the versioned benchmark KnowledgeCatalog (sources, patterns, anti-patterns) and custom registered benchmarks by keyword, category, or visibility.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            query: { type: 'string' },
+            kind: { type: 'string', enum: ['all', 'sources', 'patterns', 'antiPatterns', 'custom'] },
+            visibility: { type: 'string', enum: ['public', 'personal', 'private'] },
+            limit: { type: 'number' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const q = (asString(args['query']) ?? '').toLowerCase();
+        const kind = asString(args['kind']) ?? 'all';
+        const visibility = asString(args['visibility']) as KnowledgeVisibility | undefined;
+        const limit = asNumber(args['limit']) ?? 25;
+
+        const matchesText = (text: string): boolean => !q || text.toLowerCase().includes(q);
+        const matchesVis = (vis: KnowledgeVisibility): boolean => !visibility || vis === visibility;
+
+        const sources =
+          kind === 'all' || kind === 'sources'
+            ? state.catalog.sources
+                .filter((s) => matchesVis(s.visibility) && matchesText(`${s.id} ${s.name} ${s.summary} ${s.kind} ${s.componentsAnalyzed.join(' ')}`))
+                .slice(0, limit)
+            : [];
+        const patterns =
+          kind === 'all' || kind === 'patterns'
+            ? state.catalog.patterns
+                .filter((p) => matchesVis(p.visibility) && matchesText(`${p.id} ${p.title} ${p.summary} ${p.guidance} ${p.tags.join(' ')}`))
+                .slice(0, limit)
+            : [];
+        const antiPatterns =
+          kind === 'all' || kind === 'antiPatterns'
+            ? state.catalog.antiPatterns
+                .filter((p) => matchesVis(p.visibility) && matchesText(`${p.id} ${p.title} ${p.summary} ${p.guidance} ${p.tags.join(' ')}`))
+                .slice(0, limit)
+            : [];
+        const customEntries =
+          kind === 'all' || kind === 'custom'
+            ? state.customBenchmarks
+                .list(visibility ? [visibility] : ['public', 'personal', 'private'])
+                .filter((c) => matchesText(`${c.id} ${c.name} ${c.location} ${c.tags.join(' ')}`))
+                .slice(0, limit)
+            : [];
+
+        return {
+          knowledgeVersion: state.catalog.version,
+          knowledgeDir: state.paths.knowledgeDir,
+          counts: {
+            sources: sources.length,
+            patterns: patterns.length,
+            antiPatterns: antiPatterns.length,
+            custom: customEntries.length,
+          },
+          sources,
+          patterns,
+          antiPatterns,
+          customEntries,
+        };
+      },
+    },
+
+    // 20. dss_benchmark_compare
+    {
+      definition: {
+        name: 'dss_benchmark_compare',
+        description:
+          'Compare a UI component (e.g. Button, Dialog, Input, Select, Tabs, Sheet, Toast, Card, Table, Badge) across benchmarked libraries along all 11 Q42 axes.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            component: { type: 'string', description: 'Component name (e.g. Button, Dialog). Omit to list available components.' },
+            libraries: { type: 'array', items: { type: 'string' }, description: 'Optional filter of library sourceIds.' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        if (!state.comparisons) {
+          return {
+            available: false,
+            message: `No comparisons.json found in ${state.paths.knowledgeDir}.`,
+          };
+        }
+        const compName = asString(args['component']);
+        if (!compName) {
+          return {
+            version: state.comparisons.version,
+            coreComponents: state.comparisons.coreComponents,
+            axes: state.comparisons.axes,
+          };
+        }
+        const found = state.comparisons.comparisons.find(
+          (c) => c.component.toLowerCase() === compName.toLowerCase(),
+        );
+        if (!found) {
+          throw new Error(
+            `Component "${compName}" not found in comparison matrix. Available: ${state.comparisons.coreComponents.join(', ')}`,
+          );
+        }
+        const libFilter = asStringArray(args['libraries'])?.map((s) => s.toLowerCase());
+        return {
+          version: state.comparisons.version,
+          component: found.component,
+          axes: state.comparisons.axes,
+          libraries: libFilter
+            ? found.libraries.filter(
+                (l) =>
+                  libFilter.includes(l.sourceId.toLowerCase()) ||
+                  libFilter.includes(l.libraryName.toLowerCase()),
+              )
+            : found.libraries,
+          purposeRecommendations: found.purposeRecommendations,
+          axisHighlights: found.axisHighlights,
+        };
+      },
+    },
+
+    // 21. dss_benchmark_register
+    {
+      definition: {
+        name: 'dss_benchmark_register',
+        description:
+          'Register a custom GitHub repo, local private library, or service reference benchmark into partitioned public/personal/private knowledge storage (Q45).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            slug: { type: 'string' },
+            name: { type: 'string' },
+            sourceKind: { type: 'string', enum: ['github-repo', 'local-library', 'service-reference'] },
+            location: { type: 'string' },
+            visibility: { type: 'string', enum: ['public', 'personal', 'private'] },
+            category: { type: 'string' },
+            license: { type: 'string' },
+            notes: { type: 'string' },
+            focusAreas: { type: 'array', items: { type: 'string' } },
+            tags: { type: 'array', items: { type: 'string' } },
+          },
+          required: ['slug', 'name', 'sourceKind', 'location', 'visibility'],
+        },
+      },
+      handler: (args, state) => {
+        const input: CustomBenchmarkRegistrationInput = {
+          slug: asString(args['slug']) ?? '',
+          name: asString(args['name']) ?? '',
+          sourceKind: (asString(args['sourceKind']) ?? 'github-repo') as CustomBenchmarkRegistrationInput['sourceKind'],
+          location: asString(args['location']) ?? '',
+          visibility: (asString(args['visibility']) ?? 'personal') as KnowledgeVisibility,
+          category: asString(args['category']) as CustomBenchmarkRegistrationInput['category'],
+          license: asString(args['license']),
+          notes: asString(args['notes']),
+          focusAreas: asStringArray(args['focusAreas']),
+          tags: asStringArray(args['tags']),
+        };
+        const entry = state.customBenchmarks.register(input);
+        return {
+          registered: true,
+          partitionPath: state.customBenchmarks.getPartitionPath(entry.visibility),
+          entry,
+        };
+      },
+    },
+
+    // 22. dss_graph_status
+    {
+      definition: {
+        name: 'dss_graph_status',
+        description:
+          'Return Triple-Graph SSOT (Project, Knowledge, Design System) explorer summary, verification status counts, and scope versions.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            scope: { type: 'string', enum: ['project', 'knowledge', 'design-system'] },
+            search: { type: 'string' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const scope = asString(args['scope']) as GraphScope | undefined;
+        const summary = getExplorerSummary(state.graphStore, {
+          scope,
+          search: asString(args['search']),
+        });
+        return {
+          graphPath: state.paths.graphPath,
+          bundleVersion: state.graphStore.getBundleVersion(),
+          scopeVersions: {
+            project: state.graphStore.getScopeVersion('project'),
+            knowledge: state.graphStore.getScopeVersion('knowledge'),
+            'design-system': state.graphStore.getScopeVersion('design-system'),
+          },
+          summary,
+        };
+      },
+    },
+
+    // 23. dss_graph_impact
+    {
+      definition: {
+        name: 'dss_graph_impact',
+        description:
+          'Analyze direct and indirect dependency impact across the Triple-Graph SSOT from one or more changed URNs, with optional verification evidence invalidation (Q54).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            urns: { type: 'array', items: { type: 'string' } },
+            urn: { type: 'string' },
+            maxDepth: { type: 'number' },
+            invalidate: { type: 'boolean', description: 'If true, mark affected verification evidence stale.' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const urns = asStringArray(args['urns']) ?? (asString(args['urn']) ? [asString(args['urn'])!] : []);
+        if (urns.length === 0) {
+          throw new Error('Provide "urn" or non-empty "urns" array for dss_graph_impact.');
+        }
+        const typedUrns = urns as GraphUrn[];
+        if (asBoolean(args['invalidate'])) {
+          return invalidateEvidence(state.graphStore, typedUrns, {
+            reason: asString(args['reason']),
+          });
+        }
+        return analyzeImpact(state.graphStore, typedUrns, {
+          maxDepth: asNumber(args['maxDepth']),
+        });
+      },
+    },
+
+    // 24. dss_graph_query
+    {
+      definition: {
+        name: 'dss_graph_query',
+        description:
+          'Query the Triple-Graph SSOT using natural language (Korean/English) or inspect a specific URN for dependencies, dependents, impact, history, and verification evidence (Q56).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'Natural-language query (e.g. "문서와 코드가 다른 부분", "이 결정은 왜 내려졌어?").' },
+            urn: { type: 'string', description: 'Optional exact Graph URN to inspect in detail.' },
+            sinceVersion: { type: 'string' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const urn = asString(args['urn']) as GraphUrn | undefined;
+        const query = asString(args['query']);
+        if (urn && !query) {
+          const details = getNodeDetails(state.graphStore, urn);
+          if (!details) {
+            throw new Error(`Graph node not found: ${urn}`);
+          }
+          return details;
+        }
+        if (!query) {
+          throw new Error('Provide "query" or "urn" for dss_graph_query.');
+        }
+        return queryNaturalLanguage(state.graphStore, query, {
+          targetUrn: urn,
+          sinceVersion: asString(args['sinceVersion']),
+        });
+      },
+    },
+
+    // 25. dss_graph_consistency
+    {
+      definition: {
+        name: 'dss_graph_consistency',
+        description:
+          'Run Q55 doc/code/test/verification consistency checks on the Triple-Graph SSOT and return release-gating verdict and human-review flags.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            strictImplementedDocs: { type: 'boolean' },
+            changedSourceUrns: { type: 'array', items: { type: 'string' } },
+          },
+        },
+      },
+      handler: (args, state) => {
+        return checkConsistency(state.graphStore, {
+          strictImplementedDocs: asBoolean(args['strictImplementedDocs']),
+          changedSourceUrns: asStringArray(args['changedSourceUrns']) as GraphUrn[] | undefined,
+        });
+      },
+    },
+
+    // 26. dss_figma_sync
+    {
+      definition: {
+        name: 'dss_figma_sync',
+        description:
+          'Permission-gated Figma Flow 1.5.1 integration: build native edit plans, ingest live-change-sync batches, or reconcile offline disconnects. Defaults to strict deny-all policy unless explicit policy grants permission.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            mode: { type: 'string', enum: ['plan', 'live-sync', 'offline-reconcile'] },
+            policy: { type: 'object', description: 'Explicit FigmaPermissionPolicy (defaults to deny-all).' },
+            spec: { type: 'object' },
+            specPath: { type: 'string' },
+            fileKey: { type: 'string' },
+            pageId: { type: 'string' },
+            expectedRevision: { type: 'string' },
+            batch: { type: 'object', description: 'LiveChangeSyncBatch when mode is "live-sync".' },
+            concurrentProposals: { type: 'array', items: { type: 'object' } },
+            autoResolveByExclusiveOwner: { type: 'boolean' },
+            lastSyncedSnapshot: { type: 'object', description: 'SyncedFigmaSnapshot when mode is "offline-reconcile".' },
+            latestReadback: { type: 'object', description: 'LatestFigmaReadback when mode is "offline-reconcile".' },
+          },
+          required: ['mode'],
+        },
+      },
+      handler: (args, state) => {
+        const mode = asString(args['mode']) ?? 'plan';
+        const policy: FigmaPermissionPolicy =
+          (asRecord(args['policy']) as unknown as FigmaPermissionPolicy | undefined) ??
+          DEFAULT_RESTRICTIVE_FIGMA_POLICY;
+        const spec = resolveSpec(args, state);
+
+        if (mode === 'plan') {
+          const fileKey = asString(args['fileKey']) ?? '';
+          const pageId = asString(args['pageId']) ?? '0:1';
+          const expectedRevision = asString(args['expectedRevision']) ?? 'rev-1';
+          const plan = buildNativeEditPlan(spec, {
+            policy,
+            fileKey,
+            pageId,
+            expectedRevision,
+          });
+          return { mode, plan };
+        }
+
+        if (mode === 'live-sync') {
+          const batch = asRecord(args['batch']) as unknown as LiveChangeSyncBatch | undefined;
+          if (!batch) {
+            throw new Error('Mode "live-sync" requires a "batch" (LiveChangeSyncBatch) payload.');
+          }
+          const result = ingestLiveChangeSync(batch, spec, {
+            policy,
+            concurrentProposals: Array.isArray(args['concurrentProposals'])
+              ? (args['concurrentProposals'] as PropertyEditProposal[])
+              : undefined,
+            graphStore: state.graphStore,
+            changeDetector: state.changeDetector,
+            autoResolveByExclusiveOwner: asBoolean(args['autoResolveByExclusiveOwner']) ?? false,
+          });
+
+          const mergeId = `figma_merge_${Date.now()}_${state.pendingMerges.size + 1}`;
+          if (result.mergeResult.conflicts.length > 0) {
+            state.pendingMerges.set(mergeId, {
+              mergeResult: result.mergeResult,
+              spec: result.updatedSpec,
+            });
+          }
+          state.pushSpecRevision(
+            result.updatedSpec,
+            'dss_figma_sync',
+            `Figma live-sync cursor ${result.cursor} (${result.mergeResult.status})`,
+          );
+
+          return {
+            mode,
+            mergeId: result.mergeResult.conflicts.length > 0 ? mergeId : undefined,
+            ...result,
+          };
+        }
+
+        if (mode === 'offline-reconcile') {
+          const lastSyncedSnapshot = asRecord(args['lastSyncedSnapshot']) as unknown as SyncedFigmaSnapshot | undefined;
+          const latestReadback = asRecord(args['latestReadback']) as unknown as LatestFigmaReadback | undefined;
+          if (!lastSyncedSnapshot || !latestReadback) {
+            throw new Error('Mode "offline-reconcile" requires "lastSyncedSnapshot" and "latestReadback".');
+          }
+          const result = reconcileOfflineDisconnect(lastSyncedSnapshot, latestReadback, spec, {
+            policy,
+            graphStore: state.graphStore,
+            changeDetector: state.changeDetector,
+            autoResolveByExclusiveOwner: asBoolean(args['autoResolveByExclusiveOwner']) ?? false,
+          });
+
+          const mergeId = `figma_offline_${Date.now()}_${state.pendingMerges.size + 1}`;
+          if (result.mergeResult.conflicts.length > 0) {
+            state.pendingMerges.set(mergeId, {
+              mergeResult: result.mergeResult,
+              spec: result.reconciledSpec,
+            });
+          }
+          state.pushSpecRevision(
+            result.reconciledSpec,
+            'dss_figma_sync',
+            `Figma offline reconcile ${result.fromRevision} -> ${result.toRevision}`,
+          );
+
+          return {
+            mode,
+            mergeId: result.mergeResult.conflicts.length > 0 ? mergeId : undefined,
+            ...result,
+          };
+        }
+
+        throw new Error(`Unsupported dss_figma_sync mode: "${mode}".`);
+      },
+    },
+
+    // 27. dss_figma_resolve_conflict
+    {
+      definition: {
+        name: 'dss_figma_resolve_conflict',
+        description:
+          'Resolve a pending SSOT/Figma merge conflict by choosing an approved value with actor and rationale, and apply merged properties back to the DesignSystemSpec (Q28).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            mergeId: { type: 'string', description: 'Stored pending mergeId returned by dss_figma_sync or dss_edit_ssot.' },
+            mergeResult: { type: 'object', description: 'Optional inline SsotMergeResult if not using mergeId.' },
+            spec: { type: 'object' },
+            conflictId: { type: 'string' },
+            chosenValue: {},
+            chosenActor: { type: 'string' },
+            rationale: { type: 'string' },
+          },
+          required: ['conflictId', 'chosenValue', 'chosenActor', 'rationale'],
+        },
+      },
+      handler: (args, state) => {
+        const mergeId = asString(args['mergeId']);
+        const stored = mergeId ? state.pendingMerges.get(mergeId) : undefined;
+        const mergeResult =
+          stored?.mergeResult ??
+          (asRecord(args['mergeResult']) as unknown as SsotMergeResult | undefined);
+        if (!mergeResult) {
+          throw new Error('Provide a valid "mergeId" or inline "mergeResult".');
+        }
+        const baseSpec = stored?.spec ?? resolveSpec(args, state);
+
+        const conflictId = asString(args['conflictId']);
+        const chosenActor = asString(args['chosenActor']);
+        const rationale = asString(args['rationale']);
+        if (!conflictId || !chosenActor || !rationale) {
+          throw new Error('dss_figma_resolve_conflict requires "conflictId", "chosenActor", and "rationale".');
+        }
+
+        const resolved = resolveMergeConflict(mergeResult, conflictId, {
+          chosenValue: args['chosenValue'],
+          chosenActor,
+          rationale,
+        });
+        const updatedSpec = applyMergedPropertiesToSpec(baseSpec, resolved.mergedProperties);
+
+        if (mergeId) {
+          if (resolved.status === 'merged') {
+            state.pendingMerges.delete(mergeId);
+          } else {
+            state.pendingMerges.set(mergeId, { mergeResult: resolved, spec: updatedSpec });
+          }
+        }
+
+        const rev = state.pushSpecRevision(
+          updatedSpec,
+          chosenActor,
+          `Resolved conflict ${conflictId}: ${rationale}`,
+        );
+
+        return {
+          revision: rev.revision,
+          mergeId,
+          mergeResult: resolved,
+          updatedSpec,
+        };
+      },
+    },
+
+    // 28. dss_ai_consume
+    {
+      definition: {
+        name: 'dss_ai_consume',
+        description:
+          'Execute the Q26/Q27 AI consumer protocol: discover systems, inspect principles, search existing components, compose with allowed tokens, audit violations, and evaluate missing components (C -> D).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            action: {
+              type: 'string',
+              enum: ['pipeline', 'discover', 'principles', 'search', 'compose', 'audit', 'missing'],
+            },
+            spec: { type: 'object' },
+            discoveryQuery: { type: 'object' },
+            searchQuery: { type: 'object' },
+            compositionRequest: { type: 'object' },
+            auditInput: { type: 'object' },
+            missingComponentRequest: { type: 'object' },
+            approvalPolicy: { type: 'object' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const action = asString(args['action']) ?? 'pipeline';
+        const inlineSpec = asRecord(args['spec']) as unknown as DesignSystemSpec | undefined;
+        if (inlineSpec) {
+          state.discoveryIndex.registerEnvelope(createCommonSpecEnvelope(inlineSpec));
+        } else if (state.activeSpec && state.discoveryIndex.listEntries().length === 0) {
+          state.discoveryIndex.registerEnvelope(createCommonSpecEnvelope(state.activeSpec));
+        }
+
+        if (action === 'discover') {
+          return {
+            systems: discoverSystems(
+              state.discoveryIndex,
+              (asRecord(args['discoveryQuery']) ?? {}) as Record<string, string>,
+            ),
+          };
+        }
+
+        const spec = inlineSpec ?? state.activeSpec;
+        if (action === 'principles') {
+          if (!spec) throw new Error('No active or provided spec for principles inspection.');
+          return inspectPrinciples(createCommonSpecEnvelope(spec));
+        }
+        if (action === 'search') {
+          if (!spec) throw new Error('No active or provided spec for component search.');
+          return {
+            matches: searchExistingComponents(
+              spec,
+              (asRecord(args['searchQuery']) ?? { intent: '' }) as unknown as ComponentSearchQuery,
+            ),
+          };
+        }
+        if (action === 'compose') {
+          if (!spec) throw new Error('No active or provided spec for composition.');
+          return composeWithAllowedTokens(
+            spec,
+            (asRecord(args['compositionRequest']) ?? {
+              screenOrFeatureName: 'Screen',
+              neededRoles: [],
+            }) as unknown as CompositionRequest,
+          );
+        }
+        if (action === 'audit') {
+          if (!spec) throw new Error('No active or provided spec for usage audit.');
+          return auditForViolations(
+            spec,
+            (asRecord(args['auditInput']) ?? {
+              usedComponentIds: [],
+              usedTokenRefs: [],
+            }) as unknown as AiUsageAuditInput,
+          );
+        }
+        if (action === 'missing') {
+          if (!spec) throw new Error('No active or provided spec for missing component handling.');
+          const req = asRecord(args['missingComponentRequest']) as unknown as MissingComponentRequest | undefined;
+          if (!req) throw new Error('Missing "missingComponentRequest".');
+          return handleMissingComponent(
+            spec,
+            req,
+            asRecord(args['approvalPolicy']) as unknown as MissingComponentApprovalPolicy | undefined,
+          );
+        }
+
+        return runAiConsumerPipeline({
+          index: state.discoveryIndex,
+          discoveryQuery: (asRecord(args['discoveryQuery']) ?? {}) as Record<string, string>,
+          searchQuery: (asRecord(args['searchQuery']) ?? { intent: 'button input' }) as unknown as ComponentSearchQuery,
+          compositionRequest: (asRecord(args['compositionRequest']) ?? {
+            screenOrFeatureName: 'Default Screen',
+            neededRoles: ['button', 'input'],
+          }) as unknown as CompositionRequest,
+          auditInput: (asRecord(args['auditInput']) ?? {
+            usedComponentIds: [],
+            usedTokenRefs: [],
+          }) as unknown as AiUsageAuditInput,
+          missingComponentRequest: asRecord(args['missingComponentRequest']) as unknown as
+            | MissingComponentRequest
+            | undefined,
+          approvalPolicy: asRecord(args['approvalPolicy']) as unknown as
+            | MissingComponentApprovalPolicy
+            | undefined,
+        });
+      },
+    },
+
+    // 29. dss_extensions
+    {
+      definition: {
+        name: 'dss_extensions',
+        description:
+          'List registered third-party extensions (types, styles, validators, exporters, consumers including LINE Starter adapter) or run validators/exporters/consumers against a spec.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            action: { type: 'string', enum: ['list', 'validate', 'export', 'consume'] },
+            exporterId: { type: 'string' },
+            consumerId: { type: 'string' },
+            spec: { type: 'object' },
+            specPath: { type: 'string' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const action = asString(args['action']) ?? 'list';
+        if (action === 'list') {
+          return {
+            types: state.extensionRegistry.listTypes().map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
+            styles: state.extensionRegistry.listStyles().map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
+            validators: state.extensionRegistry.listValidators().map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
+            exporters: state.extensionRegistry.listExporters().map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
+            consumers: state.extensionRegistry.listConsumers().map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
+          };
+        }
+
+        const spec = resolveSpec(args, state);
+        const envelope = createCommonSpecEnvelope(spec);
+
+        if (action === 'validate') {
+          return state.extensionRegistry.runValidators(envelope);
+        }
+        if (action === 'export') {
+          const exporterId = asString(args['exporterId']) ?? state.extensionRegistry.listExporters()[0]?.id;
+          if (!exporterId) throw new Error('No exporterId specified or registered.');
+          return {
+            exporterId,
+            artifacts: state.extensionRegistry.runExporter(exporterId, envelope),
+          };
+        }
+        if (action === 'consume') {
+          const consumerId = asString(args['consumerId']) ?? state.extensionRegistry.listConsumers()[0]?.id;
+          if (!consumerId) throw new Error('No consumerId specified or registered.');
+          return state.extensionRegistry.validateForConsumer(consumerId, envelope);
+        }
+
+        throw new Error(`Unsupported dss_extensions action: "${action}".`);
+      },
+    },
+
+    // 30. dss_improve_scan
+    {
+      definition: {
+        name: 'dss_improve_scan',
+        description:
+          'Run a bounded Self-Improvement Loop scan (Q58-Q67): record optional telemetry events, enforce external project opt-in isolation (Scope B), detect recurring defects and feature candidates, and store Q62 ApprovalReports.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            trigger: {
+              type: 'string',
+              enum: ['post-task', 'on-change', 'recurring-issue', 'benchmark-added', 'periodic', 'release-prep', 'idle'],
+            },
+            events: { type: 'array', items: { type: 'object' }, description: 'Optional telemetry events to ingest before scanning.' },
+            scope: { type: 'string', enum: ['plugin-self-improvement', 'external-design-system-self-improvement'] },
+            projectId: { type: 'string' },
+            optInManifest: { type: 'object', description: 'Optional ExternalProjectOptIn manifest to register before Scope B scan.' },
+            maxIterations: { type: 'number' },
+            maxBudgetUnits: { type: 'number' },
+            maxWallMs: { type: 'number' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const optInArg = asRecord(args['optInManifest']) as unknown as ExternalProjectOptIn | undefined;
+        if (optInArg) {
+          state.dualScopeManager.optInExternalProject(optInArg);
+        }
+
+        const scope = (asString(args['scope']) ?? 'plugin-self-improvement') as SelfImprovementScopeKind;
+        const projectId = asString(args['projectId']);
+
+        if (scope === 'external-design-system-self-improvement') {
+          state.dualScopeManager.assertScopeActionAllowed({
+            scope,
+            projectId,
+            requiredPermission: 'readTelemetry',
+          });
+        }
+
+        const rawEvents = Array.isArray(args['events']) ? args['events'] : [];
+        for (const raw of rawEvents) {
+          const evt = asRecord(raw);
+          if (evt && typeof evt['signalType'] === 'string' && typeof evt['summary'] === 'string') {
+            state.telemetryStore.record(
+              evt as unknown as Omit<TelemetryEvent, 'id' | 'timestamp' | 'visibility'> & {
+                id?: string;
+                timestamp?: string;
+                visibility?: TelemetryEvent['visibility'];
+              },
+            );
+          }
+        }
+
+        const allEvents = state.telemetryStore.list(projectId ? { scopeId: projectId } : undefined);
+        const trigger = (asString(args['trigger']) ?? 'periodic') as ImprovementTrigger;
+
+        const runResult = state.improvementLoop.run({
+          config: {
+            trigger,
+            maxIterations: asNumber(args['maxIterations']) ?? 3,
+            maxBudgetUnits: asNumber(args['maxBudgetUnits']) ?? 20,
+            maxWallMs: asNumber(args['maxWallMs']) ?? 10_000,
+            stopOnNoNewEvidence: true,
+          },
+          telemetryEvents: allEvents,
+          failureStore: state.failureStore,
+        });
+
+        const storedReportIds: string[] = [];
+        for (const defect of runResult.defectsFound) {
+          state.approvalReports.set(defect.approvalReport.id, defect.approvalReport);
+          storedReportIds.push(defect.approvalReport.id);
+        }
+        for (const candidate of runResult.featureCandidates) {
+          if (candidate.approvalReport) {
+            state.approvalReports.set(candidate.approvalReport.id, candidate.approvalReport);
+            storedReportIds.push(candidate.approvalReport.id);
+          }
+        }
+
+        return {
+          scope,
+          projectId,
+          eventsEvaluated: allEvents.length,
+          storedReportIds,
+          ...runResult,
+        };
+      },
+    },
+
+    // 31. dss_improve_report
+    {
+      definition: {
+        name: 'dss_improve_report',
+        description:
+          'List all Q62 Self-Improvement ApprovalReports or retrieve a specific report with its human-readable Markdown summary.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            reportId: { type: 'string' },
+            status: {
+              type: 'string',
+              enum: ['pending', 'approved', 'needs_improvement', 'on_hold', 'rejected', 'discussing'],
+            },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const reportId = asString(args['reportId']);
+        if (reportId) {
+          const report = state.approvalReports.get(reportId);
+          if (!report) {
+            throw new Error(`ApprovalReport not found: "${reportId}".`);
+          }
+          return {
+            report,
+            markdown: renderApprovalReportMarkdown(report),
+          };
+        }
+        const statusFilter = asString(args['status']) as ApprovalReportStatus | undefined;
+        const reports = [...state.approvalReports.values()]
+          .filter((r) => !statusFilter || r.status === statusFilter)
+          .sort((a, b) => a.id.localeCompare(b.id));
+        return {
+          count: reports.length,
+          reports: reports.map((r) => ({
+            id: r.id,
+            title: r.title,
+            status: r.status,
+            summary: r.summary,
+            updatedAt: r.updatedAt,
+          })),
+        };
+      },
+    },
+
+    // 32. dss_improve_decide
+    {
+      definition: {
+        name: 'dss_improve_decide',
+        description:
+          'Apply a Q62 user decision (approved, needs_improvement, on_hold, rejected, discussing, pending) to a Self-Improvement ApprovalReport with strict transition validation.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            reportId: { type: 'string' },
+            report: { type: 'object', description: 'Optional inline ApprovalReport if not stored in session.' },
+            nextStatus: {
+              type: 'string',
+              enum: ['pending', 'approved', 'needs_improvement', 'on_hold', 'rejected', 'discussing'],
+            },
+            decidedBy: { type: 'string' },
+            note: { type: 'string' },
+          },
+          required: ['nextStatus', 'decidedBy'],
+        },
+      },
+      handler: (args, state) => {
+        const reportId = asString(args['reportId']);
+        const existing =
+          (reportId ? state.approvalReports.get(reportId) : undefined) ??
+          (asRecord(args['report']) as unknown as ApprovalReport | undefined);
+        if (!existing) {
+          throw new Error(`ApprovalReport not found${reportId ? `: "${reportId}"` : ''}.`);
+        }
+        const nextStatus = asString(args['nextStatus']) as ApprovalReportStatus | undefined;
+        const decidedBy = asString(args['decidedBy']);
+        if (!nextStatus || !decidedBy) {
+          throw new Error('dss_improve_decide requires "nextStatus" and "decidedBy".');
+        }
+        const updated = applyApprovalDecision(existing, {
+          nextStatus,
+          decidedBy,
+          note: asString(args['note']),
+        });
+        state.approvalReports.set(updated.id, updated);
+        return {
+          report: updated,
+          markdown: renderApprovalReportMarkdown(updated),
+        };
+      },
+    },
+
+    // 33. dss_metrics_trend
+    {
+      definition: {
+        name: 'dss_metrics_trend',
+        description:
+          'Record, list, or compare Q66 long-term cohort evaluation metrics across versions to verify fewer human interventions with maintained or improved quality.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            action: { type: 'string', enum: ['record', 'list', 'compare'] },
+            snapshot: { type: 'object' },
+            taskSetId: { type: 'string' },
+            baselineVersion: { type: 'string' },
+            candidateVersion: { type: 'string' },
+            baseline: { type: 'object' },
+            candidate: { type: 'object' },
+            qualityTolerance: { type: 'number' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const action = asString(args['action']) ?? 'list';
+        if (action === 'record') {
+          const snapshot = asRecord(args['snapshot']) as unknown as CohortMetricsSnapshot | undefined;
+          if (!snapshot) throw new Error('Action "record" requires "snapshot".');
+          const saved = state.metricsTracker.recordSnapshot(snapshot);
+          return { snapshot: saved };
+        }
+        if (action === 'compare') {
+          const baseline = asRecord(args['baseline']) as unknown as CohortMetricsSnapshot | undefined;
+          const candidate = asRecord(args['candidate']) as unknown as CohortMetricsSnapshot | undefined;
+          if (baseline && candidate) {
+            return compareCohortMetrics(baseline, candidate, {
+              qualityTolerance: asNumber(args['qualityTolerance']),
+            });
+          }
+          const taskSetId = asString(args['taskSetId']);
+          const baselineVersion = asString(args['baselineVersion']);
+          const candidateVersion = asString(args['candidateVersion']);
+          if (!taskSetId || !baselineVersion || !candidateVersion) {
+            throw new Error(
+              'Action "compare" requires ("taskSetId", "baselineVersion", "candidateVersion") or inline ("baseline", "candidate").',
+            );
+          }
+          return state.metricsTracker.compareVersions(taskSetId, baselineVersion, candidateVersion, {
+            qualityTolerance: asNumber(args['qualityTolerance']),
+          });
+        }
+        return {
+          snapshots: state.metricsTracker.listSnapshots(asString(args['taskSetId'])),
+        };
+      },
+    },
+
+    // 34. dss_studio_start
+    {
+      definition: {
+        name: 'dss_studio_start',
+        description:
+          'Start the shared local Design System Studio web workbench (dynamically loading @dss/studio-app or bundled ./studio-server.mjs) for live preview, direct SSOT editing, and Graph Explorer.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            host: { type: 'string' },
+            port: { type: 'number' },
+            projectDir: { type: 'string' },
+            knowledgeDir: { type: 'string' },
+          },
+        },
+      },
+      handler: async (args, state) => {
+        if (state.studioHandle) {
+          return {
+            status: 'already-running',
+            url: state.studioHandle.url,
+            host: state.studioHandle.host,
+            port: state.studioHandle.port,
+            stateSummary: state.studioHandle.getStateSummary(),
+          };
+        }
+
+        const mod = await state.studioLoader();
+        if (!mod || typeof mod.startStudioServer !== 'function') {
+          return {
+            status: 'unavailable',
+            available: false,
+            message:
+              'Studio server runtime (@dss/studio-app or sibling ./studio-server.mjs) does not export startStudioServer in this build.',
+            workspaceRoot: state.paths.workspaceRoot,
+            knowledgeDir: state.paths.knowledgeDir,
+          };
+        }
+
+        const handle = await mod.startStudioServer({
+          host: asString(args['host']) ?? '127.0.0.1',
+          port: asNumber(args['port']) ?? 0,
+          workspaceRoot: state.paths.workspaceRoot,
+          projectDir: asString(args['projectDir']),
+          knowledgeDir: asString(args['knowledgeDir']) ?? state.paths.knowledgeDir,
+        });
+        state.studioHandle = handle;
+
+        return {
+          status: 'running',
+          available: true,
+          url: handle.url,
+          host: handle.host,
+          port: handle.port,
+          stateSummary: handle.getStateSummary(),
+        };
+      },
+    },
+
+    // 35. dss_studio_status
+    {
+      definition: {
+        name: 'dss_studio_status',
+        description:
+          'Check whether the local Design System Studio web workbench is running and return its URL, port, and state summary.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            stop: { type: 'boolean', description: 'Optional flag to stop the running Studio server.' },
+          },
+        },
+      },
+      handler: async (args, state) => {
+        if (!state.studioHandle) {
+          return {
+            running: false,
+            workspaceRoot: state.paths.workspaceRoot,
+            knowledgeDir: state.paths.knowledgeDir,
+            activeSpecId: state.activeSpec?.id ?? null,
+            revisionsCount: state.specHistory.length,
+          };
+        }
+        if (asBoolean(args['stop'])) {
+          const url = state.studioHandle.url;
+          await state.studioHandle.close();
+          state.studioHandle = null;
+          return { running: false, stoppedUrl: url };
+        }
+        return {
+          running: true,
+          url: state.studioHandle.url,
+          host: state.studioHandle.host,
+          port: state.studioHandle.port,
+          stateSummary: state.studioHandle.getStateSummary(),
+        };
+      },
+    },
+  ];
+
+  // Keep os imported usage clean if needed for future temp defaults
+  void os;
+
+  const map = new Map<string, RegisteredMcpTool>();
+  for (const tool of tools) {
+    map.set(tool.definition.name, tool);
+  }
+  return map;
+}

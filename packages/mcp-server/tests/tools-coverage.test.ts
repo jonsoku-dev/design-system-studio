@@ -1,0 +1,241 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { DesignSystemSpec } from '@dss/core-graph';
+import { createMcpServer } from '../src/index.js';
+
+const testDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(testDir, '..', '..', '..');
+
+describe('Complete MCP tool suite coverage (35 tools)', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    while (tempDirs.length > 0) {
+      rmSync(tempDirs.pop()!, { recursive: true, force: true });
+    }
+  });
+
+  it('exercises research, SSOT edit/rollback, preferences, evaluation, cliches, similarity, auto-improve, blind-compare, decisions, AI consume, extensions, metrics, migration, and graph impact', async () => {
+    const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-tools-cov-'));
+    tempDirs.push(tmpDir);
+
+    const server = createMcpServer({
+      workspaceRoot: repoRoot,
+      stateDir: path.join(tmpDir, 'state'),
+    });
+
+    // 1. dss_research (offline mode)
+    const research = await server.callTool('dss_research', {
+      prompt: '일본 20대 여성 뷰티 커머스',
+      domain: 'beauty-commerce',
+      locale: 'ja-JP',
+      offline: true,
+    });
+    expect(research.isError).toBe(false);
+    expect((research.structuredContent as { mode: string }).mode).toBe('offline-local-only');
+
+    // 2. dss_generate_system
+    const gen = await server.callTool('dss_generate_system', {
+      prompt: '한국 모바일 핀테크 송금 앱 디자인 시스템',
+      domain: 'fintech',
+      locale: 'ko-KR',
+      scale: 'starter',
+      outDir: path.join(tmpDir, 'fintech-ds'),
+    });
+    expect(gen.isError).toBe(false);
+    const spec1 = (gen.structuredContent as { spec: DesignSystemSpec }).spec;
+
+    // 3. dss_edit_ssot + dss_history_rollback
+    const edit = await server.callTool('dss_edit_ssot', {
+      edits: [
+        {
+          propertyPath: 'tokens.color-brand-primary',
+          value: '#0F4C81',
+          channel: 'studio',
+          rationale: 'Calibrate primary brand hue',
+        },
+      ],
+    });
+    expect(edit.isError).toBe(false);
+    const revAfterEdit = (edit.structuredContent as { revision: number }).revision;
+    expect(revAfterEdit).toBeGreaterThanOrEqual(2);
+
+    const hist = await server.callTool('dss_history_rollback', { action: 'list' });
+    expect((hist.structuredContent as { revisions: unknown[] }).revisions.length).toBeGreaterThanOrEqual(2);
+
+    const rollback = await server.callTool('dss_history_rollback', {
+      action: 'rollback',
+      targetRevision: 1,
+    });
+    expect(rollback.isError).toBe(false);
+    expect((rollback.structuredContent as { rolledBackTo: number }).rolledBackTo).toBe(1);
+
+    // 4. dss_generate_migration
+    const spec2: DesignSystemSpec = {
+      ...structuredClone(spec1),
+      version: '2.0.0',
+      tokens: spec1.tokens.slice(1),
+    };
+    const migration = await server.callTool('dss_generate_migration', {
+      oldSpec: spec1,
+      newSpec: spec2,
+    });
+    expect(migration.isError).toBe(false);
+    expect((migration.structuredContent as { hasBreakingChanges: boolean }).hasBreakingChanges).toBe(true);
+
+    // 5. dss_preferences (Q18 isolation)
+    const prefUpsert = await server.callTool('dss_preferences', {
+      action: 'upsert',
+      scope: 'personal',
+      ownerId: 'user-1',
+      key: 'avoid-purple-gradient',
+      value: true,
+      polarity: 'avoid',
+      category: 'visual',
+    });
+    expect(prefUpsert.isError).toBe(false);
+    const prefResolve = await server.callTool('dss_preferences', {
+      action: 'resolve',
+      context: { userId: 'user-1' },
+    });
+    expect((prefResolve.structuredContent as { effectivePreferences: unknown[] }).effectivePreferences).toHaveLength(1);
+
+    // 6. dss_evaluate_design + dss_check_cliches + dss_auto_improve_design
+    const evalRes = await server.callTool('dss_evaluate_design', {
+      purpose: 'fintech',
+      includeRoleCritique: true,
+    });
+    expect(evalRes.isError).toBe(false);
+    expect((evalRes.structuredContent as { roleCritique: { roles: unknown[] } }).roleCritique.roles).toHaveLength(8);
+
+    const cliches = await server.callTool('dss_check_cliches', {});
+    expect(cliches.isError).toBe(false);
+
+    const autoImp = await server.callTool('dss_auto_improve_design', {
+      purpose: 'fintech',
+      maxIterations: 2,
+      qualityTarget: 90,
+    });
+    expect(autoImp.isError).toBe(false);
+    expect((autoImp.structuredContent as { bestScore: number }).bestScore).toBeGreaterThan(0);
+
+    // 7. dss_check_similarity + dss_blind_compare
+    const sim = await server.callTool('dss_check_similarity', {
+      existingSystems: [
+        {
+          id: 'other-sys',
+          name: 'Other System',
+          visibility: 'public',
+          spec: spec2,
+        },
+      ],
+    });
+    expect(sim.isError).toBe(false);
+    expect((sim.structuredContent as { comparedCount: number }).comparedCount).toBe(1);
+
+    const blind = await server.callTool('dss_blind_compare', {
+      purpose: 'fintech',
+      candidates: [
+        {
+          id: 'cand-a',
+          sourceAttribution: 'Generated System',
+          contentHash: 'hash-same',
+          viewport: '1280x800',
+          spec: spec1,
+          renderedHtml: '<main><h1>Bank</h1><button>Send</button></main>',
+        },
+        {
+          id: 'cand-b',
+          sourceAttribution: 'Baseline Kit',
+          contentHash: 'hash-same',
+          viewport: '1280x800',
+          spec: spec2,
+          renderedHtml: '<main><h1>Bank</h1><button>Send</button></main>',
+        },
+      ],
+      humanScores: { 'cand-a': 91, 'cand-b': 78 },
+    });
+    expect(blind.isError).toBe(false);
+    expect((blind.structuredContent as { attributionStripped: boolean }).attributionStripped).toBe(true);
+
+    // 8. dss_record_decision
+    const dec = await server.callTool('dss_record_decision', {
+      title: 'Button min height 48px',
+      purpose: 'Reliable one-hand touch targets for mobile transfers',
+      chosen: '48px minimum touch target height',
+      alternatives: [{ option: '40px', rejectedReason: 'Below comfortable thumb target' }],
+      impact: ['Button', 'TransferConfirmation'],
+      verificationStatus: 'verified',
+    });
+    expect(dec.isError).toBe(false);
+
+    // 9. dss_ai_consume & dss_extensions
+    const consume = await server.callTool('dss_ai_consume', {
+      action: 'pipeline',
+      searchQuery: { intent: 'button' },
+      compositionRequest: { screenOrFeatureName: 'Transfer', neededRoles: ['button'] },
+      auditInput: { usedComponentIds: [], usedTokenRefs: [] },
+    });
+    expect(consume.isError).toBe(false);
+
+    const extList = await server.callTool('dss_extensions', { action: 'list' });
+    expect(extList.isError).toBe(false);
+    expect((extList.structuredContent as { exporters: unknown[] }).exporters.length).toBeGreaterThan(0);
+
+    // 10. dss_metrics_trend
+    const baseSnap = {
+      version: '1.0.0',
+      taskSetId: 'core-10',
+      taskCount: 10,
+      recordedAt: '2026-12-01T00:00:00.000Z',
+      metrics: {
+        blindEvalScore: 80,
+        excessiveSimilarityRate: 0.2,
+        requirementSatisfactionRate: 0.85,
+        humanInterventions: 5,
+        regressionRate: 0.1,
+        firstPassApprovalRate: 0.7,
+        editsToCompletion: 4,
+        missingEvidenceRate: 0.1,
+        avgDurationMs: 12000,
+        avgCostUnits: 30,
+        docCodeMismatchCount: 3,
+        recurrenceRate: 0.15,
+      },
+    };
+    const candSnap = {
+      ...baseSnap,
+      version: '1.1.0',
+      recordedAt: '2026-12-06T00:00:00.000Z',
+      metrics: {
+        ...baseSnap.metrics,
+        blindEvalScore: 86,
+        humanInterventions: 2,
+        firstPassApprovalRate: 0.85,
+      },
+    };
+    await server.callTool('dss_metrics_trend', { action: 'record', snapshot: baseSnap });
+    await server.callTool('dss_metrics_trend', { action: 'record', snapshot: candSnap });
+    const cmp = await server.callTool('dss_metrics_trend', {
+      action: 'compare',
+      taskSetId: 'core-10',
+      baselineVersion: '1.0.0',
+      candidateVersion: '1.1.0',
+    });
+    expect(cmp.isError).toBe(false);
+    expect((cmp.structuredContent as { primarySuccess: { met: boolean } }).primarySuccess.met).toBe(true);
+
+    // 11. dss_graph_impact
+    const impact = await server.callTool('dss_graph_impact', {
+      urn: 'urn:dss:project:DesignDecision:Q28@1',
+    });
+    expect(impact.isError).toBe(false);
+
+    // 12. dss_improve_report (list)
+    const reports = await server.callTool('dss_improve_report', {});
+    expect(reports.isError).toBe(false);
+  });
+});

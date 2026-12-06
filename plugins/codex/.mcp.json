@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "design-system-studio": {
+      "command": "node",
+      "args": ["./runtime/mcp-server.mjs"]
+    }
+  }
+}

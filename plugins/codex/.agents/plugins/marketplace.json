@@ -1,0 +1,17 @@
+{
+  "name": "design-system-studio-local",
+  "plugins": [
+    {
+      "name": "design-system-studio",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
