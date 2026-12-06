@@ -22,6 +22,7 @@ export interface PrepareNpmPackageOptions {
   packageName?: string;
   version?: string;
   visibility?: 'public' | 'personal' | 'private';
+  allowPublicPrivateOverride?: boolean;
   skipCompile?: boolean;
   compilerResolver?: (name: 'typescript' | 'esbuild') => unknown;
 }
@@ -86,19 +87,47 @@ export interface ExecuteNpmPublishResult {
 }
 
 const DEFAULT_NPM_REGISTRY = 'https://registry.npmjs.org/';
-const AI_OR_AUTOMATION_ACTOR_REGEX =
-  /^(?:antigravity|claude|codex|ai|bot|agent|system|assistant|automation|auto|orchestrator)(?:[-_.\s].*|$)/i;
+
+const HUMAN_FIRST_NAME_COLLISIONS = new Set(['claude']);
+const NON_HUMAN_EXACT_OR_TOKEN_REGEX =
+  /(?:^|[\s._:/@-])(?:antigravity|codex|openai|gpt|chatgpt|gemini|grok|opus|sonnet|llm|ai|bot|agent|worker|system|assistant|automation|auto|orchestrator|copilot|cursor|devin)(?=$|[\s._:/@-]|\d)/i;
+const NON_HUMAN_MODEL_PREFIX_REGEX =
+  /(?:^|[\s._:/@-])(?:gpt|opus|grok|gemini|sonnet|claude)(?:[-_./]\S+|\s*\d+)(?=$|[\s._:/@-])/i;
+const BOT_BRACKET_SUFFIX_REGEX = /\[bot\]$/i;
+
+export function isNonHumanApproverId(id: string | undefined): boolean {
+  const normalized = typeof id === 'string' ? id.trim() : '';
+  if (!normalized) return true;
+  if (BOT_BRACKET_SUFFIX_REGEX.test(normalized)) return true;
+  if (NON_HUMAN_EXACT_OR_TOKEN_REGEX.test(normalized)) return true;
+  if (NON_HUMAN_MODEL_PREFIX_REGEX.test(normalized)) return true;
+  if (HUMAN_FIRST_NAME_COLLISIONS.has(normalized.toLowerCase())) return true;
+  return false;
+}
 
 const SECRET_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }> = [
-  { label: 'npm auth token', regex: /npm_[A-Za-z0-9]{20,}/ },
-  { label: 'GitHub PAT', regex: /gh[pousr]_[A-Za-z0-9]{20,}/ },
-  { label: 'OpenAI/Anthropic API key', regex: /sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}/ },
+  { label: 'npm auth token', regex: /npm_[A-Za-z0-9]{16,}/ },
+  { label: 'GitHub fine-grained PAT', regex: /github_pat_[A-Za-z0-9_]{20,}/ },
+  { label: 'GitHub PAT', regex: /gh[pousr]_[A-Za-z0-9_]{16,}/ },
+  { label: 'GitLab PAT', regex: /glpat-[A-Za-z0-9_-]{16,}/ },
+  {
+    label: 'OpenAI/Anthropic API key',
+    regex: /sk-(?:ant-[A-Za-z0-9_-]{10,}|proj-[A-Za-z0-9_-]{12,}|[A-Za-z0-9_-]{16,})/,
+  },
   { label: 'AWS access key', regex: /AKIA[0-9A-Z]{16}/ },
-  { label: 'Private key block', regex: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
+  {
+    label: 'Private key block',
+    regex: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/,
+  },
+  {
+    label: 'Named secret assignment',
+    regex:
+      /\b(?:DB_PASSWORD|AWS_SECRET_ACCESS_KEY|DATABASE_URL|API_KEY|SECRET_KEY|ACCESS_TOKEN|PRIVATE_KEY)\s*(?:=|:|\\":\s*\\"|":\s*")\s*['"]?(?!(?:your[_-]|example|placeholder|changeme|replace[_-]|dummy|test[_-]|fake[_-]|xxx|\*\*\*|\$|process\.env|import\.meta))[^\s'",}\\]{4,}/,
+  },
 ];
 
 const MACHINE_PATH_REGEX =
-  /(?:[/]Users[/][A-Za-z0-9._-]+[/]|[/]home[/][A-Za-z0-9._-]+[/]|[/]root[/]|[/]private[/]var[/]|[A-Za-z]:\\{1,2}[Uu]sers\\{1,2}[A-Za-z0-9._-]+\\{1,2}|[A-Za-z]:[/][Uu]sers[/][A-Za-z0-9._-]+[/])/;
+  /(?:[/]Users[/][A-Za-z0-9._-]+[/]|[/]home[/][A-Za-z0-9._-]+[/]|[/]root[/]|[/]private[/](?:var|tmp)[/]|[/]Volumes[/][A-Za-z0-9._-]+[/]|[A-Za-z]:\\{1,2}[Uu]sers\\{1,2}[A-Za-z0-9._-]+\\{1,2}|[A-Za-z]:[/][Uu]sers[/][A-Za-z0-9._-]+[/])/;
 
 const AMBIENT_REACT_SHIM_DTS = `
 declare module 'react' {
@@ -237,8 +266,7 @@ export function buildNpmPackageManifest(options: {
     files: ['dist', 'tokens', 'DESIGN.md', 'README.md', 'LICENSE'],
     scripts: {
       build: 'tsc -p tsconfig.build.json',
-      'pack:dry-run': 'npm run build && npm pack --dry-run',
-      prepublishOnly: 'npm run build',
+      'pack:dry-run': 'npm pack --dry-run --ignore-scripts',
     },
     publishConfig: {
       access,
@@ -311,7 +339,7 @@ This package defaults to \`"private": true\` as a fail-safe lock to prevent acci
 2. Verify \`DESIGN.md\` is complete and all 6-Contract Anti-Slop checks are reviewed.
 3. Only after explicit human decision, set \`"private": false\` (or use the opt-in confirmed \`executeNpmPublish\` workflow) and publish:
    \`\`\`bash
-   npm publish --access public
+   npm publish --access public --ignore-scripts
    \`\`\`
 `;
 }
@@ -366,14 +394,27 @@ function readBundleSpec(bundleDir: string): DesignSystemSpec | null {
   }
 }
 
-function listFilesRecursive(dir: string, baseDir: string): string[] {
+const FALLBACK_ALWAYS_IGNORED_DIRS = new Set(['.git', 'node_modules']);
+const FALLBACK_ALWAYS_IGNORED_FILES = new Set(['.DS_Store', 'Thumbs.db']);
+
+function listFilesRecursive(
+  dir: string,
+  baseDir: string,
+  skipDefaultIgnored = false,
+): string[] {
   if (!existsSync(dir)) return [];
   const results: string[] = [];
   const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
   for (const entry of entries) {
+    if (skipDefaultIgnored) {
+      if (entry.isDirectory() && FALLBACK_ALWAYS_IGNORED_DIRS.has(entry.name)) continue;
+      if (entry.isFile() && (FALLBACK_ALWAYS_IGNORED_FILES.has(entry.name) || entry.name.endsWith('.tgz'))) {
+        continue;
+      }
+    }
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      results.push(...listFilesRecursive(full, baseDir));
+      results.push(...listFilesRecursive(full, baseDir, skipDefaultIgnored));
     } else if (entry.isFile()) {
       results.push(path.relative(baseDir, full).split(path.sep).join('/'));
     }
@@ -381,24 +422,208 @@ function listFilesRecursive(dir: string, baseDir: string): string[] {
   return results;
 }
 
-function collectTarballFiles(bundleDir: string, filesList: string[]): string[] {
+function globToRegExp(pattern: string): RegExp {
+  let normalized = pattern.replace(/\\/g, '/').replace(/^\.\//, '');
+  let regexStr = '^';
+  let i = 0;
+  while (i < normalized.length) {
+    const ch = normalized[i]!;
+    if (ch === '*') {
+      if (normalized[i + 1] === '*') {
+        if (normalized[i + 2] === '/') {
+          regexStr += '(?:.*/)?';
+          i += 3;
+          continue;
+        }
+        regexStr += '.*';
+        i += 2;
+        continue;
+      }
+      regexStr += '[^/]*';
+      i += 1;
+      continue;
+    }
+    if (ch === '?') {
+      regexStr += '[^/]';
+      i += 1;
+      continue;
+    }
+    if (/[.+^${}()|[\]\\]/.test(ch)) {
+      regexStr += `\\${ch}`;
+    } else {
+      regexStr += ch;
+    }
+    i += 1;
+  }
+  regexStr += '$';
+  return new RegExp(regexStr);
+}
+
+function matchesNpmPattern(relPath: string, rawPattern: string, bundleDir: string): boolean {
+  const cleaned = rawPattern.trim().replace(/\\/g, '/').replace(/^\.\//, '');
+  if (!cleaned) return false;
+  const hasGlob = /[*?]/.test(cleaned);
+  const trimmedTrailingSlash = cleaned.replace(/\/+$/, '');
+  if (!trimmedTrailingSlash) return false;
+
+  if (!hasGlob) {
+    if (relPath === trimmedTrailingSlash || relPath.startsWith(`${trimmedTrailingSlash}/`)) {
+      return true;
+    }
+    const full = path.join(bundleDir, trimmedTrailingSlash);
+    if (existsSync(full)) {
+      try {
+        if (statSync(full).isDirectory()) {
+          return relPath.startsWith(`${trimmedTrailingSlash}/`);
+        }
+      } catch {
+        // Ignore stat error
+      }
+    }
+    return false;
+  }
+
+  // Exact glob match against relative path
+  const directRe = globToRegExp(trimmedTrailingSlash);
+  if (directRe.test(relPath)) return true;
+
+  // In npm `files` / `.npmignore`, a pattern without a slash (e.g. "*" or "*.md")
+  // can match top-level directories (including their contents) or basename files.
+  if (!trimmedTrailingSlash.includes('/')) {
+    const firstSegment = relPath.split('/')[0] ?? relPath;
+    if (directRe.test(firstSegment)) return true;
+    const baseName = path.posix.basename(relPath);
+    if (cleaned.startsWith('*.') && directRe.test(baseName)) return true;
+  } else {
+    // Match directory glob prefix (e.g. "dist/*" matching files inside matching subdir)
+    const dirPrefixRe = globToRegExp(`${trimmedTrailingSlash}/**`);
+    if (dirPrefixRe.test(relPath)) return true;
+  }
+
+  return false;
+}
+
+function readIgnorePatterns(bundleDir: string): string[] {
+  const npmIgnorePath = path.join(bundleDir, '.npmignore');
+  const gitIgnorePath = path.join(bundleDir, '.gitignore');
+  const ignorePath = existsSync(npmIgnorePath)
+    ? npmIgnorePath
+    : existsSync(gitIgnorePath)
+      ? gitIgnorePath
+      : null;
+  if (!ignorePath) return [];
+  try {
+    return readFileSync(ignorePath, 'utf8')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0 && !line.startsWith('#'));
+  } catch {
+    return [];
+  }
+}
+
+function tryNpmPackDryRunFiles(bundleDir: string): string[] | null {
+  if (!existsSync(path.join(bundleDir, 'package.json'))) {
+    return null;
+  }
+  try {
+    const stdout = execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
+      cwd: bundleDir,
+      encoding: 'utf8',
+      timeout: 15_000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        npm_config_loglevel: 'silent',
+        npm_config_update_notifier: 'false',
+      },
+    });
+    const trimmed = stdout.trim();
+    const arrayStart = trimmed.indexOf('[');
+    if (arrayStart < 0) return null;
+    const parsed = JSON.parse(trimmed.slice(arrayStart)) as unknown;
+    if (!Array.isArray(parsed) || parsed.length === 0) return null;
+    const first = parsed[0] as { files?: Array<{ path?: unknown }> } | undefined;
+    if (!first || !Array.isArray(first.files)) return null;
+    const paths = first.files
+      .map((entry) => (typeof entry?.path === 'string' ? entry.path.replace(/\\/g, '/').replace(/^\.\//, '') : ''))
+      .filter((p) => p.length > 0);
+    return [...new Set(paths)].sort((a, b) => a.localeCompare(b));
+  } catch {
+    return null;
+  }
+}
+
+function collectTarballFilesFallback(bundleDir: string, filesList?: string[]): string[] {
+  const allFiles = listFilesRecursive(bundleDir, bundleDir, true);
   const collected = new Set<string>();
+
   if (existsSync(path.join(bundleDir, 'package.json'))) {
     collected.add('package.json');
   }
-  for (const entry of filesList) {
-    const full = path.join(bundleDir, entry);
-    if (!existsSync(full)) continue;
-    const st = statSync(full);
-    if (st.isDirectory()) {
-      for (const rel of listFilesRecursive(full, bundleDir)) {
-        collected.add(rel);
-      }
-    } else if (st.isFile()) {
-      collected.add(entry.split(path.sep).join('/'));
+  for (const rel of allFiles) {
+    const baseLower = path.posix.basename(rel).toLowerCase();
+    if (
+      !rel.includes('/') &&
+      (baseLower === 'readme' ||
+        baseLower.startsWith('readme.') ||
+        baseLower === 'license' ||
+        baseLower.startsWith('license.') ||
+        baseLower === 'licence' ||
+        baseLower.startsWith('licence.'))
+    ) {
+      collected.add(rel);
     }
   }
+
+  if (filesList === undefined) {
+    const ignorePatterns = readIgnorePatterns(bundleDir);
+    for (const rel of allFiles) {
+      let ignored = false;
+      for (const pat of ignorePatterns) {
+        if (pat.startsWith('!')) {
+          if (matchesNpmPattern(rel, pat.slice(1), bundleDir)) {
+            ignored = false;
+          }
+        } else if (matchesNpmPattern(rel, pat, bundleDir)) {
+          ignored = true;
+        }
+      }
+      if (!ignored) {
+        collected.add(rel);
+      }
+    }
+  } else {
+    for (const rawEntry of filesList) {
+      const entry = rawEntry.trim();
+      if (!entry) continue;
+      if (entry.startsWith('!')) {
+        const negPattern = entry.slice(1);
+        for (const rel of [...collected]) {
+          if (rel === 'package.json') continue;
+          if (matchesNpmPattern(rel, negPattern, bundleDir)) {
+            collected.delete(rel);
+          }
+        }
+      } else {
+        for (const rel of allFiles) {
+          if (matchesNpmPattern(rel, entry, bundleDir)) {
+            collected.add(rel);
+          }
+        }
+      }
+    }
+  }
+
   return [...collected].sort((a, b) => a.localeCompare(b));
+}
+
+function collectTarballFiles(bundleDir: string, filesList?: string[]): string[] {
+  const npmPackFiles = tryNpmPackDryRunFiles(bundleDir);
+  if (npmPackFiles !== null) {
+    return npmPackFiles;
+  }
+  return collectTarballFilesFallback(bundleDir, filesList);
 }
 
 interface TypeScriptApiLike {
@@ -475,14 +700,18 @@ function compileComponentsWithTypeScript(
   bundleDir: string,
   sourceFiles: string[],
   customResolver?: PrepareNpmPackageOptions['compilerResolver'],
+  options?: { emit?: boolean },
 ): { compiledFiles: string[]; diagnostics: string[]; ok: boolean; compilerFound: boolean } {
+  const shouldEmit = options?.emit ?? true;
   const ts = tryLoadCompiler<TypeScriptApiLike>('typescript', bundleDir, customResolver);
   if (!ts) {
     return { compiledFiles: [], diagnostics: [], ok: false, compilerFound: false };
   }
 
   const distDir = path.join(bundleDir, 'dist');
-  mkdirSync(distDir, { recursive: true });
+  if (shouldEmit) {
+    mkdirSync(distDir, { recursive: true });
+  }
 
   const hasLocalReactTypes =
     existsSync(path.join(bundleDir, 'node_modules', '@types', 'react', 'index.d.ts')) ||
@@ -526,6 +755,7 @@ function compileComponentsWithTypeScript(
     return origGetSourceFile ? origGetSourceFile(fileName, languageVersion, ...rest) : undefined;
   };
   host['writeFile'] = (fileName: unknown, data: unknown, ...rest: unknown[]): unknown => {
+    if (!shouldEmit) return undefined;
     const outPath = String(fileName);
     written.push(path.relative(bundleDir, outPath).split(path.sep).join('/'));
     return origWriteFile ? origWriteFile(fileName, data, ...rest) : undefined;
@@ -533,24 +763,36 @@ function compileComponentsWithTypeScript(
 
   const rootFiles = hasLocalReactTypes ? [...sourceFiles] : [...sourceFiles, shimVirtualPath];
   const program = ts.createProgram(rootFiles, compilerOptions, host);
-  const emitRes = program.emit();
-  const allDiags = [
+  const formatDiagnostics = (raw: unknown[]): string[] =>
+    (raw as Array<{ file?: { fileName: string }; messageText: unknown }>)
+      .filter((d) => !d.file || !d.file.fileName.includes('__dss_ambient_react__'))
+      .map((d) => {
+        const fileLabel = d.file ? path.relative(bundleDir, d.file.fileName) : 'tsconfig';
+        return `${fileLabel}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`;
+      });
+
+  const preEmitDiagnostics = formatDiagnostics([
     ...program.getSyntacticDiagnostics(),
     ...program.getSemanticDiagnostics(),
-    ...emitRes.diagnostics,
-  ] as Array<{ file?: { fileName: string }; messageText: unknown }>;
+  ]);
 
-  const diagnostics = allDiags
-    .filter((d) => !d.file || !d.file.fileName.includes('__dss_ambient_react__'))
-    .map((d) => {
-      const fileLabel = d.file ? path.relative(bundleDir, d.file.fileName) : 'tsconfig';
-      return `${fileLabel}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`;
-    });
+  if (!shouldEmit || preEmitDiagnostics.length > 0) {
+    return {
+      compiledFiles: [],
+      diagnostics: preEmitDiagnostics,
+      ok: preEmitDiagnostics.length === 0,
+      compilerFound: true,
+    };
+  }
+
+  const emitRes = program.emit();
+  const emitDiagnostics = formatDiagnostics(emitRes.diagnostics);
+  const diagnostics = [...preEmitDiagnostics, ...emitDiagnostics];
 
   return {
     compiledFiles: written.sort((a, b) => a.localeCompare(b)),
     diagnostics,
-    ok: !emitRes.emitSkipped && written.length > 0,
+    ok: !emitRes.emitSkipped && written.length > 0 && diagnostics.length === 0,
     compilerFound: true,
   };
 }
@@ -636,10 +878,25 @@ export function prepareNpmPackage(
     (typeof existingPkg?.['version'] === 'string' ? existingPkg['version'] : undefined) ??
     spec?.version ??
     '1.0.0';
-  const visibility =
-    options.visibility ??
-    (spec?.metadata?.['visibility'] as 'public' | 'personal' | 'private' | undefined) ??
-    'public';
+  const existingPublishConfig =
+    existingPkg &&
+    typeof existingPkg['publishConfig'] === 'object' &&
+    existingPkg['publishConfig'] !== null
+      ? (existingPkg['publishConfig'] as Record<string, unknown>)
+      : null;
+  const existingAccess = existingPublishConfig?.['access'];
+  const specVisibility = spec?.metadata?.['visibility'] as
+    | 'public'
+    | 'personal'
+    | 'private'
+    | undefined;
+  const isPersistedPrivate = existingAccess === 'restricted' || specVisibility === 'private';
+
+  const visibility: 'public' | 'personal' | 'private' =
+    isPersistedPrivate &&
+    !(options.visibility === 'public' && options.allowPublicPrivateOverride === true)
+      ? 'private'
+      : (options.visibility ?? specVisibility ?? 'public');
 
   const baseManifest = buildNpmPackageManifest({
     systemId,
@@ -712,6 +969,14 @@ export function prepareNpmPackage(
       compiledFiles = tsCompile.compiledFiles;
       diagnostics = tsCompile.diagnostics;
       compilerUsed = 'typescript-api';
+    } else if (tsCompile.compilerFound) {
+      compiled = false;
+      compiledFiles = [];
+      diagnostics = tsCompile.diagnostics;
+      compilerUsed = 'typescript-api';
+      warnings.push(
+        `TypeScript compilation failed with ${diagnostics.length} diagnostic(s); fix component TypeScript errors before publishing.`,
+      );
     } else {
       diagnostics = tsCompile.diagnostics;
       const esbuildCompile = compileComponentsWithEsbuild(absDir, componentFiles, options.compilerResolver);
@@ -732,7 +997,7 @@ export function prepareNpmPackage(
 
   const filesField = Array.isArray(finalManifest['files'])
     ? (finalManifest['files'] as string[])
-    : ['dist', 'tokens', 'DESIGN.md', 'README.md', 'LICENSE'];
+    : undefined;
   const tarballFiles = collectTarballFiles(absDir, filesField);
 
   return {
@@ -834,9 +1099,24 @@ export function planNpmPublish(
 
   // Check compiled dist/ artifacts exist and are NOT empty export stubs
   const componentsDir = path.join(absDir, 'components');
-  const hasComponentSources =
-    existsSync(componentsDir) &&
-    readdirSync(componentsDir).some((f) => /\.(?:tsx?|mts|cts)$/.test(f) && !f.endsWith('.d.ts'));
+  const componentFiles = existsSync(componentsDir)
+    ? readdirSync(componentsDir)
+        .filter((f) => /\.(?:tsx?|mts|cts)$/.test(f) && !f.endsWith('.d.ts'))
+        .sort((a, b) => a.localeCompare(b))
+        .map((f) => path.join(componentsDir, f))
+    : [];
+  const hasComponentSources = componentFiles.length > 0;
+
+  if (hasComponentSources) {
+    const tsCheck = compileComponentsWithTypeScript(absDir, componentFiles, undefined, {
+      emit: false,
+    });
+    if (tsCheck.compilerFound && tsCheck.diagnostics.length > 0) {
+      for (const diag of tsCheck.diagnostics) {
+        blockers.push(`TypeScript compile diagnostic: ${diag}`);
+      }
+    }
+  }
 
   const distDir = path.join(absDir, 'dist');
   const distIndexPath = path.join(distDir, 'index.js');
@@ -868,9 +1148,7 @@ export function planNpmPublish(
   }
 
   // (b) Scan all publishable files for secrets or local machine paths (/Users/, /home/, C:\Users\)
-  const filesField = Array.isArray(pkg?.['files'])
-    ? (pkg['files'] as string[])
-    : ['dist', 'tokens', 'DESIGN.md', 'README.md', 'LICENSE'];
+  const filesField = Array.isArray(pkg?.['files']) ? (pkg['files'] as string[]) : undefined;
   const tarballFiles = collectTarballFiles(absDir, filesField);
 
   for (const rel of tarballFiles) {
@@ -899,7 +1177,7 @@ export function planNpmPublish(
   }
 
   const registryFlag = registry !== DEFAULT_NPM_REGISTRY ? ` --registry ${registry}` : '';
-  const manualCommand = `npm publish --access ${access}${registryFlag}`;
+  const manualCommand = `npm publish --access ${access} --ignore-scripts${registryFlag}`;
 
   return {
     readyToPublish: blockers.length === 0,
@@ -967,7 +1245,7 @@ export function executeNpmPublish(
   const approver = (options.approvedBy ?? '').trim();
   if (!approver) {
     gateBlockers.push('Publish refused: options.approvedBy must identify a non-empty human operator.');
-  } else if (AI_OR_AUTOMATION_ACTOR_REGEX.test(approver)) {
+  } else if (isNonHumanApproverId(approver)) {
     gateBlockers.push(
       `Publish refused: AI/automation actor "${approver}" cannot approve npm publication; human operator confirmation is required.`,
     );
@@ -1005,7 +1283,7 @@ export function executeNpmPublish(
   const wasPrivate = pkgObj['private'] === true;
 
   const runner = options.commandRunner ?? defaultNpmCommandRunner;
-  const publishArgs = ['publish', '--access', plan.access];
+  const publishArgs = ['publish', '--access', plan.access, '--ignore-scripts'];
   if (plan.registry !== DEFAULT_NPM_REGISTRY) {
     publishArgs.push('--registry', plan.registry);
   }

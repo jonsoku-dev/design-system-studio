@@ -397,7 +397,7 @@ function trimSpaceTab(value: string): string {
 }
 
 function findEnvSecretAssignmentJs(line: string): string | null {
-  let rest = trimStartSpaceTab(line);
+  let rest = trimStartSpaceTab(line.replace(/^\uFEFF+/, ''));
   if (!rest || rest.startsWith('#') || rest.startsWith('//')) {
     return null;
   }
@@ -428,7 +428,7 @@ function findEnvSecretAssignmentJs(line: string): string | null {
     val = val.slice(1, -1);
   }
 
-  if (val.length < 8) return null;
+  if (Array.from(val).length < 8) return null;
   if (val.includes(' ') || val.includes('\t')) return null;
   if (
     val.startsWith('$') ||
@@ -462,7 +462,8 @@ const WINDOWS_RAW_USERS_RE = /[A-Za-z]:\\users/i;
 const WINDOWS_SLASH_USERS_RE = /[A-Za-z]:\/users/i;
 
 function scanTextLeaksJs(relPath: string, text: string, out: BatchLeakFinding[]): void {
-  const lines = text.split(/\r?\n/);
+  const normalizedText = text.replace(/^\uFEFF+/, '');
+  const lines = normalizedText.split(/\r?\n/);
   for (let idx = 0; idx < lines.length; idx += 1) {
     const line = lines[idx]!;
     if (line.length === 0) continue;

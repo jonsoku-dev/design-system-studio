@@ -61,7 +61,9 @@ pub fn decode_utf8_text(bytes: &[u8]) -> Option<&str> {
     if bytes[..probe_len].contains(&0) {
         return None;
     }
-    std::str::from_utf8(bytes).ok()
+    std::str::from_utf8(bytes)
+        .ok()
+        .map(|text| text.strip_prefix('\u{FEFF}').unwrap_or(text))
 }
 
 fn truncate_chars(s: &str, max_chars: usize) -> String {
@@ -227,7 +229,7 @@ fn is_sensitive_env_key(key: &str) -> bool {
 }
 
 fn find_env_secret_assignment(line: &str) -> Option<String> {
-    let mut rest = line.trim_start_matches([' ', '\t']);
+    let mut rest = line.trim_start_matches([' ', '\t', '\u{FEFF}']);
     if rest.is_empty() || rest.starts_with('#') || rest.starts_with("//") {
         return None;
     }
@@ -264,7 +266,7 @@ fn find_env_secret_assignment(line: &str) -> Option<String> {
         val = &val[1..val.len() - 1];
     }
 
-    if val.len() < 8 {
+    if val.chars().count() < 8 {
         return None;
     }
     if val.bytes().any(|b| b == b' ' || b == b'\t') {
@@ -304,6 +306,7 @@ fn find_env_secret_assignment(line: &str) -> Option<String> {
 }
 
 pub fn scan_text_leaks(rel_path: &str, text: &str, out: &mut Vec<LeakFinding>) {
+    let text = text.trim_start_matches('\u{FEFF}');
     const UNIX_PATH_RULES: &[(&str, &str)] = &[
         ("unix-users-path", "/Users/"),
         ("unix-home-path", "/home/"),
@@ -572,5 +575,31 @@ mod tests {
     fn skips_binary_files_with_nul_bytes() {
         assert!(decode_utf8_text(b"hello\0world").is_none());
         assert!(decode_utf8_text("한국어 텍스트".as_bytes()).is_some());
+    }
+
+    #[test]
+    fn handles_utf8_bom_and_unicode_scalar_length_for_env_secrets() {
+        let mut bom_findings = Vec::new();
+        let bom_text = "\u{FEFF}API_KEY=live_9876543210abcdef\n";
+        scan_text_leaks("bom.env", bom_text, &mut bom_findings);
+        assert_eq!(bom_findings.len(), 1);
+        assert_eq!(bom_findings[0].rule, "secret-env-token");
+        assert_eq!(bom_findings[0].line, 1);
+
+        let decoded = decode_utf8_text(bom_text.as_bytes()).expect("valid utf8");
+        assert!(!decoded.starts_with('\u{FEFF}'));
+
+        let mut unicode_findings = Vec::new();
+        let unicode_text = [
+            "API_KEY=가나다라",
+            "API_KEY=🔑🔑🔑🔑",
+            "API_KEY=가나다라마바사아",
+            "API_KEY=🔑🔑🔑🔑🔑🔑🔑🔑",
+        ]
+        .join("\n");
+        scan_text_leaks("unicode.env", &unicode_text, &mut unicode_findings);
+        assert_eq!(unicode_findings.len(), 2);
+        assert_eq!(unicode_findings[0].line, 3);
+        assert_eq!(unicode_findings[1].line, 4);
     }
 }

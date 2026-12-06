@@ -609,6 +609,65 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     expect(fullAndHit.stillBlocked).toHaveLength(0);
   });
 
+  it('M1 regression: preserves semver dots, evaluates parenthesized AND/OR precedence, and blocks missing referenced keys', () => {
+    const store = new FailureStore();
+    const baseInput = {
+      scope: 'design-system' as const,
+      targetUrns: [],
+      category: 'general-defect' as const,
+      problem: 'Cross-runtime regression',
+      hypothesis: 'Requires specific runtime matrix',
+      attempt: 'Ran compatibility suite',
+      diff: '+ runtime guard',
+      failedCheck: 'compat-matrix',
+      cause: 'Unsupported runtime combination',
+    };
+
+    const missingKeyRecord = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'react=19 AND browser=webkit',
+      environmentContext: { react: '18' },
+    });
+
+    const semverRecord = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'react=19.0.0',
+      environmentContext: { react: '18.3.1' },
+    });
+
+    const groupedRecord = store.recordFailure({
+      ...baseInput,
+      retryCondition: '(react=19 or vue=4) and node=22',
+      environmentContext: { react: '18', node: '20' },
+    });
+
+    // 1. browser=webkit missing from currentEnvironment -> missingKeyRecord stays blocked;
+    //    node=20 fails groupedRecord even though react=19 matches inside the parens;
+    //    react=19 does NOT match semver 19.0.0.
+    const eval1 = store.evaluateRetryConditions({ react: '19', node: '20' });
+    expect(eval1.newlyEligible).toHaveLength(0);
+    expect(eval1.stillBlocked.map((r) => r.id).sort()).toEqual(
+      [missingKeyRecord.id, semverRecord.id, groupedRecord.id].sort(),
+    );
+
+    // 2. Providing node=22 satisfies (react=19 or vue=4) and node=22 only
+    const eval2 = store.evaluateRetryConditions({ react: '19', node: '22' });
+    expect(eval2.newlyEligible.map((e) => e.record.id)).toEqual([groupedRecord.id]);
+    expect(eval2.stillBlocked.map((r) => r.id).sort()).toEqual(
+      [missingKeyRecord.id, semverRecord.id].sort(),
+    );
+
+    // 3. Providing exact semver react=19.0.0 satisfies semverRecord
+    const eval3 = store.evaluateRetryConditions({ react: '19.0.0' });
+    expect(eval3.newlyEligible.map((e) => e.record.id)).toEqual([semverRecord.id]);
+    expect(eval3.stillBlocked.map((r) => r.id)).toEqual([missingKeyRecord.id]);
+
+    // 4. Providing both react=19 and browser=webkit unlocks missingKeyRecord
+    const eval4 = store.evaluateRetryConditions({ react: '19', browser: 'webkit' });
+    expect(eval4.newlyEligible.map((e) => e.record.id)).toEqual([missingKeyRecord.id]);
+    expect(eval4.stillBlocked).toHaveLength(0);
+  });
+
   it('enforces requireApprovalForBreaking and persists selective upstream adoption across resolveEffectiveSpec calls', () => {
     const baseV1: DesignSystemSpec = {
       id: 'core-ds',

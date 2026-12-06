@@ -1022,5 +1022,146 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
         ),
       ).toThrow(/Invalid score/i);
     }
+
+    // L6 regression: hand-written spec with brand identifiers across principles, components (descriptions & URNs),
+    // decisions.alternatives, and sources MUST leak zero brand strings to evaluators
+    const handSpecA = {
+      id: 'solaris-bank-ds',
+      name: 'SolarisBank Design System',
+      version: '1.0.0',
+      principles: [
+        'SolarisBank enforces calm tabular precision across every surface.',
+        'Every SolarisBank workflow minimizes visual clutter.',
+      ],
+      tokens: [
+        {
+          id: 'solarisbank.color.primary',
+          name: 'SolarisBank Primary',
+          category: 'color' as const,
+          tier: 'semantic' as const,
+          value: '#0B5D4E',
+          description: 'Core brand green for SolarisBank actions',
+        },
+      ],
+      components: [
+        {
+          id: 'solarisbank-button',
+          name: 'SolarisBank Button',
+          category: 'component' as const,
+          description: 'Primary action control styled for SolarisBank retail banking.',
+          urn: 'urn:dss:design-system:Component:solarisbank-button:1.0.0' as const,
+          props: [{ name: 'variant', type: 'string', description: 'SolarisBank button emphasis' }],
+          variants: [{ name: 'variant', values: ['solarisbank-solid', 'ghost'] }],
+          states: [{ name: 'hover', description: 'SolarisBank hover tint' }],
+          tokenRefs: ['solarisbank.color.primary'],
+        },
+      ],
+      decisions: [
+        {
+          id: 'dec-solaris-1',
+          title: 'Adopt SolarisBank hairline borders',
+          purpose: 'Match SolarisBank ledger density',
+          chosen: 'Use 1px SolarisBank hairlines',
+          alternatives: [
+            {
+              option: 'Legacy SolarisBank heavy drop shadows',
+              pros: ['Familiar to older SolarisBank dashboards'],
+              cons: ['Conflicts with modern SolarisBank clarity'],
+              rejectedReason: 'SolarisBank review board deprecated heavy shadows',
+            },
+          ],
+          impact: ['Updates all SolarisBank card containers'],
+          verificationStatus: 'verified' as const,
+          sources: ['https://solarisbank.example/design-guidelines', 'SolarisBank RFC-42'],
+          decidedAt: '2026-12-07T00:00:00Z',
+        },
+      ],
+      sources: ['SolarisBank Brand Portal', 'https://mui.com/solarisbank/spec'],
+    };
+
+    const handSpecB = {
+      id: 'kestrel-cloud-ds',
+      name: 'KestrelCloud Design System',
+      version: '1.0.0',
+      principles: ['KestrelCloud favors crisp monochrome hierarchy.'],
+      tokens: [
+        {
+          id: 'kestrelcloud.color.primary',
+          name: 'KestrelCloud Primary',
+          category: 'color' as const,
+          tier: 'semantic' as const,
+          value: '#111827',
+          description: 'Core brand slate for KestrelCloud actions',
+        },
+      ],
+      components: [
+        {
+          id: 'kestrelcloud-button',
+          name: 'KestrelCloud Button',
+          category: 'component' as const,
+          description: 'Primary action control for KestrelCloud consoles.',
+          urn: 'urn:dss:design-system:Component:kestrelcloud-button:1.0.0' as const,
+          props: [{ name: 'variant', type: 'string', description: 'KestrelCloud button emphasis' }],
+          variants: [{ name: 'variant', values: ['kestrelcloud-solid', 'ghost'] }],
+          states: [{ name: 'hover', description: 'KestrelCloud hover tint' }],
+          tokenRefs: ['kestrelcloud.color.primary'],
+        },
+      ],
+      decisions: [
+        {
+          id: 'dec-kestrel-1',
+          title: 'Adopt KestrelCloud hairline borders',
+          purpose: 'Match KestrelCloud console density',
+          chosen: 'Use 1px KestrelCloud hairlines',
+          alternatives: [
+            {
+              option: 'Legacy KestrelCloud rounded pills',
+              pros: ['Used in KestrelCloud v1'],
+              cons: ['Breaks KestrelCloud compact grid'],
+              rejectedReason: 'KestrelCloud team chose crisp 4px radius',
+            },
+          ],
+          impact: ['Updates all KestrelCloud card containers'],
+          verificationStatus: 'verified' as const,
+          sources: ['KestrelCloud Internal Handbook'],
+          decidedAt: '2026-12-07T00:00:00Z',
+        },
+      ],
+      sources: ['KestrelCloud Portal'],
+    };
+
+    runBlindComparison(
+      [
+        {
+          id: 'hand-a',
+          sourceAttribution: 'SolarisBank',
+          viewport: '1440x900',
+          spec: handSpecA,
+          renderedHtml: '<main><button>Transfer</button></main>',
+        },
+        {
+          id: 'hand-b',
+          sourceAttribution: 'KestrelCloud',
+          viewport: '1440x900',
+          spec: handSpecB,
+          renderedHtml: '<main><button>Transfer</button></main>',
+        },
+      ],
+      [
+        {
+          id: 'l6-spec-scrub-verifier',
+          evaluatorType: 'ai',
+          scoreCandidate: (view) => {
+            const serialized = JSON.stringify(view.spec).toLowerCase();
+            expect(serialized).not.toContain('solarisbank');
+            expect(serialized).not.toContain('solaris');
+            expect(serialized).not.toContain('kestrelcloud');
+            expect(serialized).not.toContain('kestrel');
+            expect(serialized).not.toContain('mui.com');
+            return { score: 85 };
+          },
+        },
+      ],
+    );
   });
 });

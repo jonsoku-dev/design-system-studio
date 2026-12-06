@@ -67,6 +67,14 @@ export interface ChannelChangeInput {
 export type LiveWatchListener = (event: LiveWatchEvent) => void;
 
 const IGNORED_DIR_NAMES = new Set(['.git', 'node_modules', '.DS_Store']);
+const DEFAULT_ROOT_WATCH_IGNORED_DIR_NAMES = new Set([
+  '.git',
+  'node_modules',
+  '.DS_Store',
+  'dist',
+  '.dss',
+  '.dss-studio',
+]);
 const DEFAULT_MAX_WATCHED_DIRS = 256;
 
 function normalizeRelPath(relPath: string): string {
@@ -144,7 +152,10 @@ function safeCollectDirs(
   out: Set<string>,
   visitedRealDirs: Set<string> = new Set<string>(),
   realRoot: string = resolveRealRoot(rootDir),
+  maxDirs: number = Number.POSITIVE_INFINITY,
+  ignoredDirNames: ReadonlySet<string> = IGNORED_DIR_NAMES,
 ): void {
+  if (out.size >= maxDirs) return;
   const fullPath = path.resolve(rootDir, entryRelPath);
   if (!existsSync(fullPath)) return;
   const realTarget = resolveContainedRealPath(realRoot, fullPath);
@@ -164,6 +175,7 @@ function safeCollectDirs(
   if (visitedRealDirs.has(realTarget)) return;
   visitedRealDirs.add(realTarget);
   out.add(fullPath);
+  if (out.size >= maxDirs) return;
 
   let entries: string[];
   try {
@@ -172,12 +184,21 @@ function safeCollectDirs(
     return;
   }
   for (const name of entries) {
-    if (IGNORED_DIR_NAMES.has(name)) continue;
+    if (out.size >= maxDirs) break;
+    if (ignoredDirNames.has(name)) continue;
     const childFull = path.join(fullPath, name);
     try {
       const childReal = resolveContainedRealPath(realRoot, childFull);
       if (childReal && statSync(childReal).isDirectory()) {
-        safeCollectDirs(rootDir, path.relative(rootDir, childFull), out, visitedRealDirs, realRoot);
+        safeCollectDirs(
+          rootDir,
+          path.relative(rootDir, childFull),
+          out,
+          visitedRealDirs,
+          realRoot,
+          maxDirs,
+          ignoredDirNames,
+        );
       }
     } catch {
       // Ignore transient filesystem entries
@@ -568,10 +589,10 @@ export class LiveChangeWatcher {
     const realRoot = resolveRealRoot(this.rootDir);
 
     for (const rel of this.watchPaths) {
-      safeCollectDirs(this.rootDir, rel, dirs, visitedRealDirs, realRoot);
+      safeCollectDirs(this.rootDir, rel, dirs, visitedRealDirs, realRoot, this.maxWatchedDirs);
     }
     for (const rel of this.discoveredWatchDirs) {
-      safeCollectDirs(this.rootDir, rel, dirs, visitedRealDirs, realRoot);
+      safeCollectDirs(this.rootDir, rel, dirs, visitedRealDirs, realRoot, this.maxWatchedDirs);
     }
     for (const rel of this.trackedPaths) {
       const full = path.resolve(this.rootDir, rel);
@@ -587,10 +608,21 @@ export class LiveChangeWatcher {
       if (dirRel.length > 0) {
         // Also discover newly created subdirectories under watched parent directories
         // even when options.watchPaths was omitted and only trackedRelativePaths was supplied.
-        safeCollectDirs(this.rootDir, dirRel, dirs, visitedRealDirs, realRoot);
+        safeCollectDirs(this.rootDir, dirRel, dirs, visitedRealDirs, realRoot, this.maxWatchedDirs);
       } else {
         dirs.add(dir);
       }
+    }
+    if (this.watchPaths.length === 0 && existsSync(this.rootDir)) {
+      safeCollectDirs(
+        this.rootDir,
+        '.',
+        dirs,
+        visitedRealDirs,
+        realRoot,
+        this.maxWatchedDirs,
+        DEFAULT_ROOT_WATCH_IGNORED_DIR_NAMES,
+      );
     }
     if (dirs.size === 0 && existsSync(this.rootDir)) {
       dirs.add(this.rootDir);
@@ -637,14 +669,22 @@ export class LiveChangeWatcher {
           if (!this.running) return;
           if (typeof filename === 'string' && filename.length > 0) {
             const firstSegment = filename.split(/[\\/]/)[0] ?? '';
-            if (IGNORED_DIR_NAMES.has(firstSegment)) return;
+            const ignoredSet =
+              this.watchPaths.length === 0
+                ? DEFAULT_ROOT_WATCH_IGNORED_DIR_NAMES
+                : IGNORED_DIR_NAMES;
+            if (ignoredSet.has(firstSegment)) return;
             const fullPath = path.join(dir, filename);
             const rel = normalizeRelPath(path.relative(this.rootDir, fullPath));
             if (rel && !rel.startsWith('..')) {
               try {
                 const st = statSync(fullPath);
                 if (st.isFile()) {
-                  this.trackedPaths.add(rel);
+                  const hasGitRepo =
+                    this.includeGitDiff && existsSync(path.join(this.rootDir, '.git'));
+                  if (!hasGitRepo || this.trackedPaths.has(rel)) {
+                    this.trackedPaths.add(rel);
+                  }
                 } else if (st.isDirectory()) {
                   // Never add directories to trackedPaths (would cause EISDIR on file read);
                   // record discovered subdir, collect any files inside, and attach child watchers cleanly.
