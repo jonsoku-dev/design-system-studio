@@ -1009,4 +1009,47 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       storeOr.evaluateRetryConditions({ react: '18', node: '22.0.0' }).newlyEligible.map((e) => e.record.id),
     ).toEqual([orOnly.id]);
   });
+
+  it('M14 L3 regression: does not treat "not" inside hyphenated values or keys ("status = not-started", "do-not-track = 1") as boolean negation', () => {
+    const store = new FailureStore();
+    const baseInput = {
+      scope: 'design-system' as const,
+      targetUrns: ['urn:dss:demo:Component:Button:1.0.0' as const],
+      category: 'general-quality-defect' as const,
+      problem: 'Hyphenated value/key test',
+      hypothesis: 'Ensure not inside hyphenated tokens is not parsed as NOT',
+      attempt: 'Run check',
+      diff: 'none',
+      failedCheck: 'status-check',
+      cause: 'Pending state',
+    };
+
+    const statusRec = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'status = not-started',
+      environmentContext: { status: 'in-progress' },
+    });
+    const dntRec = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'do-not-track = 1',
+      environmentContext: { 'do-not-track': '0' },
+    });
+    const negatedHyphenRec = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'not (status = not-started)',
+      environmentContext: { status: 'not-started' },
+    });
+
+    // Wrong values MUST NOT unlock status = not-started or do-not-track = 1,
+    // while status = done DOES unlock not (status = not-started)
+    const wrongEval = store.evaluateRetryConditions({ status: 'done', 'do-not-track': '0' });
+    expect(wrongEval.newlyEligible.map((e) => e.record.id)).toEqual([negatedHyphenRec.id]);
+    expect(wrongEval.stillBlocked.map((r) => r.id).sort()).toEqual([statusRec.id, dntRec.id].sort());
+
+    // Exact hyphenated values MUST unlock both records
+    const matchEval = store.evaluateRetryConditions({ status: 'not-started', 'do-not-track': '1' });
+    expect(matchEval.newlyEligible.map((e) => e.record.id).sort()).toEqual(
+      [statusRec.id, dntRec.id].sort(),
+    );
+  });
 });

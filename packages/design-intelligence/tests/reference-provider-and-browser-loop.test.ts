@@ -306,6 +306,20 @@ describe('Q13 real reference ingester', () => {
         baseDir: symlinkedBaseDir,
       }),
     ).rejects.toThrow(ReferencePathTraversalError);
+
+    // M14 H3 regression: dangling symlinks pointing to nonexistent outside paths MUST throw ReferencePathTraversalError
+    symlinkSync('/nonexistent/outside/pwn.css', path.join(baseDir, 'dangling.css'));
+    await expect(ingestReference('dangling.css', { baseDir })).rejects.toThrow(
+      ReferencePathTraversalError,
+    );
+    await expect(
+      ingestReference(path.join(symlinkedBaseDir, 'dangling.css'), { baseDir: symlinkedBaseDir }),
+    ).rejects.toThrow(ReferencePathTraversalError);
+
+    symlinkSync('/nonexistent/outside-dir', path.join(baseDir, 'dangling-dir'));
+    await expect(ingestReference('dangling-dir/pwn.css', { baseDir })).rejects.toThrow(
+      ReferencePathTraversalError,
+    );
   });
 
   it('fetches real HTTP HTML references and respects offline: true', async () => {

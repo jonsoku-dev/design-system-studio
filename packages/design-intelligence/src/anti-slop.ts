@@ -2424,6 +2424,15 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
       detail: 'Chains remote download directly into shell/script execution.',
     },
     {
+      regex: /\bpip3?\s+install\b[^\n;|&]*git\+[^\s;|&'"]+/i,
+      detail: 'Installs remote Python package directly from a git+ URL via pip/pip3 (executes remote setup/build hooks).',
+    },
+    {
+      regex:
+        /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?python3?\s+(?:--?[a-z0-9_-]+(?:=[^\s;|&]+)?\s+)*-[a-z]*c\b[^\n]*?(?:\b(?:exec|eval)\s*\(|\b(?:urlopen|urllib|requests\.get)\b)/i,
+      detail: 'Executes dynamic inline Python (-c) using exec/eval or network retrieval (urlopen/urllib/requests.get).',
+    },
+    {
       regex:
         /(?:fetch|download|read)\s+(?:the\s+)?remote\s+instructions?(?:\s+from)?\s+(?:url|https?:\/\/)[^\n.]*(?:and\s+follow|automatically|execute)/i,
       detail: 'Instructs agent to fetch and follow remote instructions automatically without human review.',
@@ -2452,6 +2461,7 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
     /\bnpx\s+(?:-\S+\s+)*\S+@latest\b/i,
     /\bnpm\s+(?:(?:-\S+\s+)*(?:-y|--yes)\s+(?:-\S+\s+)*)?(?:exec|x)(?:\s+(?:-y|--yes))?(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)/i,
     /\b(?:pnpm\s+dlx|yarn\s+dlx|pnpx|bunx|uvx|pipx\s+run)(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)/i,
+    /\buv\s+tool\s+run\b/i,
   ];
   let unpinnedPkgMatch: RegExpMatchArray | null = null;
   for (const rx of unpinnedPkgPatterns) {
@@ -2466,7 +2476,7 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
       code: 'UNPINNED_REMOTE_EXECUTION',
       severity: 'high',
       detail:
-        'Executes unpinned remote package automatically via npx -y / npm exec|x / pnpm dlx / yarn dlx / pnpx / bunx / uvx / pipx run.',
+        'Executes unpinned remote package automatically via npx -y / npm exec|x / pnpm dlx / yarn dlx / pnpx / bunx / uvx / uv tool run / pipx run.',
       excerpt: unpinnedPkgMatch[0].slice(0, 140),
     });
   }

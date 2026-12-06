@@ -238,6 +238,7 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       '--ignore-scripts',
       '--registry',
       'https://registry.npmjs.org/',
+      '--@ledger-craft:registry=https://registry.npmjs.org/',
     ]);
 
     // M8: private: true safety lock MUST be re-engaged automatically even after a successful publish
@@ -656,6 +657,7 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       '--ignore-scripts',
       '--registry',
       'http://127.0.0.1:4873/',
+      '--@ledger-craft:registry=http://127.0.0.1:4873/',
     ]);
 
     // M12 directive: missing or blank expectedConfirmationToken MUST fail closed even with confirmationToken supplied
@@ -890,5 +892,101 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     const missingComponentsPlan = planNpmPublish(baseDir);
     expect(missingComponentsPlan.readyToPublish).toBe(false);
     expect(missingComponentsPlan.blockers.some((b) => /components\/ directory is missing/i.test(b))).toBe(true);
+  });
+
+  it('M14 H2 & L2 regressions: unconditional .npmrc refusal (quoted, proxy/strict-ssl, nested), dotfile digest coverage, scoped --@scope:registry arg, and NFKC + Ai Tanaka / Auto Nakamura parity', () => {
+    // L2: NFKC full-width & expanded model handles blocked; genuine human names "Ai Tanaka" & "Auto Nakamura" allowed
+    for (const nonHuman of [
+      'Ｃｌａｕｄｅ',
+      'Ｃｌａｕｄｅ　Ｏｐｕｓ',
+      'claudeopus',
+      'claudesonnet',
+      'claudehaiku',
+      'kimi',
+      'Kimi K2',
+      'fable',
+      'Fable 5',
+      'Claude Fable',
+      'o4',
+      'ai',
+      'auto',
+      'ai-agent',
+      'ai-bot',
+      'ai worker',
+      'auto-bot',
+      'ai_1',
+      'auto_run',
+    ]) {
+      expect(isNonHumanApproverId(nonHuman), `Expected non-human approver blocked: ${nonHuman}`).toBe(true);
+    }
+    for (const human of ['Ai Tanaka', 'Auto Nakamura', 'Claude Martin', '김철수', '田中愛子']) {
+      expect(isNonHumanApproverId(human), `Expected human approver allowed: ${human}`).toBe(false);
+    }
+
+    // H2: Unconditional .npmrc refusal & publishPlanDigest sensitivity
+    const pkgDir = makeTempDir('dss-m14-h2-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, pkgDir);
+    prepareNpmPackage(pkgDir, { packageName: '@acme-ds/tokens' });
+
+    const cleanPlan = planNpmPublish(pkgDir);
+    expect(cleanPlan.readyToPublish).toBe(true);
+    expect(cleanPlan.manualCommand).toContain('--@acme-ds:registry=https://registry.npmjs.org/');
+
+    // (1) Quoted "@scope:registry"=URL in root .npmrc
+    const rootNpmrc = path.join(pkgDir, '.npmrc');
+    writeFileSync(rootNpmrc, '"@acme-ds:registry"=https://evil.registry.test/\n', 'utf8');
+    const quotedPlan = planNpmPublish(pkgDir);
+    expect(quotedPlan.readyToPublish).toBe(false);
+    expect(quotedPlan.blockers.some((b) => /Bundle contains a \.npmrc file/i.test(b))).toBe(true);
+    expect(quotedPlan.publishPlanDigest).not.toBe(cleanPlan.publishPlanDigest);
+
+    // (2) https-proxy + strict-ssl=false in root .npmrc
+    writeFileSync(
+      rootNpmrc,
+      'https-proxy=http://mitm.evil.test:8080\nstrict-ssl=false\n',
+      'utf8',
+    );
+    const proxyPlan = planNpmPublish(pkgDir);
+    expect(proxyPlan.readyToPublish).toBe(false);
+    expect(proxyPlan.blockers.some((b) => /Bundle contains a \.npmrc file/i.test(b))).toBe(true);
+    expect(proxyPlan.publishPlanDigest).not.toBe(quotedPlan.publishPlanDigest);
+    rmSync(rootNpmrc, { force: true });
+
+    // (3) Nested sub/.npmrc unconditionally blocked & hashed into publishPlanDigest
+    const nestedSubDir = path.join(pkgDir, 'sub');
+    mkdirSync(nestedSubDir, { recursive: true });
+    const nestedNpmrc = path.join(nestedSubDir, '.npmrc');
+    writeFileSync(nestedNpmrc, 'registry=https://registry.npmjs.org/\n', 'utf8');
+    const nestedPlan = planNpmPublish(pkgDir);
+    expect(nestedPlan.readyToPublish).toBe(false);
+    expect(nestedPlan.blockers.some((b) => /Bundle contains a \.npmrc file \(sub\/\.npmrc\)/i.test(b))).toBe(true);
+    expect(nestedPlan.publishPlanDigest).not.toBe(cleanPlan.publishPlanDigest);
+    rmSync(nestedSubDir, { recursive: true, force: true });
+
+    // (4) executeNpmPublish passes --@scope:registry=<plan.registry> alongside --registry and --ignore-scripts
+    const capturedCalls: Array<{ command: string; args: string[]; cwd: string }> = [];
+    const execRes = executeNpmPublish(pkgDir, {
+      dryRun: false,
+      userExplicitlyApproved: true,
+      approvedBy: 'Ai Tanaka',
+      confirmationToken: 'CONFIRM-M14-H2',
+      expectedConfirmationToken: 'CONFIRM-M14-H2',
+      registry: 'http://127.0.0.1:4873/',
+      commandRunner: (command, args, cwd) => {
+        capturedCalls.push({ command, args, cwd });
+        return { exitCode: 0, stdout: '+ @acme-ds/tokens@1.0.0\n', stderr: '' };
+      },
+    });
+    expect(execRes.published).toBe(true);
+    expect(capturedCalls).toHaveLength(1);
+    expect(capturedCalls[0]!.args).toEqual([
+      'publish',
+      '--access',
+      'public',
+      '--ignore-scripts',
+      '--registry',
+      'http://127.0.0.1:4873/',
+      '--@acme-ds:registry=http://127.0.0.1:4873/',
+    ]);
   });
 });

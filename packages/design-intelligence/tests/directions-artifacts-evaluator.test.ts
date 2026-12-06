@@ -1295,4 +1295,70 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       ],
     );
   });
+
+  it('M14 L4 regression: scrubs &shy;, U+00AD, U+2060, and <font>/<a>/nested-tag-split brand attributions', () => {
+    const outDir = makeTempDir('dss-m14-l4-');
+    const baseSpec = generateDesignSystemBundle(
+      {
+        brief: {
+          projectId: 'm14-l4-blind-base',
+          prompt: 'Design system soft-hyphen and arbitrary inline-tag scrubbing test',
+          domain: 'developer-tools',
+          locale: 'en-US',
+        },
+      },
+      outDir,
+    ).spec;
+
+    const acmeSpec: DesignSystemSpec = {
+      ...baseSpec,
+      id: 'acme-ui',
+      name: 'Acme UI',
+      principles: ['Ac&shy;me clarity', 'Ac\u00ADme craft', 'Ac\u2060me discipline'],
+    };
+    const zenithSpec: DesignSystemSpec = {
+      ...baseSpec,
+      id: 'zenith-ui',
+      name: 'Zenith UI',
+      principles: ['Ze&shy;nith clarity', 'Ze\u00ADnith craft', 'Ze\u2060nith discipline'],
+    };
+
+    runBlindComparison(
+      [
+        {
+          id: 'cand-acme-l4',
+          sourceAttribution: 'Acme',
+          viewport: '1440x900',
+          spec: acmeSpec,
+          renderedHtml:
+            '<main><button>Ac&shy;me / Ac\u2060me / <font color="red">Ac</font><a href="#x">me</a> / <font><span>Ac</span></font><a href="#y"><b>me</b></a></button></main>',
+        },
+        {
+          id: 'cand-zenith-l4',
+          sourceAttribution: 'Zenith',
+          viewport: '1440x900',
+          spec: zenithSpec,
+          renderedHtml:
+            '<main><button>Ze&shy;nith / Ze\u2060nith / <font color="blue">Ze</font><a href="#x">nith</a> / <font><span>Ze</span></font><a href="#y"><b>nith</b></a></button></main>',
+        },
+      ],
+      [
+        {
+          id: 'm14-l4-verifier',
+          evaluatorType: 'ai',
+          scoreCandidate: (view) => {
+            const combined = `${view.renderedHtml}\n${JSON.stringify(view.spec)}`.normalize('NFKC').toLowerCase();
+            expect(combined).not.toContain('acme');
+            expect(combined).not.toContain('zenith');
+            expect(view.renderedHtml).not.toContain('&shy;');
+            expect(view.renderedHtml).not.toContain('\u00AD');
+            expect(view.renderedHtml).not.toContain('\u2060');
+            expect(view.renderedHtml).not.toContain('<font');
+            expect(view.renderedHtml).not.toContain('<a ');
+            return { score: 92 };
+          },
+        },
+      ],
+    );
+  });
 });

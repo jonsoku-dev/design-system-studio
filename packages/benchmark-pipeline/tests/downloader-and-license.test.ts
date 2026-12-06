@@ -279,10 +279,35 @@ describe('license inspector', () => {
       restrictedRes.guardRules.notes.some((n) => n.includes('packages/zzz-enterprise/package.json')),
     ).toBe(true);
 
-    // Monorepo where all sub-packages are permissive succeeds
+    // Monorepo where all sub-packages are permissive and root LICENSE is verbatim MIT succeeds
     const cleanMonoDir = path.join(root, 'mono-clean');
     mkdirSync(path.join(cleanMonoDir, 'packages', 'aaa-core'), { recursive: true });
     mkdirSync(path.join(cleanMonoDir, 'packages', 'zzz-utils'), { recursive: true });
+    writeFileSync(
+      path.join(cleanMonoDir, 'LICENSE'),
+      `MIT License
+
+Copyright (c) 2026 Clean Mono Org
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+`,
+    );
     writeFileSync(
       path.join(cleanMonoDir, 'package.json'),
       JSON.stringify({ name: 'clean-root', private: true }),
@@ -770,5 +795,74 @@ SOFTWARE.`;
     );
     const llvmRepoRes = inspectRepoLicense(SAMPLE_TARGET, llvmRepoDir);
     expect(llvmRepoRes.redistributionAllowed).toBe(true);
+  });
+
+  it('M14 M1 regression: fails closed on custom/empty LICENSE, package.json-only MIT, and LICENSE-BUSL', () => {
+    const root = createTempDir();
+    const canonicalMit = `MIT License
+
+Copyright (c) 2026 Example Org
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
+
+    // 1. Custom "you may not copy" LICENSE + package.json "license": "MIT" MUST fail closed
+    const customDir = path.join(root, 'custom-license');
+    mkdirSync(customDir, { recursive: true });
+    writeFileSync(path.join(customDir, 'LICENSE'), 'Custom Terms: you may not copy or redistribute this code.\n', 'utf8');
+    writeFileSync(path.join(customDir, 'package.json'), JSON.stringify({ name: 'custom-pkg', license: 'MIT' }), 'utf8');
+    const customRes = inspectRepoLicense(SAMPLE_TARGET, customDir);
+    expect(customRes.redistributionAllowed).toBe(false);
+    expect(customRes.classification).toBe('unknown-restricted');
+    expect(customRes.spdxId).toBe('CUSTOM-UNVERIFIED');
+
+    // 2. Empty LICENSE + package.json "license": "MIT" MUST fail closed
+    const emptyLicDir = path.join(root, 'empty-license');
+    mkdirSync(emptyLicDir, { recursive: true });
+    writeFileSync(path.join(emptyLicDir, 'LICENSE'), '   \n\t  ', 'utf8');
+    writeFileSync(path.join(emptyLicDir, 'package.json'), JSON.stringify({ name: 'empty-pkg', license: 'MIT' }), 'utf8');
+    const emptyLicRes = inspectRepoLicense(SAMPLE_TARGET, emptyLicDir);
+    expect(emptyLicRes.redistributionAllowed).toBe(false);
+    expect(emptyLicRes.classification).toBe('unknown-restricted');
+    expect(emptyLicRes.spdxId).toBe('CUSTOM-UNVERIFIED');
+
+    // 3. package.json-only "MIT" with ZERO license text files MUST fail closed
+    const pkgOnlyDir = path.join(root, 'pkg-only-mit');
+    mkdirSync(pkgOnlyDir, { recursive: true });
+    writeFileSync(path.join(pkgOnlyDir, 'package.json'), JSON.stringify({ name: 'pkg-only', license: 'MIT' }), 'utf8');
+    const pkgOnlyRes = inspectRepoLicense(SAMPLE_TARGET, pkgOnlyDir);
+    expect(pkgOnlyRes.redistributionAllowed).toBe(false);
+    expect(pkgOnlyRes.classification).toBe('unknown-restricted');
+    expect(pkgOnlyRes.licenseFilesFound).toHaveLength(0);
+
+    // 4. LICENSE-BUSL (even alongside canonical LICENSE-MIT) MUST be discovered and fail closed
+    const buslDir = path.join(root, 'busl-repo');
+    mkdirSync(buslDir, { recursive: true });
+    writeFileSync(path.join(buslDir, 'LICENSE-MIT'), canonicalMit, 'utf8');
+    writeFileSync(
+      path.join(buslDir, 'LICENSE-BUSL'),
+      'Business Source License 1.1\nAdditional Use Grant: Production use requires a commercial license.\n',
+      'utf8',
+    );
+    writeFileSync(path.join(buslDir, 'package.json'), JSON.stringify({ name: 'busl-pkg', license: 'MIT' }), 'utf8');
+    const buslRes = inspectRepoLicense(SAMPLE_TARGET, buslDir);
+    expect(buslRes.licenseFilesFound).toContain('LICENSE-BUSL');
+    expect(buslRes.licenseFilesFound).toContain('LICENSE-MIT');
+    expect(buslRes.redistributionAllowed).toBe(false);
   });
 });
