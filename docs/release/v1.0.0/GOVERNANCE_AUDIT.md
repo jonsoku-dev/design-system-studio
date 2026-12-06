@@ -1,7 +1,7 @@
 # Runtime Governance & Model-Policy Audit Report (P04 / P05 / P06 / Q47 / Q64)
 
 - **Verdict**: `PASS`
-- **Audited At**: `2026-12-06T18:58:46.252Z`
+- **Audited At**: `2026-12-06T19:44:25.918Z`
 - **Orca Run ID**: `run_0b7f8c9bc71d`
 - **Coordinator**: Antigravity Orchestrator (Neon)
 - **Worker Model Policy (P05)**: `antigravity/gemini-4-neon`
@@ -11,9 +11,9 @@
 
 | Policy | Status | Details |
 | :--- | :--- | :--- |
-| P04 Orca Orchestration | **PASS** | Coordinator "Antigravity Orchestrator (Neon)" verified with run run_0b7f8c9bc71d and 38 worker receipt(s). |
-| P05 Worker Model Policy | **PASS** | All 30 non-review worker receipts used antigravity/gemini-4-neon (0 unauthorized fallbacks). |
-| P06 / Q47 / Q64 Independent Cold Review | **PASS** | 8 independent review worker(s) on antigravity/gemini-4-carbon, claude/claude-opus-5-5 with 5 verified orphan snapshot(s) (0 parents, 0 forbidden files, 0 worktree writes). |
+| P04 Orca Orchestration | **PASS** | Coordinator "Antigravity Orchestrator (Neon)" verified with run run_0b7f8c9bc71d and 44 worker receipt(s). |
+| P05 Worker Model Policy | **PASS** | All 34 non-review worker receipts used antigravity/gemini-4-neon (0 unauthorized fallbacks). |
+| P06 / Q47 / Q64 Independent Cold Review | **PASS** | 10 independent review worker(s) on antigravity/gemini-4-carbon, claude/claude-opus-5-5 with 6 verified orphan snapshot(s) (0 parents, 0 forbidden files, 0 worktree writes). |
 
 ## Orphan Review Snapshot Isolation (`review-snapshot/*`)
 
@@ -23,13 +23,20 @@
 | `review-snapshot/final-r2` | 1 | 0 | 195 | 0 | **PASS** |
 | `review-snapshot/final-r3` | 1 | 0 | 199 | 0 | **PASS** |
 | `review-snapshot/final-r4` | 1 | 0 | 200 | 0 | **PASS** |
+| `review-snapshot/final-r5` | 1 | 0 | 200 | 0 | **PASS** |
 | `review-snapshot/r1` | 1 | 0 | 106 | 0 | **PASS** |
 
 ## Orca Worker Receipts (Sanitized Paths)
 
 | Dispatch ID | Task ID | Role | Model / Agent | Evidence Source | State | Workspace | Clean / Compliant |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `ctx_af95496ca182` | `task_989071df74af` | worker | `antigravity/gemini-4-neon` | orca-worker-list | ready | `workspaces/design-system-studio/m11-final-pack` | **PASS** |
+| `ctx_382d27f644e2` | `task_049d25cdc92e` | worker | `antigravity/gemini-4-neon` | orca-worker-list | ready | `workspaces/design-system-studio/m12-final-pack` | **PASS** |
+| `ctx_b0e64ac6e26f` | `task_f018437799fe` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m12-fix-design-bench-graph` | **PASS** |
+| `ctx_25ada2a4e555` | `task_5a5b867366f0` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m12-fix-gov-integrations-mcp-studio` | **PASS** |
+| `ctx_504ec27cb76d` | `task_3e7aa56c4923` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m12-fix-design-bench-graph` | **PASS** |
+| `ctx_b51f26188d12` | `task_ef84b7878d4f` | review | `antigravity/gemini-4-carbon` | orca-worker-read(provider=antigravity,liveness=exited)+task-title | succeeded | `workspaces/design-system-studio/review-final-carbon-r5` | **dirty=0, PASS** |
+| `ctx_1af701f835de` | `task_7e7a7976a062` | review | `claude/claude-opus-5-5` | orca-worker-read(provider=claude)+task-title | succeeded | `workspaces/design-system-studio/review-final-opus-r5` | **dirty=0, PASS** |
+| `ctx_af95496ca182` | `task_989071df74af` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m11-final-pack` | **PASS** |
 | `ctx_4db917fdbbec` | `task_6f79bc366eb1` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m11-fix-design-bench-graph-rust` | **PASS** |
 | `ctx_03aae78c148e` | `task_db75e8c3d1f9` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m11-fix-gov-mcp-studio-plugins` | **PASS** |
 | `ctx_85b43f240f0a` | `task_733461800a70` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m11-fix-design-bench-graph-rust` | **PASS** |

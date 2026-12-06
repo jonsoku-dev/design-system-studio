@@ -3135,7 +3135,7 @@
         "summary": "Source module in @dss/benchmark-pipeline",
         "status": "verified",
         "sourcePath": "packages/benchmark-pipeline/src/license-inspector.ts",
-        "sha256": "5b2277403b463bcd2e64c39510f9a09f2a3b2d73916c2e147127b64a8be9d031",
+        "sha256": "0f40001b01a21814b59c8b373e831c83c5a8d513e2a0ae05248fc231802fd698",
         "tags": [
           "benchmark-pipeline",
           "source-module"
@@ -3298,7 +3298,7 @@
         "summary": "Source module in @dss/core-graph",
         "status": "verified",
         "sourcePath": "packages/core-graph/src/failure-store.ts",
-        "sha256": "e98020554d97d2d7178ee792fe4fd07961d0c2753e6c1c19895d55cc656428a6",
+        "sha256": "6e1b57dba878023f7ac83b141bb4f31d6f6cbb9feb753813137c7c633c3a99e6",
         "tags": [
           "core-graph",
           "source-module"
@@ -3406,7 +3406,7 @@
         "summary": "Source module in @dss/core-graph",
         "status": "verified",
         "sourcePath": "packages/core-graph/src/live-watcher.ts",
-        "sha256": "5ec0f89f2fb9e620240150c0e9af136ff404fe11df91f1b6e0455064c85b7347",
+        "sha256": "62fbadd79c4ad44a6ad762a8c3fa42b998a2a453602eab0ed54143fb5913633d",
         "tags": [
           "core-graph",
           "source-module"
@@ -3497,7 +3497,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/anti-slop.ts",
-        "sha256": "798ed1c059f75dc64f8416d437b03416dd266f8494992c4a29482192cd267067",
+        "sha256": "ecbaebb2787f4a2498d0afd212fbbcba802281973921e9d8546e44c846c7b63e",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3587,7 +3587,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/evaluator.ts",
-        "sha256": "9813c41408f3005e30127d937e328d0f4fec254e92af2a6c88787682c5924217",
+        "sha256": "b39e9ac40bf2e6b94b27645be44ce93266f1b17c5bc3c5cd0785db0851007267",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3641,7 +3641,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/npm-publisher.ts",
-        "sha256": "bdad8f3b3812c99dab7f427ad559f78af2fb47e97856ee401b9859f311dfb486",
+        "sha256": "5a074d7d1a7527796992cbff762da10a9512a3a2a550c19600ea387acc6f6be8",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3677,7 +3677,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/reference-ingester.ts",
-        "sha256": "b1d7d6ed7e3b0a6e229a5c7dcdee420b1dfc55695305660d246a218327a1f3ba",
+        "sha256": "a77a0e2839a5214d7ff8e93934c83effe4e369059fa08055c43e8c876c99ebd7",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3804,7 +3804,7 @@
         "summary": "Source module in @dss/integrations",
         "status": "verified",
         "sourcePath": "packages/integrations/src/figma-flow-adapter.ts",
-        "sha256": "cf26b5f4f534d8c6cb7a201948c81cc87895be65915486278de18c81e3831158",
+        "sha256": "87054ca2dd86d702dcebe527995d441317a7d12546934d466c604da38a806767",
         "tags": [
           "integrations",
           "source-module"
@@ -3877,7 +3877,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/cli.ts",
-        "sha256": "a2160e770b29f98fb3f6a9f1a7cfbaaedaaf7b435d5f5cd5ecee89b1e733354a",
+        "sha256": "4e958e6d09348324a3a72b7b0875a9e4579440eae5e529801eec19cd483fcce8",
         "tags": [
           "mcp-server",
           "source-module"
@@ -3931,7 +3931,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/runtime-paths.ts",
-        "sha256": "caff106d3086825d8fa70d8f87080307192a6725f4799a72dd6df1ff784becc8",
+        "sha256": "5415e588a0c976e5d0741fdf23411fd9ba8e964586a11772aa74078ce01c39c7",
         "tags": [
           "mcp-server",
           "source-module"
@@ -3967,7 +3967,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/state.ts",
-        "sha256": "7453dadec749e2a34ea855547c0c2d534ad0469883c25d14f9b10f5ab1135969",
+        "sha256": "a26f5eae0e5d4762ea6c94a1719d1e7e72f2d45ad29190be4199a0ad3a8ca61b",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4003,7 +4003,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/tools.ts",
-        "sha256": "1b37e26ba363ad49b4f7e65c7d3c89a44ceed6ba00c7b342822752ecf19a3193",
+        "sha256": "4e8fbc7765e570e3930f69ad3f617b2beaf02973695c61ed4f65d28998f05bdd",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4185,7 +4185,7 @@
         "summary": "Source module in @dss/self-improvement",
         "status": "verified",
         "sourcePath": "packages/self-improvement/src/approval-report.ts",
-        "sha256": "01e006ef1bf853c2db45e9362be6f8f55ced7e85f2dc2c6fb492f95f1d6522e5",
+        "sha256": "27cf4bcc1089a168b6fb7f92c1a3a4223ed3ee01b3b07c6023b78c5361dcbf0f",
         "tags": [
           "self-improvement",
           "source-module"
@@ -4257,7 +4257,7 @@
         "summary": "Source module in @dss/self-improvement",
         "status": "verified",
         "sourcePath": "packages/self-improvement/src/governance.ts",
-        "sha256": "77c59c1545fc2fc78df030bf795af15e001ca46e82518b94965adc91878b6bbd",
+        "sha256": "133af628f099fe9142baa2441d217d2fd69741d4dc35091662cd631e9df7aa19",
         "tags": [
           "self-improvement",
           "source-module"
@@ -4293,7 +4293,7 @@
         "summary": "Source module in @dss/self-improvement",
         "status": "verified",
         "sourcePath": "packages/self-improvement/src/loop.ts",
-        "sha256": "2a2f168b3ce8044c113c182960d7317bd24bc65ad83bb48be897aef2abc758b4",
+        "sha256": "5bb616f86da2f92bcab3db84cbb615d3f9312c6c6274f5823011cfc46076305c",
         "tags": [
           "self-improvement",
           "source-module"
@@ -4347,7 +4347,7 @@
         "summary": "Source module in @dss/self-improvement",
         "status": "verified",
         "sourcePath": "packages/self-improvement/src/telemetry.ts",
-        "sha256": "40dbd25362fbfc65e161dd3dfad8b3d0407dc5786f2cda5764781075d0a67223",
+        "sha256": "3a15651a7682c8a69a7614eec4043bcfca361b005fbcbe0acbf2dce9949d1779",
         "tags": [
           "self-improvement",
           "source-module"
@@ -4365,7 +4365,7 @@
         "summary": "Source module in @dss/self-improvement",
         "status": "verified",
         "sourcePath": "packages/self-improvement/src/worktree-runner.ts",
-        "sha256": "0f01123f67f59428ea0484b96c74cffe00b220d991d18ab053d79d2ac12c08a4",
+        "sha256": "be89ed37ab0effcb65aebe80e15c8ec1c82df0732b6fdb66283323fa204c465b",
         "tags": [
           "self-improvement",
           "source-module"
@@ -4438,7 +4438,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/server.ts",
-        "sha256": "de5482617799b9a7f3082ce2ab68929b27165bb1a5f26165398953dc51e6707d",
+        "sha256": "604ac972366da45a0a22e44be9eb639dd94ff8a228e66c2d83a63a1bcaa993f7",
         "tags": [
           "source-module",
           "studio-app"
@@ -4456,7 +4456,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/state-store.ts",
-        "sha256": "3a067317adc0aa3e9e5e73da69f793f27bca7f56fc48db1b2c09e6c361864c01",
+        "sha256": "e2aa46a37e012674d302562309e92fc43cd2e78f40bef7438ca31b471edef9bf",
         "tags": [
           "source-module",
           "studio-app"
@@ -4474,7 +4474,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/types.ts",
-        "sha256": "7e1a2ebbf84f292f595ca322a04c92ce8989cc51bd6a456faff8861b0ec32a50",
+        "sha256": "bee20dd8e7156402bda61f6c137979f0b9f45ec8ec92ae2cac409b93944d7ca9",
         "tags": [
           "source-module",
           "studio-app"
@@ -4492,7 +4492,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/ui-client.ts",
-        "sha256": "0f97ae8735a92a2d4e2bdab8ed837a3fe39b6d766eccccfb86f8b878d6e17777",
+        "sha256": "c527a9b52328cde3cc3ce1cc3963bf9fb23fc71fbf1b07d115f70fd3eec8c44e",
         "tags": [
           "source-module",
           "studio-app"
@@ -4510,7 +4510,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/ui-html.ts",
-        "sha256": "1d0c9c3ef094b6866fe9dfa4b5c23fefa8dc3c562493b23825b660f535c31514",
+        "sha256": "5d7e496f3b25b543223111099e48b6e3575c11e5d248d9c09de2520ec658e275",
         "tags": [
           "source-module",
           "studio-app"
@@ -4958,7 +4958,7 @@
         "summary": "Vitest test suite in @dss/benchmark-pipeline",
         "status": "verified",
         "sourcePath": "packages/benchmark-pipeline/tests/downloader-and-license.test.ts",
-        "sha256": "1c3d7a76e1f23051ff4d6fed5c9e03bb951495a16028fb871d19e49345f97e94",
+        "sha256": "75cb81e1aa5b0a3a9458ae34b149f082a7720cc1b4d499fa62c3d0ba6e1036ad",
         "tags": [
           "benchmark-pipeline",
           "vitest"
@@ -5084,7 +5084,7 @@
         "summary": "Vitest test suite in @dss/core-graph",
         "status": "verified",
         "sourcePath": "packages/core-graph/tests/live-watcher.test.ts",
-        "sha256": "1f0c329c6a11509c5751beda1c95513cd5213d0baa46a4932234fa4c19a34d8f",
+        "sha256": "3a53e440429c6fe29c940b3f2ac25e8a7bec861e7223b2231f6efa23ef37f601",
         "tags": [
           "core-graph",
           "vitest"
@@ -5120,7 +5120,7 @@
         "summary": "Vitest test suite in @dss/core-graph",
         "status": "verified",
         "sourcePath": "packages/core-graph/tests/ssot-inheritance-failure.test.ts",
-        "sha256": "ad0feaa402dc64d32faf79f0e32b71f71d78a959894101f0358355abf5590900",
+        "sha256": "5ec33efbf9211481192c2301606101761b772140992280810004aeca8212e57a",
         "tags": [
           "core-graph",
           "vitest"
@@ -5138,7 +5138,7 @@
         "summary": "Vitest test suite in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/tests/anti-slop.test.ts",
-        "sha256": "4ffaaa75eef807b7ffa512847c20147a0b2e3a912b2f629599a68d06c50baa7a",
+        "sha256": "a70bd76fe9fc8678218bbcbd9cc36c4edd400da04d41f7dd88677a440c1a65bb",
         "tags": [
           "design-intelligence",
           "vitest"
@@ -5174,7 +5174,7 @@
         "summary": "Vitest test suite in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts",
-        "sha256": "24e0cd4cee2291f334edfa252ed032ba0c72dbf74520c5d34b44c376401c55b1",
+        "sha256": "d11c257157d2693f7c7dcd4ec344120208017198465320fc8abdfb5c2da3bfb3",
         "tags": [
           "design-intelligence",
           "vitest"
@@ -5210,7 +5210,7 @@
         "summary": "Vitest test suite in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/tests/npm-publisher.test.ts",
-        "sha256": "53e657990b7417e5159b35250fe8261ce079d194cc192cea52cedb97a4b4a94f",
+        "sha256": "566a4081e4765575c4a822f7a89834899d033ed32228a7ef72581e190aeb645d",
         "tags": [
           "design-intelligence",
           "vitest"
@@ -5228,7 +5228,7 @@
         "summary": "Vitest test suite in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts",
-        "sha256": "b486ffc3a134231e6fe3c57f81d424d7babeb399e70598836fc24a18c6a9a973",
+        "sha256": "484d3e618b75aee61a93668a90a403674b3ae154abfa0a9dc786e58be1123a5e",
         "tags": [
           "design-intelligence",
           "vitest"
@@ -5282,7 +5282,7 @@
         "summary": "Vitest test suite in @dss/integrations",
         "status": "verified",
         "sourcePath": "packages/integrations/tests/figma-flow-adapter.test.ts",
-        "sha256": "4c0c2fefea38c9b172f6b07afd3e41a4fd2d548369aaba89f94e4cdb5cc11383",
+        "sha256": "e4c979ee3e45cbb0719f59983552d9f5c3a870dfeea56bb0c7078e4c64c9751e",
         "tags": [
           "integrations",
           "vitest"
@@ -5300,7 +5300,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/cli-and-runtime.test.ts",
-        "sha256": "31da688f63f6a1cd593663eb95aeb2ccffc4807b754c12f097ad54994e1c266d",
+        "sha256": "1a663b0a6f9043f10dff3a5148071e52ea21fcaa3f59cf774cd757331f2b662d",
         "tags": [
           "mcp-server",
           "vitest"
@@ -5318,7 +5318,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/mcp-stdio.test.ts",
-        "sha256": "4fa502ac7cbf426dca450ef3ca76dd05491ed3b45b620a32b47036076ffad382",
+        "sha256": "9a73bd12528a88592058632292ed1b64746e777f3c32f1755817b005bf668854",
         "tags": [
           "mcp-server",
           "vitest"
@@ -5336,7 +5336,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/tools-coverage.test.ts",
-        "sha256": "9b1e3fedc448bbb60b29efa5e5b9855a1129f0f4d301a7209a5d8272de636b97",
+        "sha256": "3f2919000f2ff3eff0fb3c9b3ff496d75de4c4adf3f5a6222903461f1f0c4a4c",
         "tags": [
           "mcp-server",
           "vitest"
@@ -5390,7 +5390,7 @@
         "summary": "Vitest test suite in @dss/self-improvement",
         "status": "verified",
         "sourcePath": "packages/self-improvement/tests/loop-and-approval.test.ts",
-        "sha256": "b94598eaf0847984113c8371d749ac870138cf990ffee728d2a04ff94fecb79d",
+        "sha256": "0292c554a81d19f166cdcc4f1e03d7280955609ed868de4e85d01f9bcb7b9e7f",
         "tags": [
           "self-improvement",
           "vitest"
@@ -5408,7 +5408,7 @@
         "summary": "Vitest test suite in @dss/self-improvement",
         "status": "verified",
         "sourcePath": "packages/self-improvement/tests/telemetry-and-governance.test.ts",
-        "sha256": "abd29d2225ff4685910764ef628c5a7805f580b72312ec9df7a9ada835062b02",
+        "sha256": "6393a9704761fffcebc511505c3d84b3a9b8d5bf4b45fde7437bdb3c25680235",
         "tags": [
           "self-improvement",
           "vitest"
@@ -5426,7 +5426,7 @@
         "summary": "Vitest test suite in @dss/self-improvement",
         "status": "verified",
         "sourcePath": "packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts",
-        "sha256": "8122e33bbf99b0c6d77e7a5e4c1ad70dbe264a2d34891a4eae939280afc6cd96",
+        "sha256": "e27250c1192134e8d60cb02bb0ed19fac5829a108be40439b7aaaddda7aef99b",
         "tags": [
           "self-improvement",
           "vitest"
@@ -5444,7 +5444,7 @@
         "summary": "Vitest test suite in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/tests/studio-app.test.ts",
-        "sha256": "46b1ea6220e4c2a95ccff82aece9377cc973b77477a5dc07baf161042bf549c4",
+        "sha256": "53d4840431c71fed2f115d33003b530c54e510c83d22575a9aaf1f872425d7a6",
         "tags": [
           "studio-app",
           "vitest"
