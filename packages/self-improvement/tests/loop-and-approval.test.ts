@@ -5,10 +5,12 @@ import {
   buildApprovalReport,
   checkPriorFailures,
   exploreFeatureCandidates,
+  GovernanceTamperError,
   huntRecurringDefects,
   InvalidApprovalTransitionError,
   renderApprovalReportMarkdown,
   SelfImprovementLoop,
+  SeparationOfPowersError,
   type TelemetryEvent,
 } from '@dss/self-improvement';
 
@@ -287,5 +289,218 @@ describe('Approval Report State Machine (Q62)', () => {
         decidedBy: 'product-owner',
       }),
     ).toThrow(InvalidApprovalTransitionError);
+  });
+
+  it('enforces runtime separation of powers in applyApprovalDecision (blocks proposer/implementer self-approval and missing human/isolation flags)', () => {
+    const urn = formatGraphUrn({
+      scope: 'project',
+      kind: 'Requirement',
+      slug: 'Q64',
+      version: '1',
+    });
+
+    const governedReport = buildApprovalReport({
+      id: 'rep_gov_001',
+      title: 'Governed Proposal',
+      summary: 'Requires separated actors and human approval.',
+      problem: 'Contrast ratio drifted.',
+      rootCause: 'Missing dark mode override.',
+      beforeAfterMetrics: [{ label: 'Contrast failures', before: 3, after: 0, improved: true }],
+      remainingRisks: ['None'],
+      affectedScreens: ['Settings'],
+      codeDiffSummary: { filesChanged: 1, insertions: 10, deletions: 2, highlights: ['Fix token'] },
+      impactGraphUrns: [urn],
+      evidenceRefs: [{ id: 'ev_gov', kind: 'audit', summary: 'WCAG AA passed' }],
+      actors: {
+        proposerId: 'Agent-Proposer',
+        implementerId: 'Agent-Worker-1',
+        evaluatorId: 'Independent-Reviewer',
+        isolatedWorkspace: true,
+        independentReviewContext: true,
+      },
+    });
+
+    // Proposer cannot approve (even with different case/whitespace)
+    expect(() =>
+      applyApprovalDecision(governedReport, {
+        nextStatus: 'approved',
+        decidedBy: '  agent-proposer ',
+        isHumanApprover: true,
+      }),
+    ).toThrow(SeparationOfPowersError);
+
+    // Implementer cannot approve (even with different case/whitespace)
+    expect(() =>
+      applyApprovalDecision(governedReport, {
+        nextStatus: 'approved',
+        decidedBy: 'AGENT-WORKER-1',
+        isHumanApprover: true,
+      }),
+    ).toThrow(SeparationOfPowersError);
+
+    // Omitting isHumanApprover FAILS CLOSED on governed reports
+    expect(() =>
+      applyApprovalDecision(governedReport, {
+        nextStatus: 'approved',
+        decidedBy: 'human-director',
+      }),
+    ).toThrow(SeparationOfPowersError);
+
+    // Independent human approver with isHumanApprover: true succeeds
+    const approved = applyApprovalDecision(governedReport, {
+      nextStatus: 'approved',
+      decidedBy: 'human-director',
+      isHumanApprover: true,
+    });
+    expect(approved.status).toBe('approved');
+  });
+
+  it('enforces pre-flight tamper guard, post-flight rollback, runtime separation, and finite budget/iteration validation in SelfImprovementLoop', () => {
+    const loop = new SelfImprovementLoop();
+
+    // Non-finite / non-positive budgets and iterations rejected
+    for (const badConfig of [
+      { maxIterations: 0, maxBudgetUnits: 10, maxWallMs: 1000 },
+      { maxIterations: -1, maxBudgetUnits: 10, maxWallMs: 1000 },
+      { maxIterations: Number.POSITIVE_INFINITY, maxBudgetUnits: 10, maxWallMs: 1000 },
+      { maxIterations: Number.NaN, maxBudgetUnits: 10, maxWallMs: 1000 },
+      { maxIterations: 2, maxBudgetUnits: 0, maxWallMs: 1000 },
+      { maxIterations: 2, maxBudgetUnits: Number.POSITIVE_INFINITY, maxWallMs: 1000 },
+      { maxIterations: 2, maxBudgetUnits: 10, maxWallMs: 0 },
+      { maxIterations: 2, maxBudgetUnits: 10, maxWallMs: Number.NaN },
+    ]) {
+      expect(() =>
+        loop.run({
+          config: {
+            trigger: 'periodic',
+            stopOnNoNewEvidence: true,
+            ...badConfig,
+          },
+          telemetryEvents: [],
+          failureStore: new FailureStore(),
+        }),
+      ).toThrow();
+    }
+
+    // Omitted stepRunner respects maxIterations cleanly across multiple recurring defects
+    const multiDefectEvents: TelemetryEvent[] = [
+      'd1',
+      'd1',
+      'd2',
+      'd2',
+      'd3',
+      'd3',
+    ].map((defectKey, idx) => ({
+      id: `evt_${idx}`,
+      signalType: 'visual_regression',
+      timestamp: '2026-12-06T10:00:00Z',
+      scopeId: 'plugin-core',
+      visibility: 'local-only',
+      severity: 'error',
+      outcome: 'failure',
+      defectKey,
+      summary: `Failure ${defectKey}`,
+    }));
+    const cappedScan = loop.run({
+      config: {
+        trigger: 'recurring-issue',
+        maxIterations: 2,
+        maxBudgetUnits: 10,
+        maxWallMs: 10_000,
+        stopOnNoNewEvidence: true,
+      },
+      telemetryEvents: multiDefectEvents,
+      failureStore: new FailureStore(),
+    });
+    expect(cappedScan.defectsFound).toHaveLength(3);
+    expect(cappedScan.iterationsExecuted).toBe(2);
+    expect(cappedScan.stopReason).toBe('max_iterations');
+
+    // Pre-flight tamper guard blocks BEFORE stepRunner ever runs
+    let stepCalls = 0;
+    expect(() =>
+      loop.run({
+        config: {
+          trigger: 'on-change',
+          maxIterations: 2,
+          maxBudgetUnits: 10,
+          maxWallMs: 10_000,
+          stopOnNoNewEvidence: true,
+        },
+        telemetryEvents: [],
+        failureStore: new FailureStore(),
+        plannedTouchedPaths: ['packages/self-improvement/src/loop.ts'],
+        stepRunner: () => {
+          stepCalls += 1;
+          return { budgetSpent: 1, evidenceFingerprint: 'ev-1' };
+        },
+      }),
+    ).toThrow(GovernanceTamperError);
+    expect(stepCalls).toBe(0);
+
+    // Runtime separation of powers blocks BEFORE stepRunner executes
+    let govStepCalls = 0;
+    expect(() =>
+      loop.run({
+        config: {
+          trigger: 'on-change',
+          maxIterations: 2,
+          maxBudgetUnits: 10,
+          maxWallMs: 10_000,
+          stopOnNoNewEvidence: true,
+        },
+        telemetryEvents: [],
+        failureStore: new FailureStore(),
+        actors: {
+          proposerId: 'agent-x',
+          implementerId: 'AGENT-X ',
+          evaluatorId: 'reviewer-y',
+          isolatedWorkspace: true,
+          independentReviewContext: true,
+        },
+        stepRunner: () => {
+          govStepCalls += 1;
+          return { budgetSpent: 1, evidenceFingerprint: 'ev-1' };
+        },
+      }),
+    ).toThrow(SeparationOfPowersError);
+    expect(govStepCalls).toBe(0);
+
+    // Post-flight tamper guard triggers rollback and rejects step
+    let stepRolledBack = false;
+    let loopRolledBack = false;
+    expect(() =>
+      loop.run({
+        config: {
+          trigger: 'on-change',
+          maxIterations: 2,
+          maxBudgetUnits: 10,
+          maxWallMs: 10_000,
+          stopOnNoNewEvidence: true,
+        },
+        telemetryEvents: [],
+        failureStore: new FailureStore(),
+        actors: {
+          proposerId: 'agent-proposer',
+          implementerId: 'agent-worker',
+          evaluatorId: 'agent-reviewer',
+          isolatedWorkspace: true,
+          independentReviewContext: true,
+        },
+        onRollback: () => {
+          loopRolledBack = true;
+        },
+        stepRunner: () => ({
+          budgetSpent: 1,
+          evidenceFingerprint: 'ev-tamper',
+          touchedPaths: ['vitest.config.ts'],
+          rollback: () => {
+            stepRolledBack = true;
+          },
+        }),
+      }),
+    ).toThrow(GovernanceTamperError);
+    expect(stepRolledBack).toBe(true);
+    expect(loopRolledBack).toBe(true);
   });
 });

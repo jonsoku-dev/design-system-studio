@@ -54,7 +54,12 @@ export interface TelemetryEvent {
 
 export interface PrivacyViolation {
   path: string;
-  reason: 'RAW_CHAT_TRANSCRIPT' | 'COMPANY_PRIVATE_DATA' | 'CREDENTIAL_LEAK' | 'RESTRICTED_VISIBILITY';
+  reason:
+    | 'RAW_CHAT_TRANSCRIPT'
+    | 'COMPANY_PRIVATE_DATA'
+    | 'CREDENTIAL_LEAK'
+    | 'PII_DETECTED'
+    | 'RESTRICTED_VISIBILITY';
   detail: string;
 }
 
@@ -94,22 +99,87 @@ const SENSITIVE_KEY_PATTERNS: Array<{
     reason: 'COMPANY_PRIVATE_DATA',
   },
   {
-    regex: /(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|private[_-]?key|figma[_-]?token|bearer)/i,
+    regex: /(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|private[_-]?key|figma[_-]?token|bearer|auth[_-]?token)/i,
     reason: 'CREDENTIAL_LEAK',
+  },
+  {
+    regex: /(user[_-]?email|email[_-]?address|phone[_-]?number|mobile[_-]?number|social[_-]?security|\bssn\b)/i,
+    reason: 'PII_DETECTED',
   },
 ];
 
 const CREDENTIAL_VALUE_PATTERNS: RegExp[] = [
   /Bearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
   /\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}\b/,
-  /\bsk-[A-Za-z0-9]{16,}\b/,
+  /\bsk-[A-Za-z0-9_-]{16,}\b/,
+  /\bsk_(live|test)_[A-Za-z0-9]{12,}\b/,
   /\bfigd_[A-Za-z0-9_-]{12,}\b/,
+  /\b(glpat|npm)_[A-Za-z0-9_-]{10,}\b/i,
+  /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/,
+  /\bAIza[0-9A-Za-z_-]{30,}\b/,
+  /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,
   /-----BEGIN\s+(RSA|EC|OPENSSH|DSA|PGP)?\s*PRIVATE KEY-----/,
   /\bAKIA[0-9A-Z]{16}\b/,
+  /\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret[_-]?key)\s*[:=]\s*[A-Za-z0-9._~+/=-]{8,}/i,
 ];
+
+const EMAIL_PATTERN =
+  /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?=$|[^A-Za-z0-9.-]|_)/;
+const PHONE_PATTERN =
+  /(?:(?:\+|00)\d{1,3}[\s.-]\(?\d{1,4}\)?[\s.-]\d{3,4}[\s.-]\d{4}\b|(?:(?:\+|00)\d{1,3}[\s.-]?|\b1[\s.-])?(?:\(\d{2,4}\)|\b0\d{1,3}|\b[2-9]\d{2})[\s.-]\d{3,4}[\s.-]\d{4}\b)/;
+
+const PII_VALUE_PATTERNS: Array<{ regex: RegExp; detail: string }> = [
+  { regex: EMAIL_PATTERN, detail: 'String contains an email address (PII).' },
+  { regex: PHONE_PATTERN, detail: 'String contains a phone number (PII).' },
+];
+
+export function containsSensitiveData(value: string): boolean {
+  if (CREDENTIAL_VALUE_PATTERNS.some((p) => p.test(value))) return true;
+  if (PII_VALUE_PATTERNS.some((p) => p.regex.test(value))) return true;
+  if (SENSITIVE_KEY_PATTERNS.some((p) => p.regex.test(value))) return true;
+  return false;
+}
+
+export function scrubSensitiveText(value: string): string {
+  let scrubbed = value;
+  for (const pattern of CREDENTIAL_VALUE_PATTERNS) {
+    const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
+    scrubbed = scrubbed.replace(new RegExp(pattern.source, flags), '[REDACTED_SECRET]');
+  }
+  scrubbed = scrubbed.replace(new RegExp(EMAIL_PATTERN.source, 'g'), '[REDACTED_EMAIL]');
+  scrubbed = scrubbed.replace(new RegExp(PHONE_PATTERN.source, 'g'), '[REDACTED_PHONE]');
+  return scrubbed;
+}
 
 export function isTelemetrySignalType(value: unknown): value is TelemetrySignalType {
   return typeof value === 'string' && SIGNAL_TYPE_SET.has(value);
+}
+
+function scanStringForViolations(
+  value: string,
+  currentPath: string,
+  violations: PrivacyViolation[],
+): void {
+  for (const pattern of CREDENTIAL_VALUE_PATTERNS) {
+    if (pattern.test(value)) {
+      violations.push({
+        path: currentPath,
+        reason: 'CREDENTIAL_LEAK',
+        detail: 'String value matches a credential/secret token pattern.',
+      });
+      break;
+    }
+  }
+  for (const piiRule of PII_VALUE_PATTERNS) {
+    if (piiRule.regex.test(value)) {
+      violations.push({
+        path: currentPath,
+        reason: 'PII_DETECTED',
+        detail: piiRule.detail,
+      });
+      break;
+    }
+  }
 }
 
 function scanForPrivacyViolations(
@@ -118,16 +188,7 @@ function scanForPrivacyViolations(
   violations: PrivacyViolation[],
 ): void {
   if (typeof value === 'string') {
-    for (const pattern of CREDENTIAL_VALUE_PATTERNS) {
-      if (pattern.test(value)) {
-        violations.push({
-          path: currentPath,
-          reason: 'CREDENTIAL_LEAK',
-          detail: 'String value matches a credential/secret token pattern.',
-        });
-        break;
-      }
-    }
+    scanStringForViolations(value, currentPath, violations);
     return;
   }
 
@@ -186,6 +247,7 @@ function scanForPrivacyViolations(
           break;
         }
       }
+      scanStringForViolations(key, nextPath, violations);
       scanForPrivacyViolations(entry, nextPath, violations);
     }
   }
@@ -211,11 +273,20 @@ function isEventShareable(event: TelemetryEvent): boolean {
   }
   const probeViolations: PrivacyViolation[] = [];
   scanForPrivacyViolations(
-    { summary: event.summary, payload: event.payload, tags: event.tags },
+    {
+      summary: event.summary,
+      payload: event.payload,
+      defectKey: event.defectKey,
+      featureRequestKey: event.featureRequestKey,
+    },
     '$',
     probeViolations,
   );
   return probeViolations.length === 0;
+}
+
+function isSensitiveAggregateKey(key: string): boolean {
+  return containsSensitiveData(key);
 }
 
 export function buildPrivacySafeAggregate(
@@ -238,10 +309,12 @@ export function buildPrivacySafeAggregate(
     countsBySignalType[event.signalType] = (countsBySignalType[event.signalType] ?? 0) + 1;
 
     for (const tag of event.tags ?? []) {
+      if (isSensitiveAggregateKey(tag)) continue;
       countsByTag[tag] = (countsByTag[tag] ?? 0) + 1;
     }
     for (const [metricKey, metricVal] of Object.entries(event.metrics ?? {})) {
       if (typeof metricVal !== 'number' || !Number.isFinite(metricVal)) continue;
+      if (isSensitiveAggregateKey(metricKey)) continue;
       const bucket = metricSums[metricKey] ?? { sum: 0, count: 0 };
       bucket.sum += metricVal;
       bucket.count += 1;

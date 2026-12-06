@@ -431,12 +431,16 @@ export interface IngestLiveChangeSyncOptions {
   graphStore?: TripleGraphStore;
   changeDetector?: ChangeDetector;
   autoResolveByExclusiveOwner?: boolean;
+  nodeCache?: Map<string, Record<string, unknown>>;
 }
 
 export interface LiveChangeSyncIngestResult {
   cursor: string;
   epoch: string;
   cacheInvalidated: boolean;
+  eventsTruncated: boolean;
+  overflowEventsCount: number;
+  invalidatedNodeIds: string[];
   reviewRequired: boolean;
   reviewReasons: string[];
   ignoredPluginOriginCount: number;
@@ -528,23 +532,31 @@ export function applyMergedPropertiesToSpec(
   spec: DesignSystemSpec,
   mergedProperties: Record<string, unknown>,
 ): DesignSystemSpec {
-  const nextTokens = spec.tokens.map((token) => {
-    const key = `tokens.${token.id}`;
-    if (Object.prototype.hasOwnProperty.call(mergedProperties, key)) {
-      const nextVal = mergedProperties[key];
-      if (
-        typeof nextVal === 'string' ||
-        typeof nextVal === 'number' ||
-        (typeof nextVal === 'object' && nextVal !== null)
-      ) {
-        return {
-          ...token,
-          value: nextVal as string | number | Record<string, unknown>,
-        };
+  const nextTokens = spec.tokens
+    .filter((token) => {
+      const key = `tokens.${token.id}`;
+      return !(
+        Object.prototype.hasOwnProperty.call(mergedProperties, key) &&
+        mergedProperties[key] === undefined
+      );
+    })
+    .map((token) => {
+      const key = `tokens.${token.id}`;
+      if (Object.prototype.hasOwnProperty.call(mergedProperties, key)) {
+        const nextVal = mergedProperties[key];
+        if (
+          typeof nextVal === 'string' ||
+          typeof nextVal === 'number' ||
+          (typeof nextVal === 'object' && nextVal !== null)
+        ) {
+          return {
+            ...token,
+            value: nextVal as string | number | Record<string, unknown>,
+          };
+        }
       }
-    }
-    return { ...token };
-  });
+      return { ...token };
+    });
 
   const nextComponents = spec.components.map((component) => {
     const nextProps = component.props.map((prop) => {
@@ -556,11 +568,11 @@ export function applyMergedPropertiesToSpec(
     });
     const nextVariants = component.variants.map((variant) => {
       const key = `components.${component.id}.variants.${variant.name}`;
-      if (
-        Object.prototype.hasOwnProperty.call(mergedProperties, key) &&
-        typeof mergedProperties[key] === 'string'
-      ) {
-        return { ...variant, defaultValue: mergedProperties[key] as string };
+      if (Object.prototype.hasOwnProperty.call(mergedProperties, key)) {
+        const nextVal = mergedProperties[key];
+        if (typeof nextVal === 'string' || nextVal === undefined) {
+          return { ...variant, defaultValue: nextVal };
+        }
       }
       return { ...variant };
     });
@@ -602,7 +614,23 @@ export function ingestLiveChangeSync(
   const reviewReasons: string[] = [];
   const epochReset =
     Boolean(batch.previous_epoch) && batch.previous_epoch !== batch.epoch;
-  const cacheInvalidated = batch.gap || epochReset;
+
+  const boundedEvents = batch.events.slice(0, FIGMA_LIVE_SYNC_LIMITS.maxBatchEvents);
+  const overflowEvents = batch.events.slice(FIGMA_LIVE_SYNC_LIMITS.maxBatchEvents);
+  const eventsTruncated = overflowEvents.length > 0;
+  const overflowEventsCount = overflowEvents.length;
+  const invalidatedNodeIds = new Set<string>();
+
+  if (eventsTruncated) {
+    for (const overflowEvent of overflowEvents) {
+      invalidatedNodeIds.add(overflowEvent.node_id);
+    }
+    reviewReasons.push(
+      `Live-sync batch exceeded maxBatchEvents (${FIGMA_LIVE_SYNC_LIMITS.maxBatchEvents}): ${overflowEventsCount} overflow event(s) truncated; affected node cache invalidated and manual review required.`,
+    );
+  }
+
+  const cacheInvalidated = batch.gap || epochReset || eventsTruncated;
 
   if (batch.gap) {
     reviewReasons.push('Feed gap detected; previous node cache invalidated (AC-LIVE-04/AC-LIVE-08).');
@@ -614,9 +642,21 @@ export function ingestLiveChangeSync(
     reviewReasons.push(`Listener status is "${batch.listener_status}"; clean apply blocked.`);
   }
 
-  const boundedEvents = batch.events.slice(0, FIGMA_LIVE_SYNC_LIMITS.maxBatchEvents);
+  if (options.nodeCache) {
+    if (batch.gap || epochReset) {
+      for (const cachedNodeId of options.nodeCache.keys()) {
+        invalidatedNodeIds.add(cachedNodeId);
+      }
+      options.nodeCache.clear();
+    } else if (eventsTruncated) {
+      for (const nodeId of invalidatedNodeIds) {
+        options.nodeCache.delete(nodeId);
+      }
+    }
+  }
+
   let ignoredPluginOriginCount = 0;
-  let truncatedEventsCount = 0;
+  let truncatedEventsCount = overflowEventsCount;
   const unsupportedSet = new Set<string>();
   const witnessedNodeProps = new Set<string>();
 
@@ -627,6 +667,8 @@ export function ingestLiveChangeSync(
     }
     if (event.properties_truncated || event.properties.length > FIGMA_LIVE_SYNC_LIMITS.maxEventProperties) {
       truncatedEventsCount += 1;
+      invalidatedNodeIds.add(event.node_id);
+      options.nodeCache?.delete(event.node_id);
     }
     const props = event.properties.slice(0, FIGMA_LIVE_SYNC_LIMITS.maxEventProperties);
     for (const prop of props) {
@@ -641,6 +683,9 @@ export function ingestLiveChangeSync(
   const boundedDetails = (batch.details ?? []).slice(0, FIGMA_LIVE_SYNC_LIMITS.maxInspectNodes);
   const detailValueMap = new Map<string, unknown>();
   for (const detail of boundedDetails) {
+    if (eventsTruncated && invalidatedNodeIds.has(detail.node_id)) {
+      continue;
+    }
     for (const [field, value] of Object.entries(detail.fields)) {
       if (!Object.prototype.hasOwnProperty.call(FIGMA_INSPECT_FIELDS, field)) {
         unsupportedSet.add(field);
@@ -652,6 +697,9 @@ export function ingestLiveChangeSync(
 
   if (batch.readback) {
     for (const [nodeId, fields] of Object.entries(batch.readback.node_values)) {
+      if (eventsTruncated && invalidatedNodeIds.has(nodeId)) {
+        continue;
+      }
       for (const [field, value] of Object.entries(fields)) {
         if (!Object.prototype.hasOwnProperty.call(FIGMA_INSPECT_FIELDS, field)) {
           continue;
@@ -773,6 +821,9 @@ export function ingestLiveChangeSync(
     cursor: batch.cursor,
     epoch: batch.epoch,
     cacheInvalidated,
+    eventsTruncated,
+    overflowEventsCount,
+    invalidatedNodeIds: [...invalidatedNodeIds].sort(),
     reviewRequired,
     reviewReasons,
     ignoredPluginOriginCount,
@@ -804,6 +855,13 @@ export interface LatestFigmaReadback {
   snapshotState?: SnapshotState;
 }
 
+export interface OfflinePropertyDeletion {
+  propertyPath: string;
+  side: 'remote' | 'local' | 'both';
+  previousValue: unknown;
+  otherSideValue?: unknown;
+}
+
 export interface OfflineDisconnectReconciliationResult {
   reconciledAt: string;
   revisionChanged: boolean;
@@ -812,6 +870,9 @@ export interface OfflineDisconnectReconciliationResult {
   remoteOnlyChangedPaths: string[];
   localOnlyChangedPaths: string[];
   bothChangedPaths: string[];
+  remoteDeletedPaths: string[];
+  localDeletedPaths: string[];
+  deletions: OfflinePropertyDeletion[];
   offlineEvents: ChangeEvent[];
   mergeResult: SsotMergeResult;
   reconciledSpec: DesignSystemSpec;
@@ -854,6 +915,9 @@ export function reconcileOfflineDisconnect(
   const remoteOnlyChangedPaths: string[] = [];
   const localOnlyChangedPaths: string[] = [];
   const bothChangedPaths: string[] = [];
+  const remoteDeletedPaths: string[] = [];
+  const localDeletedPaths: string[] = [];
+  const deletions: OfflinePropertyDeletion[] = [];
   const proposals: PropertyEditProposal[] = [];
   const offlineEvents: ChangeEvent[] = [];
 
@@ -862,9 +926,41 @@ export function reconcileOfflineDisconnect(
     const remoteVal = latestReadback.properties[propertyPath];
     const localVal = localProperties[propertyPath];
 
-    const remoteChanged = !deepEqual(baseVal, remoteVal) && remoteVal !== undefined;
-    const localChanged = !deepEqual(baseVal, localVal) && localVal !== undefined;
+    const hasBase =
+      Object.prototype.hasOwnProperty.call(lastSyncedSnapshot.properties, propertyPath) &&
+      baseVal !== undefined;
+    const hasRemote =
+      Object.prototype.hasOwnProperty.call(latestReadback.properties, propertyPath) &&
+      remoteVal !== undefined;
+    const hasLocal =
+      Object.prototype.hasOwnProperty.call(localProperties, propertyPath) &&
+      localVal !== undefined;
+
+    const remoteChanged = !deepEqual(baseVal, remoteVal);
+    const localChanged = !deepEqual(baseVal, localVal);
+    const remoteDeleted =
+      (hasBase && !hasRemote) ||
+      (!hasBase &&
+        Object.prototype.hasOwnProperty.call(latestReadback.properties, propertyPath) &&
+        !hasRemote &&
+        hasLocal);
+    const localDeleted = hasBase && !hasLocal;
     const targetUrns = latestReadback.propertyUrns?.[propertyPath] ?? [];
+
+    if (remoteDeleted) {
+      remoteDeletedPaths.push(propertyPath);
+    }
+    if (localDeleted) {
+      localDeletedPaths.push(propertyPath);
+    }
+    if (remoteDeleted || localDeleted) {
+      deletions.push({
+        propertyPath,
+        side: remoteDeleted && localDeleted ? 'both' : remoteDeleted ? 'remote' : 'local',
+        previousValue: baseVal,
+        otherSideValue: remoteDeleted && !localDeleted ? localVal : !remoteDeleted && localDeleted ? remoteVal : undefined,
+      });
+    }
 
     if (remoteChanged && localChanged) {
       bothChangedPaths.push(propertyPath);
@@ -875,7 +971,9 @@ export function reconcileOfflineDisconnect(
           actor: 'figma-offline-readback',
           channel: 'figma',
           value: remoteVal,
-          rationale: `Offline Figma change between rev ${lastSyncedSnapshot.revision} and ${latestReadback.revision}`,
+          rationale: remoteDeleted
+            ? `Offline Figma deletion between rev ${lastSyncedSnapshot.revision} and ${latestReadback.revision}`
+            : `Offline Figma change between rev ${lastSyncedSnapshot.revision} and ${latestReadback.revision}`,
           timestamp: latestReadback.readAt,
         },
       });
@@ -886,7 +984,9 @@ export function reconcileOfflineDisconnect(
           actor: 'local-ssot',
           channel: 'code',
           value: localVal,
-          rationale: 'Local SSOT edit made while Figma was disconnected',
+          rationale: localDeleted
+            ? 'Local SSOT deletion made while Figma was disconnected'
+            : 'Local SSOT edit made while Figma was disconnected',
           timestamp: reconciledAt,
         },
       });
@@ -894,13 +994,16 @@ export function reconcileOfflineDisconnect(
         detector.recordEvent(
           {
             channel: 'figma-readback',
-            kind: 'modified',
+            kind: remoteDeleted || localDeleted ? 'deleted' : 'modified',
             actor: 'offline-reconciler',
             timestamp: reconciledAt,
             targetUrns,
             offline: true,
-            summary: `Diverged offline property ${propertyPath} (both Figma and local changed)`,
-            metadata: { propertyPath, baseVal, remoteVal, localVal },
+            summary:
+              remoteDeleted || localDeleted
+                ? `Diverged offline deletion on ${propertyPath} (remoteDeleted=${String(remoteDeleted)}, localDeleted=${String(localDeleted)})`
+                : `Diverged offline property ${propertyPath} (both Figma and local changed)`,
+            metadata: { propertyPath, baseVal, remoteVal, localVal, remoteDeleted, localDeleted },
           },
           options.graphStore,
         ),
@@ -914,7 +1017,9 @@ export function reconcileOfflineDisconnect(
           actor: 'figma-offline-readback',
           channel: 'figma',
           value: remoteVal,
-          rationale: `Offline Figma change between rev ${lastSyncedSnapshot.revision} and ${latestReadback.revision}`,
+          rationale: remoteDeleted
+            ? `Offline Figma deletion between rev ${lastSyncedSnapshot.revision} and ${latestReadback.revision}`
+            : `Offline Figma change between rev ${lastSyncedSnapshot.revision} and ${latestReadback.revision}`,
           timestamp: latestReadback.readAt,
         },
       });
@@ -922,13 +1027,15 @@ export function reconcileOfflineDisconnect(
         detector.recordEvent(
           {
             channel: 'figma-readback',
-            kind: 'modified',
+            kind: remoteDeleted ? 'deleted' : 'modified',
             actor: 'offline-reconciler',
             timestamp: reconciledAt,
             targetUrns,
             offline: true,
-            summary: `Offline Figma update detected on ${propertyPath}`,
-            metadata: { propertyPath, baseVal, remoteVal },
+            summary: remoteDeleted
+              ? `Offline Figma deletion detected on ${propertyPath}`
+              : `Offline Figma update detected on ${propertyPath}`,
+            metadata: { propertyPath, baseVal, remoteVal, remoteDeleted },
           },
           options.graphStore,
         ),
@@ -942,10 +1049,29 @@ export function reconcileOfflineDisconnect(
           actor: 'local-ssot',
           channel: 'code',
           value: localVal,
-          rationale: 'Local SSOT edit made while Figma was disconnected',
+          rationale: localDeleted
+            ? 'Local SSOT deletion made while Figma was disconnected'
+            : 'Local SSOT edit made while Figma was disconnected',
           timestamp: reconciledAt,
         },
       });
+      if (localDeleted) {
+        offlineEvents.push(
+          detector.recordEvent(
+            {
+              channel: 'figma-readback',
+              kind: 'deleted',
+              actor: 'offline-reconciler',
+              timestamp: reconciledAt,
+              targetUrns,
+              offline: true,
+              summary: `Offline local deletion detected on ${propertyPath}`,
+              metadata: { propertyPath, baseVal, localVal, localDeleted },
+            },
+            options.graphStore,
+          ),
+        );
+      }
     }
   }
 
@@ -984,6 +1110,9 @@ export function reconcileOfflineDisconnect(
     remoteOnlyChangedPaths,
     localOnlyChangedPaths,
     bothChangedPaths,
+    remoteDeletedPaths,
+    localDeletedPaths,
+    deletions,
     offlineEvents,
     mergeResult,
     reconciledSpec,

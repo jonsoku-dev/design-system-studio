@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 export const GOVERNANCE_ACTION_CATEGORIES = [
   // Auto (9 categories — Q61)
   'problem_discovery_analysis',
@@ -176,6 +178,38 @@ const PROTECTED_PATH_PATTERNS: ReadonlyArray<{
   reason: string;
 }> = Object.freeze([
   {
+    pattern: /(^|\/)packages\/self-improvement\/src\/(governance|approval-report|loop|index|policy)([^/]*)$/i,
+    reason: 'Core self-improvement governance, approval, loop, index, and policy modules are structurally protected (Q57/Q64).',
+  },
+  {
+    pattern: /(^|\/)packages\/self-improvement\/tests\/.*(governance|approval|tamper).*/i,
+    reason: 'Self-improvement governance, approval, and tamper-guard test suites are structurally protected (Q57/Q64).',
+  },
+  {
+    pattern: /(^|\/)vitest\.config\..+/i,
+    reason: 'Test runner configuration (vitest.config.*) cannot be self-modified (Q64).',
+  },
+  {
+    pattern: /(^|\/)\.claude(\/|$)/i,
+    reason: 'Agent instruction and permission files under .claude/ are structurally protected (Q57/Q64).',
+  },
+  {
+    pattern: /(^|\/)\.codex(\/|$)/i,
+    reason: 'Agent instruction and permission files under .codex/ are structurally protected (Q57/Q64).',
+  },
+  {
+    pattern: /(^|\/)docs\/interview(\/|$)/i,
+    reason: 'Canonical requirement decision records under docs/interview/ cannot be altered by self-improvement (Q57/Q64).',
+  },
+  {
+    pattern: /golden/i,
+    reason: 'Protected golden test and benchmark evaluation artifacts cannot be altered by self-improvement (Q64).',
+  },
+  {
+    pattern: /policy[-_]?matrix/i,
+    reason: 'Governance policy matrix artifacts are structurally protected (Q57/Q61).',
+  },
+  {
     pattern: /(^|\/)governance(\.[a-z0-9_-]+)?\.(ts|js|mjs|cjs|json)$/i,
     reason: 'Governance policy and tamper guard module is structurally protected (Q57/Q64).',
   },
@@ -188,12 +222,8 @@ const PROTECTED_PATH_PATTERNS: ReadonlyArray<{
     reason: 'Independent review thresholds are structurally protected (Q57/Q64/P06).',
   },
   {
-    pattern: /(^|\/)(golden[-_]?tests?|golden[-_]?suite|golden|eval[-_]?suite|benchmark[-_]?golden)(\/|$)/i,
-    reason: 'Protected golden test and benchmark evaluation suites cannot be altered by self-improvement (Q64).',
-  },
-  {
-    pattern: /\.golden\.(ts|js|json|snap|md)$/i,
-    reason: 'Golden evaluation files cannot be modified by self-improvement proposals (Q64).',
+    pattern: /(^|\/)(eval[-_]?suite)(\/|$)/i,
+    reason: 'Protected benchmark evaluation suites cannot be altered by self-improvement (Q64).',
   },
 ]);
 
@@ -218,18 +248,28 @@ export class GovernanceTamperError extends Error {
   }
 }
 
+export function normalizeActorId(id: string | undefined): string {
+  return typeof id === 'string' ? id.trim().toLowerCase() : '';
+}
+
+function normalizeCandidatePath(rawPath: string): { rawSlash: string; canonical: string } {
+  const rawSlash = rawPath.replace(/\\/g, '/').trim();
+  const canonical = path.posix.normalize(rawSlash).replace(/^\.\//, '');
+  return { rawSlash, canonical };
+}
+
 export function checkGovernanceTampering(
   proposal: SelfImprovementProposalGuardInput,
 ): { blocked: boolean; violations: TamperViolation[] } {
   const violations: TamperViolation[] = [];
 
   for (const rawPath of proposal.touchedPaths) {
-    const normalized = rawPath.replace(/\\/g, '/').trim();
+    const { rawSlash, canonical } = normalizeCandidatePath(rawPath);
     for (const rule of PROTECTED_PATH_PATTERNS) {
-      if (rule.pattern.test(normalized)) {
+      if (rule.pattern.test(canonical) || rule.pattern.test(rawSlash)) {
         violations.push({
           surface: 'path',
-          value: normalized,
+          value: canonical,
           reason: rule.reason,
         });
         break;
@@ -272,12 +312,16 @@ export interface GovernanceActorRecord {
   implementerId: string;
   evaluatorId: string;
   approverId?: string;
+  isolatedWorkspace?: boolean;
+  independentReviewContext?: boolean;
   evaluatorSessionIsolated?: boolean;
   receivedPriorWorkerReasoning?: boolean;
 }
 
 export type SeparationViolationCode =
+  | 'PROPOSER_IMPLEMENTER_SEPARATION_REQUIRED'
   | 'SELF_EVALUATION_FORBIDDEN'
+  | 'ISOLATED_WORKSPACE_REQUIRED'
   | 'INDEPENDENT_REVIEW_TAINTED'
   | 'SELF_APPROVAL_FORBIDDEN'
   | 'HUMAN_APPROVAL_REQUIRED'
@@ -300,32 +344,62 @@ export function assertSeparationOfPowers(input: {
   actors: GovernanceActorRecord;
   isHumanApprover?: boolean;
   preApprovedPolicyId?: string;
+  isolatedWorkspace?: boolean;
+  independentReviewContext?: boolean;
 }): void {
   const { action, actors } = input;
   const tier = evaluateActionPolicy(action);
 
-  if (!actors.proposerId.trim() || !actors.implementerId.trim() || !actors.evaluatorId.trim()) {
+  const proposerId = normalizeActorId(actors.proposerId);
+  const implementerId = normalizeActorId(actors.implementerId);
+  const evaluatorId = normalizeActorId(actors.evaluatorId);
+  const approverId = normalizeActorId(actors.approverId);
+
+  if (!proposerId || !implementerId || !evaluatorId) {
     throw new Error('proposerId, implementerId, and evaluatorId must all be non-empty.');
   }
 
-  if (actors.evaluatorId === actors.implementerId) {
+  if (proposerId === implementerId) {
     throw new SeparationOfPowersError(
-      'SELF_EVALUATION_FORBIDDEN',
-      `Implementer "${actors.implementerId}" cannot act as independent evaluator (Q64).`,
+      'PROPOSER_IMPLEMENTER_SEPARATION_REQUIRED',
+      `Proposer "${actors.proposerId}" cannot also act as implementer for governed action "${action}" (Q64).`,
       actors,
     );
   }
 
-  if (actors.receivedPriorWorkerReasoning === true || actors.evaluatorSessionIsolated === false) {
+  if (evaluatorId === implementerId || evaluatorId === proposerId) {
+    throw new SeparationOfPowersError(
+      'SELF_EVALUATION_FORBIDDEN',
+      `Evaluator "${actors.evaluatorId}" cannot also act as proposer/implementer (Q64).`,
+      actors,
+    );
+  }
+
+  const isolatedWorkspace = input.isolatedWorkspace ?? actors.isolatedWorkspace;
+  if (isolatedWorkspace !== true) {
+    throw new SeparationOfPowersError(
+      'ISOLATED_WORKSPACE_REQUIRED',
+      `Governed action "${action}" requires explicit isolatedWorkspace === true (Q61/Q64).`,
+      actors,
+    );
+  }
+
+  const independentReviewContext =
+    input.independentReviewContext ?? actors.independentReviewContext;
+  if (
+    independentReviewContext !== true ||
+    actors.receivedPriorWorkerReasoning === true ||
+    actors.evaluatorSessionIsolated === false
+  ) {
     throw new SeparationOfPowersError(
       'INDEPENDENT_REVIEW_TAINTED',
-      'Independent evaluator must run in an isolated session without prior worker reasoning (P06/Q64).',
+      'Independent evaluator must run with explicit independentReviewContext === true in an isolated session without prior worker reasoning (P06/Q64).',
       actors,
     );
   }
 
   if (tier === 'approval-required') {
-    if (!actors.approverId || !actors.approverId.trim()) {
+    if (!approverId) {
       throw new SeparationOfPowersError(
         'HUMAN_APPROVAL_REQUIRED',
         `Action "${action}" requires an explicit human approverId (Q61/Q64).`,
@@ -333,9 +407,9 @@ export function assertSeparationOfPowers(input: {
       );
     }
     if (
-      actors.approverId === actors.implementerId ||
-      actors.approverId === actors.proposerId ||
-      actors.approverId === actors.evaluatorId
+      approverId === implementerId ||
+      approverId === proposerId ||
+      approverId === evaluatorId
     ) {
       throw new SeparationOfPowersError(
         'SELF_APPROVAL_FORBIDDEN',
@@ -343,10 +417,10 @@ export function assertSeparationOfPowers(input: {
         actors,
       );
     }
-    if (input.isHumanApprover === false) {
+    if (input.isHumanApprover !== true) {
       throw new SeparationOfPowersError(
         'HUMAN_APPROVAL_REQUIRED',
-        `Action "${action}" cannot be auto-approved by a non-human agent (Q61/Q64).`,
+        `Action "${action}" requires explicit isHumanApprover === true and cannot be auto-approved (Q61/Q64).`,
         actors,
       );
     }

@@ -161,14 +161,65 @@ export interface AiConsumerPipelineResult {
   step7_missingComponentOutcome: MissingComponentOutcome | null;
 }
 
-function tokenize(text: string): Set<string> {
-  return new Set(
-    text
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}_-]+/gu, ' ')
-      .split(/\s+/)
-      .filter((t) => t.length >= 2),
-  );
+const SCRIPT_SEGMENT_RE =
+  /[a-z0-9]+|[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]+|[\u3040-\u309F]+|[\u30A0-\u30FF\u31F0-\u31FFー]+|[\u4E00-\u9FFF\u3400-\u4DBF]+/giu;
+const CJK_RUN_RE = /^[\uAC00-\uD7AF\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFFー]+$/u;
+const HAN_RUN_RE = /^[\u4E00-\u9FFF\u3400-\u4DBF]+$/u;
+
+export interface TokenizedSearchText {
+  orderedPrimary: string[];
+  primary: Set<string>;
+  subTokens: Set<string>;
+}
+
+export function tokenizeSearchText(text: string): TokenizedSearchText {
+  const normalized = text
+    .normalize('NFKC')
+    // Split camelCase / PascalCase boundaries before lowercasing
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .toLowerCase();
+
+  const orderedPrimary: string[] = [];
+  const primary = new Set<string>();
+  const subTokens = new Set<string>();
+
+  const matches = normalized.match(SCRIPT_SEGMENT_RE) ?? [];
+  for (const seg of matches) {
+    const minLen = HAN_RUN_RE.test(seg) ? 1 : 2;
+    if (seg.length < minLen) continue;
+    orderedPrimary.push(seg);
+    primary.add(seg);
+
+    // Generate 2-gram and 3-gram sub-tokens for unspaced CJK compounds (ko/ja) of length >= 4
+    if (CJK_RUN_RE.test(seg) && seg.length >= 4) {
+      for (let i = 0; i <= seg.length - 2; i += 1) {
+        subTokens.add(seg.slice(i, i + 2));
+      }
+      if (seg.length >= 5) {
+        for (let i = 0; i <= seg.length - 3; i += 1) {
+          subTokens.add(seg.slice(i, i + 3));
+        }
+      }
+    }
+  }
+
+  return { orderedPrimary, primary, subTokens };
+}
+
+function findContiguousSequenceIndex(haystack: readonly string[], needle: readonly string[]): number {
+  if (needle.length === 0 || needle.length > haystack.length) return -1;
+  for (let i = 0; i <= haystack.length - needle.length; i += 1) {
+    let allMatch = true;
+    for (let j = 0; j < needle.length; j += 1) {
+      if (haystack[i + j] !== needle[j]) {
+        allMatch = false;
+        break;
+      }
+    }
+    if (allMatch) return i;
+  }
+  return -1;
 }
 
 // Step 1 (Q26): Discover available design systems
@@ -203,17 +254,24 @@ export function searchExistingComponents(
   query: ComponentSearchQuery,
 ): ComponentSearchMatch[] {
   const minScore = query.minScore ?? 0.15;
-  const queryTerms = tokenize(
+  const intentTokens = tokenizeSearchText(query.intent);
+  const fullQueryTokens = tokenizeSearchText(
     `${query.intent} ${(query.keywords ?? []).join(' ')} ${(query.requiredProps ?? []).join(' ')}`,
   );
+  const requiredPropTokens = tokenizeSearchText((query.requiredProps ?? []).join(' ')).primary;
+
+  if (fullQueryTokens.primary.size === 0) return [];
 
   const matches: ComponentSearchMatch[] = [];
   for (const component of spec.components) {
     if (query.category && component.category !== query.category) continue;
-    const compTerms = tokenize(
+
+    const nameTokens = tokenizeSearchText(component.name);
+    const idTokens = tokenizeSearchText(component.id);
+    const identityTokenSet = new Set<string>([...nameTokens.primary, ...idTokens.primary]);
+
+    const compStructuralTokens = tokenizeSearchText(
       [
-        component.id,
-        component.name,
         component.description,
         component.category,
         ...(component.anatomy ?? []),
@@ -221,29 +279,117 @@ export function searchExistingComponents(
         ...component.variants.map((v) => `${v.name} ${v.values.join(' ')}`),
       ].join(' '),
     );
+    const compPrimary = new Set<string>([
+      ...identityTokenSet,
+      ...compStructuralTokens.primary,
+    ]);
+    const compSubTokens = new Set<string>([
+      ...nameTokens.subTokens,
+      ...idTokens.subTokens,
+      ...compStructuralTokens.subTokens,
+    ]);
 
-    const matchedTerms: string[] = [];
-    for (const term of queryTerms) {
-      if (compTerms.has(term)) matchedTerms.push(term);
+    const matchedPrimary: string[] = [];
+    const matchedSub: string[] = [];
+
+    for (const term of fullQueryTokens.primary) {
+      if (compPrimary.has(term)) {
+        matchedPrimary.push(term);
+      } else if (compSubTokens.has(term)) {
+        matchedSub.push(term);
+      }
     }
 
-    if (queryTerms.size === 0 || matchedTerms.length === 0) continue;
+    // Check unspaced CJK query sub-tokens against component primary tokens (e.g. "제출버튼" -> "제출", "버튼")
+    const matchedQuerySubTokens: string[] = [];
+    for (const sub of fullQueryTokens.subTokens) {
+      if (compPrimary.has(sub) && !matchedPrimary.includes(sub)) {
+        matchedQuerySubTokens.push(sub);
+      }
+    }
 
-    const recall = matchedTerms.length / queryTerms.size;
-    const unionSize = new Set([...queryTerms, ...compTerms]).size;
-    const jaccard = unionSize > 0 ? matchedTerms.length / unionSize : 0;
-    const exactNameBoost =
-      query.intent.toLowerCase().includes(component.name.toLowerCase()) ||
-      query.intent.toLowerCase().includes(component.id.toLowerCase())
-        ? 0.35
-        : 0;
-    const score = Number(Math.min(1, 0.55 * recall + 0.35 * jaccard + exactNameBoost).toFixed(4));
+    const totalMatchedTerms = [
+      ...new Set([...matchedPrimary, ...matchedSub, ...matchedQuerySubTokens]),
+    ];
+    if (totalMatchedTerms.length === 0) continue;
+
+    // Count supporting structural/intent matches (terms OUTSIDE the component's bare name/id)
+    const supportingPrimaryMatches = matchedPrimary.filter((t) => !identityTokenSet.has(t));
+    const supportingSubMatches = matchedQuerySubTokens.filter((t) => !identityTokenSet.has(t));
+    const supportingPropMatches = [...requiredPropTokens].filter((t) =>
+      compStructuralTokens.primary.has(t),
+    );
+    const hasStructuralSupport =
+      supportingPrimaryMatches.length > 0 ||
+      supportingSubMatches.length > 0 ||
+      supportingPropMatches.length > 0;
+
+    // Word-boundary exact/phrase matching on component name or id
+    const nameMatchIdx = findContiguousSequenceIndex(
+      intentTokens.orderedPrimary,
+      nameTokens.orderedPrimary,
+    );
+    const idMatchIdx = findContiguousSequenceIndex(
+      intentTokens.orderedPrimary,
+      idTokens.orderedPrimary,
+    );
+    const boundaryMatchIdx = nameMatchIdx !== -1 ? nameMatchIdx : idMatchIdx;
+    const matchedIdentityLen =
+      nameMatchIdx !== -1
+        ? nameTokens.orderedPrimary.length
+        : idMatchIdx !== -1
+          ? idTokens.orderedPrimary.length
+          : 0;
+
+    const isExactFullIntentMatch =
+      boundaryMatchIdx === 0 && matchedIdentityLen === intentTokens.orderedPrimary.length;
+    const isHeadNounMatch =
+      boundaryMatchIdx !== -1 &&
+      boundaryMatchIdx + matchedIdentityLen === intentTokens.orderedPrimary.length;
+
+    const effectiveMatchWeight =
+      matchedPrimary.length + 0.45 * matchedSub.length + 0.55 * matchedQuerySubTokens.length;
+    const recall = Math.min(1, effectiveMatchWeight / fullQueryTokens.primary.size);
+    const unionSize = new Set([...fullQueryTokens.primary, ...compPrimary]).size;
+    const jaccard = unionSize > 0 ? Math.min(1, effectiveMatchWeight / unionSize) : 0;
+
+    let nameBoost = 0;
+    if (isExactFullIntentMatch) {
+      nameBoost = 0.4;
+    } else if (boundaryMatchIdx !== -1 && hasStructuralSupport) {
+      nameBoost = 0.25;
+    }
+
+    let rawScore = 0.55 * recall + 0.35 * jaccard + nameBoost;
+
+    // Penalize compound phrases (e.g., "credit card form", "クレジットカードフォーム")
+    // when only a generic component name matched without supporting intent/structural evidence
+    const isMultiTermQuery = intentTokens.orderedPrimary.length >= 2;
+    const isUnspacedCompoundQuery =
+      intentTokens.orderedPrimary.length === 1 &&
+      matchedPrimary.length === 0 &&
+      matchedQuerySubTokens.length > 0;
+
+    if (!isExactFullIntentMatch && !hasStructuralSupport) {
+      if (isUnspacedCompoundQuery) {
+        // e.g. "クレジットカードフォーム" matching only generic "カード" without supporting terms
+        rawScore *= 0.3;
+      } else if (isMultiTermQuery && boundaryMatchIdx !== -1 && !isHeadNounMatch) {
+        // e.g. "credit card form" where "card" is a modifier, not the head noun "form"
+        rawScore *= 0.35;
+      } else if (intentTokens.orderedPrimary.length >= 3) {
+        // 3+ word compound phrase matching only a single bare generic noun with no structural support
+        rawScore *= 0.45;
+      }
+    }
+
+    const score = Number(Math.min(1, rawScore).toFixed(4));
 
     if (score >= minScore) {
       matches.push({
         component,
         score,
-        matchedTerms: matchedTerms.sort(),
+        matchedTerms: totalMatchedTerms.sort(),
       });
     }
   }
