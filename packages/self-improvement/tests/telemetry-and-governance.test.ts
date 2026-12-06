@@ -337,8 +337,9 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
   });
 
   it('distinguishes human names like "Claude Martin" and "Aiko Tanaka" from AI/automation IDs (L1/L4) and protects expanded security boundaries (M9/L5)', () => {
-    // L1 + L4 + H2 + M13 M3: Clean Unicode token boundaries allow real ASCII and non-ASCII human names
+    // L1 + L4 + H2 + M13 M3 + Carbon R6 D3: Clean Unicode token boundaries allow real ASCII/dotted and non-ASCII human names
     expect(isNonHumanApproverId('Claude Martin')).toBe(false);
+    expect(isNonHumanApproverId('claude.martin')).toBe(false);
     expect(isNonHumanApproverId('Aiko Tanaka')).toBe(false);
     expect(isNonHumanApproverId('김철수')).toBe(false);
     expect(isNonHumanApproverId('田中愛子')).toBe(false);
@@ -356,9 +357,11 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       'Opus 5.5',
       'Fable 5.2',
       'Claude Code',
+      'Claude Pro',
       'ClaudeCode',
       'GitHubActions',
       'Anthropic',
+      'Llama 3',
       'Llama 4',
       'GPT 5',
       'Gemini Pro',
@@ -390,6 +393,7 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       'deepseek',
       'o1',
       'o3',
+      'o3-mini',
       'o4-mini',
       'gpt-oss',
       'gpt-turbo',

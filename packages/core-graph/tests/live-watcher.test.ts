@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  captureFileSnapshot,
   formatGraphUrn,
   LiveChangeWatcher,
   TripleGraphStore,
@@ -539,5 +540,58 @@ describe('Q53 LiveChangeWatcher', () => {
     expect(scan).not.toBeNull();
     expect(scan!.events.some((e) => e.sourcePath === 'components/Button.tsx')).toBe(true);
     expect(existsSync(markerFile)).toBe(false);
+  });
+
+  it('Carbon R6 D7 regression: rejects escaping file-level symlinks in captureFileSnapshot, git status scans, and fs.watch callbacks (0 events, 0 external hashes)', async () => {
+    const repoDir = initTempGitRepo();
+    cleanupDirs.push(repoDir);
+    const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'dss-r6-d7-outside-'));
+    cleanupDirs.push(outsideDir);
+    const outsideSecretPath = path.join(outsideDir, 'outside-secret.txt');
+    writeFileSync(outsideSecretPath, 'TOP_SECRET_OUTSIDE_CONTENT_V1\n', 'utf8');
+
+    const leakLinkPath = path.join(repoDir, 'leak-link.txt');
+    symlinkSync(outsideSecretPath, leakLinkPath);
+
+    // 1. captureFileSnapshot MUST skip escaping file symlinks and NEVER hash outside content
+    const snap = captureFileSnapshot(repoDir, ['tokens/color.json', 'leak-link.txt']);
+    expect(Object.keys(snap)).toEqual(['tokens/color.json']);
+    expect(snap['leak-link.txt']).toBeUndefined();
+
+    // 2. LiveChangeWatcher (git status + fs.watch) MUST emit 0 events for escaping file symlinks
+    const { store } = createSampleStore();
+    const watcher = new LiveChangeWatcher({
+      rootDir: repoDir,
+      graphStore: store,
+      includeGitDiff: true,
+      useFsWatch: true,
+      debounceMs: 25,
+      pollIntervalMs: 0,
+      trackedRelativePaths: ['tokens/color.json', 'leak-link.txt'],
+    });
+    activeWatchers.push(watcher);
+
+    const emitted: LiveWatchEvent[] = [];
+    watcher.onEvent((ev) => emitted.push(ev));
+    watcher.start();
+
+    // Baseline scan with existing escaping symlink -> 0 events
+    expect(watcher.scanOnce()).toBeNull();
+
+    // Mutate outside secret target + recreate another escaping file symlink while fs.watch is active
+    writeFileSync(outsideSecretPath, 'TOP_SECRET_OUTSIDE_CONTENT_V2\n', 'utf8');
+    const secondLeakLinkPath = path.join(repoDir, 'tokens', 'leak-link-2.txt');
+    symlinkSync(outsideSecretPath, secondLeakLinkPath);
+
+    // Allow any debounced fs.watch callbacks to settle
+    await new Promise((r) => setTimeout(r, 120));
+
+    // Manual scan after mutation & second symlink creation -> still 0 events
+    expect(watcher.scanOnce()).toBeNull();
+    expect(emitted).toHaveLength(0);
+
+    // Verify internal snapshot maps contain 0 external hashes for leak-link files
+    const snapAfter = captureFileSnapshot(repoDir, ['leak-link.txt', 'tokens/leak-link-2.txt']);
+    expect(snapAfter).toEqual({});
   });
 });

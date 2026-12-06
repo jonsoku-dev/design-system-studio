@@ -49,8 +49,21 @@ const SINGLE_LICENSE_ALIASES: Record<string, { spdxId: string; licenseName: stri
   'BSD 2-CLAUSE': PERMISSIVE_SPDX_MAP['BSD-2-CLAUSE']!,
 };
 
-const RESTRICTIVE_EXCEPTION_REGEX =
-  /(?:commons(?:[-_ ]?clause)?|non[-_ ]?commercial|commercial|proprietary|restricted|nc(?:-|$))/i;
+const ALLOWED_PERMISSIVE_SPDX_EXCEPTIONS: ReadonlySet<string> = new Set([
+  'LLVM-EXCEPTION',
+  'GCC-EXCEPTION-3.1',
+  'GCC-EXCEPTION-2.0',
+  'CLASSPATH-EXCEPTION-2.0',
+  'AUTOCONF-EXCEPTION-3.0',
+  'BISON-EXCEPTION-2.2',
+  'FONT-EXCEPTION-2.0',
+  'LIBTOOL-EXCEPTION',
+  'OPENVPN-OPENSSL-EXCEPTION',
+  'WXWINDOWS-EXCEPTION-3.1',
+  'U-BOOT-EXCEPTION-2.0',
+  'SWIFT-EXCEPTION',
+  'UNIVERSAL-FOSS-EXCEPTION-1.0',
+]);
 
 type SpdxToken =
   | { type: 'LPAREN' }
@@ -196,7 +209,9 @@ export function evaluateSpdxExpression(fieldValue: string): LicenseMatch | null 
       const excTok = tokens[pos];
       if (!excTok || excTok.type !== 'IDENT') return null;
       pos += 1;
-      const exceptionPermissive = !RESTRICTIVE_EXCEPTION_REGEX.test(excTok.value);
+      const exceptionPermissive = ALLOWED_PERMISSIVE_SPDX_EXCEPTIONS.has(
+        excTok.value.trim().toUpperCase(),
+      );
       return {
         permissive: base.permissive && exceptionPermissive,
         spdxId: `${base.spdxId} WITH ${excTok.value}`,

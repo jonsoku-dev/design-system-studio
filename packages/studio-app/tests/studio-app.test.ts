@@ -1527,19 +1527,58 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(triageRes.data.skillRisk.riskTier).toBe('high');
     expect(triageRes.data.skillRisk.requiresHumanApproval).toBe(true);
 
-    // 5. POST /api/npm/prepare & /api/npm/dry-run + bundleDir confinement
-    const escapePrepare = await requestJson<{ code: string }>(server.url, '/api/npm/prepare', {
+    // 5. POST /api/npm/prepare & /api/npm/dry-run + session gate & bundleDir confinement (Carbon R6 D5)
+    const npmSession = await fetchStudioSessionHeaders(server.url, server.operatorSecret);
+
+    // Unauthenticated local POSTs to /api/npm/prepare (with or without Origin, or missing cookie/nonce) MUST return 403
+    const unauthPrepareWithOrigin = await requestJson<{ error?: string }>(server.url, '/api/npm/prepare', {
       method: 'POST',
-      body: { bundleDir: outsideDir },
+      body: { bundleDir, packageName: '@studio-demo/ledger-ui' },
     });
-    expect(escapePrepare.status).toBe(403);
-    expect(escapePrepare.data.code).toBe('PATH_TRAVERSAL_REJECTED');
+    expect(unauthPrepareWithOrigin.status).toBe(403);
+
+    const unauthPrepareNoOrigin = await requestJson<{ error?: string }>(server.url, '/api/npm/prepare', {
+      method: 'POST',
+      omitOrigin: true,
+      body: { bundleDir, packageName: '@studio-demo/ledger-ui' },
+    });
+    expect(unauthPrepareNoOrigin.status).toBe(403);
+
+    const unauthPrepareCookieOnly = await requestJson<{ error?: string }>(server.url, '/api/npm/prepare', {
+      method: 'POST',
+      headers: { Cookie: npmSession.cookieHeader },
+      body: { bundleDir, packageName: '@studio-demo/ledger-ui' },
+    });
+    expect(unauthPrepareCookieOnly.status).toBe(403);
+
+    // Protected & escaping bundleDir targets MUST fail closed with 403 PATH_TRAVERSAL_REJECTED
+    for (const forbiddenBundleDir of [
+      outsideDir,
+      WORKSPACE_ROOT,
+      path.join(WORKSPACE_ROOT, '.git'),
+      path.join(WORKSPACE_ROOT, '.git', 'hooks'),
+      path.join(WORKSPACE_ROOT, '.dss'),
+      path.join(WORKSPACE_ROOT, '.dss-studio'),
+      path.join(WORKSPACE_ROOT, 'node_modules'),
+      path.join(WORKSPACE_ROOT, '.env.local'),
+    ]) {
+      const forbiddenPrepare = await requestJson<{ code: string }>(server.url, '/api/npm/prepare', {
+        method: 'POST',
+        headers: npmSession.sessionOnlyHeaders,
+        body: { bundleDir: forbiddenBundleDir },
+      });
+      expect(forbiddenPrepare.status, `Expected 403 for bundleDir=${forbiddenBundleDir}`).toBe(403);
+      expect(forbiddenPrepare.data.code, `Expected PATH_TRAVERSAL_REJECTED for bundleDir=${forbiddenBundleDir}`).toBe(
+        'PATH_TRAVERSAL_REJECTED',
+      );
+    }
 
     const prepRes = await requestJson<{ privateLocked: boolean; tarballFiles: string[] }>(
       server.url,
       '/api/npm/prepare',
       {
         method: 'POST',
+        headers: npmSession.sessionOnlyHeaders,
         body: { bundleDir, packageName: '@studio-demo/ledger-ui' },
       },
     );
@@ -1572,7 +1611,6 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(refusedPub.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
 
     // Automation actor AND placeholder 'studio-operator' refused on /api/npm/issue-publish-token (Carbon R5 #1)
-    const npmSession = await fetchStudioSessionHeaders(server.url, server.operatorSecret);
     for (const badActor of ['claude-bot', 'studio-operator', 'Claude Opus 5.5']) {
       const botTokRes = await requestJson<{ code: string }>(
         server.url,
@@ -1867,6 +1905,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     for (const endpoint of [
       '/api/approvals/issue-token',
       '/api/self-improvement/decide',
+      '/api/npm/prepare',
       '/api/npm/issue-publish-token',
       '/api/npm/publish',
       '/api/integrations/figma/permissions',

@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import {
   existsSync,
+  lstatSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   statSync,
   watch,
   type FSWatcher,
@@ -13,6 +13,8 @@ import {
   ChangeDetector,
   captureFileSnapshot,
   hashFile,
+  resolveContainedRealPath,
+  resolveRealRoot,
   type ChangeChannel,
   type ChangeEvent,
   type ChangeKind,
@@ -87,27 +89,6 @@ const DEFAULT_MAX_WATCHED_DIRS = 256;
 
 function normalizeRelPath(relPath: string): string {
   return relPath.replace(/\\/g, '/').replace(/^\.\//, '');
-}
-
-function resolveRealRoot(rootDir: string): string {
-  try {
-    return realpathSync(rootDir);
-  } catch {
-    return path.resolve(rootDir);
-  }
-}
-
-function resolveContainedRealPath(realRoot: string, fullPath: string): string | null {
-  let realTarget: string;
-  try {
-    realTarget = realpathSync(fullPath);
-  } catch {
-    return null;
-  }
-  if (realTarget !== realRoot && !realTarget.startsWith(`${realRoot}${path.sep}`)) {
-    return null;
-  }
-  return realTarget;
 }
 
 function safeCollectFiles(
@@ -520,13 +501,22 @@ export class LiveChangeWatcher {
 
   private captureBaseline(): void {
     this.previousFileHashes = captureFileSnapshot(this.rootDir, [...this.trackedPaths]);
+    const realRoot = resolveRealRoot(this.rootDir);
     const gitHashes: Record<string, string | null> = Object.create(null) as Record<
       string,
       string | null
     >;
     for (const entry of this.readGitWorkingEntries()) {
-      const fullPath = path.join(this.rootDir, entry.relPath);
-      gitHashes[entry.relPath] = entry.kind === 'deleted' ? null : hashFile(fullPath);
+      if (entry.kind === 'deleted') {
+        gitHashes[entry.relPath] = null;
+        continue;
+      }
+      const fullPath = path.resolve(this.rootDir, entry.relPath);
+      const containedRealPath = resolveContainedRealPath(realRoot, fullPath);
+      if (!containedRealPath) {
+        continue;
+      }
+      gitHashes[entry.relPath] = hashFile(containedRealPath);
     }
     this.previousGitFileHashes = gitHashes;
     this.baselineInitialized = true;
@@ -625,19 +615,26 @@ export class LiveChangeWatcher {
       string | null
     >;
 
+    const realRoot = resolveRealRoot(this.rootDir);
     for (const entry of gitEntries) {
       const normalized = entry.relPath;
-      const fullPath = path.join(this.rootDir, normalized);
+      const fullPath = path.resolve(this.rootDir, normalized);
       let isRegularFile = false;
-      if (entry.kind !== 'deleted' && existsSync(fullPath)) {
+      let containedRealPath: string | null = null;
+      if (entry.kind !== 'deleted') {
+        containedRealPath = resolveContainedRealPath(realRoot, fullPath);
+        if (!containedRealPath) {
+          // Carbon R6 D7: Skip escaping/dangling symlinks — never read, hash, or emit
+          continue;
+        }
         try {
-          isRegularFile = statSync(fullPath).isFile();
+          isRegularFile = statSync(containedRealPath).isFile();
         } catch {
           isRegularFile = false;
         }
       }
 
-      const currentHash = isRegularFile ? hashFile(fullPath) : null;
+      const currentHash = isRegularFile && containedRealPath ? hashFile(containedRealPath) : null;
       nextGitFileHashes[normalized] = currentHash;
 
       if (fileEventPaths.has(normalized)) {
@@ -895,23 +892,37 @@ export class LiveChangeWatcher {
             const fullPath = path.join(dir, filename);
             const rel = normalizeRelPath(path.relative(this.rootDir, fullPath));
             if (rel && !rel.startsWith('..')) {
+              let entryExists = false;
               try {
-                const st = statSync(fullPath);
-                if (st.isFile()) {
-                  const hasGitRepo =
-                    this.includeGitDiff && existsSync(path.join(this.rootDir, '.git'));
-                  if (!hasGitRepo || this.trackedPaths.has(rel)) {
-                    this.trackedPaths.add(rel);
-                  }
-                } else if (st.isDirectory()) {
-                  // Never add directories to trackedPaths (would cause EISDIR on file read);
-                  // record discovered subdir, collect any files inside, and attach child watchers cleanly.
-                  this.discoveredWatchDirs.add(rel);
-                  safeCollectFiles(this.rootDir, rel, this.trackedPaths);
-                  this.syncDirectoryWatchers();
-                }
+                lstatSync(fullPath);
+                entryExists = true;
               } catch {
-                // Entry may have been deleted/renamed transiently; scanOnce handles deletions
+                entryExists = false;
+              }
+              if (entryExists) {
+                const containedRealPath = resolveContainedRealPath(realRoot, fullPath);
+                if (!containedRealPath) {
+                  // Carbon R6 D7: Reject escaping/dangling file or directory symlinks in fs.watch
+                  return;
+                }
+                try {
+                  const st = statSync(containedRealPath);
+                  if (st.isFile()) {
+                    const hasGitRepo =
+                      this.includeGitDiff && existsSync(path.join(this.rootDir, '.git'));
+                    if (!hasGitRepo || this.trackedPaths.has(rel)) {
+                      this.trackedPaths.add(rel);
+                    }
+                  } else if (st.isDirectory() && containedRealPath !== realRoot) {
+                    // Never add directories to trackedPaths (would cause EISDIR on file read);
+                    // record discovered subdir, collect any files inside, and attach child watchers cleanly.
+                    this.discoveredWatchDirs.add(rel);
+                    safeCollectFiles(this.rootDir, rel, this.trackedPaths);
+                    this.syncDirectoryWatchers();
+                  }
+                } catch {
+                  // Entry may have been deleted/renamed transiently; scanOnce handles deletions
+                }
               }
             }
           }

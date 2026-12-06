@@ -351,6 +351,25 @@ function canonicalizeStudioPath(targetPath: string): string {
   return tail.length > 0 ? path.join(base, ...tail) : base;
 }
 
+const PROTECTED_BUNDLE_DIR_SEGMENTS: ReadonlySet<string> = new Set([
+  '.git',
+  '.dss',
+  '.dss-studio',
+  'node_modules',
+]);
+
+function hasProtectedBundleDirSegment(relativePath: string): boolean {
+  if (!relativePath) return false;
+  const segments = relativePath.split(/[\\/]+/).filter(Boolean);
+  for (const seg of segments) {
+    const lower = seg.toLowerCase();
+    if (PROTECTED_BUNDLE_DIR_SEGMENTS.has(lower) || lower.startsWith('.env')) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function isInsideCanonicalRoot(candidate: string, root: string): boolean {
   const rel = path.relative(path.resolve(root), path.resolve(candidate));
   if (rel.startsWith('..') || path.isAbsolute(rel)) return false;
@@ -3234,13 +3253,39 @@ export class StudioStateStore {
     const candidate = path.isAbsolute(requested)
       ? path.resolve(requested)
       : path.resolve(this.stateDir, requested);
+    const insideState = isInsideCanonicalRoot(candidate, this.stateDir);
+    const insideWorkspace = isInsideCanonicalRoot(candidate, this.workspaceRoot);
+    if (!insideState && !insideWorkspace) {
+      throw new ReferencePathTraversalError(requested, this.workspaceRoot);
+    }
+    const canonicalCandidate = canonicalizeStudioPath(candidate);
+    const canonicalWorkspaceRoot = canonicalizeStudioPath(this.workspaceRoot);
+    const canonicalStateDir = canonicalizeStudioPath(this.stateDir);
+    // Carbon R6 D5: Refuse workspaceRoot itself (prevents overwriting root package.json)
+    // and any target equal to or inside .git, .dss, .dss-studio, node_modules, or .env*.
+    if (canonicalCandidate === canonicalWorkspaceRoot) {
+      throw new ReferencePathTraversalError(requested, this.workspaceRoot);
+    }
+    const relFromWorkspace = insideWorkspace
+      ? path.relative(canonicalWorkspaceRoot, canonicalCandidate)
+      : '';
+    const relFromState = insideState
+      ? path.relative(canonicalStateDir, canonicalCandidate)
+      : '';
     if (
-      !isInsideCanonicalRoot(candidate, this.stateDir) &&
-      !isInsideCanonicalRoot(candidate, this.workspaceRoot)
+      hasProtectedBundleDirSegment(relFromWorkspace) ||
+      hasProtectedBundleDirSegment(relFromState)
     ) {
       throw new ReferencePathTraversalError(requested, this.workspaceRoot);
     }
-    return canonicalizeStudioPath(candidate);
+    const stateDirBase = path.basename(canonicalStateDir).toLowerCase();
+    if (
+      insideState &&
+      (PROTECTED_BUNDLE_DIR_SEGMENTS.has(stateDirBase) || stateDirBase.startsWith('.env'))
+    ) {
+      throw new ReferencePathTraversalError(requested, this.workspaceRoot);
+    }
+    return canonicalCandidate;
   }
 
   runAntiSlopAudit(input: Partial<AntiSlopAuditInput> = {}): AntiSlopAuditReport {

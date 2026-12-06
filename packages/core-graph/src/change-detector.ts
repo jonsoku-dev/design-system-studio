@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { isGraphUrn, type GraphUrn } from './contracts.js';
 import type { TripleGraphStore } from './graph-store.js';
@@ -68,6 +68,27 @@ export function hashContent(content: string | Buffer): string {
   return createHash('sha256').update(content).digest('hex');
 }
 
+export function resolveRealRoot(rootDir: string): string {
+  try {
+    return realpathSync(rootDir);
+  } catch {
+    return path.resolve(rootDir);
+  }
+}
+
+export function resolveContainedRealPath(realRoot: string, fullPath: string): string | null {
+  let realTarget: string;
+  try {
+    realTarget = realpathSync(fullPath);
+  } catch {
+    return null;
+  }
+  if (realTarget !== realRoot && !realTarget.startsWith(`${realRoot}${path.sep}`)) {
+    return null;
+  }
+  return realTarget;
+}
+
 export function hashFile(filePath: string): string | null {
   try {
     const stat = statSync(filePath);
@@ -83,9 +104,15 @@ export function captureFileSnapshot(
   relativePaths: string[],
 ): Record<string, string> {
   const hashes: Record<string, string> = {};
+  const realRoot = resolveRealRoot(rootDir);
   for (const rel of [...relativePaths].sort()) {
     const normalized = rel.split(path.sep).join('/');
-    const digest = hashFile(path.join(rootDir, rel));
+    const fullPath = path.resolve(rootDir, rel);
+    const containedRealPath = resolveContainedRealPath(realRoot, fullPath);
+    if (!containedRealPath) {
+      continue;
+    }
+    const digest = hashFile(containedRealPath);
     if (digest !== null) {
       hashes[normalized] = digest;
     }
