@@ -1,7 +1,8 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   buildDeterministicZipBuffer,
@@ -164,6 +165,127 @@ describe('@dss/plugin-packager', () => {
     expect(mcpText).toContain('studio-server.mjs');
     expect(bundled.artifacts[2]!.content.toString('utf8')).toContain('startStudioServer');
   }, 30_000);
+
+  it('executes bundled runtime/{cli,mcp-server,studio-server}.mjs in empty temp cwds with zero side effects and byte-0 JSON-RPC stdout', async () => {
+    const bundleDir = makeTempDir('dss-bundled-c1-');
+    await bundlePluginRuntimes({ workspaceRoot, outDir: bundleDir });
+
+    const cliScript = path.join(bundleDir, 'runtime', 'cli.mjs');
+    const mcpScript = path.join(bundleDir, 'runtime', 'mcp-server.mjs');
+    const studioScript = path.join(bundleDir, 'runtime', 'studio-server.mjs');
+
+    const emptyCwd = makeTempDir('dss-empty-cwd-');
+    const studioStateDir = makeTempDir('dss-empty-studio-state-');
+
+    // 1. cli.mjs --help and version
+    const helpRes = spawnSync(process.execPath, [cliScript, '--help'], {
+      cwd: emptyCwd,
+      encoding: 'utf8',
+      timeout: 20_000,
+    });
+    expect(helpRes.status).toBe(0);
+    expect(helpRes.stdout).toContain('Commands:');
+    expect(helpRes.stderr).not.toMatch(/unknown command/i);
+    expect(readdirSync(emptyCwd)).toEqual([]);
+
+    const verRes = spawnSync(process.execPath, [cliScript, 'version'], {
+      cwd: emptyCwd,
+      encoding: 'utf8',
+      timeout: 20_000,
+    });
+    expect(verRes.status).toBe(0);
+    expect(verRes.stdout.trim()).toBe('design-system-studio 1.0.0');
+    expect(verRes.stderr).not.toMatch(/unknown command/i);
+    expect(readdirSync(emptyCwd)).toEqual([]);
+
+    // 2. mcp-server.mjs raw JSON-RPC over stdio (initialize + tools/list)
+    const mcpResult = await new Promise<{ stdout: string; stderr: string; exitCode: number | null }>(
+      (resolve, reject) => {
+        const proc = spawn(process.execPath, [mcpScript, '--workspace', emptyCwd], {
+          cwd: emptyCwd,
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+        let stdout = '';
+        let stderr = '';
+        let responses = 0;
+        const timer = setTimeout(() => {
+          proc.kill('SIGTERM');
+          reject(new Error(`Bundled mcp-server.mjs timed out. Stdout: ${stdout}\nStderr: ${stderr}`));
+        }, 20_000);
+
+        proc.stderr.on('data', (chunk: Buffer) => {
+          stderr += chunk.toString('utf8');
+        });
+        proc.stdout.on('data', (chunk: Buffer) => {
+          stdout += chunk.toString('utf8');
+          const lines = stdout.split('\n').filter((line) => line.trim().length > 0);
+          responses = lines.length;
+          if (responses >= 2) {
+            proc.stdin.end();
+          }
+        });
+        proc.once('error', (err) => {
+          clearTimeout(timer);
+          reject(err);
+        });
+        proc.once('exit', (code) => {
+          clearTimeout(timer);
+          resolve({ stdout, stderr, exitCode: code });
+        });
+
+        proc.stdin.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', clientInfo: { name: 'c1-test', version: '1.0.0' } } })}\n`,
+        );
+        proc.stdin.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })}\n`,
+        );
+      },
+    );
+
+    expect(mcpResult.stdout.startsWith('{')).toBe(true);
+    const jsonLines = mcpResult.stdout
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    expect(jsonLines.length).toBe(2);
+    const initResp = JSON.parse(jsonLines[0]!) as { result?: { serverInfo?: { name?: string } } };
+    const toolsResp = JSON.parse(jsonLines[1]!) as { result?: { tools?: unknown[] } };
+    expect(initResp.result?.serverInfo?.name).toBe('design-system-studio');
+    expect(toolsResp.result?.tools?.length).toBe(42);
+    expect(readdirSync(emptyCwd)).toEqual([]);
+
+    // 3. studio-server.mjs direct execution no-op + startStudioServer import
+    const studioDirect = spawnSync(process.execPath, [studioScript], {
+      cwd: emptyCwd,
+      encoding: 'utf8',
+      timeout: 20_000,
+    });
+    expect(studioDirect.status).toBe(0);
+    expect(studioDirect.stdout).toBe('');
+    expect(readdirSync(emptyCwd)).toEqual([]);
+
+    const studioMod = (await import(pathToFileURL(studioScript).href)) as {
+      startStudioServer: (opts: {
+        host: string;
+        port: number;
+        workspaceRoot: string;
+        projectDir: string;
+      }) => Promise<{ url: string; close: () => Promise<void> }>;
+    };
+    const handle = await studioMod.startStudioServer({
+      host: '127.0.0.1',
+      port: 0,
+      workspaceRoot: emptyCwd,
+      projectDir: studioStateDir,
+    });
+    try {
+      const stateRes = await fetch(`${handle.url}/api/state`);
+      expect(stateRes.status).toBe(200);
+    } finally {
+      await handle.close();
+    }
+    expect(readdirSync(emptyCwd)).toEqual([]);
+  }, 45_000);
 
   it('builds reproducible Claude & Codex release archives, passes leak scan, and writes manifest/checksums/guide', async () => {
     const outDir = makeTempDir('dss-release-out-');

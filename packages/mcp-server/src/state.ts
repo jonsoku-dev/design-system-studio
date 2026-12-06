@@ -64,6 +64,8 @@ export interface StudioRuntimeState {
   metricsTracker: CohortMetricsTracker;
   customBenchmarks: CustomBenchmarkRegistry;
   studioLoader: StudioModuleLoader;
+  allowPrivateNetwork: boolean;
+  loadWarnings: string[];
 
   // Live session caches
   interviews: Map<string, InterviewSession>;
@@ -84,13 +86,20 @@ export interface CreateRuntimeStateOptions {
   cwd?: string;
   runtimeDir?: string;
   studioLoader?: StudioModuleLoader;
+  allowPrivateNetwork?: boolean;
 }
 
-function readJsonIfExists<T>(filePath: string): T | null {
+function readJsonIfExists<T>(
+  filePath: string,
+  loadWarnings: string[],
+  label: string,
+): T | null {
   if (!existsSync(filePath)) return null;
   try {
     return JSON.parse(readFileSync(filePath, 'utf8')) as T;
-  } catch {
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    loadWarnings.push(`Failed to load ${label} (${path.basename(filePath)}): ${message}`);
     return null;
   }
 }
@@ -106,12 +115,19 @@ function emptyCatalog(): KnowledgeCatalog {
   };
 }
 
-function loadCombinedGraphStore(paths: ResolvedRuntimePaths): TripleGraphStore {
+function loadCombinedGraphStore(
+  paths: ResolvedRuntimePaths,
+  loadWarnings: string[],
+): TripleGraphStore {
   let store: TripleGraphStore;
   if (existsSync(paths.graphPath)) {
     try {
       store = TripleGraphStore.loadFromFile(paths.graphPath);
-    } catch {
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      loadWarnings.push(
+        `Failed to load project graph (${path.basename(paths.graphPath)}): ${message}`,
+      );
       store = new TripleGraphStore();
     }
   } else {
@@ -127,8 +143,11 @@ function loadCombinedGraphStore(paths: ResolvedRuntimePaths): TripleGraphStore {
         store.upsertNodes(bundle.knowledge.nodes);
         store.addEdges(bundle.knowledge.edges);
       }
-    } catch {
-      // Ignore malformed optional knowledge graph
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      loadWarnings.push(
+        `Failed to load knowledge graph (${path.basename(knowledgeGraphPath)}): ${message}`,
+      );
     }
   }
 
@@ -144,17 +163,27 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
     runtimeDir: options.runtimeDir,
   });
 
+  const loadWarnings: string[] = [];
+
   const catalog =
-    readJsonIfExists<KnowledgeCatalog>(path.join(paths.knowledgeDir, 'catalog.json')) ??
-    emptyCatalog();
+    readJsonIfExists<KnowledgeCatalog>(
+      path.join(paths.knowledgeDir, 'catalog.json'),
+      loadWarnings,
+      'knowledge catalog',
+    ) ?? emptyCatalog();
   const comparisons = readJsonIfExists<CrossComparisonReport>(
     path.join(paths.knowledgeDir, 'comparisons.json'),
+    loadWarnings,
+    'knowledge comparisons',
   );
   const licenses =
-    readJsonIfExists<LicenseInspectionResult[]>(path.join(paths.knowledgeDir, 'licenses.json')) ??
-    [];
+    readJsonIfExists<LicenseInspectionResult[]>(
+      path.join(paths.knowledgeDir, 'licenses.json'),
+      loadWarnings,
+      'knowledge licenses',
+    ) ?? [];
 
-  const graphStore = loadCombinedGraphStore(paths);
+  const graphStore = loadCombinedGraphStore(paths, loadWarnings);
   const extensionRegistry = new ExtensionRegistry();
   registerLineStarterWebAdapter(extensionRegistry);
 
@@ -180,6 +209,8 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
     metricsTracker: new CohortMetricsTracker(),
     customBenchmarks: new CustomBenchmarkRegistry(path.join(paths.stateDir, 'benchmarks')),
     studioLoader: options.studioLoader ?? (() => loadStudioModule(paths.runtimeDir)),
+    allowPrivateNetwork: options.allowPrivateNetwork === true,
+    loadWarnings,
 
     interviews: new Map(),
     directions: [],

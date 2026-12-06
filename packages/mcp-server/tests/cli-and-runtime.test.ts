@@ -5,11 +5,80 @@ import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { formatGraphUrn, TripleGraphStore } from '@dss/core-graph';
 import { resolveRuntimePaths, runCli } from '../src/index.js';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '..', '..', '..');
-const cliDistPath = path.resolve(testDir, '..', 'dist', 'cli.js');
+const cliDistPath = path.resolve(testDir, '..', 'dist', 'cli-entry.js');
+
+function ensureWorkspaceWithProjectGraph(tmpDir: string): string {
+  const existingGraph = path.join(repoRoot, 'graph', 'project-graph.json');
+  if (existsSync(existingGraph)) {
+    return repoRoot;
+  }
+
+  // Isolated review snapshot compatibility: seed a minimal valid TripleGraphStore fixture
+  const fixtureWorkspace = path.join(tmpDir, 'isolated-graph-workspace');
+  const graphFile = path.join(fixtureWorkspace, 'graph', 'project-graph.json');
+  const store = new TripleGraphStore({ version: '1.0.0' });
+  const reqUrn = formatGraphUrn({
+    scope: 'project',
+    kind: 'Requirement',
+    slug: 'design-direction-diversity',
+    version: '1',
+  });
+  const decUrn = formatGraphUrn({
+    scope: 'project',
+    kind: 'DesignDecision',
+    slug: 'Q23',
+    version: '1',
+  });
+  const modUrn = formatGraphUrn({
+    scope: 'project',
+    kind: 'Module',
+    slug: 'packages/mcp-server',
+    version: '1.0.0',
+  });
+  store.upsertNodes([
+    {
+      id: reqUrn,
+      scope: 'project',
+      kind: 'Requirement',
+      slug: 'design-direction-diversity',
+      version: '1',
+      title: 'Design direction diversity requirement',
+      summary: 'Propose 3 distinct design direction candidates.',
+      status: 'verified',
+    },
+    {
+      id: decUrn,
+      scope: 'project',
+      kind: 'DesignDecision',
+      slug: 'Q23',
+      version: '1',
+      title: 'Q23: Design direction diversity threshold',
+      summary: 'Enforce >=3 distinct directions with measurable visual separation.',
+      status: 'verified',
+    },
+    {
+      id: modUrn,
+      scope: 'project',
+      kind: 'Module',
+      slug: 'packages/mcp-server',
+      version: '1.0.0',
+      title: '@dss/mcp-server runtime',
+      summary: 'CLI and MCP runtime package.',
+      status: 'verified',
+    },
+  ]);
+  store.addEdges([
+    { id: 'e-q23-req', source: decUrn, relation: 'derives_from', target: reqUrn },
+    { id: 'e-mod-q23', source: modUrn, relation: 'implements', target: decUrn },
+  ]);
+  store.saveToFile(graphFile);
+  return fixtureWorkspace;
+}
 
 async function captureCli(
   argv: string[],
@@ -60,7 +129,7 @@ describe('CLI subcommands & runtime path resolution', () => {
     expect(resolved.knowledgeDir).toBe(bundledKnowledge);
   });
 
-  it('runs version and help via real node dist/cli.js process', () => {
+  it('runs version and help via real node dist/cli-entry.js process', () => {
     const verOut = execFileSync(process.execPath, [cliDistPath, 'version'], {
       cwd: repoRoot,
       encoding: 'utf8',
@@ -161,11 +230,14 @@ describe('CLI subcommands & runtime path resolution', () => {
     expect(auditJson.violations.length).toBeGreaterThan(0);
 
     // 4. graph query & consistency
+    const graphWorkspace = ensureWorkspaceWithProjectGraph(tmpDir);
     const graphStatus = await captureCli([
       'graph',
       'status',
       '--workspace',
-      repoRoot,
+      graphWorkspace,
+      '--knowledge-dir',
+      path.join(repoRoot, 'knowledge', 'v1.0.0'),
       '--state-dir',
       stateDir,
     ]);
@@ -176,7 +248,9 @@ describe('CLI subcommands & runtime path resolution', () => {
       'graph',
       'consistency',
       '--workspace',
-      repoRoot,
+      graphWorkspace,
+      '--knowledge-dir',
+      path.join(repoRoot, 'knowledge', 'v1.0.0'),
       '--state-dir',
       stateDir,
     ]);

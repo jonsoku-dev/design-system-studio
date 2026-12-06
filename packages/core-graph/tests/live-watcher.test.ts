@@ -237,4 +237,42 @@ describe('Q53 LiveChangeWatcher', () => {
     expect(studioEvt.impactReport.affectedDocs).toContain(docUrn);
     expect(emitted.length).toBe(3);
   });
+
+  it('dynamically attaches fs.watch to newly created subdirectories after start() up to maxWatchedDirs', () => {
+    const repoDir = initTempGitRepo();
+    cleanupDirs.push(repoDir);
+    const { store } = createSampleStore();
+
+    const watcher = new LiveChangeWatcher({
+      rootDir: repoDir,
+      graphStore: store,
+      watchPaths: ['tokens'],
+      useFsWatch: true,
+      pollIntervalMs: 0,
+      maxWatchedDirs: 8,
+    });
+    activeWatchers.push(watcher);
+
+    const beforeStatus = watcher.start();
+    const initialDirCount = beforeStatus.watchedDirsCount;
+    expect(beforeStatus.osServiceInstalled).toBe(false);
+
+    // Create a brand-new nested subdirectory and file AFTER start()
+    const nestedDir = path.join(repoDir, 'tokens', 'themes');
+    mkdirSync(nestedDir, { recursive: true });
+    writeFileSync(path.join(nestedDir, 'dark.json'), '{"bg":"#0B1120"}\n', 'utf8');
+
+    const scan1 = watcher.scanOnce('manual-scan');
+    expect(scan1).not.toBeNull();
+    expect(scan1!.events.some((e) => e.sourcePath === 'tokens/themes/dark.json')).toBe(true);
+    expect(watcher.getStatus().watchedDirsCount).toBeGreaterThan(initialDirCount);
+
+    // Subsequent edit inside the newly watched subdirectory is detected
+    writeFileSync(path.join(nestedDir, 'dark.json'), '{"bg":"#020617"}\n', 'utf8');
+    const scan2 = watcher.scanOnce('manual-scan');
+    expect(scan2).not.toBeNull();
+    expect(
+      scan2!.events.some((e) => e.sourcePath === 'tokens/themes/dark.json' && e.kind === 'modified'),
+    ).toBe(true);
+  });
 });

@@ -114,16 +114,15 @@ export function resolveRustBinaryPath(options?: {
   if (options?.repoRoot) {
     candidates.push(
       path.join(options.repoRoot, 'native', 'dss-fast', 'target', 'release', binaryName),
+      path.join(options.repoRoot, 'native', 'dss-fast', 'target', 'debug', binaryName),
     );
   }
 
   // Both packages/core-graph/src/rust-bridge.ts and packages/core-graph/dist/rust-bridge.js
-  // sit three levels below the monorepo root.
+  // sit three levels below the monorepo root. Never fall back to untrusted process.cwd().
   candidates.push(
     path.resolve(moduleDir, '..', '..', '..', 'native', 'dss-fast', 'target', 'release', binaryName),
-  );
-  candidates.push(
-    path.resolve(process.cwd(), 'native', 'dss-fast', 'target', 'release', binaryName),
+    path.resolve(moduleDir, '..', '..', '..', 'native', 'dss-fast', 'target', 'debug', binaryName),
   );
 
   for (const candidate of candidates) {

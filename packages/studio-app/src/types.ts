@@ -51,6 +51,7 @@ export interface StudioServerOptions {
   workspaceRoot: string;
   projectDir?: string;
   knowledgeDir?: string;
+  allowPrivateNetwork?: boolean;
 }
 
 export interface StudioServerHandle {
@@ -146,6 +147,7 @@ export interface LoadedKnowledgeBundle {
   licenses: LicenseInspectionResult[];
   knowledgeGraph: GraphDocument | null;
   customBenchmarks: CustomBenchmarkEntry[];
+  warnings: string[];
 }
 
 export interface StudioGraphSummaryPayload {
@@ -220,6 +222,7 @@ export interface StudioBootstrapPayload {
     cohortComparison: CohortComparisonReport | null;
     externalOptIn: ExternalProjectOptIn;
   };
+  warnings: string[];
 }
 
 export interface GenerateDirectionsInput {

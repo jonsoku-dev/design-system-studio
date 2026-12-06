@@ -127,6 +127,65 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
         numericAverages: { 'Bearer eyJhbGciOiJIUzI1NiJ9': 12 },
       }),
     ).toThrow(PrivacyViolationError);
+
+    // M3: Korean RRN, payment card numbers (formatted + Luhn), local machine paths, inline credentials
+    expect(() =>
+      assertPrivacySafeExport({
+        summary: 'Resident ID 900101-1234567 leaked in log',
+      }),
+    ).toThrow(PrivacyViolationError);
+
+    expect(() =>
+      assertPrivacySafeExport({
+        summary: 'Test card 4111 1111 1111 1111 in billing form',
+      }),
+    ).toThrow(PrivacyViolationError);
+
+    expect(() =>
+      assertPrivacySafeExport({
+        summary: 'Unformatted card 4111111111111111 in payload',
+      }),
+    ).toThrow(PrivacyViolationError);
+
+    expect(() =>
+      assertPrivacySafeExport({
+        summary: 'Local macOS path /Users/alice/projects/secret.ts',
+      }),
+    ).toThrow(PrivacyViolationError);
+
+    expect(() =>
+      assertPrivacySafeExport({
+        summary: 'Local Linux path /home/carol/workspace/app.tsx',
+      }),
+    ).toThrow(PrivacyViolationError);
+
+    expect(() =>
+      assertPrivacySafeExport({
+        summary: 'Local Windows path C:\\Users\\bob\\file.json',
+      }),
+    ).toThrow(PrivacyViolationError);
+
+    expect(() =>
+      assertPrivacySafeExport({
+        summary: 'Inline credential password=hunter2 found in trace',
+      }),
+    ).toThrow(PrivacyViolationError);
+
+    // Verify scrubSensitiveText redacts every M3 category cleanly
+    const scrubbed = scrubSensitiveText(
+      'RRN 900101-1234567 card 4111 1111 1111 1111 unformatted 4111111111111111 paths /Users/alice/repo /home/carol/app C:\\Users\\bob\\file cred password=hunter2',
+    );
+    expect(scrubbed).toContain('[REDACTED_RRN]');
+    expect(scrubbed).toContain('[REDACTED_CARD]');
+    expect(scrubbed).toContain('[REDACTED_PATH]');
+    expect(scrubbed).toContain('[REDACTED_SECRET]');
+    expect(scrubbed).not.toContain('900101-1234567');
+    expect(scrubbed).not.toContain('4111 1111 1111 1111');
+    expect(scrubbed).not.toContain('4111111111111111');
+    expect(scrubbed).not.toContain('/Users/alice');
+    expect(scrubbed).not.toContain('/home/carol');
+    expect(scrubbed).not.toContain('C:\\Users\\bob');
+    expect(scrubbed).not.toContain('hunter2');
   });
 
   it('scrubs PII and secret keys from tags, countsByTag, metrics/numericAverages, and strips PII summaries from aggregates', () => {

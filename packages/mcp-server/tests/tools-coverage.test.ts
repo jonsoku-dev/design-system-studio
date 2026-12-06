@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DesignSystemSpec } from '@dss/core-graph';
-import { createMcpServer, runCli } from '../src/index.js';
+import { createMcpServer, runCli, validateWorktreeTestCommand } from '../src/index.js';
 import { PassThrough } from 'node:stream';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
@@ -311,6 +311,7 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
         ].join('\n'),
       },
       testCommand: [process.execPath, '--test', 'tests/size.test.mjs'],
+      isHumanApprover: true,
       actors: {
         proposerId: 'proposer-a',
         implementerId: 'impl-b',
@@ -322,8 +323,78 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
       },
     });
     expect(wtExp.isError).toBe(false);
-    expect((wtExp.structuredContent as { passed: boolean; cleanedUp: boolean }).passed).toBe(true);
-    expect((wtExp.structuredContent as { cleanedUp: boolean }).cleanedUp).toBe(true);
+    const wtExpPayload = wtExp.structuredContent as {
+      passed: boolean;
+      cleanedUp: boolean;
+      approvalReport: { id: string; status: string };
+    };
+    expect(wtExpPayload.passed).toBe(true);
+    expect(wtExpPayload.cleanedUp).toBe(true);
+    // M2: MCP always emits a pending Q62 report awaiting separate human approval even if caller passed isHumanApprover: true
+    expect(wtExpPayload.approvalReport.status).toBe('pending');
+
+    // M2: Reject arbitrary binaries, eval flags, path traversal, shell metacharacters, and absolute paths in testCommand
+    for (const badCmd of [
+      ['/bin/sh', '-c', 'echo pwned'],
+      ['sh', '-c', 'id'],
+      [process.execPath, '-e', 'process.exit(0)'],
+      [process.execPath, '--eval', '1+1'],
+      [process.execPath, '--test', '../escape.test.mjs'],
+      [process.execPath, '--test', '/tmp/abs.test.mjs'],
+      [process.execPath, '--test', 'tests/a.test.mjs;id'],
+      ['pnpm', 'exec', 'sh'],
+    ]) {
+      expect(() => validateWorktreeTestCommand(badCmd)).toThrow();
+      const badExp = await server.callTool('dss_improve_worktree_experiment', {
+        repoDir: expRepoDir,
+        patchFiles: [{ path: 'src/size.mjs', content: 'export const size = 48;\n' }],
+        reproTestFile: { path: 'tests/size.test.mjs', content: '// noop\n' },
+        testCommand: badCmd,
+        actors: {
+          proposerId: 'proposer-a',
+          implementerId: 'impl-b',
+          evaluatorId: 'eval-c',
+          isolatedWorkspace: true,
+          independentReviewContext: true,
+        },
+      });
+      expect(badExp.isError).toBe(true);
+    }
+
+    // M2: Reject non-human/automation actor IDs and proposer/implementer/evaluator self-approval on dss_improve_decide
+    for (const blockedApprover of [
+      'antigravity-worker',
+      'claude-opus',
+      'codex-agent',
+      'ai-reviewer',
+      'bot-ci',
+      'agent-1',
+      'system',
+      'assistant-auto',
+      'orchestrator',
+      'proposer-a',
+      'impl-b',
+      'eval-c',
+    ]) {
+      const blockedDecide = await server.callTool('dss_improve_decide', {
+        reportId: wtExpPayload.approvalReport.id,
+        nextStatus: 'approved',
+        decidedBy: blockedApprover,
+      });
+      expect(blockedDecide.isError).toBe(true);
+    }
+
+    // Separate human approver succeeds
+    const humanDecide = await server.callTool('dss_improve_decide', {
+      reportId: wtExpPayload.approvalReport.id,
+      nextStatus: 'approved',
+      decidedBy: 'design-director',
+      note: 'Reviewed isolated worktree diff and regression tests.',
+    });
+    expect(humanDecide.isError).toBe(false);
+    expect(
+      (humanDecide.structuredContent as { report: { status: string } }).report.status,
+    ).toBe('approved');
 
     // 15. dss_cohort_eval
     const cohortEval = await server.callTool('dss_cohort_eval', {
@@ -454,20 +525,40 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
     await new Promise<void>((resolve) => mockResearchServer.listen(0, '127.0.0.1', resolve));
     const mockAddr = mockResearchServer.address() as { port: number };
     try {
-      const liveDomain = await server.callTool('dss_research_domain', {
+      // M1: Default server blocks loopback SSRF
+      const blockedDomain = await server.callTool('dss_research_domain', {
         prompt: 'Korean fintech mobile banking',
         domain: 'fintech',
         locale: 'ko-KR',
         offline: false,
         endpointUrl: `http://127.0.0.1:${mockAddr.port}/research`,
       });
-      expect(liveDomain.isError).toBe(false);
-      const liveData = liveDomain.structuredContent as {
-        externalNetworkUsed: boolean;
-        competitors: Array<{ name: string }>;
-      };
-      expect(liveData.externalNetworkUsed).toBe(true);
-      expect(liveData.competitors.some((c) => c.name === 'McpLiveCompetitor')).toBe(true);
+      expect(blockedDomain.isError).toBe(true);
+
+      // Local test server explicitly opting in to allowPrivateNetwork at host construction time succeeds
+      const localNetServer = createMcpServer({
+        workspaceRoot: repoRoot,
+        stateDir: path.join(tmpDir, 'state-local-net'),
+        allowPrivateNetwork: true,
+      });
+      try {
+        const liveDomain = await localNetServer.callTool('dss_research_domain', {
+          prompt: 'Korean fintech mobile banking',
+          domain: 'fintech',
+          locale: 'ko-KR',
+          offline: false,
+          endpointUrl: `http://127.0.0.1:${mockAddr.port}/research`,
+        });
+        expect(liveDomain.isError).toBe(false);
+        const liveData = liveDomain.structuredContent as {
+          externalNetworkUsed: boolean;
+          competitors: Array<{ name: string }>;
+        };
+        expect(liveData.externalNetworkUsed).toBe(true);
+        expect(liveData.competitors.some((c) => c.name === 'McpLiveCompetitor')).toBe(true);
+      } finally {
+        await localNetServer.close();
+      }
     } finally {
       await new Promise<void>((resolve) => mockResearchServer.close(() => resolve()));
     }
@@ -514,6 +605,35 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
     expect(driftData.impactReport).not.toBeNull();
     expect(driftData.status.totalScans).toBe(2);
     expect(driftData.status.totalEvents).toBeGreaterThanOrEqual(1);
+    await server.close();
+
+    // L2: Malformed project-graph.json and knowledge catalog.json surface structured loadWarnings
+    const brokenWs = path.join(tmpDir, 'broken-mcp-ws');
+    mkdirSync(path.join(brokenWs, 'graph'), { recursive: true });
+    mkdirSync(path.join(brokenWs, 'knowledge', 'v1.0.0'), { recursive: true });
+    writeFileSync(path.join(brokenWs, 'graph', 'project-graph.json'), '{bad-json', 'utf8');
+    writeFileSync(path.join(brokenWs, 'knowledge', 'v1.0.0', 'catalog.json'), '{bad-json', 'utf8');
+
+    const brokenServer = createMcpServer({
+      workspaceRoot: brokenWs,
+      knowledgeDir: path.join(brokenWs, 'knowledge', 'v1.0.0'),
+      stateDir: path.join(tmpDir, 'broken-state'),
+    });
+    try {
+      expect(brokenServer.state.loadWarnings.length).toBeGreaterThanOrEqual(2);
+      expect(
+        brokenServer.state.loadWarnings.some((w) => w.includes('project-graph.json')),
+      ).toBe(true);
+      expect(
+        brokenServer.state.loadWarnings.some((w) => w.includes('catalog.json')),
+      ).toBe(true);
+      const graphStatus = await brokenServer.callTool('dss_graph_status', {});
+      expect(graphStatus.isError).toBe(false);
+      const warnings = (graphStatus.structuredContent as { loadWarnings: string[] }).loadWarnings;
+      expect(warnings.some((w) => w.includes('project-graph.json'))).toBe(true);
+    } finally {
+      await brokenServer.close();
+    }
   });
 
   it('exercises improve-schedule, cohort-eval, and governance-audit CLI subcommands', async () => {

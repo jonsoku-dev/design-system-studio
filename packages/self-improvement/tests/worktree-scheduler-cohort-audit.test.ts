@@ -422,5 +422,150 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       expect(report.checks.p06IndependentReview.totalForbiddenFiles).toBe(1);
       expect(report.violations.length).toBeGreaterThanOrEqual(4);
     });
+
+    it('allows supplemental clean antigravity/gemini-4-carbon cold reviewer alongside claude-opus-5-5, but fails if gemini-4-carbon is alone or dev neon acts as reviewer', () => {
+      const cleanSnapshot = [
+        {
+          branch: 'review-snapshot/r2',
+          commitSha: 'abc1234',
+          commitCount: 1,
+          parentCount: 0,
+          totalFiles: 125,
+          forbiddenFiles: [],
+          forbiddenFilesCount: 0,
+        },
+      ];
+
+      // 1. gemini-4-carbon alone WITHOUT claude/claude-opus-5-5 MUST FAIL P06
+      const carbonOnly = auditOrcaRunGovernance({
+        runId: 'run_0b7f8c9bc71d',
+        coordinator: DEFAULT_COORDINATOR_NAME,
+        workers: [
+          {
+            dispatchId: 'ctx_dev',
+            taskId: 'task_dev',
+            agent: DEFAULT_WORKER_MODEL,
+            workspace: 'workspaces/design-system-studio/m8-fix',
+          },
+          {
+            dispatchId: 'ctx_rev_carbon',
+            taskId: 'task_rev_carbon',
+            role: 'review',
+            agent: 'antigravity/gemini-4-carbon',
+            workspace: 'workspaces/design-system-studio/review-r2-carbon',
+            worktreeDirtyCount: 0,
+          },
+        ],
+        reviewSnapshots: cleanSnapshot,
+      });
+      expect(carbonOnly.verdict).toBe('FAIL');
+      expect(carbonOnly.checks.p06IndependentReview.passed).toBe(false);
+      expect(carbonOnly.checks.p06IndependentReview.distinctNonAntigravityModel).toBe(false);
+
+      // 2. claude/claude-opus-5-5 + antigravity/gemini-4-carbon clean reviewers BOTH PASS P06
+      const dualReviewPass = auditOrcaRunGovernance({
+        runId: 'run_0b7f8c9bc71d',
+        coordinator: DEFAULT_COORDINATOR_NAME,
+        workers: [
+          {
+            dispatchId: 'ctx_dev',
+            taskId: 'task_dev',
+            agent: DEFAULT_WORKER_MODEL,
+            workspace: 'workspaces/design-system-studio/m8-fix',
+          },
+          {
+            dispatchId: 'ctx_rev_opus',
+            taskId: 'task_rev_opus',
+            role: 'review',
+            agent: DEFAULT_REVIEW_MODEL,
+            workspace: 'workspaces/design-system-studio/review-r2-opus',
+            worktreeDirtyCount: 0,
+          },
+          {
+            dispatchId: 'ctx_rev_carbon',
+            taskId: 'task_rev_carbon',
+            role: 'review',
+            agent: 'antigravity/gemini-4-carbon',
+            workspace: 'workspaces/design-system-studio/review-r2-carbon',
+            worktreeDirtyCount: 0,
+          },
+        ],
+        reviewSnapshots: cleanSnapshot,
+      });
+      expect(dualReviewPass.verdict).toBe('PASS');
+      expect(dualReviewPass.violations).toHaveLength(0);
+      expect(dualReviewPass.checks.p06IndependentReview.passed).toBe(true);
+      expect(dualReviewPass.checks.p06IndependentReview.reviewWorkerCount).toBe(2);
+      expect(dualReviewPass.checks.p06IndependentReview.reviewModels).toEqual(
+        expect.arrayContaining([DEFAULT_REVIEW_MODEL, 'antigravity/gemini-4-carbon']),
+      );
+
+      // 3. Supplemental gemini-4-carbon with dirty worktree MUST FAIL P06
+      const dirtyCarbon = auditOrcaRunGovernance({
+        runId: 'run_0b7f8c9bc71d',
+        coordinator: DEFAULT_COORDINATOR_NAME,
+        workers: [
+          {
+            dispatchId: 'ctx_dev',
+            taskId: 'task_dev',
+            agent: DEFAULT_WORKER_MODEL,
+            workspace: 'workspaces/design-system-studio/m8-fix',
+          },
+          {
+            dispatchId: 'ctx_rev_opus',
+            taskId: 'task_rev_opus',
+            role: 'review',
+            agent: DEFAULT_REVIEW_MODEL,
+            workspace: 'workspaces/design-system-studio/review-r2-opus',
+            worktreeDirtyCount: 0,
+          },
+          {
+            dispatchId: 'ctx_rev_carbon',
+            taskId: 'task_rev_carbon',
+            role: 'review',
+            agent: 'antigravity/gemini-4-carbon',
+            workspace: 'workspaces/design-system-studio/review-r2-carbon',
+            worktreeDirtyCount: 1,
+          },
+        ],
+        reviewSnapshots: cleanSnapshot,
+      });
+      expect(dirtyCarbon.verdict).toBe('FAIL');
+      expect(dirtyCarbon.checks.p06IndependentReview.passed).toBe(false);
+      expect(dirtyCarbon.checks.p06IndependentReview.reviewWorktreeClean).toBe(false);
+
+      // 4. Dev model antigravity/gemini-4-neon acting as reviewer MUST FAIL P06 even alongside Opus
+      const neonReviewer = auditOrcaRunGovernance({
+        runId: 'run_0b7f8c9bc71d',
+        coordinator: DEFAULT_COORDINATOR_NAME,
+        workers: [
+          {
+            dispatchId: 'ctx_dev',
+            taskId: 'task_dev',
+            agent: DEFAULT_WORKER_MODEL,
+            workspace: 'workspaces/design-system-studio/m8-fix',
+          },
+          {
+            dispatchId: 'ctx_rev_opus',
+            taskId: 'task_rev_opus',
+            role: 'review',
+            agent: DEFAULT_REVIEW_MODEL,
+            workspace: 'workspaces/design-system-studio/review-r2-opus',
+            worktreeDirtyCount: 0,
+          },
+          {
+            dispatchId: 'ctx_rev_neon',
+            taskId: 'task_rev_neon',
+            role: 'review',
+            agent: DEFAULT_WORKER_MODEL,
+            workspace: 'workspaces/design-system-studio/review-r2-neon',
+            worktreeDirtyCount: 0,
+          },
+        ],
+        reviewSnapshots: cleanSnapshot,
+      });
+      expect(neonReviewer.verdict).toBe('FAIL');
+      expect(neonReviewer.checks.p06IndependentReview.passed).toBe(false);
+    });
   });
 });

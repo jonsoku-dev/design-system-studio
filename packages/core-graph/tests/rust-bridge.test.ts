@@ -38,6 +38,28 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
     expect(resolved).not.toBeNull();
     expect(resolved?.endsWith('dss-fast') || resolved?.endsWith('dss-fast.exe')).toBe(true);
     expect(resolveRustBinaryPath({ binaryPath: '/nonexistent/path/to/dss-fast' })).toBeNull();
+
+    // L1: Untrusted process.cwd()/native/dss-fast/... must never override package-relative lookup
+    const decoyDir = createTempDir('cwd-decoy');
+    const decoyBin = path.join(
+      decoyDir,
+      'native',
+      'dss-fast',
+      'target',
+      'release',
+      process.platform === 'win32' ? 'dss-fast.exe' : 'dss-fast',
+    );
+    mkdirSync(path.dirname(decoyBin), { recursive: true });
+    writeFileSync(decoyBin, '#!/bin/sh\necho decoy\n', 'utf8');
+    const origCwd = process.cwd();
+    try {
+      process.chdir(decoyDir);
+      const afterChdir = resolveRustBinaryPath({ env: {} });
+      expect(afterChdir).not.toBe(decoyBin);
+      expect(afterChdir).toBe(resolved);
+    } finally {
+      process.chdir(origCwd);
+    }
   });
 
   it('falls back transparently to pure JS when disabled or binary is absent', () => {

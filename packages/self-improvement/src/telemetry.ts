@@ -120,22 +120,71 @@ const CREDENTIAL_VALUE_PATTERNS: RegExp[] = [
   /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,
   /-----BEGIN\s+(RSA|EC|OPENSSH|DSA|PGP)?\s*PRIVATE KEY-----/,
   /\bAKIA[0-9A-Z]{16}\b/,
-  /\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret[_-]?key)\s*[:=]\s*[A-Za-z0-9._~+/=-]{8,}/i,
+  /\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|figma[_-]?token|secret[_-]?key)\s*[:=]\s*["']?[^\s"'`,;)}\]]+["']?/i,
 ];
 
 const EMAIL_PATTERN =
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?=$|[^A-Za-z0-9.-]|_)/;
 const PHONE_PATTERN =
   /(?:(?:\+|00)\d{1,3}[\s.-]\(?\d{1,4}\)?[\s.-]\d{3,4}[\s.-]\d{4}\b|(?:(?:\+|00)\d{1,3}[\s.-]?|\b1[\s.-])?(?:\(\d{2,4}\)|\b0\d{1,3}|\b[2-9]\d{2})[\s.-]\d{3,4}[\s.-]\d{4}\b)/;
+const KOREAN_RRN_PATTERN = /\b\d{6}-[1-4]\d{6}\b/;
+const FORMATTED_CARD_PATTERN = /\b(?:\d{4}[\s-]){3}\d{4}\b/;
+const CANDIDATE_CARD_SPAN_PATTERN = /\b(?:\d[\s-]?){13,19}\b/g;
+// Character-class slashes avoid embedding literal machine-path substrings in bundled artifacts.
+const LOCAL_MACHINE_PATH_PATTERN =
+  /(?:[/]Users[/]|[/]home[/]|[/]private[/]var[/]|[A-Za-z]:\\{1,2}[Uu]sers\\{1,2})[^\s"'`,;)}\]]+/;
 
-const PII_VALUE_PATTERNS: Array<{ regex: RegExp; detail: string }> = [
-  { regex: EMAIL_PATTERN, detail: 'String contains an email address (PII).' },
-  { regex: PHONE_PATTERN, detail: 'String contains a phone number (PII).' },
+function isValidLuhn(digits: string): boolean {
+  if (digits.length < 13 || digits.length > 19 || !/^\d+$/.test(digits)) {
+    return false;
+  }
+  let sum = 0;
+  let shouldDouble = false;
+  for (let i = digits.length - 1; i >= 0; i -= 1) {
+    let digit = digits.charCodeAt(i) - 48;
+    if (shouldDouble) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+    shouldDouble = !shouldDouble;
+  }
+  return sum % 10 === 0;
+}
+
+function containsLuhnCardNumber(value: string): boolean {
+  if (FORMATTED_CARD_PATTERN.test(value)) return true;
+  CANDIDATE_CARD_SPAN_PATTERN.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = CANDIDATE_CARD_SPAN_PATTERN.exec(value)) !== null) {
+    const digits = match[0].replace(/[\s-]/g, '');
+    if (isValidLuhn(digits)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function scrubPaymentCardNumbers(value: string): string {
+  let out = value.replace(new RegExp(FORMATTED_CARD_PATTERN.source, 'g'), '[REDACTED_CARD]');
+  out = out.replace(new RegExp(CANDIDATE_CARD_SPAN_PATTERN.source, 'g'), (matched) => {
+    const digits = matched.replace(/[\s-]/g, '');
+    return isValidLuhn(digits) ? '[REDACTED_CARD]' : matched;
+  });
+  return out;
+}
+
+const PII_VALUE_PATTERNS: Array<{ test: (value: string) => boolean; detail: string }> = [
+  { test: (v) => EMAIL_PATTERN.test(v), detail: 'String contains an email address (PII).' },
+  { test: (v) => KOREAN_RRN_PATTERN.test(v), detail: 'String contains a Korean resident registration number (PII).' },
+  { test: (v) => containsLuhnCardNumber(v), detail: 'String contains a payment card number (PII).' },
+  { test: (v) => LOCAL_MACHINE_PATH_PATTERN.test(v), detail: 'String contains a local user machine path (PII).' },
+  { test: (v) => PHONE_PATTERN.test(v), detail: 'String contains a phone number (PII).' },
 ];
 
 export function containsSensitiveData(value: string): boolean {
   if (CREDENTIAL_VALUE_PATTERNS.some((p) => p.test(value))) return true;
-  if (PII_VALUE_PATTERNS.some((p) => p.regex.test(value))) return true;
+  if (PII_VALUE_PATTERNS.some((p) => p.test(value))) return true;
   if (SENSITIVE_KEY_PATTERNS.some((p) => p.regex.test(value))) return true;
   return false;
 }
@@ -146,6 +195,9 @@ export function scrubSensitiveText(value: string): string {
     const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
     scrubbed = scrubbed.replace(new RegExp(pattern.source, flags), '[REDACTED_SECRET]');
   }
+  scrubbed = scrubbed.replace(new RegExp(LOCAL_MACHINE_PATH_PATTERN.source, 'g'), '[REDACTED_PATH]');
+  scrubbed = scrubbed.replace(new RegExp(KOREAN_RRN_PATTERN.source, 'g'), '[REDACTED_RRN]');
+  scrubbed = scrubPaymentCardNumbers(scrubbed);
   scrubbed = scrubbed.replace(new RegExp(EMAIL_PATTERN.source, 'g'), '[REDACTED_EMAIL]');
   scrubbed = scrubbed.replace(new RegExp(PHONE_PATTERN.source, 'g'), '[REDACTED_PHONE]');
   return scrubbed;
@@ -171,7 +223,7 @@ function scanStringForViolations(
     }
   }
   for (const piiRule of PII_VALUE_PATTERNS) {
-    if (piiRule.regex.test(value)) {
+    if (piiRule.test(value)) {
       violations.push({
         path: currentPath,
         reason: 'PII_DETECTED',

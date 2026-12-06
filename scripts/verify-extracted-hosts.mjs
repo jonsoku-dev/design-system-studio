@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { extractZipArchive } from '../packages/plugin-packager/dist/index.js';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -57,6 +57,8 @@ class StdioMcpClient {
     this.pending = new Map();
     this.buffer = '';
     this.stderr = '';
+    this.rawStdout = '';
+    this.framingError = null;
   }
 
   start() {
@@ -69,9 +71,25 @@ class StdioMcpClient {
       this.stderr += chunk.toString('utf8');
     });
     this.proc.stdout.on('data', (chunk) => {
-      this.buffer += chunk.toString('utf8');
-      this.drainBuffer();
+      const text = chunk.toString('utf8');
+      this.rawStdout += text;
+      this.buffer += text;
+      try {
+        this.drainBuffer();
+      } catch (err) {
+        this.recordFramingError(err instanceof Error ? err : new Error(String(err)));
+      }
     });
+  }
+
+  recordFramingError(err) {
+    if (!this.framingError) {
+      this.framingError = err;
+    }
+    for (const [id, entry] of this.pending.entries()) {
+      this.pending.delete(id);
+      entry.reject(err);
+    }
   }
 
   drainBuffer() {
@@ -81,7 +99,9 @@ class StdioMcpClient {
       if (this.buffer.startsWith('Content-Length:') && headerEnd !== -1) {
         const header = this.buffer.slice(0, headerEnd);
         const match = /Content-Length:\s*(\d+)/i.exec(header);
-        if (!match) break;
+        if (!match) {
+          throw new Error(`MCP stdout JSON-RPC framing violation: malformed Content-Length header ${JSON.stringify(header)}`);
+        }
         const len = Number(match[1]);
         const bodyStart = headerEnd + 4;
         if (Buffer.byteLength(this.buffer.slice(bodyStart), 'utf8') < len) break;
@@ -96,7 +116,12 @@ class StdioMcpClient {
       if (nlIdx === -1) break;
       const line = this.buffer.slice(0, nlIdx).trim();
       this.buffer = this.buffer.slice(nlIdx + 1);
-      if (!line || !line.startsWith('{')) continue;
+      if (!line) continue;
+      if (!line.startsWith('{')) {
+        throw new Error(
+          `MCP stdout JSON-RPC framing violation: unexpected non-JSON line on stdout: ${JSON.stringify(line)}`,
+        );
+      }
       this.dispatchMessage(line);
     }
   }
@@ -105,8 +130,10 @@ class StdioMcpClient {
     let msg;
     try {
       msg = JSON.parse(jsonText);
-    } catch {
-      return;
+    } catch (err) {
+      throw new Error(
+        `MCP stdout JSON-RPC framing violation: invalid JSON payload (${err instanceof Error ? err.message : String(err)}): ${JSON.stringify(jsonText.slice(0, 200))}`,
+      );
     }
     if (msg.id !== undefined && this.pending.has(msg.id)) {
       const { resolve, reject } = this.pending.get(msg.id);
@@ -119,7 +146,22 @@ class StdioMcpClient {
     }
   }
 
+  assertCleanFraming() {
+    if (this.framingError) {
+      throw this.framingError;
+    }
+    const trimmed = this.rawStdout.trimStart();
+    if (trimmed.length > 0 && !trimmed.startsWith('{') && !trimmed.startsWith('Content-Length:')) {
+      throw new Error(
+        `MCP stdout JSON-RPC framing violation at byte 0: ${JSON.stringify(trimmed.slice(0, 120))}`,
+      );
+    }
+  }
+
   request(method, params = {}) {
+    if (this.framingError) {
+      return Promise.reject(this.framingError);
+    }
     const id = this.nextId;
     this.nextId += 1;
     const payload = JSON.stringify({ jsonrpc: '2.0', id, method, params });
@@ -190,6 +232,7 @@ async function run() {
       codex: { isolatedCodexHomeUsed: true, commands: [], verifiedChecks: [], openGates: [] },
     },
     sectionB_standaloneNodeBundle: {
+      emptyCwdSideEffectChecks: [],
       claude: { mcpChecks: [], studioHttpChecks: [] },
       codex: { cliChecks: [], mcpChecks: [], studioHttpChecks: [] },
     },
@@ -359,6 +402,80 @@ async function run() {
     // SECTION B: STANDALONE EXTRACTED NODE BUNDLE PROOF
     // =========================================================================
     console.log('\n=== SECTION B: Standalone Extracted Node Bundle Proof ===');
+
+    // B0. Empty-Cwd Side-Effect & Raw Byte-0 JSON-RPC Framing Check (C1 Guard)
+    for (const [hostLabel, extDir] of [
+      ['claude', claudeExtDir],
+      ['codex', codexExtDir],
+    ]) {
+      const emptyCwd = path.join(tempRoot, `empty-cwd-${hostLabel}`);
+      const isolatedStudioStateDir = path.join(tempRoot, `studio-state-${hostLabel}`);
+      mkdirSync(emptyCwd, { recursive: true });
+      mkdirSync(isolatedStudioStateDir, { recursive: true });
+
+      const cliScript = path.join(extDir, 'runtime', 'cli.mjs');
+      const mcpScript = path.join(extDir, 'runtime', 'mcp-server.mjs');
+      const studioScript = path.join(extDir, 'runtime', 'studio-server.mjs');
+
+      // 1) cli.mjs --help
+      const helpRes = runCmd(process.execPath, [cliScript, '--help'], { cwd: emptyCwd });
+      assert(helpRes.exitCode === 0, `${hostLabel} cli.mjs --help failed (${helpRes.exitCode}): ${helpRes.stderr}`);
+      assert(helpRes.stdout.includes('Commands:'), `${hostLabel} cli.mjs --help missing Commands: output`);
+      assert(!/unknown command/i.test(helpRes.stderr), `${hostLabel} cli.mjs --help emitted Unknown command stderr: ${helpRes.stderr}`);
+      assert(readdirSync(emptyCwd).length === 0, `${hostLabel} cli.mjs --help polluted empty cwd: ${JSON.stringify(readdirSync(emptyCwd))}`);
+
+      // 2) cli.mjs version
+      const verRes = runCmd(process.execPath, [cliScript, 'version'], { cwd: emptyCwd });
+      assert(verRes.exitCode === 0, `${hostLabel} cli.mjs version failed (${verRes.exitCode}): ${verRes.stderr}`);
+      assert(verRes.stdout.trim() === 'design-system-studio 1.0.0', `${hostLabel} cli.mjs version unexpected stdout: ${JSON.stringify(verRes.stdout)}`);
+      assert(!/unknown command/i.test(verRes.stderr), `${hostLabel} cli.mjs version emitted Unknown command stderr: ${verRes.stderr}`);
+      assert(readdirSync(emptyCwd).length === 0, `${hostLabel} cli.mjs version polluted empty cwd: ${JSON.stringify(readdirSync(emptyCwd))}`);
+
+      // 3) mcp-server.mjs (initialize + tools/list) with byte-0 strict JSON-RPC check
+      const emptyMcp = new StdioMcpClient(mcpScript, emptyCwd);
+      emptyMcp.start();
+      try {
+        const initRes = await emptyMcp.request('initialize', {
+          protocolVersion: '2024-11-05',
+          clientInfo: { name: `empty-cwd-${hostLabel}`, version: '1.0.0' },
+        });
+        assert(initRes.serverInfo?.name === 'design-system-studio', `${hostLabel} empty-cwd MCP serverInfo mismatch`);
+        const toolsRes = await emptyMcp.request('tools/list');
+        assert(toolsRes.tools.length === 42, `${hostLabel} empty-cwd MCP expected 42 tools, got ${toolsRes.tools.length}`);
+        emptyMcp.assertCleanFraming();
+        assert(emptyMcp.rawStdout.startsWith('{'), `${hostLabel} mcp-server.mjs stdout must start with '{' at byte 0, got: ${JSON.stringify(emptyMcp.rawStdout.slice(0, 80))}`);
+      } finally {
+        await emptyMcp.close();
+      }
+      assert(readdirSync(emptyCwd).length === 0, `${hostLabel} mcp-server.mjs polluted empty cwd: ${JSON.stringify(readdirSync(emptyCwd))}`);
+
+      // 4) studio-server.mjs (direct execution no-op + startStudioServer in empty cwd)
+      const studioDirect = runCmd(process.execPath, [studioScript], { cwd: emptyCwd });
+      assert(studioDirect.exitCode === 0, `${hostLabel} direct node studio-server.mjs failed (${studioDirect.exitCode}): ${studioDirect.stderr}`);
+      assert(studioDirect.stdout === '', `${hostLabel} direct node studio-server.mjs emitted unexpected stdout: ${studioDirect.stdout}`);
+      assert(readdirSync(emptyCwd).length === 0, `${hostLabel} direct node studio-server.mjs polluted empty cwd: ${JSON.stringify(readdirSync(emptyCwd))}`);
+
+      const studioMod = await import(pathToFileURL(studioScript).href);
+      const studioHandle = await studioMod.startStudioServer({
+        host: '127.0.0.1',
+        port: 0,
+        workspaceRoot: emptyCwd,
+        projectDir: isolatedStudioStateDir,
+        knowledgeDir: path.join(extDir, 'runtime', 'knowledge', 'v1.0.0'),
+      });
+      try {
+        const res = await fetch(`${studioHandle.url}/api/state`);
+        assert(res.status === 200, `${hostLabel} empty-cwd studio-server.mjs GET /api/state returned ${res.status}`);
+      } finally {
+        await studioHandle.close();
+      }
+      assert(readdirSync(emptyCwd).length === 0, `${hostLabel} startStudioServer polluted empty cwd: ${JSON.stringify(readdirSync(emptyCwd))}`);
+
+      report.sectionB_standaloneNodeBundle.emptyCwdSideEffectChecks.push(
+        `${hostLabel}: cli.mjs (--help, version) + mcp-server.mjs (byte-0 JSON-RPC) + studio-server.mjs created 0 files in empty cwd`,
+      );
+      console.log(`  [PASS] ${hostLabel} empty-cwd side-effect & byte-0 JSON-RPC framing check passed (0 files created)!`);
+    }
 
     // B1. Claude extracted runtime/mcp-server.mjs over real stdio JSON-RPC
     const claudeMcp = new StdioMcpClient(path.join(claudeExtDir, 'runtime', 'mcp-server.mjs'), claudeProjDir);
@@ -533,6 +650,7 @@ async function run() {
       report.sectionB_standaloneNodeBundle.claude.studioHttpChecks.push(
         `dss_studio_start loaded sibling ./studio-server.mjs at ${studioUrl} -> GET / (200), GET /api/state (200, 9 knowledge sources)`,
       );
+      claudeMcp.assertCleanFraming();
       console.log('  [PASS] Claude extracted standalone MCP server & sibling studio-server.mjs verified end-to-end!');
     } finally {
       await claudeMcp.close();
@@ -586,6 +704,7 @@ async function run() {
       report.sectionB_standaloneNodeBundle.codex.studioHttpChecks.push(
         `dss_studio_start loaded sibling ./studio-server.mjs at ${studioUrl} -> GET / (200), GET /api/state (200)`,
       );
+      codexMcpClient.assertCleanFraming();
       console.log('  [PASS] Codex extracted standalone CLI (8 subcommands), MCP server & Studio HTTP 200 verified!');
     } finally {
       await codexMcpClient.close();

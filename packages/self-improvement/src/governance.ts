@@ -252,6 +252,14 @@ export function normalizeActorId(id: string | undefined): string {
   return typeof id === 'string' ? id.trim().toLowerCase() : '';
 }
 
+export const NON_HUMAN_APPROVER_PATTERN =
+  /^(?:antigravity|claude|codex|ai|bot|agent|system|assistant|automation|auto|orchestrator)/i;
+
+export function isNonHumanApproverId(id: string | undefined): boolean {
+  const normalized = typeof id === 'string' ? id.trim() : '';
+  return normalized.length === 0 || NON_HUMAN_APPROVER_PATTERN.test(normalized);
+}
+
 function normalizeCandidatePath(rawPath: string): { rawSlash: string; canonical: string } {
   const rawSlash = rawPath.replace(/\\/g, '/').trim();
   const canonical = path.posix.normalize(rawSlash).replace(/^\.\//, '');

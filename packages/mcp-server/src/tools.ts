@@ -94,11 +94,14 @@ import {
   auditOrcaRunGovernance,
   compareCohortMetrics,
   DEFAULT_COORDINATOR_NAME,
+  isNonHumanApproverId,
+  normalizeActorId,
   renderApprovalReportMarkdown,
   renderGovernanceAuditMarkdown,
   runIsolatedWorktreeExperiment,
   runMultiVersionCohortEvaluation,
   SCHEDULER_TRIGGERS,
+  SeparationOfPowersError,
   TriggerScheduler,
   type ApprovalReport,
   type ApprovalReportStatus,
@@ -117,6 +120,83 @@ import {
   type WorktreeFilePatch,
 } from '@dss/self-improvement';
 import type { StudioRuntimeState } from './state.js';
+
+const SHELL_METACHAR_PATTERN = /[;&|`$<>\\()\r\n\0]/;
+const SAFE_RELATIVE_TEST_PATH_PATTERN = /^[A-Za-z0-9._/@+-]+$/;
+
+function assertSafeRelativeTestPath(arg: string): void {
+  const trimmed = arg.trim();
+  if (!trimmed || trimmed !== arg) {
+    throw new Error(`Unsafe worktree testCommand argument "${arg}": empty or surrounding whitespace.`);
+  }
+  if (trimmed.startsWith('-')) {
+    throw new Error(
+      `Disallowed flag "${arg}" in worktree testCommand; only relative test file paths are permitted after the allowlisted runner prefix.`,
+    );
+  }
+  if (SHELL_METACHAR_PATTERN.test(trimmed)) {
+    throw new Error(`Unsafe shell metacharacter rejected in worktree testCommand argument "${arg}".`);
+  }
+  if (path.isAbsolute(trimmed) || trimmed.startsWith('/') || /^[A-Za-z]:/.test(trimmed)) {
+    throw new Error(`Absolute path rejected in worktree testCommand argument "${arg}".`);
+  }
+  if (/(?:^|\/)\.\.(?:\/|$)/.test(trimmed)) {
+    throw new Error(`Path traversal ("..") rejected in worktree testCommand argument "${arg}".`);
+  }
+  if (!SAFE_RELATIVE_TEST_PATH_PATTERN.test(trimmed)) {
+    throw new Error(`Disallowed character in worktree testCommand path argument "${arg}".`);
+  }
+}
+
+export function validateWorktreeTestCommand(testCommand: readonly string[]): string[] {
+  if (!Array.isArray(testCommand) || testCommand.length < 2) {
+    throw new Error(
+      'Worktree testCommand must match an allowlisted test runner: [node, "--test", ...relativeTestFiles] or ["pnpm", "test", ...relativePaths].',
+    );
+  }
+
+  for (const token of testCommand) {
+    if (typeof token !== 'string' || token.trim().length === 0) {
+      throw new Error('Worktree testCommand entries must be non-empty strings.');
+    }
+    if (SHELL_METACHAR_PATTERN.test(token)) {
+      throw new Error(`Shell metacharacters rejected in worktree testCommand token "${token}".`);
+    }
+  }
+
+  const [cmd, sub, ...rest] = testCommand as [string, string, ...string[]];
+
+  if (cmd === process.execPath || cmd === 'node') {
+    if (sub !== '--test') {
+      throw new Error(
+        `Disallowed node argument "${sub}" in worktree testCommand; only "--test" with relative test paths is permitted (eval/script flags are blocked).`,
+      );
+    }
+    if (rest.length === 0) {
+      throw new Error('Node worktree testCommand requires at least one relative test file path.');
+    }
+    for (const relPath of rest) {
+      assertSafeRelativeTestPath(relPath);
+    }
+    return [process.execPath, '--test', ...rest];
+  }
+
+  if (cmd === 'pnpm') {
+    if (sub !== 'test') {
+      throw new Error(
+        `Disallowed pnpm subcommand "${sub}" in worktree testCommand; only "pnpm test" with optional relative test paths is permitted.`,
+      );
+    }
+    for (const relPath of rest) {
+      assertSafeRelativeTestPath(relPath);
+    }
+    return ['pnpm', 'test', ...rest];
+  }
+
+  throw new Error(
+    `Disallowed binary "${cmd}" in worktree testCommand; only "${process.execPath}" (node --test) and "pnpm test" are allowlisted.`,
+  );
+}
 
 const schedulerByState = new WeakMap<StudioRuntimeState, TriggerScheduler>();
 const watchersByState = new WeakMap<StudioRuntimeState, Map<string, LiveChangeWatcher>>();
@@ -1525,6 +1605,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             knowledge: state.graphStore.getScopeVersion('knowledge'),
             'design-system': state.graphStore.getScopeVersion('design-system'),
           },
+          loadWarnings: [...state.loadWarnings],
           summary,
         };
       },
@@ -2137,6 +2218,34 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         if (!nextStatus || !decidedBy) {
           throw new Error('dss_improve_decide requires "nextStatus" and "decidedBy".');
         }
+        if (nextStatus === 'approved') {
+          if (isNonHumanApproverId(decidedBy)) {
+            throw new SeparationOfPowersError(
+              'HUMAN_APPROVAL_REQUIRED',
+              `Non-human/automation actor "${decidedBy}" cannot approve report "${existing.id}" over MCP; explicit human approval is required (Q61/Q64).`,
+              existing.actors
+                ? { ...existing.actors, approverId: decidedBy }
+                : { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy },
+            );
+          }
+          if (existing.actors) {
+            const normalizedDecider = normalizeActorId(decidedBy);
+            const proposerId = normalizeActorId(existing.actors.proposerId);
+            const implementerId = normalizeActorId(existing.actors.implementerId);
+            const evaluatorId = normalizeActorId(existing.actors.evaluatorId);
+            if (
+              normalizedDecider === proposerId ||
+              normalizedDecider === implementerId ||
+              normalizedDecider === evaluatorId
+            ) {
+              throw new SeparationOfPowersError(
+                'SELF_APPROVAL_FORBIDDEN',
+                `Actor "${decidedBy}" cannot self-approve report "${existing.id}" after acting as proposer/implementer/evaluator (Q64).`,
+                { ...existing.actors, approverId: decidedBy },
+              );
+            }
+          }
+        }
         const updated = applyApprovalDecision(existing, {
           nextStatus,
           decidedBy,
@@ -2479,25 +2588,27 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         if (!reproRec || typeof reproRec['path'] !== 'string' || typeof reproRec['content'] !== 'string') {
           throw new Error('dss_improve_worktree_experiment requires "reproTestFile" with string "path" and "content".');
         }
-        const testCommand = asStringArray(args['testCommand']);
-        if (!testCommand || testCommand.length === 0) {
+        const rawTestCommand = asStringArray(args['testCommand']);
+        if (!rawTestCommand || rawTestCommand.length === 0) {
           throw new Error('dss_improve_worktree_experiment requires a non-empty string[] "testCommand".');
         }
+        const validatedTestCommand = validateWorktreeTestCommand(rawTestCommand);
         const actors = asRecord(args['actors']) as unknown as GovernanceActorRecord | undefined;
         if (!actors) {
           throw new Error('dss_improve_worktree_experiment requires "actors" (GovernanceActorRecord).');
         }
 
         const enqueue = asBoolean(args['enqueueApprovalReport']) ?? true;
+        // Never honor caller-supplied isHumanApprover: true over MCP; force false so Q62 report stays pending separate human approval.
         return runIsolatedWorktreeExperiment({
           repoDir,
           patchFiles,
           reproTestFile: { path: reproRec['path'], content: reproRec['content'] },
-          testCommand,
+          testCommand: validatedTestCommand,
           actors,
           approvalQueue: enqueue ? state.approvalReports : undefined,
           preApprovedPolicyId: asString(args['preApprovedPolicyId']),
-          isHumanApprover: asBoolean(args['isHumanApprover']),
+          isHumanApprover: false,
           targetKinds: asStringArray(args['targetKinds']),
           title: asString(args['title']),
           summary: asString(args['summary']),
@@ -2686,6 +2797,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           baseDir,
           offline: asBoolean(args['offline']) ?? false,
           timeoutMs: asNumber(args['timeoutMs']),
+          allowPrivateNetwork: state.allowPrivateNetwork,
         });
 
         return {
@@ -2741,6 +2853,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
               endpointUrl,
               headers,
               timeoutMs: asNumber(args['timeoutMs']),
+              allowPrivateNetwork: state.allowPrivateNetwork,
             }),
           });
         }

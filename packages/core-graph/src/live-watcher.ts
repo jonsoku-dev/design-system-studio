@@ -24,6 +24,11 @@ export interface LiveWatchEvent {
 
 export interface LiveWatcherStatus {
   running: boolean;
+  /**
+   * Guaranteed in-process invariant (`false`): `LiveChangeWatcher` operates strictly
+   * inside the host Node.js process and never installs, registers, or inspects any
+   * global OS service, launchd/systemd daemon, or cron job.
+   */
   osServiceInstalled: false;
   watchedDirsCount: number;
   totalScans: number;
@@ -42,6 +47,7 @@ export interface LiveChangeWatcherOptions {
   useFsWatch?: boolean;
   includeGitDiff?: boolean;
   maxDepth?: number;
+  maxWatchedDirs?: number;
   actor?: string;
   changeDetector?: ChangeDetector;
 }
@@ -60,6 +66,7 @@ export interface ChannelChangeInput {
 export type LiveWatchListener = (event: LiveWatchEvent) => void;
 
 const IGNORED_DIR_NAMES = new Set(['.git', 'node_modules', '.DS_Store']);
+const DEFAULT_MAX_WATCHED_DIRS = 256;
 
 function normalizeRelPath(relPath: string): string {
   return relPath.replace(/\\/g, '/').replace(/^\.\//, '');
@@ -143,6 +150,7 @@ export class LiveChangeWatcher {
   private readonly useFsWatch: boolean;
   private readonly includeGitDiff: boolean;
   private readonly maxDepth: number;
+  private readonly maxWatchedDirs: number;
   private readonly actor: string;
   private readonly watchPaths: string[];
   private readonly trackedPaths: Set<string>;
@@ -168,6 +176,10 @@ export class LiveChangeWatcher {
     this.useFsWatch = options.useFsWatch ?? true;
     this.includeGitDiff = options.includeGitDiff ?? true;
     this.maxDepth = options.maxDepth ?? 12;
+    this.maxWatchedDirs =
+      typeof options.maxWatchedDirs === 'number' && options.maxWatchedDirs > 0
+        ? Math.floor(options.maxWatchedDirs)
+        : DEFAULT_MAX_WATCHED_DIRS;
     this.actor = options.actor ?? 'live-watcher';
     this.watchPaths = (options.watchPaths ?? []).map(normalizeRelPath);
     this.trackedPaths = new Set<string>(
@@ -293,6 +305,9 @@ export class LiveChangeWatcher {
     }
 
     this.refreshTrackedPaths();
+    if (this.running && this.useFsWatch) {
+      this.syncDirectoryWatchers();
+    }
     const nowIso = new Date().toISOString();
     this.totalScans += 1;
     this.lastScanAt = nowIso;
@@ -389,6 +404,48 @@ export class LiveChangeWatcher {
     }, Math.max(0, this.debounceMs));
   }
 
+  private syncDirectoryWatchers(): void {
+    if (!this.running || !this.useFsWatch) return;
+
+    // Tear down watchers for directories that no longer exist
+    for (const [watchedDir, watcher] of [...this.watchers.entries()]) {
+      if (!existsSync(watchedDir)) {
+        try {
+          watcher.close();
+        } catch {
+          // Ignore already-closed watchers
+        }
+        this.watchers.delete(watchedDir);
+      }
+    }
+
+    for (const dir of this.computeWatchDirectories()) {
+      if (this.watchers.has(dir)) continue;
+      if (this.watchers.size >= this.maxWatchedDirs) break;
+      try {
+        const watcher = watch(dir, (_eventType, filename) => {
+          if (!this.running) return;
+          if (typeof filename === 'string' && filename.length > 0) {
+            const firstSegment = filename.split(/[\\/]/)[0] ?? '';
+            if (IGNORED_DIR_NAMES.has(firstSegment)) return;
+            const fullPath = path.join(dir, filename);
+            const rel = normalizeRelPath(path.relative(this.rootDir, fullPath));
+            if (rel && !rel.startsWith('..')) {
+              this.trackedPaths.add(rel);
+            }
+          }
+          this.scheduleDebouncedScan();
+        });
+        watcher.on('error', () => {
+          // Gracefully ignore transient watcher errors during directory teardown
+        });
+        this.watchers.set(dir, watcher);
+      } catch {
+        // Directory unavailable for fs.watch; fallback polling / scanOnce remains active
+      }
+    }
+  }
+
   start(): LiveWatcherStatus {
     if (this.running) {
       return this.getStatus();
@@ -401,29 +458,7 @@ export class LiveChangeWatcher {
     this.running = true;
 
     if (this.useFsWatch) {
-      for (const dir of this.computeWatchDirectories()) {
-        if (this.watchers.has(dir)) continue;
-        try {
-          const watcher = watch(dir, (_eventType, filename) => {
-            if (!this.running) return;
-            if (typeof filename === 'string' && filename.length > 0) {
-              const firstSegment = filename.split(/[\\/]/)[0] ?? '';
-              if (IGNORED_DIR_NAMES.has(firstSegment)) return;
-              const rel = normalizeRelPath(path.relative(this.rootDir, path.join(dir, filename)));
-              if (rel && !rel.startsWith('..')) {
-                this.trackedPaths.add(rel);
-              }
-            }
-            this.scheduleDebouncedScan();
-          });
-          watcher.on('error', () => {
-            // Gracefully ignore transient watcher errors during directory teardown
-          });
-          this.watchers.set(dir, watcher);
-        } catch {
-          // Directory unavailable for fs.watch; fallback polling / scanOnce remains active
-        }
-      }
+      this.syncDirectoryWatchers();
     }
 
     if (this.pollIntervalMs > 0) {

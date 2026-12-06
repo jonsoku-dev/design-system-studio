@@ -34,6 +34,7 @@ export {
 
 export {
   createToolRegistry,
+  validateWorktreeTestCommand,
   type McpToolDefinition,
   type McpToolHandler,
   type RegisteredMcpTool,
