@@ -320,6 +320,7 @@ const DECISION_COVERAGE_OVERRIDES = {
       'packages/benchmark-pipeline/src/analyzer.ts',
       'packages/benchmark-pipeline/src/knowledge-publisher.ts',
       'packages/benchmark-pipeline/src/runtime-benchmark.ts',
+      'scripts/verify-upstream-benchmarks.mjs',
       'scripts/verify-render-eval.mjs',
     ],
     docs: [
@@ -341,7 +342,7 @@ const DECISION_COVERAGE_OVERRIDES = {
       'docs/release/v1.0.0/VERIFICATION_REPORT.md',
     ],
     evidenceSuites: ['M2', 'M7'],
-    gap: 'Permitted OSS cloning, structural/source analysis, license isolation, published knowledge v1.0.0, and live Chrome CDP runtime benchmarking across 7 clean-room OSS specimens verified in M2/M7.',
+    gap: 'Two-track runtime benchmark evidence verified: 6/7 permitted MIT/Apache-2.0 OSS libraries (radix-primitives, headlessui, shadcn-ui, material-ui, magicui, seed-design) compiled & executed from real upstream source in isolated temp Chrome CDP; 1/7 (astryx) explicitly recorded as unverified-upstream-build (missing build-time generated i18n modules & StyleX compiler transform); 7/7 clean-room behavioral control specimens executed separately; 2 restricted proprietary references (toss-tds, line-design-system) strictly unexecuted metadata-only (Q44).',
   },
   Q07: {
     status: 'verified',
@@ -957,6 +958,7 @@ const DECISION_COVERAGE_OVERRIDES = {
       'packages/benchmark-pipeline/src/analyzer.ts',
       'packages/benchmark-pipeline/src/types.ts',
       'packages/benchmark-pipeline/src/runtime-benchmark.ts',
+      'scripts/verify-upstream-benchmarks.mjs',
       'scripts/verify-render-eval.mjs',
     ],
     docs: [
@@ -975,7 +977,7 @@ const DECISION_COVERAGE_OVERRIDES = {
       'docs/release/v1.0.0/VERIFICATION_REPORT.md',
     ],
     evidenceSuites: ['M2', 'M7'],
-    gap: '12-dimension source/structural analysis and live headless Chrome CDP runtime execution profiling (DOM/ARIA/keyboard/contrast/rAF/reduced-motion) across all 7 permitted OSS models verified in M2/M7.',
+    gap: '12-dimension source/structural analysis plus strict two-track Chrome CDP runtime profiling verified: 6/7 permitted OSS libraries built & executed directly from upstream source (with distinct bundle bytes, DOM, ARIA, keyboard, contrast, overflow metrics), 1/7 (astryx) honestly marked unverified-upstream-build without clean-room fallback, 7/7 clean-room control specimens separated in Track 2, and Toss/LINE strictly unexecuted metadata-only.',
   },
   Q42: {
     status: 'verified',
@@ -1989,8 +1991,9 @@ function buildProjectGraphAndCoverage() {
 
   // Register verification & benchmark scripts in project graph
   const extraScripts = [
-    { rel: 'scripts/verify-all.mjs', summary: 'Runs all 10 automated end-to-end verification stages and renders VERIFICATION_REPORT.md.' },
-    { rel: 'scripts/verify-render-eval.mjs', summary: 'Runs live headless Chrome CDP runtime benchmarks, culture/typography/motion checks, browser improvement loop, and blind comparison.' },
+    { rel: 'scripts/verify-all.mjs', summary: 'Runs all automated end-to-end verification stages (including isolated upstream OSS source execution) and renders VERIFICATION_REPORT.md.' },
+    { rel: 'scripts/verify-upstream-benchmarks.mjs', summary: 'Compiles and executes real upstream MIT/Apache-2.0 OSS React components in an isolated temp sandbox under headless Chrome CDP with strict non-fallback reporting.' },
+    { rel: 'scripts/verify-render-eval.mjs', summary: 'Runs live headless Chrome CDP two-track runtime benchmarks, culture/typography/motion checks, browser improvement loop, and blind comparison.' },
     { rel: 'scripts/verify-governance-evidence.mjs', summary: 'Audits live Orca orchestration receipts and orphan review-snapshot isolation against P04/P05/P06/Q47/Q64.' },
     { rel: 'scripts/bench-rust-hotpath.mjs', summary: 'Verifies 12/12 byte-for-byte parity and A/A noise-controlled speedups for optional native/dss-fast Rust batch accelerator.' },
   ];

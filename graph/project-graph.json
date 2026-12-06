@@ -233,7 +233,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M2 / M7",
-          "gap": "Permitted OSS cloning, structural/source analysis, license isolation, published knowledge v1.0.0, and live Chrome CDP runtime benchmarking across 7 clean-room OSS specimens verified in M2/M7."
+          "gap": "Two-track runtime benchmark evidence verified: 6/7 permitted MIT/Apache-2.0 OSS libraries (radix-primitives, headlessui, shadcn-ui, material-ui, magicui, seed-design) compiled & executed from real upstream source in isolated temp Chrome CDP; 1/7 (astryx) explicitly recorded as unverified-upstream-build (missing build-time generated i18n modules & StyleX compiler transform); 7/7 clean-room behavioral control specimens executed separately; 2 restricted proprietary references (toss-tds, line-design-system) strictly unexecuted metadata-only (Q44)."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1527,7 +1527,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M2 / M7",
-          "gap": "12-dimension source/structural analysis and live headless Chrome CDP runtime execution profiling (DOM/ARIA/keyboard/contrast/rAF/reduced-motion) across all 7 permitted OSS models verified in M2/M7."
+          "gap": "12-dimension source/structural analysis plus strict two-track Chrome CDP runtime profiling verified: 6/7 permitted OSS libraries built & executed directly from upstream source (with distinct bundle bytes, DOM, ARIA, keyboard, contrast, overflow metrics), 1/7 (astryx) honestly marked unverified-upstream-build without clean-room fallback, 7/7 clean-room control specimens separated in Track 2, and Toss/LINE strictly unexecuted metadata-only."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -3153,7 +3153,7 @@
         "summary": "Source module in @dss/benchmark-pipeline",
         "status": "verified",
         "sourcePath": "packages/benchmark-pipeline/src/runtime-benchmark.ts",
-        "sha256": "b074fcf615a4469d6c33f0d476f50224b7328b7ac202a4edbfeb422a69c297a3",
+        "sha256": "efa144cf65fa371a0c9ad1546dd8635bd97ae5ad1f49542d0959f5520c84a22f",
         "tags": [
           "benchmark-pipeline",
           "source-module"
@@ -4474,7 +4474,7 @@
         "summary": "Synchronizes interview baseline, workspace modules, knowledge v1.0.0, project graph JSON, and coverage matrix.",
         "status": "verified",
         "sourcePath": "scripts/sync-project-graph.mjs",
-        "sha256": "9704988317174693f46cdd9e3d871895fc564469ff375c72cfca01d1dc5966ef",
+        "sha256": "d0f2ca088144bbd4aed16e8331f092ff1209e4b71137c63f40cc36b22eec1d76",
         "tags": [
           "graph-sync",
           "script"
@@ -4489,10 +4489,10 @@
         "slug": "scripts/verify-all.mjs",
         "version": "1.0.0",
         "title": "verify-all.mjs",
-        "summary": "Runs all 10 automated end-to-end verification stages and renders VERIFICATION_REPORT.md.",
+        "summary": "Runs all automated end-to-end verification stages (including isolated upstream OSS source execution) and renders VERIFICATION_REPORT.md.",
         "status": "verified",
         "sourcePath": "scripts/verify-all.mjs",
-        "sha256": "839ba538bf037a456937b867bf87a97fe5bf898d0c1ccdc640f2cf30f8f78d8c",
+        "sha256": "3f947f1342ea5f7db2c16c7e60c6b7e232fbad16c20a69b675c9ee494e00078e",
         "tags": [
           "m7",
           "script"
@@ -4525,10 +4525,28 @@
         "slug": "scripts/verify-render-eval.mjs",
         "version": "1.0.0",
         "title": "verify-render-eval.mjs",
-        "summary": "Runs live headless Chrome CDP runtime benchmarks, culture/typography/motion checks, browser improvement loop, and blind comparison.",
+        "summary": "Runs live headless Chrome CDP two-track runtime benchmarks, culture/typography/motion checks, browser improvement loop, and blind comparison.",
         "status": "verified",
         "sourcePath": "scripts/verify-render-eval.mjs",
-        "sha256": "dcc8cc6d57e0655dc66d179cfae2b723220dbd4ac32b3de01c7ee69214d6e74a",
+        "sha256": "e1877711896736abad8469f4d0c508bd0d8cc24be5160c7a435672e1c1a6fcdd",
+        "tags": [
+          "m7",
+          "script"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-upstream-benchmarks.mjs@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "scripts/verify-upstream-benchmarks.mjs",
+        "version": "1.0.0",
+        "title": "verify-upstream-benchmarks.mjs",
+        "summary": "Compiles and executes real upstream MIT/Apache-2.0 OSS React components in an isolated temp sandbox under headless Chrome CDP with strict non-fallback reporting.",
+        "status": "verified",
+        "sourcePath": "scripts/verify-upstream-benchmarks.mjs",
+        "sha256": "57dcba901d643407d86f817f0298a771c17bc4c9c5a859da98b1a5c5091c642e",
         "tags": [
           "m7",
           "script"
@@ -4904,7 +4922,7 @@
         "summary": "Vitest test suite in @dss/benchmark-pipeline",
         "status": "verified",
         "sourcePath": "packages/benchmark-pipeline/tests/runtime-benchmark.test.ts",
-        "sha256": "582e4b6029eea429a4e9de2a99fb3adaaf9486cfa5be1ecc8ee6ac5deed39b8f",
+        "sha256": "ec160f459542257b6006a1e77237fe01815708e0d95e882d59e4829df4c42f3b",
         "tags": [
           "benchmark-pipeline",
           "vitest"
@@ -13627,6 +13645,20 @@
         "source": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0",
         "relation": "implements",
         "target": "urn:dss:project:DesignDecision:Q49@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-upstream-benchmarks.mjs@1.0.0--implements-->urn:dss:project:DesignDecision:Q06@1",
+        "source": "urn:dss:project:Module:scripts/verify-upstream-benchmarks.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-upstream-benchmarks.mjs@1.0.0--implements-->urn:dss:project:DesignDecision:Q41@1",
+        "source": "urn:dss:project:Module:scripts/verify-upstream-benchmarks.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q41@1",
         "createdAt": "2026-12-06"
       },
       {

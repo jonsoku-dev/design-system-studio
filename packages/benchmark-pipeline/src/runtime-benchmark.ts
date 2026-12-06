@@ -1,5 +1,5 @@
 import type { KnowledgeCatalog } from '@dss/core-graph';
-import { DEFAULT_OSS_BENCHMARKS } from './registry.js';
+import { DEFAULT_OSS_BENCHMARKS, DEFAULT_RESTRICTED_REFERENCES } from './registry.js';
 
 export type PermittedRuntimeLibraryId =
   | 'radix-primitives'
@@ -9,6 +9,58 @@ export type PermittedRuntimeLibraryId =
   | 'magicui'
   | 'seed-design'
   | 'astryx';
+
+export type UpstreamEvidenceType =
+  | 'real-upstream-source-build'
+  | 'unverified-upstream-build'
+  | 'restricted-reference-unexecuted';
+
+export type CleanRoomEvidenceType = 'clean-room-reconstructed-specimen';
+
+export interface UpstreamKeyboardCheckSummary {
+  tabNavigationPassed: boolean;
+  dialogEnterEscapePassed: boolean | null;
+  tabsArrowPassed: boolean | null;
+  allApplicablePassed: boolean;
+}
+
+export interface UpstreamSourceExecutionItem {
+  libraryId: string;
+  libraryName: string;
+  category: string;
+  evidenceType: UpstreamEvidenceType;
+  redistributable: boolean;
+  executed: boolean;
+  upstreamCommit: string | null;
+  licenseSpdx: string;
+  compiledUpstreamEntries: string[];
+  attemptedUpstreamEntries?: string[];
+  buildNotes?: string;
+  unverifiedReason?: string | null;
+  bundleSizeBytes: number | null;
+  domNodeCount: number | null;
+  interactiveControlCount: number | null;
+  ariaRolesPresent: string[];
+  keyboardChecks: UpstreamKeyboardCheckSummary | null;
+  minComputedContrastRatio: number | null;
+  desktopOverflowPx: number | null;
+  mobileOverflowPx: number | null;
+  avgFrameMs: number | null;
+  consoleErrors: string[];
+}
+
+export interface UpstreamSourceExecutionTrack {
+  generatedAt: string;
+  sourceMode: 'live-upstream-build' | 'preserved-verified-snapshot' | 'no-workspace-available';
+  benchmarkWorkspaceAvailable: boolean;
+  viewportDesktop: string;
+  viewportMobile: string;
+  attemptedCount: number;
+  verifiedExecutedCount: number;
+  unverifiedCount: number;
+  restrictedUnexecutedCount: number;
+  items: UpstreamSourceExecutionItem[];
+}
 
 export interface BenchmarkRuntimeSpecimen {
   libraryId: PermittedRuntimeLibraryId;
@@ -25,6 +77,7 @@ export interface BenchmarkRuntimeMeasuredMetrics {
   libraryId: PermittedRuntimeLibraryId;
   libraryName: string;
   category: string;
+  evidenceType?: CleanRoomEvidenceType;
   domNodeCount: number;
   interactiveControlCount: number;
   ariaRolesPresent: string[];
@@ -44,12 +97,30 @@ export interface BenchmarkRuntimeMeasuredMetrics {
   passed: boolean;
 }
 
+export interface CleanRoomReconstructedSpecimensTrack {
+  specimenCount: number;
+  allPassed: boolean;
+  methodology: string;
+  evidenceType: CleanRoomEvidenceType;
+  summary: {
+    avgDomNodes: number;
+    avgFrameMs: number;
+    minContrastAcrossAll: number;
+    keyboardPassCount: number;
+    reducedMotionPassCount: number;
+    zeroOverflowCount: number;
+  };
+  results: BenchmarkRuntimeMeasuredMetrics[];
+}
+
 export interface BenchmarkRuntimeReport {
   schemaVersion: '1.0.0';
   generatedAt: string;
   methodology: string;
   viewportDesktop: string;
   viewportMobile: string;
+  upstreamSourceExecution?: UpstreamSourceExecutionTrack;
+  cleanRoomReconstructedSpecimens?: CleanRoomReconstructedSpecimensTrack;
   specimenCount: number;
   allPassed: boolean;
   summary: {
@@ -651,38 +722,188 @@ export function buildBenchmarkRuntimeSpecimens(
   });
 }
 
+export function buildRestrictedReferenceRuntimeItems(): UpstreamSourceExecutionItem[] {
+  return DEFAULT_RESTRICTED_REFERENCES.map((ref) => ({
+    libraryId: ref.id,
+    libraryName: ref.name,
+    category: ref.category,
+    evidenceType: 'restricted-reference-unexecuted',
+    redistributable: false,
+    executed: false,
+    upstreamCommit: null,
+    licenseSpdx: 'PROPRIETARY',
+    compiledUpstreamEntries: [],
+    unverifiedReason: `Non-redistributable proprietary reference (${ref.licenseSummary}); never downloaded, built, executed, or copied (Q44).`,
+    bundleSizeBytes: null,
+    domNodeCount: null,
+    interactiveControlCount: null,
+    ariaRolesPresent: [],
+    keyboardChecks: null,
+    minComputedContrastRatio: null,
+    desktopOverflowPx: null,
+    mobileOverflowPx: null,
+    avgFrameMs: null,
+    consoleErrors: [],
+  }));
+}
+
+function formatUpstreamKeyboardSummary(item: UpstreamSourceExecutionItem): string {
+  if (!item.executed || !item.keyboardChecks) return 'N/A';
+  const parts: string[] = [];
+  parts.push(`Tab:${item.keyboardChecks.tabNavigationPassed ? 'PASS' : 'FAIL'}`);
+  if (item.keyboardChecks.dialogEnterEscapePassed !== null) {
+    parts.push(`Dialog:${item.keyboardChecks.dialogEnterEscapePassed ? 'PASS' : 'FAIL'}`);
+  }
+  if (item.keyboardChecks.tabsArrowPassed !== null) {
+    parts.push(`Tabs:${item.keyboardChecks.tabsArrowPassed ? 'PASS' : 'FAIL'}`);
+  }
+  return parts.join(', ');
+}
+
 export function renderRuntimeBenchmarksMarkdown(report: BenchmarkRuntimeReport): string {
+  const cleanRoomTrack: CleanRoomReconstructedSpecimensTrack =
+    report.cleanRoomReconstructedSpecimens ?? {
+      specimenCount: report.specimenCount,
+      allPassed: report.allPassed,
+      methodology: report.methodology,
+      evidenceType: 'clean-room-reconstructed-specimen',
+      summary: report.summary,
+      results: report.results.map((r) => ({
+        ...r,
+        evidenceType: 'clean-room-reconstructed-specimen',
+      })),
+    };
+
+  const upstreamTrack: UpstreamSourceExecutionTrack | undefined = report.upstreamSourceExecution;
+  const permittedUpstreamItems = (upstreamTrack?.items ?? []).filter(
+    (item) => item.evidenceType !== 'restricted-reference-unexecuted',
+  );
+  const restrictedItems =
+    (upstreamTrack?.items ?? []).filter(
+      (item) => item.evidenceType === 'restricted-reference-unexecuted',
+    ).length > 0
+      ? (upstreamTrack?.items ?? []).filter(
+          (item) => item.evidenceType === 'restricted-reference-unexecuted',
+        )
+      : buildRestrictedReferenceRuntimeItems();
+
   const lines: string[] = [
-    '# OSS Pattern Runtime Benchmarks (Headless Chrome CDP)',
+    '# OSS Pattern Runtime Benchmarks (Two-Track Evidence, Headless Chrome CDP)',
     '',
-    `> Generated: \`${report.generatedAt}\` · Viewports: \`${report.viewportDesktop}\` (desktop) & \`${report.viewportMobile}\` (mobile) · Specimens: \`${report.specimenCount}\``,
+    `> Generated: \`${report.generatedAt}\` · Viewports: \`${report.viewportDesktop}\` (desktop) & \`${report.viewportMobile}\` (mobile) · Track 1 Upstream Executed: \`${upstreamTrack ? `${upstreamTrack.verifiedExecutedCount}/${upstreamTrack.attemptedCount}` : '0/7'}\` · Track 2 Clean-Room Control: \`${cleanRoomTrack.specimenCount}/${cleanRoomTrack.specimenCount}\` · Restricted Unexecuted: \`${restrictedItems.length}\``,
     '',
-    '## Methodology & Clean-Room Boundary',
+    'This report strictly separates **real upstream OSS source component execution** (compiled in an isolated temporary sandbox from cloned MIT/Apache-2.0 repositories and executed in headless Chrome CDP) from **clean-room reconstructed behavioral specimens** (Studio-authored control HTML models) and **restricted proprietary references** (metadata-only, never downloaded or executed). Zero upstream OSS source code or local workspace paths are shipped inside release `.zip` archives.',
     '',
-    report.methodology,
+    '## 1. Real Upstream OSS Source Execution & Build Results (Permitted MIT / Apache-2.0)',
     '',
-    '- **Permitted OSS Clean-Room Models Only**: All 7 interactive specimens are constructed strictly as clean-room behavioral HTML models from public architectural metadata — zero copied upstream source code and zero restricted proprietary assets.',
-    `- **Overall Status**: ${report.allPassed ? 'PASS (7/7 specimens passed all runtime, keyboard, ARIA, contrast, overflow, and reduced-motion checks)' : 'NEEDS ATTENTION'}`,
-    `- **Aggregate Summary**: avg DOM nodes \`${report.summary.avgDomNodes}\`, avg rAF frame \`${report.summary.avgFrameMs}ms\`, min computed contrast \`${report.summary.minContrastAcrossAll}:1\`, keyboard pass \`${report.summary.keyboardPassCount}/${report.specimenCount}\`, reduced-motion pass \`${report.summary.reducedMotionPassCount}/${report.specimenCount}\`, zero-overflow \`${report.summary.zeroOverflowCount}/${report.specimenCount}\`.`,
-    '',
-    '## Measured Runtime Comparison Table',
-    '',
-    '| Library | Category | DOM Nodes | Interactive | ARIA Roles | Keyboard (Tab/Enter/Esc/Arrows) | Min Contrast | Overflow (D/M) | Min Tap | Avg Frame | Reduced Motion | Status |',
-    '| :--- | :--- | ---: | ---: | ---: | :---: | ---: | :---: | ---: | ---: | :---: | :---: |',
   ];
 
-  for (const r of report.results) {
+  if (upstreamTrack && permittedUpstreamItems.length > 0) {
     lines.push(
-      `| ${r.libraryName} (\`${r.libraryId}\`) | ${r.category} | ${r.domNodeCount} | ${r.interactiveControlCount} | ${r.ariaRolesPresent.length} | ${r.keyboardAllPassed ? 'PASS' : 'FAIL'} | ${r.minComputedContrastRatio.toFixed(2)}:1 | ${r.desktopOverflowPx}px / ${r.mobileOverflowPx}px | ${r.minTapTargetPx}px | ${r.avgFrameMs.toFixed(2)}ms | ${r.reducedMotionRespected ? `PASS (${r.reducedMotionDurationMs.toFixed(2)}ms)` : 'FAIL'} | ${r.passed ? 'PASS' : 'FAIL'} |`,
+      `- **Execution Mode**: \`${upstreamTrack.sourceMode}\` (benchmark workspace available=\`${upstreamTrack.benchmarkWorkspaceAvailable}\`, executed=\`${upstreamTrack.verifiedExecutedCount}/${upstreamTrack.attemptedCount}\`, unverified=\`${upstreamTrack.unverifiedCount}/${upstreamTrack.attemptedCount}\`).`,
+      '- **Strict Non-Fallback Policy**: Any permitted OSS library that cannot compile or execute cleanly in isolation is recorded honestly as `unverified-upstream-build` (`executed: false`) with its exact technical reason — clean-room code is never substituted.',
+      '',
+      '| Library | Commit | SPDX | Upstream Component Entries | Evidence Type | Bundle Bytes | DOM Nodes | Interactive | ARIA Roles | Keyboard Checks | Min Contrast | Overflow (D/M) | Avg Frame | Status |',
+      '| :--- | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- | ---: | :---: | ---: | :---: |',
+    );
+
+    for (const item of permittedUpstreamItems) {
+      const shortCommit = item.upstreamCommit ? `\`${item.upstreamCommit.slice(0, 8)}\`` : 'N/A';
+      const entryList =
+        item.compiledUpstreamEntries.length > 0
+          ? item.compiledUpstreamEntries.map((e) => `\`${e}\``).join(', ')
+          : item.attemptedUpstreamEntries && item.attemptedUpstreamEntries.length > 0
+            ? item.attemptedUpstreamEntries.map((e) => `\`${e}\``).join(', ')
+            : 'N/A';
+      const bundleStr = item.bundleSizeBytes !== null ? `${item.bundleSizeBytes}` : 'N/A';
+      const domStr = item.domNodeCount !== null ? `${item.domNodeCount}` : 'N/A';
+      const ctrlStr =
+        item.interactiveControlCount !== null ? `${item.interactiveControlCount}` : 'N/A';
+      const ariaStr = item.executed ? `${item.ariaRolesPresent.length}` : 'N/A';
+      const kbStr = formatUpstreamKeyboardSummary(item);
+      const contrastStr =
+        item.minComputedContrastRatio !== null
+          ? `${item.minComputedContrastRatio.toFixed(2)}:1`
+          : 'N/A';
+      const overflowStr =
+        item.desktopOverflowPx !== null && item.mobileOverflowPx !== null
+          ? `${item.desktopOverflowPx}px / ${item.mobileOverflowPx}px`
+          : 'N/A';
+      const frameStr = item.avgFrameMs !== null ? `${item.avgFrameMs.toFixed(2)}ms` : 'N/A';
+      const statusStr = item.executed ? 'EXECUTED' : 'UNVERIFIED';
+
+      lines.push(
+        `| ${item.libraryName} (\`${item.libraryId}\`) | ${shortCommit} | \`${item.licenseSpdx}\` | ${entryList} | \`${item.evidenceType}\` | ${bundleStr} | ${domStr} | ${ctrlStr} | ${ariaStr} | ${kbStr} | ${contrastStr} | ${overflowStr} | ${frameStr} | ${statusStr} |`,
+      );
+    }
+
+    lines.push('', '### Upstream Build & Execution Notes', '');
+    for (const item of permittedUpstreamItems) {
+      if (item.executed) {
+        const roles = item.ariaRolesPresent.length > 0 ? item.ariaRolesPresent.join(', ') : 'none';
+        lines.push(
+          `- **${item.libraryName}** (\`${item.libraryId}\`, \`${item.evidenceType}\`): commit \`${item.upstreamCommit ?? 'unknown'}\`; consoleErrors=\`${item.consoleErrors.length}\`; observed roles (\`${roles}\`). ${item.buildNotes ?? ''}`.trim(),
+        );
+      } else {
+        const attempted =
+          item.attemptedUpstreamEntries && item.attemptedUpstreamEntries.length > 0
+            ? ` Attempted entries: ${item.attemptedUpstreamEntries.map((e) => `\`${e}\``).join(', ')}.`
+            : '';
+        lines.push(
+          `- **${item.libraryName}** (\`${item.libraryId}\`, \`${item.evidenceType}\`, \`executed: false\`): ${item.unverifiedReason ?? 'Isolated upstream build/runtime execution did not succeed.'}${attempted}`,
+        );
+      }
+    }
+  } else {
+    lines.push(
+      '- **Execution Mode**: `no-workspace-available` (0/7 real upstream builds recorded in this report; run `node scripts/verify-upstream-benchmarks.mjs --write-knowledge` with permitted OSS clones to populate Track 1).',
     );
   }
 
-  lines.push('', '## Detailed Runtime Notes', '');
-  for (const r of report.results) {
+  lines.push(
+    '',
+    '## 2. Clean-Room Reconstructed Behavioral Specimens (Non-Upstream Control)',
+    '',
+    cleanRoomTrack.methodology,
+    '',
+    '- **Non-Upstream Control Boundary**: Every row below is a Studio-authored clean-room HTML behavioral specimen (`evidenceType: clean-room-reconstructed-specimen`) simulating common interaction patterns across all 7 libraries. These rows are a controlled baseline and MUST NOT be conflated with real upstream source execution in Section 1.',
+    `- **Overall Control Status**: ${cleanRoomTrack.allPassed ? `PASS (${cleanRoomTrack.specimenCount}/${cleanRoomTrack.specimenCount} clean-room control specimens passed)` : 'NEEDS ATTENTION'}`,
+    `- **Aggregate Summary**: avg DOM nodes \`${cleanRoomTrack.summary.avgDomNodes}\`, avg rAF frame \`${cleanRoomTrack.summary.avgFrameMs}ms\`, min computed contrast \`${cleanRoomTrack.summary.minContrastAcrossAll}:1\`, keyboard pass \`${cleanRoomTrack.summary.keyboardPassCount}/${cleanRoomTrack.specimenCount}\`, reduced-motion pass \`${cleanRoomTrack.summary.reducedMotionPassCount}/${cleanRoomTrack.specimenCount}\`, zero-overflow \`${cleanRoomTrack.summary.zeroOverflowCount}/${cleanRoomTrack.specimenCount}\`.`,
+    '',
+    '| Library | Category | Evidence Type | DOM Nodes | Interactive | ARIA Roles | Keyboard (Tab/Enter/Esc/Arrows) | Min Contrast | Overflow (D/M) | Min Tap | Avg Frame | Reduced Motion | Status |',
+    '| :--- | :--- | :--- | ---: | ---: | ---: | :---: | ---: | :---: | ---: | ---: | :---: | :---: |',
+  );
+
+  for (const r of cleanRoomTrack.results) {
+    const ev = r.evidenceType ?? 'clean-room-reconstructed-specimen';
     lines.push(
-      `- **${r.libraryName}** (\`${r.libraryId}\`): ARIA roles verified (${r.ariaRolesPresent.join(', ')}); compositor-only motion=${r.compositorOnlyMotion}; max frame delta=${r.maxFrameDeltaMs.toFixed(2)}ms.`,
+      `| ${r.libraryName} (\`${r.libraryId}\`) | ${r.category} | \`${ev}\` | ${r.domNodeCount} | ${r.interactiveControlCount} | ${r.ariaRolesPresent.length} | ${r.keyboardAllPassed ? 'PASS' : 'FAIL'} | ${r.minComputedContrastRatio.toFixed(2)}:1 | ${r.desktopOverflowPx}px / ${r.mobileOverflowPx}px | ${r.minTapTargetPx}px | ${r.avgFrameMs.toFixed(2)}ms | ${r.reducedMotionRespected ? `PASS (${r.reducedMotionDurationMs.toFixed(2)}ms)` : 'FAIL'} | ${r.passed ? 'PASS' : 'FAIL'} |`,
     );
   }
+
+  lines.push('', '### Clean-Room Control Notes', '');
+  for (const r of cleanRoomTrack.results) {
+    lines.push(
+      `- **${r.libraryName}** (\`${r.libraryId}\`, \`${r.evidenceType ?? 'clean-room-reconstructed-specimen'}\`): ARIA roles verified (${r.ariaRolesPresent.join(', ')}); compositor-only motion=${r.compositorOnlyMotion}; max frame delta=${r.maxFrameDeltaMs.toFixed(2)}ms.`,
+    );
+  }
+
+  lines.push(
+    '',
+    '## 3. Restricted Proprietary References (Unexecuted / Metadata-Only, Q44)',
+    '',
+    '- **Strict License Isolation**: Proprietary design systems below are NEVER downloaded, built, executed, or copied into Design System Studio knowledge or release archives (`redistributable: false`, `executed: false`, `0` copied source/token/visual assets).',
+    '',
+    '| Reference | Category | SPDX | Evidence Type | Redistributable | Executed | Copied Assets | Policy Boundary |',
+    '| :--- | :--- | :--- | :--- | :---: | :---: | ---: | :--- |',
+  );
+
+  for (const item of restrictedItems) {
+    lines.push(
+      `| ${item.libraryName} (\`${item.libraryId}\`) | ${item.category} | \`${item.licenseSpdx}\` | \`${item.evidenceType}\` | \`${item.redistributable}\` | \`${item.executed}\` | 0 | ${item.unverifiedReason ?? 'Metadata pointer only; non-redistributable proprietary terms (Q44).'} |`,
+    );
+  }
+
   lines.push('');
 
   return lines.join('\n');
