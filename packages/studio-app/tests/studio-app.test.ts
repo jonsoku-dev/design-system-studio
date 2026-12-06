@@ -125,15 +125,23 @@ function ensureWorkspaceWithProjectGraph(): { workspaceRoot: string; knowledgeDi
   };
 }
 
-async function fetchStudioSessionHeaders(baseUrl: string): Promise<{
+async function fetchStudioSessionHeaders(
+  baseUrl: string,
+  operatorSecret?: string,
+): Promise<{
   cookieHeader: string;
   cookieSecret: string;
   headerNonce: string;
+  sessionOnlyHeaders: Record<string, string>;
   headers: Record<string, string>;
 }> {
   const res = await fetch(`${baseUrl}/`);
   expect(res.status).toBe(200);
   const html = await res.text();
+  if (operatorSecret) {
+    // M12 Directive: GET / HTML MUST NEVER embed out-of-band operatorSecret
+    expect(html).not.toContain(operatorSecret);
+  }
   const setCookie = res.headers.get('set-cookie') ?? '';
   const cookieMatch = /dss_studio_session=([^;]+)/.exec(setCookie);
   const nonceMatch = /<meta name="dss-studio-session" content="([^"]+)"/.exec(html);
@@ -144,14 +152,19 @@ async function fetchStudioSessionHeaders(baseUrl: string): Promise<{
   const cookieSecret = cookieMatch![1]!;
   const headerNonce = nonceMatch![1]!;
   const cookieHeader = `dss_studio_session=${cookieSecret}`;
+  const sessionOnlyHeaders: Record<string, string> = {
+    Cookie: cookieHeader,
+    'X-DSS-Studio-Session': headerNonce,
+  };
+  const headers: Record<string, string> = operatorSecret
+    ? { ...sessionOnlyHeaders, 'X-DSS-Operator-Secret': operatorSecret }
+    : { ...sessionOnlyHeaders };
   return {
     cookieHeader,
     cookieSecret,
     headerNonce,
-    headers: {
-      Cookie: cookieHeader,
-      'X-DSS-Studio-Session': headerNonce,
-    },
+    sessionOnlyHeaders,
+    headers,
   };
 }
 
@@ -600,6 +613,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
   it('enforces Figma Flow permission refusal, resolves authorized merge conflicts, registers extensions, runs AI audit, and runs self-improvement approvals & Q67 opt-in', async () => {
     const tmpDir = createTempProjectDir();
     const server = await startTrackedServer(tmpDir);
+    const session = await fetchStudioSessionHeaders(server.url, server.operatorSecret);
 
     // 1. Figma sync refused by default (all permissions false)
     const deniedRes = await requestJson<{ code: string; error: string }>(
@@ -613,12 +627,13 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(deniedRes.status).toBe(403);
     expect(deniedRes.data.code).toBe('FILE_KEY_NOT_ALLOWED');
 
-    // 2. Enable permissions -> authorized sync with concurrent code conflict -> resolve
+    // 2. Enable permissions (requires M8/M12 session cookie + nonce + X-DSS-Operator-Secret) -> authorized sync
     const permRes = await requestJson<{ policy: { readEnabled: boolean; liveSyncEnabled: boolean } }>(
       server.url,
       '/api/integrations/figma/permissions',
       {
         method: 'POST',
+        headers: session.headers,
         body: { readEnabled: true, writeEnabled: true, liveSyncEnabled: true },
       },
     );
@@ -699,8 +714,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(auditPass.status).toBe(200);
     expect(auditPass.data.report.compliant).toBe(true);
 
-    // 5. Self-Improvement scan -> Approval decision (H7/L8 mandatory token + session) -> M10 honest empty telemetry & cohort -> Q67 external opt-in
-    const session = await fetchStudioSessionHeaders(server.url);
+    // 5. Self-Improvement scan -> Approval decision (H7/L8/M12 mandatory token + operator session) -> M10 honest empty telemetry & cohort -> Q67 external opt-in
 
     // M10: Scanning fresh Studio state with zero telemetry events returns 0 defects and 0 fabricated reports!
     const emptyScanRes = await requestJson<{
@@ -801,6 +815,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       '/api/self-improvement/decide',
       {
         method: 'POST',
+        headers: session.headers,
         body: {
           reportId: firstReportId,
           nextStatus: 'approved',
@@ -811,7 +826,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(bareApprove.status).toBe(403);
     expect(bareApprove.data.code).toBe('HUMAN_APPROVAL_REQUIRED');
 
-    // Issue single-use humanApprovalToken (with L8 session cookie + header nonce) -> decide succeeds
+    // Issue single-use humanApprovalToken (with L8/M12 session cookie + header nonce + operatorSecret) -> decide succeeds
     const issuedApproval = await requestJson<{ token: string }>(
       server.url,
       '/api/approvals/issue-token',
@@ -828,6 +843,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       '/api/self-improvement/decide',
       {
         method: 'POST',
+        headers: session.headers,
         body: {
           reportId: firstReportId,
           nextStatus: 'approved',
@@ -843,16 +859,18 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     // Terminal state transition rejected with 409
     const invalidTransition = await requestJson(server.url, '/api/self-improvement/decide', {
       method: 'POST',
+      headers: session.headers,
       body: { reportId: firstReportId, nextStatus: 'rejected' },
     });
     expect(invalidTransition.status).toBe(409);
 
-    // Q67 External Project Opt-In toggle
+    // Q67 External Project Opt-In toggle (requires M8/M12 operator session + human optedInBy)
     const optInRes = await requestJson<{
       externalOptIn: { enabled: boolean; dataDir: string };
     }>(server.url, '/api/self-improvement/external-opt-in', {
       method: 'POST',
-      body: { enabled: true, projectId: 'consumer-web' },
+      headers: session.headers,
+      body: { enabled: true, projectId: 'consumer-web', optedInBy: 'Aiko Tanaka' },
     });
     expect(optInRes.status).toBe(200);
     expect(optInRes.data.externalOptIn.enabled).toBe(true);
@@ -870,6 +888,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
 
     await requestJson(server.url, '/api/integrations/figma/permissions', {
       method: 'POST',
+      headers: session.headers,
       body: { readEnabled: true, writeEnabled: false, liveSyncEnabled: true },
     });
     const writePlanDenied = await requestJson<{ code: string }>(
@@ -1204,8 +1223,8 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       }),
     ).rejects.toThrow(/non-loopback host/i);
 
-    // HIGH #2, Carbon R2 #2 & L8: /api/approvals/issue-token + Studio human approval channel
-    const h1Session = await fetchStudioSessionHeaders(server.url);
+    // HIGH #2, Carbon R2 #2 & L8/M12: /api/approvals/issue-token + Studio human approval channel
+    const h1Session = await fetchStudioSessionHeaders(server.url, server.operatorSecret);
     const scanForToken = await requestJson<{ reports: Array<{ id: string }> }>(
       server.url,
       '/api/self-improvement/scan',
@@ -1235,6 +1254,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       '/api/self-improvement/decide',
       {
         method: 'POST',
+        headers: h1Session.headers,
         body: { reportId: targetReportId, nextStatus: 'approved', decidedBy: 'claude-bot' },
       },
     );
@@ -1258,6 +1278,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       '/api/self-improvement/decide',
       {
         method: 'POST',
+        headers: h1Session.headers,
         body: {
           reportId: targetReportId,
           nextStatus: 'approved',
@@ -1275,6 +1296,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       '/api/self-improvement/decide',
       {
         method: 'POST',
+        headers: h1Session.headers,
         body: {
           reportId: targetReportId,
           nextStatus: 'approved',
@@ -1548,21 +1570,45 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(refusedPub.status).toBe(403);
     expect(refusedPub.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
 
-    // Automation actor refused on /api/npm/issue-publish-token (with valid L8 session headers)
-    const npmSession = await fetchStudioSessionHeaders(server.url);
-    const botTokRes = await requestJson<{ code: string }>(
+    // Automation actor AND placeholder 'studio-operator' refused on /api/npm/issue-publish-token (Carbon R5 #1)
+    const npmSession = await fetchStudioSessionHeaders(server.url, server.operatorSecret);
+    for (const badActor of ['claude-bot', 'studio-operator', 'Claude Opus 5.5']) {
+      const botTokRes = await requestJson<{ code: string }>(
+        server.url,
+        '/api/npm/issue-publish-token',
+        {
+          method: 'POST',
+          headers: npmSession.headers,
+          body: { bundleDir, issuedTo: badActor },
+        },
+      );
+      expect(botTokRes.status).toBe(403);
+      expect(botTokRes.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+    }
+
+    // Carbon R5 #3: POST /api/npm/prepare with allowPublicPrivateOverride=true requires X-DSS-Operator-Secret!
+    const unauthPrepOverride = await requestJson<{ error?: string }>(
       server.url,
-      '/api/npm/issue-publish-token',
+      '/api/npm/prepare',
+      {
+        method: 'POST',
+        headers: npmSession.sessionOnlyHeaders,
+        body: { bundleDir, allowPublicPrivateOverride: true, skipCompile: true },
+      },
+    );
+    expect(unauthPrepOverride.status).toBe(403);
+    const authPrepOverride = await requestJson<{ privateLocked: boolean }>(
+      server.url,
+      '/api/npm/prepare',
       {
         method: 'POST',
         headers: npmSession.headers,
-        body: { bundleDir, issuedTo: 'claude-bot' },
+        body: { bundleDir, allowPublicPrivateOverride: true, skipCompile: true },
       },
     );
-    expect(botTokRes.status).toBe(403);
-    expect(botTokRes.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+    expect(authPrepOverride.status).toBe(200);
 
-    // L8: Spoofing Origin without session cookie + header on /api/npm/issue-publish-token MUST fail with 403
+    // L8 + M12: Spoofing Origin or session-only headers (without X-DSS-Operator-Secret) MUST fail with 403
     const spoofedNpmTok = await requestJson<{ error?: string }>(
       server.url,
       '/api/npm/issue-publish-token',
@@ -1572,19 +1618,43 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       },
     );
     expect(spoofedNpmTok.status).toBe(403);
+    const sessionOnlyNpmTok = await requestJson<{ error?: string }>(
+      server.url,
+      '/api/npm/issue-publish-token',
+      {
+        method: 'POST',
+        headers: npmSession.sessionOnlyHeaders,
+        body: { bundleDir, packageName: '@studio-demo/ledger-ui', issuedTo: 'design-director' },
+      },
+    );
+    expect(sessionOnlyNpmTok.status).toBe(403);
 
-    // 7. Human operator issues token -> dry-run verified flow (defaults dryRun: true)
-    const tokRes = await requestJson<{ token: string; issuedTo: string }>(
+    // 7. Human operator issues token (with huge ttlMs clamped <= 1h and persisted as SHA-256 tokenHash only — L1 + Carbon R5 #1)
+    const issueBeforeMs = Date.now();
+    const tokRes = await requestJson<{ token: string; issuedTo: string; expiresAt: number }>(
       server.url,
       '/api/npm/issue-publish-token',
       {
         method: 'POST',
         headers: npmSession.headers,
-        body: { bundleDir, packageName: '@studio-demo/ledger-ui', issuedTo: 'design-director' },
+        body: {
+          bundleDir,
+          packageName: '@studio-demo/ledger-ui',
+          issuedTo: 'design-director',
+          ttlMs: 999_999_999_999_999,
+        },
       },
     );
     expect(tokRes.status).toBe(200);
     expect(tokRes.data.token).toMatch(/^hpt_/);
+    expect(tokRes.data.expiresAt).toBeLessThanOrEqual(issueBeforeMs + 3_600_000 + 5_000);
+    const persistedNpmGovRaw = readFileSync(
+      path.join(projectDir, '.dss', 'governance-state.json'),
+      'utf8',
+    );
+    expect(persistedNpmGovRaw).not.toContain(tokRes.data.token);
+    const expectedPubTokHash = createHash('sha256').update(tokRes.data.token).digest('hex');
+    expect(persistedNpmGovRaw).toContain(expectedPubTokHash);
 
     const pubDryVerify = await requestJson<{ published: boolean; dryRun: boolean }>(
       server.url,
@@ -1605,12 +1675,33 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(pubDryVerify.data.published).toBe(false);
     expect(mockPublishCalls).toHaveLength(0);
 
-    // Token dryRun: true MUST validate token WITHOUT burning it (Carbon R3 #3), so actual publish succeeds once, then replay is rejected!
+    // M12 Directive: Non-dry-run publish WITHOUT X-DSS-Operator-Secret MUST return 403 and NOT burn token!
+    const pubWithoutOpSecret = await requestJson<{ error?: string }>(
+      server.url,
+      '/api/npm/publish',
+      {
+        method: 'POST',
+        headers: npmSession.sessionOnlyHeaders,
+        body: {
+          bundleDir,
+          packageName: '@studio-demo/ledger-ui',
+          dryRun: false,
+          userExplicitlyApproved: true,
+          approvedBy: 'design-director',
+          confirmationToken: tokRes.data.token,
+        },
+      },
+    );
+    expect(pubWithoutOpSecret.status).toBe(403);
+    expect(mockPublishCalls).toHaveLength(0);
+
+    // Token dryRun: true MUST validate token WITHOUT burning it (Carbon R3 #3), so actual publish succeeds once with operatorSecret, then replay is rejected!
     const pubRealRes = await requestJson<{ published: boolean; dryRun: boolean }>(
       server.url,
       '/api/npm/publish',
       {
         method: 'POST',
+        headers: npmSession.headers,
         body: {
           bundleDir,
           packageName: '@studio-demo/ledger-ui',
@@ -1629,6 +1720,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     // Token replay after non-dry-run publish is rejected -> 403
     const replayRes = await requestJson<{ code: string }>(server.url, '/api/npm/publish', {
       method: 'POST',
+      headers: npmSession.headers,
       body: {
         bundleDir,
         packageName: '@studio-demo/ledger-ui',
@@ -1641,7 +1733,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(replayRes.status).toBe(403);
     expect(replayRes.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
     expect(mockPublishCalls).toHaveLength(1);
-  });
+  }, 30_000);
 
   it('enforces H7 anonymous non-Origin/session guard, L8 lazy persistence (0 files on read-only), M9 shared governance state, and Carbon R3 symlink baseDir confinement', async () => {
     const emptyProjDir = createTempProjectDir('dss-studio-lazy-');
@@ -1652,9 +1744,9 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       stateDir: sharedStateDir,
     });
 
-    // L8: Startup + GET / + GET /api/state MUST create 0 stray files in emptyProjDir and sharedStateDir,
-    // and /api/state MUST NEVER expose session secrets!
-    const lazySession = await fetchStudioSessionHeaders(server.url);
+    // L8 + M12: Startup + GET / + GET /api/state MUST create 0 stray files in emptyProjDir and sharedStateDir,
+    // and /api/state + GET / HTML MUST NEVER expose session secrets or out-of-band operatorSecret!
+    const lazySession = await fetchStudioSessionHeaders(server.url, server.operatorSecret);
     const sessionToken = lazySession.headerNonce;
 
     const stateRes = await requestJson<StudioBootstrapPayload>(server.url, '/api/state');
@@ -1662,6 +1754,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(stateRes.data.studioSessionToken).toBeUndefined();
     expect(JSON.stringify(stateRes.data)).not.toContain(lazySession.cookieSecret);
     expect(JSON.stringify(stateRes.data)).not.toContain(lazySession.headerNonce);
+    expect(JSON.stringify(stateRes.data)).not.toContain(server.operatorSecret);
     expect(stateRes.data.approvals.cohortSnapshots).toEqual([]);
     expect(stateRes.data.approvals.cohortComparison).toBeNull();
     expect(readdirSync(emptyProjDir)).toEqual([]);
@@ -1699,20 +1792,72 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       'utf8',
     );
 
-    // H7: Anonymous local POST WITHOUT Origin/Referer/X-DSS-Studio-Session MUST be rejected with 403
+    // H7 + M8 + M12: Anonymous local POST WITHOUT Origin/Referer/X-DSS-Studio-Session MUST be rejected with 403
     for (const endpoint of [
       '/api/approvals/issue-token',
       '/api/self-improvement/decide',
       '/api/npm/issue-publish-token',
       '/api/npm/publish',
+      '/api/integrations/figma/permissions',
+      '/api/figma/permissions',
+      '/api/self-improvement/external-opt-in',
     ]) {
       const anonRes = await requestJson(server.url, endpoint, {
         method: 'POST',
         omitOrigin: true,
-        body: { reportId: sharedReportId, issuedTo: 'Aiko Tanaka', nextStatus: 'on_hold' },
+        body: {
+          reportId: sharedReportId,
+          issuedTo: 'Aiko Tanaka',
+          nextStatus: 'on_hold',
+          enabled: true,
+          optedInBy: 'Aiko Tanaka',
+        },
       });
       expect(anonRes.status).toBe(403);
     }
+
+    // M12 Directive: Self-minting bypass closed — cookie + nonce scraped from GET / WITHOUT out-of-band
+    // X-DSS-Operator-Secret MUST return 403 on ALL 6 privileged human-gate routes!
+    for (const [endpoint, body] of [
+      ['/api/approvals/issue-token', { reportId: sharedReportId, issuedTo: 'Aiko Tanaka' }],
+      ['/api/npm/issue-publish-token', { issuedTo: 'Aiko Tanaka' }],
+      ['/api/npm/publish', { dryRun: false, userExplicitlyApproved: true, approvedBy: 'Aiko Tanaka' }],
+      ['/api/self-improvement/decide', { reportId: sharedReportId, nextStatus: 'approved', decidedBy: 'Aiko Tanaka' }],
+      ['/api/integrations/figma/permissions', { readEnabled: true, writeEnabled: true }],
+      ['/api/self-improvement/external-opt-in', { enabled: true, optedInBy: 'Aiko Tanaka', allowedPaths: ['src'] }],
+    ] as const) {
+      const noOpRes = await requestJson(server.url, endpoint, {
+        method: 'POST',
+        headers: lazySession.sessionOnlyHeaders,
+        body,
+      });
+      expect(noOpRes.status).toBe(403);
+    }
+
+    // M8: Strict Scope B optIn containment on POST /api/self-improvement/external-opt-in
+    for (const badOptIn of [
+      { enabled: true, optedInBy: 'codex-bot', allowedPaths: ['src'] },
+      { enabled: true, optedInBy: 'Claude Opus 5.5', allowedPaths: ['src'] },
+      { enabled: true, optedInBy: 'Aiko Tanaka', permissions: { autoApplyLowRisk: true }, allowedPaths: ['src'] },
+      { enabled: true, optedInBy: 'Aiko Tanaka', allowedPaths: ['/etc'] },
+      { enabled: true, optedInBy: 'Aiko Tanaka', allowedPaths: ['../../outside'] },
+      { enabled: true, optedInBy: 'Aiko Tanaka', dataDir: '/etc/evil', allowedPaths: ['src'] },
+    ]) {
+      const badOptRes = await requestJson(server.url, '/api/self-improvement/external-opt-in', {
+        method: 'POST',
+        headers: lazySession.headers,
+        body: badOptIn,
+      });
+      expect(badOptRes.status).toBe(403);
+    }
+
+    // L5: POST /api/telemetry rejects unknown signalType ("zzz") with 400
+    const badTelRes = await requestJson<{ error: string }>(server.url, '/api/telemetry', {
+      method: 'POST',
+      body: { signalType: 'zzz', summary: 'Bogus signal type' },
+    });
+    expect(badTelRes.status).toBe(400);
+    expect(badTelRes.data.error).toContain('signalType');
 
     // L8: Spoofed Origin alone, header alone (without cookie), or cookie alone (without header) MUST return 403!
     const spoofedOriginOnly = await requestJson(server.url, '/api/approvals/issue-token', {
@@ -1764,12 +1909,13 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     );
     expect(persistedGov.humanApprovalTokens[sessionTokRes.data.token]).toBeUndefined();
 
-    // L3: Terminal 'rejected' transition in Studio requires a valid humanApprovalToken
+    // L3: Terminal 'rejected' transition in Studio requires a valid humanApprovalToken + operator session
     const bareRejectRes = await requestJson<{ code: string }>(
       server.url,
       '/api/self-improvement/decide',
       {
         method: 'POST',
+        headers: lazySession.headers,
         body: { reportId: sharedReportId, nextStatus: 'rejected', decidedBy: 'Aiko Tanaka' },
       },
     );
@@ -1781,6 +1927,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       '/api/self-improvement/decide',
       {
         method: 'POST',
+        headers: lazySession.headers,
         body: {
           reportId: sharedReportId,
           nextStatus: 'rejected',
@@ -1819,6 +1966,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       '/api/self-improvement/decide',
       {
         method: 'POST',
+        headers: lazySession.headers,
         body: {
           reportId: wrapRep.id,
           nextStatus: 'approved',

@@ -237,7 +237,16 @@ export async function runCli(
           return 1;
         }
         // Single-line JSON output so child process launchers can parse the readiness line immediately
+        // (operatorSecret is intentionally NEVER included in stdout JSON or MCP responses).
         writeOut(stdout, JSON.stringify(res.structuredContent));
+        // Deliver out-of-band operator secret ONLY to stderr for interactive human operator entry.
+        const operatorSecret = server.state.studioHandle?.operatorSecret;
+        if (operatorSecret) {
+          writeOut(
+            stderr,
+            `[dss studio] Operator secret (enter in Studio topbar for privileged actions): ${operatorSecret}`,
+          );
+        }
         const runOnce = getBoolFlag(flags, 'once') || options.keepAlive === false;
         if (!runOnce) {
           await new Promise<void>((resolve) => {
@@ -544,6 +553,8 @@ export async function runCli(
             designMd,
             specPath: getStringFlag(flags, 'spec'),
             archetype,
+            scope: getStringFlag(flags, 'scope'),
+            target: getStringFlag(flags, 'target'),
             mode: getStringFlag(flags, 'mode') ?? 'after',
             strict: getBoolFlag(flags, 'strict'),
             evidence: evidenceRaw ? (JSON.parse(evidenceRaw) as Record<string, unknown>) : undefined,
@@ -619,12 +630,59 @@ export async function runCli(
           return 1;
         }
         if (sub === 'prepare') {
+          const packageName = getStringFlag(flags, 'package-name');
+          const version = getStringFlag(flags, 'version');
+          const visibility = getStringFlag(flags, 'visibility') as
+            | 'public'
+            | 'personal'
+            | 'private'
+            | undefined;
+          const allowPublicPrivateOverride = getBoolFlag(flags, 'allow-public-private-override');
+          const approvedBy = getStringFlag(flags, 'approved-by');
+          const userExplicitlyApproved = getBoolFlag(flags, 'user-explicitly-approved');
+          let confirmationToken =
+            getStringFlag(flags, 'confirmation-token') ?? getStringFlag(flags, 'human-token');
+
+          if (allowPublicPrivateOverride) {
+            const isTty =
+              options.isInteractiveTty ?? isInteractiveTtyPair(options.stdin ?? process.stdin, stdout);
+            if (
+              !confirmationToken &&
+              userExplicitlyApproved &&
+              approvedBy &&
+              !isNonHumanPublishActor(approvedBy) &&
+              isTty
+            ) {
+              const targetDesc = `${packageName ?? path.basename(bundleDir)}${version ? `@${version}` : ''} (prepare allowPublicPrivateOverride=true)`;
+              const confirmed = await promptInteractiveYes(
+                `Confirm private->public prepare override for ${targetDesc} as "${approvedBy}"? Type "yes" to proceed: `,
+                options.stdin ?? process.stdin,
+                stderr,
+                options.interactiveConfirm,
+              );
+              if (confirmed) {
+                confirmationToken = issueHumanPublishToken(server.state, {
+                  bundleDir: path.resolve(server.state.paths.workspaceRoot, bundleDir),
+                  packageName,
+                  version,
+                  visibility,
+                  allowPublicPrivateOverride: true,
+                  issuedTo: approvedBy,
+                });
+              }
+            }
+          }
+
           return await invokeTool('dss_npm_publish', {
             action: 'prepare',
             bundleDir,
-            packageName: getStringFlag(flags, 'package-name'),
-            version: getStringFlag(flags, 'version'),
-            visibility: getStringFlag(flags, 'visibility'),
+            packageName,
+            version,
+            visibility,
+            allowPublicPrivateOverride: allowPublicPrivateOverride || undefined,
+            userExplicitlyApproved: allowPublicPrivateOverride ? userExplicitlyApproved : undefined,
+            approvedBy: allowPublicPrivateOverride ? approvedBy : undefined,
+            confirmationToken: allowPublicPrivateOverride ? confirmationToken : undefined,
             skipCompile: getBoolFlag(flags, 'skip-compile'),
           });
         }

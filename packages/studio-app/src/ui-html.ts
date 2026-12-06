@@ -81,6 +81,16 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
       font-variant-numeric: tabular-nums;
     }
     .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .operator-secret-input {
+      width: 136px;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
     .sse-pill {
       font-family: var(--mono);
       font-size: 11px; padding: 2px 8px; border-radius: var(--radius-sm);
@@ -426,6 +436,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
       </div>
       <div class="topbar-right">
         <span id="header-counts" class="small muted"></span>
+        <input id="input-operator-secret" data-testid="input-operator-secret" class="operator-secret-input" type="password" placeholder="Operator code" aria-label="Studio operator secret" autocomplete="off" />
         <span id="sse-status-badge" class="sse-pill" data-connected="false">SSE Connecting</span>
         <button id="btn-header-undo" class="btn btn-sm" type="button" disabled>Undo (0)</button>
       </div>
@@ -772,7 +783,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
                 <input id="input-npm-package-name" type="text" placeholder="@org/design-system" />
               </label>
               <label class="field">Human Operator ID
-                <input id="input-npm-operator" type="text" value="studio-operator" />
+                <input id="input-npm-operator" type="text" placeholder="Your full name (e.g. Aiko Tanaka)" />
               </label>
             </div>
             <div class="inline-controls" style="margin-bottom:10px;">

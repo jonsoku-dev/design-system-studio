@@ -161,7 +161,13 @@ export type ReportContentHashInput = Pick<
   | 'codeDiffSummary'
   | 'affectedScreens'
   | 'impactGraphUrns'
->;
+> &
+  Partial<
+    Pick<
+      ApprovalReport,
+      'id' | 'action' | 'actors' | 'beforeAfterMetrics' | 'remainingRisks' | 'evidenceRefs'
+    >
+  >;
 
 function canonicalizeForHash(value: unknown): unknown {
   if (Array.isArray(value)) {
@@ -178,10 +184,21 @@ function canonicalizeForHash(value: unknown): unknown {
 
 export function computeReportContentHash(report: ReportContentHashInput): string {
   const canonicalPayload = canonicalizeForHash({
+    id: report.id ?? '',
     title: report.title,
     summary: report.summary,
     problem: report.problem,
     rootCause: report.rootCause,
+    action: report.action ?? null,
+    actors: report.actors ? { ...report.actors } : null,
+    beforeAfterMetrics: (report.beforeAfterMetrics ?? []).map((m) => ({
+      label: m.label,
+      before: m.before,
+      after: m.after,
+      unit: m.unit,
+      improved: m.improved,
+    })),
+    remainingRisks: [...(report.remainingRisks ?? [])],
     codeDiffSummary: {
       filesChanged: report.codeDiffSummary.filesChanged,
       insertions: report.codeDiffSummary.insertions,
@@ -190,6 +207,12 @@ export function computeReportContentHash(report: ReportContentHashInput): string
     },
     affectedScreens: [...report.affectedScreens],
     impactGraphUrns: [...new Set(report.impactGraphUrns)].sort((a, b) => a.localeCompare(b)),
+    evidenceRefs: (report.evidenceRefs ?? []).map((e) => ({
+      id: e.id,
+      kind: e.kind,
+      summary: e.summary,
+      artifactPath: e.artifactPath,
+    })),
   });
   return createHash('sha256').update(JSON.stringify(canonicalPayload)).digest('hex');
 }
@@ -328,14 +351,24 @@ export function buildApprovalReport(input: BuildApprovalReportInput): ApprovalRe
   const normalizedImpactGraphUrns = [...new Set(input.impactGraphUrns)].sort((a, b) =>
     a.localeCompare(b),
   );
+  const normalizedBeforeAfterMetrics = input.beforeAfterMetrics.map((m) => ({ ...m }));
+  const normalizedRemainingRisks = [...input.remainingRisks];
+  const normalizedEvidenceRefs = input.evidenceRefs.map((e) => ({ ...e }));
+  const normalizedActors = input.actors ? { ...input.actors } : undefined;
   const contentHash = computeReportContentHash({
+    id: input.id,
     title: input.title,
     summary: input.summary,
     problem: input.problem,
     rootCause: input.rootCause,
+    action: input.action,
+    actors: normalizedActors,
+    beforeAfterMetrics: normalizedBeforeAfterMetrics,
+    remainingRisks: normalizedRemainingRisks,
     codeDiffSummary: normalizedCodeDiffSummary,
     affectedScreens: normalizedAffectedScreens,
     impactGraphUrns: normalizedImpactGraphUrns,
+    evidenceRefs: normalizedEvidenceRefs,
   });
 
   return {
@@ -345,16 +378,16 @@ export function buildApprovalReport(input: BuildApprovalReportInput): ApprovalRe
     summary: input.summary,
     problem: input.problem,
     rootCause: input.rootCause,
-    beforeAfterMetrics: input.beforeAfterMetrics.map((m) => ({ ...m })),
-    remainingRisks: [...input.remainingRisks],
+    beforeAfterMetrics: normalizedBeforeAfterMetrics,
+    remainingRisks: normalizedRemainingRisks,
     affectedScreens: normalizedAffectedScreens,
     codeDiffSummary: normalizedCodeDiffSummary,
     impactGraphUrns: normalizedImpactGraphUrns,
-    evidenceRefs: input.evidenceRefs.map((e) => ({ ...e })),
+    evidenceRefs: normalizedEvidenceRefs,
     status,
     requiresDiscussion: input.requiresDiscussion,
     action: input.action,
-    actors: input.actors ? { ...input.actors } : undefined,
+    actors: normalizedActors,
     createdAt: now,
     updatedAt: now,
     history: [],

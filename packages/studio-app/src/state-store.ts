@@ -120,12 +120,14 @@ import {
   InvalidApprovalTransitionError,
   SelfImprovementLoop,
   SeparationOfPowersError,
+  TELEMETRY_SIGNAL_TYPES,
   VALID_APPROVAL_TRANSITIONS,
   applyApprovalDecision,
   compareCohortMetrics,
   computeReportContentHash,
   isDecidedApprovalReport,
   isNonHumanApproverId,
+  isTelemetrySignalType,
   mergeScannedApprovalReports,
   normalizeActorId,
   type ApprovalReport,
@@ -163,6 +165,16 @@ const MAX_HISTORY_ENTRIES = 120;
 const DEFAULT_FIGMA_FILE_KEY = 'figma-studio-default';
 const DEFAULT_FIGMA_PAGE_ID = '0:1';
 const GOVERNANCE_STATE_FILENAME = 'governance-state.json';
+const MIN_HUMAN_TOKEN_TTL_MS = 1_000;
+const MAX_HUMAN_TOKEN_TTL_MS = 3_600_000;
+const DEFAULT_HUMAN_TOKEN_TTL_MS = 10 * 60_000;
+
+function clampHumanTokenTtlMs(ttlMs: number | undefined): number {
+  if (typeof ttlMs !== 'number' || !Number.isFinite(ttlMs) || ttlMs <= 0) {
+    return DEFAULT_HUMAN_TOKEN_TTL_MS;
+  }
+  return Math.min(MAX_HUMAN_TOKEN_TTL_MS, Math.max(MIN_HUMAN_TOKEN_TTL_MS, Math.trunc(ttlMs)));
+}
 
 interface SharedHumanApprovalTokenRecord {
   tokenHash: string;
@@ -175,7 +187,7 @@ interface SharedHumanApprovalTokenRecord {
 }
 
 interface SharedHumanPublishTokenRecord {
-  token: string;
+  tokenHash: string;
   bundleDir: string;
   packageName?: string;
   version?: string;
@@ -237,9 +249,24 @@ function isInsideCanonicalRoot(candidate: string, root: string): boolean {
   return !realRel.startsWith('..') && !path.isAbsolute(realRel);
 }
 
+const PLACEHOLDER_PUBLISH_ACTORS: ReadonlySet<string> = new Set([
+  'studio-operator',
+  'operator',
+  'default-operator',
+  'unknown',
+  'anonymous',
+]);
+
 function isNonHumanStudioActor(actor: string | undefined): boolean {
   const trimmed = (actor ?? '').trim();
   if (!trimmed) return true;
+  return isNonHumanApproverId(trimmed);
+}
+
+function isDisallowedPublishActor(actor: string | undefined): boolean {
+  const trimmed = (actor ?? '').trim();
+  if (!trimmed) return true;
+  if (PLACEHOLDER_PUBLISH_ACTORS.has(normalizeActorId(trimmed))) return true;
   return isNonHumanApproverId(trimmed);
 }
 
@@ -280,6 +307,44 @@ function normalizeSharedApprovalTokenRecord(
     issuedAt,
     expiresAt,
     usedAt,
+  };
+}
+
+function normalizeSharedPublishTokenRecord(
+  key: string,
+  raw: Record<string, unknown>,
+): SharedHumanPublishTokenRecord | null {
+  const bundleDir = typeof raw['bundleDir'] === 'string' ? raw['bundleDir'] : '';
+  const issuedTo = typeof raw['issuedTo'] === 'string' ? raw['issuedTo'] : '';
+  const expiresAt = typeof raw['expiresAt'] === 'number' ? raw['expiresAt'] : 0;
+  if (!bundleDir || !issuedTo || !expiresAt) return null;
+
+  const rawToken = typeof raw['token'] === 'string' ? raw['token'] : '';
+  const tokenHash =
+    typeof raw['tokenHash'] === 'string' && raw['tokenHash']
+      ? raw['tokenHash']
+      : rawToken
+        ? sha256(rawToken)
+        : key;
+
+  return {
+    tokenHash,
+    bundleDir,
+    packageName: typeof raw['packageName'] === 'string' ? raw['packageName'] : undefined,
+    version: typeof raw['version'] === 'string' ? raw['version'] : undefined,
+    access:
+      raw['access'] === 'public' || raw['access'] === 'restricted' ? raw['access'] : undefined,
+    registry: typeof raw['registry'] === 'string' ? raw['registry'] : undefined,
+    visibility:
+      raw['visibility'] === 'public' ||
+      raw['visibility'] === 'personal' ||
+      raw['visibility'] === 'private'
+        ? raw['visibility']
+        : undefined,
+    allowPublicPrivateOverride: raw['allowPublicPrivateOverride'] === true,
+    issuedTo,
+    expiresAt,
+    used: raw['used'] === true,
   };
 }
 
@@ -942,12 +1007,17 @@ export class StudioStateStore {
         }
       }
       if (raw.humanPublishTokens && typeof raw.humanPublishTokens === 'object') {
-        for (const [tok, rec] of Object.entries(raw.humanPublishTokens)) {
-          if (!rec || typeof rec !== 'object' || typeof rec.token !== 'string') continue;
-          const current = this.humanPublishTokens.get(tok);
+        for (const [tokKey, rec] of Object.entries(raw.humanPublishTokens)) {
+          if (!rec || typeof rec !== 'object') continue;
+          const normalized = normalizeSharedPublishTokenRecord(
+            tokKey,
+            rec as unknown as Record<string, unknown>,
+          );
+          if (!normalized) continue;
+          const current = this.humanPublishTokens.get(normalized.tokenHash);
           if (!current) {
-            this.humanPublishTokens.set(tok, { ...rec });
-          } else if (rec.used && !current.used) {
+            this.humanPublishTokens.set(normalized.tokenHash, normalized);
+          } else if (normalized.used && !current.used) {
             current.used = true;
           }
         }
@@ -2427,8 +2497,16 @@ export class StudioStateStore {
     const nowIso = new Date().toISOString();
     const added: TelemetryEvent[] = [];
     for (const raw of list) {
-      if (!raw || typeof raw.signalType !== 'string' || typeof raw.summary !== 'string') {
-        continue;
+      if (!raw || typeof raw !== 'object') {
+        throw new Error('Telemetry event must be an object.');
+      }
+      if (!isTelemetrySignalType(raw.signalType)) {
+        throw new Error(
+          `Invalid telemetry signalType "${String(raw.signalType)}". Allowed values: ${TELEMETRY_SIGNAL_TYPES.join(', ')}.`,
+        );
+      }
+      if (typeof raw.summary !== 'string' || !raw.summary.trim()) {
+        throw new Error('Telemetry event requires a non-empty string "summary".');
       }
       const normalized: TelemetryEvent = {
         ...raw,
@@ -2550,14 +2628,11 @@ export class StudioStateStore {
           : { proposerId: '', implementerId: '', evaluatorId: '', approverId: issuedTo },
       );
     }
-    const ttlMs =
-      typeof input.ttlMs === 'number' && Number.isFinite(input.ttlMs) && input.ttlMs > 0
-        ? input.ttlMs
-        : 10 * 60_000;
+    const ttlMs = clampHumanTokenTtlMs(input.ttlMs);
     const now = Date.now();
     const token = `hat_${randomBytes(24).toString('hex')}`;
     const tokenHash = sha256(token);
-    const contentHash = existing.contentHash ?? computeReportContentHash(existing);
+    const contentHash = computeReportContentHash(existing);
     const expiresAt = now + ttlMs;
     this.humanApprovalTokens.set(tokenHash, {
       tokenHash,
@@ -2614,7 +2689,7 @@ export class StudioStateStore {
 
       const tokenHash = tok ? sha256(tok) : '';
       const record = tokenHash ? this.humanApprovalTokens.get(tokenHash) : undefined;
-      const expectedContentHash = existing.contentHash ?? computeReportContentHash(existing);
+      const expectedContentHash = computeReportContentHash(existing);
       if (
         !tok ||
         !record ||
@@ -2665,15 +2740,68 @@ export class StudioStateStore {
   }
 
   updateExternalOptIn(input: ExternalOptInUpdateInput): ExternalProjectOptIn {
+    // M8: Fail-closed Scope B opt-in validation matching MCP M8 invariants:
+    // - require explicit non-empty human optedInBy (reject bots/LLMs/agents)
+    // - reject permissions.autoApplyLowRisk === true
+    // - canonicalize & confine dataDir (if supplied) and every allowedPaths entry inside workspaceRoot/stateDir
+    const optedInBy = typeof input.optedInBy === 'string' ? input.optedInBy.trim() : '';
+    if (!optedInBy || isNonHumanStudioActor(optedInBy)) {
+      throw new SeparationOfPowersError(
+        'HUMAN_APPROVAL_REQUIRED',
+        `Studio Scope B external opt-in requires an explicit human "optedInBy" actor; rejected "${String(input.optedInBy ?? '')}" (Q61/Q67).`,
+        { proposerId: '', implementerId: '', evaluatorId: '', approverId: optedInBy },
+      );
+    }
+    if (input.permissions?.autoApplyLowRisk === true) {
+      throw new SeparationOfPowersError(
+        'HUMAN_APPROVAL_REQUIRED',
+        'Studio Scope B external opt-in cannot set permissions.autoApplyLowRisk=true; auto-apply must remain false (Q61/Q67).',
+        { proposerId: '', implementerId: '', evaluatorId: '', approverId: optedInBy },
+      );
+    }
+
+    const confineOptInPath = (rawPath: string, label: string): string => {
+      const trimmed = rawPath.trim();
+      if (!trimmed) {
+        throw new Error(`Studio Scope B external opt-in "${label}" entries must be non-empty strings.`);
+      }
+      const candidate = path.resolve(this.workspaceRoot, trimmed);
+      const canonical = canonicalizeStudioPath(candidate);
+      const insideWorkspace = isInsideCanonicalRoot(canonical, this.workspaceRoot);
+      const insideStateDir = isInsideCanonicalRoot(canonical, this.stateDir);
+      if (!insideWorkspace && !insideStateDir) {
+        const err = new ReferencePathTraversalError(trimmed, this.workspaceRoot);
+        err.message = `Scope B opt-in ${label} rejected: "${trimmed}" escapes workspaceRoot/stateDir.`;
+        throw err;
+      }
+      return canonical;
+    };
+
     const projectId = input.projectId?.trim() || this.state.externalOptIn.projectId || 'consumer-app';
     const designSystemId = input.designSystemId?.trim() || this.state.activeSpec.id;
-    const isolatedDir = path.join(this.stateDir, 'external-projects', slugify(projectId));
+    const isolatedDir =
+      input.dataDir !== undefined
+        ? confineOptInPath(String(input.dataDir), 'dataDir')
+        : path.join(this.stateDir, 'external-projects', slugify(projectId));
+
+    const rawAllowedPaths = input.allowedPaths ?? this.state.externalOptIn.allowedPaths;
+    if (!Array.isArray(rawAllowedPaths) || rawAllowedPaths.length === 0) {
+      throw new Error(
+        'Studio Scope B external opt-in requires a non-empty "allowedPaths" array confined to workspaceRoot/stateDir.',
+      );
+    }
+    const confinedAllowedPaths = rawAllowedPaths.map((entry) => {
+      if (typeof entry !== 'string') {
+        throw new Error('Studio Scope B external opt-in "allowedPaths" entries must be non-empty strings.');
+      }
+      return confineOptInPath(entry, 'allowedPaths');
+    });
 
     const manifest: ExternalProjectOptIn = {
       projectId,
       designSystemId,
       enabled: Boolean(input.enabled),
-      optedInBy: input.optedInBy ?? 'studio-operator',
+      optedInBy,
       optedInAt: new Date().toISOString(),
       dataDir: isolatedDir,
       permissions: {
@@ -2689,8 +2817,9 @@ export class StudioStateStore {
             }
           : {}),
         ...(input.permissions ?? {}),
+        autoApplyLowRisk: false,
       },
-      allowedPaths: input.allowedPaths ?? this.state.externalOptIn.allowedPaths,
+      allowedPaths: confinedAllowedPaths,
     };
 
     const stored = this.dualScopeManager.optInExternalProject(manifest);
@@ -2701,7 +2830,7 @@ export class StudioStateStore {
     this.state.externalOptIn = finalManifest;
 
     this.pushHistory({
-      actor: input.optedInBy ?? 'studio-operator',
+      actor: optedInBy,
       channel: 'studio',
       action: 'external-opt-in-updated',
       summary: `Scope B external project "${projectId}" self-improvement ${finalManifest.enabled ? 'ENABLED' : 'DISABLED'} (isolated dataDir).`,
@@ -3063,6 +3192,7 @@ export class StudioStateStore {
       packageName: input.packageName,
       version: input.version,
       visibility: input.visibility,
+      allowPublicPrivateOverride: input.allowPublicPrivateOverride === true,
       skipCompile: input.skipCompile,
     });
   }
@@ -3104,18 +3234,16 @@ export class StudioStateStore {
   } {
     const safeBundleDir = this.resolveConfinedBundleDir(input.bundleDir);
     const issuedTo = (input.issuedTo ?? '').trim();
-    if (!issuedTo || isNonHumanStudioActor(issuedTo)) {
+    if (!issuedTo || isDisallowedPublishActor(issuedTo)) {
       const err = new Error(
-        `Cannot issue human npm publish token to non-human/automation actor "${issuedTo}".`,
+        `Cannot issue human npm publish token to non-human/placeholder actor "${issuedTo}"; specify a real human operator name.`,
       ) as Error & { code?: string };
       err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
       throw err;
     }
-    const ttlMs =
-      typeof input.ttlMs === 'number' && Number.isFinite(input.ttlMs) && input.ttlMs > 0
-        ? input.ttlMs
-        : 10 * 60_000;
+    const ttlMs = clampHumanTokenTtlMs(input.ttlMs);
     const token = `hpt_${randomBytes(24).toString('hex')}`;
+    const tokenHash = sha256(token);
     const expiresAt = Date.now() + ttlMs;
     const manifestMeta = readBundlePackageMeta(safeBundleDir);
     const packageName = input.packageName?.trim() || manifestMeta.name || undefined;
@@ -3123,7 +3251,7 @@ export class StudioStateStore {
     const registry = input.registry?.trim() || undefined;
     const allowPublicPrivateOverride = input.allowPublicPrivateOverride === true;
     const record: SharedHumanPublishTokenRecord = {
-      token,
+      tokenHash,
       bundleDir: safeBundleDir,
       packageName,
       version,
@@ -3135,7 +3263,7 @@ export class StudioStateStore {
       expiresAt,
       used: false,
     };
-    this.humanPublishTokens.set(token, record);
+    this.humanPublishTokens.set(tokenHash, record);
     this.persistSharedGovernanceState();
     return {
       token,
@@ -3171,9 +3299,9 @@ export class StudioStateStore {
         'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: userExplicitlyApproved must be explicitly true.',
       );
     }
-    if (!approvedBy || isNonHumanStudioActor(approvedBy)) {
+    if (!approvedBy || isDisallowedPublishActor(approvedBy)) {
       failGate(
-        `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: approvedBy "${approvedBy}" must be a valid human operator.`,
+        `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: approvedBy "${approvedBy}" must be a real human operator name (not a bot or placeholder).`,
       );
     }
 
@@ -3181,7 +3309,9 @@ export class StudioStateStore {
     const effectivePackageName = input.packageName?.trim() || manifestMeta.name || undefined;
     const effectiveVersion = input.version?.trim() || manifestMeta.version || undefined;
 
-    const record = confirmationToken ? this.humanPublishTokens.get(confirmationToken) : undefined;
+    const record = confirmationToken
+      ? this.humanPublishTokens.get(sha256(confirmationToken))
+      : undefined;
     if (
       !record ||
       record.used ||

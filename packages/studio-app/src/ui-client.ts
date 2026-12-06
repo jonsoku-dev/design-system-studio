@@ -61,12 +61,21 @@ export const STUDIO_CLIENT_JS = String.raw`
     return '';
   }
 
+  function getOperatorSecret() {
+    const el = document.getElementById('input-operator-secret');
+    return el && typeof el.value === 'string' ? el.value.trim() : '';
+  }
+
   async function apiFetch(url, options) {
     const opts = options || {};
     const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
     const sessionToken = getStudioSessionToken();
     if (sessionToken) {
       headers['X-DSS-Studio-Session'] = sessionToken;
+    }
+    const operatorSecret = getOperatorSecret();
+    if (operatorSecret) {
+      headers['X-DSS-Operator-Secret'] = operatorSecret;
     }
     const res = await fetch(url, {
       ...opts,
@@ -1458,7 +1467,7 @@ export const STUDIO_CLIENT_JS = String.raw`
     const getNpmInputs = () => ({
       bundleDir: ($('input-npm-bundle-dir') && $('input-npm-bundle-dir').value.trim()) || undefined,
       packageName: ($('input-npm-package-name') && $('input-npm-package-name').value.trim()) || undefined,
-      operator: ($('input-npm-operator') && $('input-npm-operator').value.trim()) || 'studio-operator',
+      operator: ($('input-npm-operator') && $('input-npm-operator').value.trim()) || '',
     });
 
     if ($('btn-npm-prepare')) {
@@ -1610,6 +1619,7 @@ export const STUDIO_CLIENT_JS = String.raw`
           method: 'POST',
           body: JSON.stringify({
             enabled: e.target.checked,
+            optedInBy: 'studio-operator',
           }),
         });
         showToast('Updated Q67 External Project Opt-In', 'ok');

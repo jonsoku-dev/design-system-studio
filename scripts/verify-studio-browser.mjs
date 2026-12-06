@@ -317,7 +317,26 @@ async function run() {
       `document.querySelector('[data-studio-workbench="true"]') && document.getElementById('header-system-name')?.textContent !== 'Loading…'`,
       'Studio bootstrap loaded',
     );
-    recordAssertion('bootstrap', 'Initial render', `Loaded ${studio.url} with active SSOT`);
+    // M12 security invariant: out-of-band operatorSecret MUST NOT appear in GET / HTML or /api/state
+    assert(typeof studio.operatorSecret === 'string' && studio.operatorSecret.length >= 24, 'Expected out-of-band studio.operatorSecret on StudioServerHandle');
+    const htmlLeaksSecret = await cdp.evaluate(
+      `document.documentElement.outerHTML.includes(${JSON.stringify(studio.operatorSecret)})`,
+    );
+    assert(htmlLeaksSecret === false, 'Studio HTML MUST NOT embed out-of-band operatorSecret');
+    const apiStateLeaksSecret = await cdp.evaluate(`(async () => {
+      const txt = await (await fetch('/api/state', { credentials: 'same-origin' })).text();
+      return txt.includes(${JSON.stringify(studio.operatorSecret)});
+    })()`);
+    assert(apiStateLeaksSecret === false, 'GET /api/state MUST NOT expose out-of-band operatorSecret');
+
+    // Simulate human operator entering out-of-band operatorSecret into the Studio topbar input
+    await cdp.evaluate(`(() => {
+      const opEl = document.querySelector('[data-testid="input-operator-secret"]');
+      if (!opEl) throw new Error('Missing input-operator-secret');
+      opEl.value = ${JSON.stringify(studio.operatorSecret)};
+      opEl.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    recordAssertion('bootstrap', 'Initial render', `Loaded ${studio.url} with active SSOT and verified out-of-band operatorSecret isolation`);
 
     // =========================================================================
     // TAB 1: Generate & Remix
@@ -427,6 +446,14 @@ async function run() {
       `document.getElementById('header-system-name')?.textContent !== 'Loading…'`,
       'Studio reloaded bootstrap',
     );
+    // Re-enter out-of-band operatorSecret into the topbar input after Page.reload (never persisted in DOM/storage)
+    await cdp.evaluate(`(() => {
+      const opEl = document.querySelector('[data-testid="input-operator-secret"]');
+      if (!opEl) throw new Error('Missing input-operator-secret after reload');
+      if (opEl.value !== '') throw new Error('Expected operatorSecret input to clear across Page.reload');
+      opEl.value = ${JSON.stringify(studio.operatorSecret)};
+      opEl.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
     await cdp.evaluate(`document.querySelector('[data-testid="tab-foundations"]').click()`);
     const afterReload = await cdp.evaluate(`(() => ({
       primary: document.querySelector('[data-testid="input-primary-color"]').value.toLowerCase(),

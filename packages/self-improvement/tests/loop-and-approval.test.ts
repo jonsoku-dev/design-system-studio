@@ -707,4 +707,161 @@ describe('Approval Report State Machine (Q62)', () => {
     expect(merged3.merged.get(aaaReport.id)?.status).toBe('on_hold');
     expect(merged3.merged.get(aaaReport.id)?.history).toHaveLength(1);
   });
+
+  it('isolates untrusted defectKey/featureKey colliding with protected patterns without crashing scans (M10)', () => {
+    const events: TelemetryEvent[] = [
+      {
+        id: 'gr_1',
+        signalType: 'visual_regression',
+        timestamp: '2026-12-06T09:00:00Z',
+        scopeId: 'plugin-core',
+        visibility: 'local-only',
+        severity: 'error',
+        outcome: 'failure',
+        defectKey: 'golden-ratio-spacing',
+        summary: 'Golden ratio spacing mismatch #1',
+      },
+      {
+        id: 'gr_2',
+        signalType: 'visual_regression',
+        timestamp: '2026-12-06T09:01:00Z',
+        scopeId: 'plugin-core',
+        visibility: 'local-only',
+        severity: 'error',
+        outcome: 'failure',
+        defectKey: 'golden-ratio-spacing',
+        summary: 'Golden ratio spacing mismatch #2',
+      },
+      {
+        id: 'norm_1',
+        signalType: 'visual_regression',
+        timestamp: '2026-12-06T09:02:00Z',
+        scopeId: 'plugin-core',
+        visibility: 'local-only',
+        severity: 'error',
+        outcome: 'failure',
+        componentId: 'Badge',
+        defectKey: 'badge-line-height',
+        summary: 'Badge line-height clip #1',
+      },
+      {
+        id: 'norm_2',
+        signalType: 'visual_regression',
+        timestamp: '2026-12-06T09:03:00Z',
+        scopeId: 'plugin-core',
+        visibility: 'local-only',
+        severity: 'error',
+        outcome: 'failure',
+        componentId: 'Badge',
+        defectKey: 'badge-line-height',
+        summary: 'Badge line-height clip #2',
+      },
+      {
+        id: 'feat_g1',
+        signalType: 'edit_iteration',
+        timestamp: '2026-12-06T09:04:00Z',
+        scopeId: 'plugin-core',
+        visibility: 'local-only',
+        severity: 'info',
+        outcome: 'partial',
+        featureRequestKey: 'golden-grid-helper',
+        summary: 'Add golden grid helper #1',
+      },
+      {
+        id: 'feat_g2',
+        signalType: 'edit_iteration',
+        timestamp: '2026-12-06T09:05:00Z',
+        scopeId: 'plugin-core',
+        visibility: 'local-only',
+        severity: 'info',
+        outcome: 'partial',
+        featureRequestKey: 'golden-grid-helper',
+        summary: 'Add golden grid helper #2',
+      },
+    ];
+
+    const findings = huntRecurringDefects(events);
+    expect(findings).toHaveLength(2);
+    const goldenFinding = findings.find((f) => f.clusterKey === 'golden-ratio-spacing')!;
+    const badgeFinding = findings.find((f) => f.clusterKey === 'badge-line-height')!;
+    expect(goldenFinding.blockedByGovernance).toBe(true);
+    expect(goldenFinding.humanDiscussionRequired).toBe(true);
+    expect(goldenFinding.isolatedPatchProposal.touchedPaths).toEqual([]);
+    expect(goldenFinding.isolatedPatchProposal.blockedByGovernance).toBe(true);
+    expect(goldenFinding.approvalReport.status).toBe('discussing');
+    expect(goldenFinding.approvalReport.requiresDiscussion).toBe(true);
+
+    // Sibling defect still gets scanned cleanly
+    expect(badgeFinding.blockedByGovernance).toBeUndefined();
+    expect(badgeFinding.isolatedPatchProposal.touchedPaths).toEqual([
+      'packages/design-intelligence/src/components/Badge.ts',
+    ]);
+
+    const featureCandidates = exploreFeatureCandidates(events);
+    const goldenFeature = featureCandidates.find((c) => c.featureKey === 'golden-grid-helper')!;
+    expect(goldenFeature.blockedByGovernance).toBe(true);
+    expect(goldenFeature.gate).toBe('discussion_required');
+  });
+
+  it('cryptographically binds all human-reviewed fields in computeReportContentHash (M11)', () => {
+    const baseReport = buildApprovalReport({
+      id: 'apr_m11_hash_binding',
+      title: 'Fix CTA contrast',
+      summary: 'Improve CTA button contrast ratio',
+      problem: 'Low contrast on hover',
+      rootCause: 'Token mismatch',
+      beforeAfterMetrics: [{ label: 'Contrast', before: 3.8, after: 7.1, improved: true }],
+      remainingRisks: ['Hover state slightly darker'],
+      affectedScreens: ['Button'],
+      codeDiffSummary: { filesChanged: 1, insertions: 4, deletions: 2, highlights: ['tokens.css'] },
+      impactGraphUrns: ['urn:dss:design-system:DesignToken:color.primary@1.0.0'],
+      evidenceRefs: [
+        {
+          id: 'ev_m11_1',
+          kind: 'a11y-audit',
+          summary: 'WCAG AA verified',
+          artifactPath: 'reports/a11y.json',
+          verifiedAt: '2026-12-06T10:00:00Z',
+        },
+      ],
+      action: 'isolated_code_edit',
+      actors: {
+        proposerId: 'proposer-1',
+        implementerId: 'implementer-1',
+        evaluatorId: 'evaluator-1',
+        isolatedWorkspace: true,
+        independentReviewContext: true,
+      },
+    });
+
+    const baseHash = computeReportContentHash(baseReport);
+    expect(baseReport.contentHash).toBe(baseHash);
+
+    // Mutating ANY of action, actors, beforeAfterMetrics, remainingRisks, or evidenceRefs MUST change contentHash
+    expect(computeReportContentHash({ ...baseReport, action: 'major_feature_addition' })).not.toBe(baseHash);
+    expect(
+      computeReportContentHash({
+        ...baseReport,
+        actors: { ...baseReport.actors!, implementerId: 'different-implementer' },
+      }),
+    ).not.toBe(baseHash);
+    expect(
+      computeReportContentHash({
+        ...baseReport,
+        beforeAfterMetrics: [{ label: 'Contrast', before: 3.8, after: 2.1, improved: false }],
+      }),
+    ).not.toBe(baseHash);
+    expect(
+      computeReportContentHash({
+        ...baseReport,
+        remainingRisks: ['Breaks checkout flow'],
+      }),
+    ).not.toBe(baseHash);
+    expect(
+      computeReportContentHash({
+        ...baseReport,
+        evidenceRefs: [{ id: 'ev_m11_tampered', kind: 'a11y-audit', summary: 'Fake evidence' }],
+      }),
+    ).not.toBe(baseHash);
+  });
 });

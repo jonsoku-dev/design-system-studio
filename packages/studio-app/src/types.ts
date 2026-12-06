@@ -56,6 +56,12 @@ export interface StudioServerOptions {
   knowledgeDir?: string;
   allowPrivateNetwork?: boolean;
   npmCommandRunner?: NpmPublishCommandRunner;
+  /**
+   * Optional out-of-band operator secret required via X-DSS-Operator-Secret header
+   * on privileged human-gate endpoints. Defaults to DSS_STUDIO_OPERATOR_SECRET or a
+   * random 24-byte hex secret, NEVER embedded in HTML or exposed via /api/state or MCP.
+   */
+  operatorSecret?: string;
 }
 
 export interface StudioServerHandle {
@@ -63,6 +69,7 @@ export interface StudioServerHandle {
   port: number;
   host: string;
   sessionToken?: string;
+  operatorSecret: string;
   close: () => Promise<void>;
   getStateSummary: () => Record<string, unknown>;
 }
@@ -350,6 +357,7 @@ export interface ExternalOptInUpdateInput {
   designSystemId?: string;
   enabled: boolean;
   optedInBy?: string;
+  dataDir?: string;
   permissions?: Partial<ExternalProjectPermissionGrant>;
   allowedPaths?: string[];
 }

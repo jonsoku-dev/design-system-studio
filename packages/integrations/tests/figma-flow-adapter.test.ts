@@ -460,4 +460,55 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
     expect(reconciled.mergeResult.conflicts).toHaveLength(1);
     expect(reconciled.mergeResult.conflicts[0]?.propertyPath).toBe('tokens.radius.button');
   });
+
+  it('does NOT mutate token values when listener_status is stopped, epoch reset, and graph hash mismatch trigger clean apply blocked (M9)', () => {
+    const spec = makeSpec();
+    spec.tokens = spec.tokens.map((t) =>
+      t.id === 'spacing.pad' ? { ...t, value: 8 } : t,
+    );
+
+    const res = ingestLiveChangeSync(
+      {
+        file_key: 'FILE_ALLOWED_1',
+        page_id: '12:1',
+        cursor: 'cur-blocked-99',
+        epoch: 'ep-2',
+        previous_epoch: 'ep-1',
+        gap: true,
+        listener_status: 'stopped',
+        events: [
+          {
+            type: 'nodechange',
+            node_id: '10:1',
+            properties: ['paddingLeft'],
+            sequence: 42,
+            origin: 'user',
+          },
+        ],
+        details: [
+          {
+            node_id: '10:1',
+            fields: { paddingLeft: 99 },
+          },
+        ],
+        graph_preview: {
+          property_mapping: {
+            '10:1:paddingLeft': 'tokens.spacing.pad',
+          },
+          pairing_graph_hash: 'hash-old',
+          current_graph_hash: 'hash-new',
+        },
+      },
+      spec,
+      { policy: fullPolicy },
+    );
+
+    expect(res.reviewRequired).toBe(true);
+    expect(res.cleanApplyBlocked).toBe(true);
+    expect(res.reviewReasons.some((r) => r.includes('clean apply blocked'))).toBe(true);
+    expect(res.reviewReasons.some((r) => r.includes('Pairing graph hash differs'))).toBe(true);
+    expect(res.mergeResult.autoMerged).toEqual([]);
+    // CRITICAL M9 invariant: blocked token value MUST remain 8 (NOT mutated to 99)
+    expect(res.updatedSpec.tokens.find((t) => t.id === 'spacing.pad')?.value).toBe(8);
+  });
 });

@@ -1,5 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1407,11 +1416,15 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       });
       expect(validOptIn.isError).toBe(false);
 
-      // L4: Protect .dss/, .dss-studio/, governance-state.json, studio-state.json, figma-policy.json from outPath overwrite
+      // L4 + M12 Isolation: Protect .dss/, .dss-studio/, .git/, .env*, .npmrc, and internal state files from outPath overwrite
       for (const forbiddenOutPath of [
         '.dss/governance-state.json',
         '.dss/custom.md',
         '.dss-studio/studio-state.json',
+        '.git/config',
+        '.env',
+        '.env.local',
+        '.npmrc',
         'governance-state.json',
         'studio-state.json',
         'src/figma-policy.json',
@@ -1424,7 +1437,186 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         expect(blockedWrite.isError).toBe(true);
       }
 
-      // M11: Plugin-root temp fallback flags usingPluginRootTempFallback and produces actionable DSS_WORKSPACE/--workspace error
+      // M12 + Directive: Confine BOTH dss_improve_schedule historyPath AND dss_cohort_eval historyFilePath
+      // strictly inside stateDir with .json/.jsonl extension only
+      const importantMd = path.join(workspaceDir, 'important.md');
+      writeFileSync(importantMd, '# Do not overwrite\n', 'utf8');
+      expect(
+        (await server.callTool('dss_improve_schedule', { action: 'status', historyPath: 'important.md' })).isError,
+      ).toBe(true);
+      expect(
+        (await server.callTool('dss_improve_schedule', { action: 'status', historyPath: 'package.json' })).isError,
+      ).toBe(true);
+      expect(
+        (await server.callTool('dss_improve_schedule', { action: 'status', historyPath: path.join(stateDir, 'notes.md') })).isError,
+      ).toBe(true);
+      expect(
+        (await server.callTool('dss_improve_schedule', { action: 'status', historyPath: path.join(stateDir, 'custom-sched.jsonl') })).isError,
+      ).toBe(false);
+      expect(readFileSync(importantMd, 'utf8')).toBe('# Do not overwrite\n');
+
+      expect(
+        (await server.callTool('dss_cohort_eval', {
+          taskSetId: 'm12-block',
+          tasks: [{ id: 't1' }],
+          versions: [{ version: '1.0.0', profile: { passed: true, blindEvalScore: 80, humanInterventions: 1, costUnits: 10 } }],
+          historyFilePath: 'important.md',
+        })).isError,
+      ).toBe(true);
+      expect(
+        (await server.callTool('dss_cohort_eval', {
+          taskSetId: 'm12-block-json',
+          tasks: [{ id: 't1' }],
+          versions: [{ version: '1.0.0', profile: { passed: true, blindEvalScore: 80, humanInterventions: 1, costUnits: 10 } }],
+          historyFilePath: 'workspace-cohort.json',
+        })).isError,
+      ).toBe(true);
+      expect(
+        (await server.callTool('dss_cohort_eval', {
+          taskSetId: 'm12-allow',
+          tasks: [{ id: 't1' }],
+          versions: [
+            { version: '1.0.0', profile: { passed: true, blindEvalScore: 80, humanInterventions: 2, costUnits: 12 } },
+            { version: '1.1.0', profile: { passed: true, blindEvalScore: 88, humanInterventions: 1, costUnits: 10 } },
+          ],
+          historyFilePath: path.join(stateDir, 'cohort-safe.json'),
+        })).isError,
+      ).toBe(false);
+
+      // M4-mcp: dss_anti_slop_audit exposes and forwards scope/target
+      const auditDef = server.listTools().find((t) => t.name === 'dss_anti_slop_audit');
+      const auditProps = (auditDef?.inputSchema as { properties?: Record<string, unknown> })?.properties ?? {};
+      expect(auditProps['scope']).toBeTruthy();
+      expect(auditProps['target']).toBeTruthy();
+      const scopedAudit = await server.callTool('dss_anti_slop_audit', {
+        archetype: 'ledger',
+        scope: 'checkout',
+        target: 'button',
+      });
+      expect(scopedAudit.isError).toBe(false);
+
+      // M10: Untrusted defectKey "golden-ratio-spacing" MUST NOT crash dss_improve_scan or brick future scans
+      const telGolden1 = await server.callTool('dss_improve_scan', {
+        trigger: 'periodic',
+        events: [
+          {
+            signalType: 'visual_regression',
+            scopeId: 'plugin-core',
+            severity: 'error',
+            outcome: 'failure',
+            defectKey: 'golden-ratio-spacing',
+            summary: 'Golden ratio spacing defect #1',
+          },
+          {
+            signalType: 'visual_regression',
+            scopeId: 'plugin-core',
+            severity: 'error',
+            outcome: 'failure',
+            defectKey: 'golden-ratio-spacing',
+            summary: 'Golden ratio spacing defect #2',
+          },
+        ],
+      });
+      expect(telGolden1.isError).toBe(false);
+      // Subsequent scan MUST also succeed cleanly
+      const telGolden2 = await server.callTool('dss_improve_scan', { trigger: 'periodic' });
+      expect(telGolden2.isError).toBe(false);
+
+      // L1: issueHumanPublishToken persists SHA-256 tokenHash (never plaintext hpt_*) and clamps ttlMs <= 1 hour
+      const l1BundleDir = path.join(workspaceDir, 'l1-publish-bundle');
+      mkdirSync(l1BundleDir, { recursive: true });
+      writeFileSync(
+        path.join(l1BundleDir, 'package.json'),
+        JSON.stringify({ name: '@acme/l1-ui', version: '1.0.0' }),
+        'utf8',
+      );
+      const beforeIssueMs = Date.now();
+      const l1PubToken = issueHumanPublishToken(server.state, {
+        bundleDir: l1BundleDir,
+        issuedTo: 'Grace Hopper',
+        ttlMs: 999_999_999_999_999,
+      });
+      expect(l1PubToken).toMatch(/^hpt_/);
+      const govDiskRaw = readFileSync(path.join(stateDir, 'governance-state.json'), 'utf8');
+      expect(govDiskRaw).not.toContain(l1PubToken);
+      const govDisk = JSON.parse(govDiskRaw) as {
+        humanPublishTokens: Record<string, { tokenHash: string; expiresAt: number }>;
+      };
+      const expectedPubHash = createHash('sha256').update(l1PubToken).digest('hex');
+      const storedPubRec = govDisk.humanPublishTokens[expectedPubHash];
+      expect(storedPubRec).toBeTruthy();
+      expect(storedPubRec!.tokenHash).toBe(expectedPubHash);
+      expect(storedPubRec!.expiresAt).toBeLessThanOrEqual(beforeIssueMs + 3_600_000 + 5_000);
+      expect(storedPubRec!.expiresAt).toBeGreaterThanOrEqual(beforeIssueMs + 3_600_000 - 5_000);
+
+      // M11: Mutating remainingRisks on a report invalidates previously issued humanApprovalToken
+      const m11Report = [...server.state.approvalReports.values()][0]!;
+      const m11Token = issueHumanApprovalToken(server.state, {
+        reportId: m11Report.id,
+        issuedTo: 'Grace Hopper',
+      });
+      m11Report.remainingRisks = ['Tampered risk after human review'];
+      const m11TamperedDecide = await server.callTool('dss_improve_decide', {
+        reportId: m11Report.id,
+        nextStatus: 'approved',
+        decidedBy: 'Grace Hopper',
+        humanApprovalToken: m11Token,
+      });
+      expect(m11TamperedDecide.isError).toBe(true);
+
+      // Carbon R5 #1 + #3: Disallow placeholder 'studio-operator' on publish token AND require human publish token
+      // for allowPublicPrivateOverride=true during dss_npm_publish action: 'prepare'!
+      expect(() =>
+        issueHumanPublishToken(server.state, {
+          bundleDir: l1BundleDir,
+          issuedTo: 'studio-operator',
+        }),
+      ).toThrow(/non-human|automation/i);
+
+      const prepBundleDir = path.join(workspaceDir, 'carbon-r5-prepare-bundle');
+      mkdirSync(prepBundleDir, { recursive: true });
+      writeFileSync(
+        path.join(prepBundleDir, 'package.json'),
+        JSON.stringify({ name: '@acme/private-prep-ui', version: '1.0.0', private: true }),
+        'utf8',
+      );
+      writeFileSync(path.join(prepBundleDir, 'index.ts'), 'export const ok = true;\n', 'utf8');
+
+      // Unsupervised AI prepare with allowPublicPrivateOverride=true MUST fail closed!
+      const aiPrepOverride = await server.callTool('dss_npm_publish', {
+        action: 'prepare',
+        bundleDir: prepBundleDir,
+        visibility: 'private',
+        allowPublicPrivateOverride: true,
+        skipCompile: true,
+      });
+      expect(aiPrepOverride.isError).toBe(true);
+      expect((aiPrepOverride.structuredContent as { code?: string })?.code).toBe(
+        'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
+      );
+
+      // Valid human-issued publish token bound to allowPublicPrivateOverride=true succeeds on prepare!
+      const prepOverrideTok = issueHumanPublishToken(server.state, {
+        bundleDir: prepBundleDir,
+        visibility: 'private',
+        allowPublicPrivateOverride: true,
+        issuedTo: 'Grace Hopper',
+      });
+      const humanPrepOverride = await server.callTool('dss_npm_publish', {
+        action: 'prepare',
+        bundleDir: prepBundleDir,
+        visibility: 'private',
+        allowPublicPrivateOverride: true,
+        userExplicitlyApproved: true,
+        approvedBy: 'Grace Hopper',
+        confirmationToken: prepOverrideTok,
+        skipCompile: true,
+      });
+      expect(humanPrepOverride.isError).toBe(false);
+
+      // M11 + Carbon R5 #2: Plugin-root temp fallback uses random 0o700 mkdtempSync sandbox and rejects BOTH
+      // absolute AND relative workspace paths ('.', 'DESIGN.md') with actionable DSS_WORKSPACE/--workspace error,
+      // while keeping read-only dss_graph_status / dss_studio_status working cleanly.
       const fakePluginRoot = path.join(tmpDir, 'fake-codex-plugin');
       mkdirSync(path.join(fakePluginRoot, '.codex-plugin'), { recursive: true });
       mkdirSync(path.join(fakePluginRoot, 'runtime'), { recursive: true });
@@ -1435,6 +1627,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         env: {},
       });
       expect(fallbackPaths.usingPluginRootTempFallback).toBe(true);
+      expect(fallbackPaths.workspaceRoot).not.toContain(`dss-mcp-session-${process.pid}`);
+      expect(statSync(fallbackPaths.workspaceRoot).mode & 0o777).toBe(0o700);
+      tempDirs.push(fallbackPaths.workspaceRoot);
 
       const fallbackServer = createMcpServer({
         cwd: fakePluginRoot,
@@ -1442,7 +1637,13 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         knowledgeDir: path.join(repoRoot, 'knowledge', 'v1.0.0'),
         env: {},
       });
+      tempDirs.push(fallbackServer.state.paths.workspaceRoot);
       try {
+        // Read-only status tools stay working under plugin-root fallback
+        expect((await fallbackServer.callTool('dss_graph_status', {})).isError).toBe(false);
+        expect((await fallbackServer.callTool('dss_studio_status', {})).isError).toBe(false);
+
+        // Absolute path rejected with actionable DSS_WORKSPACE/--workspace message
         const externalRes = await fallbackServer.callTool('dss_extract_codebase', {
           projectDir: workspaceDir,
         });
@@ -1450,6 +1651,27 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         const errMsg = String((externalRes.structuredContent as { error?: string })?.error ?? '');
         expect(errMsg).toContain('DSS_WORKSPACE');
         expect(errMsg).toContain('--workspace');
+
+        // Relative '.' read rejected with actionable DSS_WORKSPACE/--workspace message
+        const relDotRes = await fallbackServer.callTool('dss_extract_codebase', {
+          projectDir: '.',
+        });
+        expect(relDotRes.isError).toBe(true);
+        const relDotMsg = String((relDotRes.structuredContent as { error?: string })?.error ?? '');
+        expect(relDotMsg).toContain('DSS_WORKSPACE');
+        expect(relDotMsg).toContain('--workspace');
+
+        // Relative 'DESIGN.md' write rejected with actionable DSS_WORKSPACE/--workspace message (never silently written to /tmp)
+        const relWriteRes = await fallbackServer.callTool('dss_design_md', {
+          action: 'generate',
+          prompt: 'Fintech design system',
+          outPath: 'DESIGN.md',
+        });
+        expect(relWriteRes.isError).toBe(true);
+        const relWriteMsg = String((relWriteRes.structuredContent as { error?: string })?.error ?? '');
+        expect(relWriteMsg).toContain('DSS_WORKSPACE');
+        expect(relWriteMsg).toContain('--workspace');
+        expect(existsSync(path.join(fallbackServer.state.paths.workspaceRoot, 'DESIGN.md'))).toBe(false);
       } finally {
         await fallbackServer.close();
       }

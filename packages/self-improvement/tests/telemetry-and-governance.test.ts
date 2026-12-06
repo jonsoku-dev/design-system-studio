@@ -337,14 +337,50 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
   });
 
   it('distinguishes human names like "Claude Martin" and "Aiko Tanaka" from AI/automation IDs (L1/L4) and protects expanded security boundaries (M9/L5)', () => {
-    // L1 + L4: Clean token boundaries allow real multi-word human names like "Claude Martin" and "Aiko Tanaka"
+    // L1 + L4 + H2: Clean token boundaries allow real multi-word human names
     expect(isNonHumanApproverId('Claude Martin')).toBe(false);
     expect(isNonHumanApproverId('Aiko Tanaka')).toBe(false);
+    expect(isNonHumanApproverId('Grace Hopper')).toBe(false);
+    expect(isNonHumanApproverId('David Kim')).toBe(false);
+    expect(isNonHumanApproverId('alice-reviewer')).toBe(false);
     expect(isNonHumanApproverId('Saito Kenji')).toBe(false);
     expect(isNonHumanApproverId('Alice Kim')).toBe(false);
     expect(isNonHumanApproverId('design-director')).toBe(false);
 
     for (const nonHuman of [
+      // H2 audit bypasses — model display names & CI/bot handles
+      'Claude Opus 5.5',
+      'Opus 5.5',
+      'Claude Code',
+      'GPT 5',
+      'Gemini Pro',
+      'Grok 4',
+      'GitHub Actions',
+      'dependabot',
+      'renovate',
+      'snyk-bot',
+      'gitlab-ci',
+      'ci-bot',
+      'circleci',
+      'Claude Sonnet',
+      'Sonnet 4',
+      'Claude Haiku',
+      'Claude Bot',
+      'Claude Agent',
+      'Claude CLI',
+      'GPT-4o',
+      'ChatGPT',
+      'Gemini Flash',
+      'Gemini Ultra',
+      'Gemini Neon',
+      'Gemini Carbon',
+      'llama',
+      'mistral',
+      'qwen',
+      'deepseek',
+      'o1',
+      'o3',
+      'o4-mini',
       'gpt-oss',
       'gpt-turbo',
       'gpt-5-worker',
@@ -366,6 +402,7 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       'antigravity',
       'copilot',
       'cursor',
+      'devin',
       'automation',
       'assistant',
       'orchestrator',
@@ -381,8 +418,30 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       expect(isNonHumanApproverId(nonHuman)).toBe(true);
     }
 
-    // M9 + L5: Protected security boundary paths across self-improvement, mcp-server, studio-app, packager, scripts, and agent docs
+    // L4: Expanded privacy & credential detection (DATABASE_URL, DB_PASS, AWS_SESSION_TOKEN, /private/tmp, /Volumes, space/en-dash KR RRNs)
+    const l4Samples = [
+      'DATABASE_URL=postgres://admin:secret@db.internal:5432/prod',
+      'DB_PASS=superSecret123',
+      'AWS_SESSION_TOKEN=IQoJb3JpZ2luX2VjEFAKE',
+      `Artifact stored at ${'/private' + '/tmp/dss-debug/dump.json'}`,
+      `Repo cloned under ${'/Volumes' + '/ClientSSD/private-app'}`,
+      'Customer RRN 900101 1234567 verified',
+      'Customer RRN 900101\u20135234567 verified',
+    ];
+    for (const sample of l4Samples) {
+      expect(() => assertPrivacySafeExport({ summary: sample })).toThrow(PrivacyViolationError);
+      const scrubbed = scrubSensitiveText(sample);
+      expect(scrubbed).not.toContain('postgres://admin:secret');
+      expect(scrubbed).not.toContain('superSecret123');
+      expect(scrubbed).not.toContain('IQoJb3JpZ2luX2VjEFAKE');
+      expect(scrubbed).not.toContain('900101 1234567');
+      expect(scrubbed).not.toContain('900101\u20135234567');
+    }
+
+    // M9 + L5 + H1: Protected security boundary paths across self-improvement, mcp-server, studio-app, packager, scripts, agent docs, and .git
     for (const protectedPath of [
+      '.git',
+      '.git/config',
       'packages/mcp-server/src/state.ts',
       'packages/mcp-server/src/cli.ts',
       'packages/mcp-server/src/server.ts',

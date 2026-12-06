@@ -21,6 +21,8 @@ import {
   ScopeIsolationError,
   ScopePermissionDeniedError,
   SeparationOfPowersError,
+  TELEMETRY_SIGNAL_TYPES,
+  isTelemetrySignalType,
   type CohortMetricsSnapshot,
 } from '@dss/self-improvement';
 import { StudioStateStore } from './state-store.js';
@@ -250,19 +252,32 @@ export async function startStudioServer(
     npmCommandRunner: options.npmCommandRunner,
   });
 
-  // L8: Per-session HttpOnly cookie secret + HTML meta header nonce, delivered ONLY on GET /
-  // and NEVER exposed via /api/state or SSE.
+  // L8 + M12: Per-session HttpOnly cookie secret + HTML meta header nonce delivered ONLY on GET /,
+  // plus out-of-band operatorSecret that is NEVER embedded in HTML, NEVER exposed via /api/state or SSE,
+  // and NEVER returned by MCP dss_studio_start.
   const sessionCookieSecret = randomBytes(24).toString('hex');
   const sessionHeaderNonce = randomBytes(24).toString('hex');
-  const TOKEN_MINTING_ENDPOINTS = new Set([
+  const operatorSecret =
+    (typeof options.operatorSecret === 'string' && options.operatorSecret.trim()) ||
+    (typeof process.env['DSS_STUDIO_OPERATOR_SECRET'] === 'string' &&
+      process.env['DSS_STUDIO_OPERATOR_SECRET'].trim()) ||
+    randomBytes(24).toString('hex');
+
+  const PRIVILEGED_OPERATOR_ENDPOINTS = new Set([
     '/api/approvals/issue-token',
     '/api/npm/issue-publish-token',
+    '/api/integrations/figma/permissions',
+    '/api/figma/permissions',
+    '/api/self-improvement/external-opt-in',
   ]);
   const SENSITIVE_STUDIO_ENDPOINTS = new Set([
     '/api/approvals/issue-token',
     '/api/self-improvement/decide',
     '/api/npm/issue-publish-token',
     '/api/npm/publish',
+    '/api/integrations/figma/permissions',
+    '/api/figma/permissions',
+    '/api/self-improvement/external-opt-in',
   ]);
 
   const allowedHosts = new Set<string>();
@@ -291,11 +306,39 @@ export async function startStudioServer(
 
   const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
+  const assertPrivilegedOperatorAuth = (
+    req: IncomingMessage,
+    pathname: string,
+    hasValidSameOrigin: boolean,
+  ): void => {
+    const rawSessionHeader = req.headers['x-dss-studio-session'];
+    const headerVal = Array.isArray(rawSessionHeader)
+      ? (rawSessionHeader[0] ?? '').trim()
+      : (rawSessionHeader ?? '').trim();
+    const cookies = parseCookies(req.headers.cookie);
+    const cookieVal = (cookies['dss_studio_session'] ?? '').trim();
+    const rawOperatorHeader = req.headers['x-dss-operator-secret'];
+    const operatorVal = Array.isArray(rawOperatorHeader)
+      ? (rawOperatorHeader[0] ?? '').trim()
+      : (rawOperatorHeader ?? '').trim();
+
+    const hasValidHeader = safeTokenEquals(headerVal, sessionHeaderNonce);
+    const hasValidCookie = safeTokenEquals(cookieVal, sessionCookieSecret);
+    const hasValidOperatorSecret = safeTokenEquals(operatorVal, operatorSecret);
+
+    if (!hasValidSameOrigin || !hasValidHeader || !hasValidCookie || !hasValidOperatorSecret) {
+      throw new HttpBoundaryError(
+        403,
+        `Forbidden: "${pathname}" requires a loopback Origin/Referer, valid dss_studio_session cookie, X-DSS-Studio-Session nonce, and out-of-band X-DSS-Operator-Secret header.`,
+      );
+    }
+  };
+
   const validateRequestBoundary = (
     req: IncomingMessage,
     method: string,
     pathname: string,
-  ): void => {
+  ): { hasValidSameOrigin: boolean } => {
     const rawHost = req.headers.host;
     if (typeof rawHost !== 'string' || !allowedHosts.has(rawHost.trim().toLowerCase())) {
       throw new HttpBoundaryError(
@@ -335,23 +378,10 @@ export async function startStudioServer(
       }
     }
 
-    // L8 + H7: Token-minting endpoints strictly require BOTH the HttpOnly dss_studio_session
-    // cookie AND the X-DSS-Studio-Session header nonce delivered exclusively on GET /.
-    if (STATE_CHANGING_METHODS.has(method) && TOKEN_MINTING_ENDPOINTS.has(pathname)) {
-      const rawSessionHeader = req.headers['x-dss-studio-session'];
-      const headerVal = Array.isArray(rawSessionHeader)
-        ? (rawSessionHeader[0] ?? '').trim()
-        : (rawSessionHeader ?? '').trim();
-      const cookies = parseCookies(req.headers.cookie);
-      const cookieVal = (cookies['dss_studio_session'] ?? '').trim();
-      const hasValidHeader = safeTokenEquals(headerVal, sessionHeaderNonce);
-      const hasValidCookie = safeTokenEquals(cookieVal, sessionCookieSecret);
-      if (!hasValidHeader || !hasValidCookie) {
-        throw new HttpBoundaryError(
-          403,
-          `Forbidden: "${pathname}" requires both a valid dss_studio_session cookie and X-DSS-Studio-Session header from an active Studio UI session.`,
-        );
-      }
+    // L8 + H7 + M8 + M12: Privileged human-gate endpoints strictly require loopback Origin/Referer,
+    // HttpOnly dss_studio_session cookie, X-DSS-Studio-Session nonce, AND out-of-band X-DSS-Operator-Secret.
+    if (STATE_CHANGING_METHODS.has(method) && PRIVILEGED_OPERATOR_ENDPOINTS.has(pathname)) {
+      assertPrivilegedOperatorAuth(req, pathname, hasValidSameOrigin);
     } else if (STATE_CHANGING_METHODS.has(method) && SENSITIVE_STUDIO_ENDPOINTS.has(pathname)) {
       // H7: Other sensitive endpoints require either a validated same-origin Origin/Referer
       // header OR the per-session X-DSS-Studio-Session nonce.
@@ -381,6 +411,8 @@ export async function startStudioServer(
         );
       }
     }
+
+    return { hasValidSameOrigin };
   };
 
   const htmlPage = renderStudioHtml({ sessionToken: sessionHeaderNonce });
@@ -414,7 +446,7 @@ export async function startStudioServer(
       const parsedUrl = new URL(req.url ?? '/', `http://${host}`);
       const pathname = parsedUrl.pathname;
 
-      validateRequestBoundary(req, method, pathname);
+      const boundary = validateRequestBoundary(req, method, pathname);
 
       // 1. UI Shell (L8: Set HttpOnly SameSite=Strict session cookie + meta nonce ONLY here)
       if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
@@ -555,7 +587,11 @@ export async function startStudioServer(
       }
 
       // 8. Integrations (Figma Flow, Extensions, AI Consumer Audit)
-      if (method === 'POST' && pathname === '/api/integrations/figma/permissions') {
+      if (
+        method === 'POST' &&
+        (pathname === '/api/integrations/figma/permissions' ||
+          pathname === '/api/figma/permissions')
+      ) {
         const body = await readJsonBody<Record<string, unknown>>(req);
         const policy = store.updateFigmaPermissions(body);
         sendJson(res, 200, { policy });
@@ -609,6 +645,24 @@ export async function startStudioServer(
             'POST /api/telemetry requires "events" (non-empty array) or a telemetry event with "signalType" and "summary".',
           );
         }
+        for (const item of rawEvents) {
+          if (!item || typeof item !== 'object') {
+            throw new HttpBoundaryError(400, 'Each telemetry event must be an object.');
+          }
+          const ev = item as Record<string, unknown>;
+          if (!isTelemetrySignalType(ev['signalType'])) {
+            throw new HttpBoundaryError(
+              400,
+              `Invalid telemetry signalType "${String(ev['signalType'] ?? '')}". Allowed values: ${TELEMETRY_SIGNAL_TYPES.join(', ')}.`,
+            );
+          }
+          if (typeof ev['summary'] !== 'string' || !ev['summary'].trim()) {
+            throw new HttpBoundaryError(
+              400,
+              'Each telemetry event requires a non-empty string "summary".',
+            );
+          }
+        }
         const result = store.recordTelemetry(
           rawEvents as Parameters<StudioStateStore['recordTelemetry']>[0],
         );
@@ -647,6 +701,9 @@ export async function startStudioServer(
         const body = await readJsonBody<Record<string, unknown>>(req);
         if (typeof body['reportId'] !== 'string' || typeof body['nextStatus'] !== 'string') {
           throw new HttpBoundaryError(400, 'Fields "reportId" and "nextStatus" are required.');
+        }
+        if (body['nextStatus'] === 'approved' || body['nextStatus'] === 'rejected') {
+          assertPrivilegedOperatorAuth(req, pathname, boundary.hasValidSameOrigin);
         }
         const result = store.decideApprovalReport(
           body as unknown as SelfImprovementDecideInput & { humanApprovalToken?: string },
@@ -778,6 +835,9 @@ export async function startStudioServer(
 
       if (method === 'POST' && pathname === '/api/npm/prepare') {
         const body = await readJsonBody<Record<string, unknown>>(req);
+        if (body['allowPublicPrivateOverride'] === true) {
+          assertPrivilegedOperatorAuth(req, pathname, boundary.hasValidSameOrigin);
+        }
         const result = store.prepareNpmPackageForStudio(
           body as Parameters<StudioStateStore['prepareNpmPackageForStudio']>[0],
         );
@@ -827,6 +887,10 @@ export async function startStudioServer(
 
       if (method === 'POST' && pathname === '/api/npm/publish') {
         const body = await readJsonBody<Record<string, unknown>>(req);
+        const isDryRun = body['dryRun'] === undefined ? true : body['dryRun'] === true;
+        if (!isDryRun) {
+          assertPrivilegedOperatorAuth(req, pathname, boundary.hasValidSameOrigin);
+        }
         const result = store.publishNpmPackageForStudio(
           body as Parameters<StudioStateStore['publishNpmPackageForStudio']>[0],
         );
@@ -860,6 +924,7 @@ export async function startStudioServer(
     port: boundPort,
     host,
     sessionToken: sessionHeaderNonce,
+    operatorSecret,
     getStateSummary: () => store.getStateSummary(),
     close: async () => {
       if (closed) return;
