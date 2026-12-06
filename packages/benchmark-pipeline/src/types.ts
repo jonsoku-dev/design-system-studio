@@ -119,8 +119,38 @@ export interface WorkspaceManifest {
 
 export type LicenseClassification =
   | 'redistributable-knowledge-only'
+  | 'split-license-restricted-assets'
   | 'restricted-reference-only'
   | 'unknown-restricted';
+
+export type LicenseTriageCategory =
+  | 'mit-permissive'
+  | 'copyleft-gpl'
+  | 'commons-clause'
+  | 'split-license'
+  | 'proprietary-pro'
+  | 'credit-metered'
+  | 'unverified';
+
+export interface LicenseTriageInput {
+  name: string;
+  licenseText?: string;
+  licenseField?: string;
+  readmeText?: string;
+  pricingNotes?: string;
+}
+
+export interface LicenseTriageResult {
+  name: string;
+  category: LicenseTriageCategory;
+  spdxId: string;
+  licenseName: string;
+  redistributionAllowed: boolean;
+  commercialSaaSAllowed: boolean;
+  selfHostedKitResaleAllowed: boolean;
+  creditDependency: boolean;
+  warnings: string[];
+}
 
 export interface LicenseGuardRules {
   allowSourceCodeCopy: false;

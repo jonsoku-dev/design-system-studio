@@ -1,40 +1,40 @@
 ---
 name: ds-audit
-description: Extract a draft design system from an existing codebase, audit a project for token/component violations, inspect accessibility and AI clichés, check structural similarity, run AI consumer compliance checks, and generate version migration guides.
+description: Audit UI and design systems with the 6-Contract 67-Check Anti-Slop framework, DESIGN.md validation, License-First triage, Read-Approve-Attach skill risk scanning, codebase extraction, AI consumer checks, and migration guides.
 ---
 
 # Audit & Extract Design Systems (`ds-audit`)
 
-Use this workflow when working with an existing codebase, verifying AI-generated UI compliance, or preparing version upgrades.
+Use this workflow when auditing an existing codebase or generated UI, validating `DESIGN.md`, enforcing token/component compliance, triaging external libraries/skills, or preparing version upgrades.
 
-## 1. Extract from Existing Codebase (Q4)
-- Call `dss_extract_codebase` with `projectDir` (and optional `outPath`).
-- Report extracted tokens, components, and styling inconsistencies (`duplicate-near-color`, `hardcoded-radius`, `unstandardized-font`).
-- Offer to refine the draft spec via `dss_edit_ssot` or `dss_apply_feedback`.
+## 1. Anti-Slop 6-Contract, 67-Check Audit & Workflow Modes
+- Choose workflow mode explicitly:
+  - `after` (default): read-only audit report with zero file mutations.
+  - `during`: inline checkpoint evaluation while authoring.
+  - `ask`: present planned dry-run mechanical fixes (`dryRun: true`) and apply only after explicit approval.
+- Verify **`DESIGN.md`** first: a missing or incomplete `DESIGN.md` forces `Draft (no DESIGN.md)` and blocks ship-ready status.
+- Evaluate all **67 checks** across **6 contracts**:
+  - `D01..D12` **Direction** (12 checks: `DESIGN.md`, named archetype from `atelier`/`ledger`/`press`/`instrument`/`nordic`/`brutalist`/`glass`, visual school, forbidden clichés, WCAG 2.2 AA grounding)
+  - `S01..S12` **Structure** (12 checks: zero indigo/violet-pink gradient slop, zero blur orbs, zero uniform 3-card bloat, zero leaked debug schema strings, semantic landmarks, 4-width responsive rhythm)
+  - `W01..W10` **Writing** (10 checks: domain-authentic copy, zero leaked primitive names like `FocusRing`/`Portal`, concrete action verbs, honest status labels)
+  - `A01..A12` **Accessibility** (12 checks: WCAG 2.2 AA contrast `>=4.5:1`, `:focus-visible`, `>=44px` touch targets, `<html lang>`, ARIA, keyboard & zoom verification)
+  - `M01..M10` **Motion & Media** (10 checks: `prefers-reduced-motion`, compositor-only transitions, glass blur/layer budget `<=12px`/`<=2 layers`, real inline SVG visual plates)
+  - `E01..E11` **Evidence Gate** (11 checks: 4-width Chrome captures `320px`/`768px`/`1440px`/`1920px`, `0px` horizontal overflow at each width, computed contrast, live keyboard & visual review)
+- **Honest Verdict Rule (`25` automated + `42` evidence)**:
+  - Missing evidence is ALWAYS `UNVERIFIED`, never `PASS`.
+  - Overall verdicts: `PASS`, `PASS WITH WAIVERS` (fails under `strict: true`), `FAIL`, or `INCOMPLETE`. Structured waivers require `{ ruleId, scope, reason, expiresAt }`.
 
-## 2. Audit Project Against Approved Spec (Q8 / Q26)
-- Call `dss_audit_project` with `projectDir` and `specPath` (or active spec).
-- Group violations clearly by severity (`error` vs `warning`):
-  - `raw-color-literal`
-  - `hardcoded-radius`
-  - `inline-untokenized-style`
-  - `disallowed-component-duplication`
-- Provide concrete `--dss-*` token and component reuse replacements.
+## 2. License-First & Skill Install Safety Audit (Principles 4 & 5)
+- Triage external dependencies honestly into `mit-permissive`, `copyleft-gpl`, `commons-clause`, `split-license`, `proprietary-pro`, `credit-metered`, or `unverified` (fail-closed when full license text is absent).
+- Inspect third-party skills/scripts before attaching (`Read-Approve-Attach`): flag remote auto-fetch/execute instructions, local shell execution authority, paid credit dependencies, and restrictive licenses.
 
-## 3. AI Consumer Protocol & Missing Components (Q26 / Q27)
-- When another AI agent or feature flow consumes a design system, call `dss_ai_consume`:
-  1. Discover available systems (`discover`)
-  2. Inspect principles & ownership boundaries (`principles`)
-  3. Search existing components before creating anything new (`search`)
-  4. Compose using allowed tokens (`compose`)
-  5. Audit usage for violations (`audit`)
-  6. For missing capabilities, evaluate `C -> D` (`missing`): compose existing first, keep one-offs project-local, or submit a shared-system proposal requiring approval.
+## 3. Extract & Audit Project Against Approved Spec (Q4 / Q8 / Q26)
+- Call `dss_extract_codebase` to extract draft tokens/components and surface inconsistencies (`duplicate-near-color`, `hardcoded-radius`, `unstandardized-font`).
+- Call `dss_audit_project` to flag `raw-color-literal`, `hardcoded-radius`, `inline-untokenized-style`, and `disallowed-component-duplication` with concrete `--dss-*` / Tailwind v4 `@theme` replacements.
+- Use `dss_ai_consume` (`discover` -> `principles` -> `search` -> `compose` -> `audit` -> `missing`) for consuming agents.
 
-## 4. Design Quality, Cliché & Similarity Checks (Q29–Q33 / Q49)
-- `dss_evaluate_design`: 12-dimension purpose-weighted evaluation with hard accessibility floor.
-- `dss_check_cliches`: Context-aware AI cliché check.
-- `dss_check_similarity`: Monochrome silhouette, typography, density, layout, motion, and graphic comparison (honoring private org boundaries).
-- `dss_blind_compare`: Attribution-stripped fair comparison separating AI and human scores.
-
-## 5. Migration Guide Generation (Q8 / Q25)
-- Call `dss_generate_migration` comparing `oldSpec` / `newSpec` (or revision history) to produce breaking change lists, token/prop/variant diffs, codemod hints, and Markdown migration docs.
+## 4. Quality, Cliché, Similarity, Blind Comparison & Migration Guides (Q29–Q33 / Q49)
+- `dss_evaluate_design`: 12-dimension purpose-weighted score + mandatory accessibility floor.
+- `dss_check_cliches` & `dss_check_similarity`: context-aware cliché and 6-axis monochrome silhouette similarity checks.
+- `dss_blind_compare`: attribution-scrubbed fair evaluation separating AI vs human scores.
+- `dss_generate_migration`: breaking-change diff, codemod hints, and Markdown migration docs.

@@ -12,6 +12,7 @@ import {
   inspectRestrictedReference,
   readWorkspaceManifest,
   resolveSafeWorkspaceDir,
+  triageLicenseCompliance,
   type GitRunner,
   type OssRepoBenchmarkTarget,
 } from '../src/index.js';
@@ -298,5 +299,99 @@ describe('license inspector', () => {
     const cleanRes = inspectRepoLicense(SAMPLE_TARGET, cleanMonoDir);
     expect(cleanRes.classification).toBe('redistributable-knowledge-only');
     expect(cleanRes.redistributionAllowed).toBe(true);
+  });
+
+  it('triages MIT + Commons Clause, GPL-3.0, split-license, proprietary-pro, credit-metered, clean MIT, and unverified fail-closed', () => {
+    // 1. MIT + Commons Clause MUST NOT be classified as permissive MIT!
+    const commonsText = `
+      MIT License
+      Permission is hereby granted, free of charge, without restriction...
+      "Commons Clause" License Condition v1.0: The Software itself may not be sold commercially.
+    `;
+    const detectedCommons = detectLicenseFromText(commonsText);
+    expect(detectedCommons?.permissive).toBe(false);
+    expect(detectedCommons?.spdxId).toBe('MIT-Commons-Clause');
+
+    const commonsTriage = triageLicenseCompliance({
+      name: 'CommonsKit',
+      licenseText: commonsText,
+      licenseField: 'MIT',
+    });
+    expect(commonsTriage.category).toBe('commons-clause');
+    expect(commonsTriage.redistributionAllowed).toBe(false);
+    expect(commonsTriage.commercialSaaSAllowed).toBe(false);
+    expect(commonsTriage.selfHostedKitResaleAllowed).toBe(false);
+
+    // 2. Copyleft GPL-3.0
+    const gplTriage = triageLicenseCompliance({
+      name: 'BlenderScriptKit',
+      licenseText: 'GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007',
+      licenseField: 'GPL-3.0-only',
+    });
+    expect(gplTriage.category).toBe('copyleft-gpl');
+    expect(gplTriage.redistributionAllowed).toBe(false);
+
+    // 3. Split license (MIT code + restricted sounds/assets/brand)
+    const splitText = `
+      MIT License
+      Code is licensed under MIT, however bundled sounds and brand assets are restricted and all rights reserved.
+    `;
+    const detectedSplit = detectLicenseFromText(splitText);
+    expect(detectedSplit?.permissive).toBe(false);
+    const splitTriage = triageLicenseCompliance({
+      name: 'SoundUiKit',
+      licenseText: splitText,
+    });
+    expect(splitTriage.category).toBe('split-license');
+    expect(splitTriage.redistributionAllowed).toBe(false);
+    expect(splitTriage.selfHostedKitResaleAllowed).toBe(false);
+
+    // 4. Proprietary Pro tier
+    const proTriage = triageLicenseCompliance({
+      name: 'FancyProBlocks',
+      readmeText: 'Includes Pro tier blocks — commercial license required for production use.',
+    });
+    expect(proTriage.category).toBe('proprietary-pro');
+    expect(proTriage.redistributionAllowed).toBe(false);
+
+    // 5. Hosted credit-metered dependency
+    const creditTriage = triageLicenseCompliance({
+      name: 'CloudGenUI',
+      pricingNotes: 'Hosted API requires paid credits per generation (credit-metered billing).',
+    });
+    expect(creditTriage.category).toBe('credit-metered');
+    expect(creditTriage.creditDependency).toBe(true);
+    expect(creditTriage.redistributionAllowed).toBe(false);
+
+    // 6. Clean MIT with full license text obtained
+    const mitTriage = triageLicenseCompliance({
+      name: 'CleanPrimitive',
+      licenseText:
+        'MIT License\nPermission is hereby granted, free of charge, to any person obtaining a copy without restriction.',
+      licenseField: 'MIT',
+    });
+    expect(mitTriage.category).toBe('mit-permissive');
+    expect(mitTriage.redistributionAllowed).toBe(true);
+    expect(mitTriage.commercialSaaSAllowed).toBe(true);
+    expect(mitTriage.selfHostedKitResaleAllowed).toBe(true);
+    expect(mitTriage.creditDependency).toBe(false);
+
+    // 7. Missing license full text fails closed as unverified even if licenseField says MIT
+    const unverifiedTriage = triageLicenseCompliance({
+      name: 'MissingLicenseFileKit',
+      licenseField: 'MIT',
+    });
+    expect(unverifiedTriage.category).toBe('unverified');
+    expect(unverifiedTriage.redistributionAllowed).toBe(false);
+    expect(unverifiedTriage.warnings.length).toBeGreaterThan(0);
+
+    // Repo inspection with split license text reports split-license-restricted-assets
+    const root = createTempDir();
+    const splitDir = path.join(root, 'split-repo');
+    mkdirSync(splitDir, { recursive: true });
+    writeFileSync(path.join(splitDir, 'LICENSE'), splitText);
+    const splitRepoRes = inspectRepoLicense(SAMPLE_TARGET, splitDir);
+    expect(splitRepoRes.classification).toBe('split-license-restricted-assets');
+    expect(splitRepoRes.redistributionAllowed).toBe(false);
   });
 });

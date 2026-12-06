@@ -203,7 +203,7 @@ describe('culture, typography, graphics, motion, and UX writing (Q35-Q39)', () =
     expect(writing.formatCurrency(3850, 'ja-JP')).toBe('¥3,850（税込）');
     expect(writing.formatCurrency(48, 'en-US')).toBe('$48.00');
 
-    expect(writing.maskPii('jongseok@example.com', 'email')).toBe('jo******@example.com');
+    expect(writing.maskPii('alex@example.com', 'email')).toBe('al**@example.com');
     expect(writing.maskPii('010-1234-5678', 'phone')).toBe('010-****-5678');
     expect(writing.maskPii('4111-2222-3333-4444', 'card')).toBe('****-****-****-4444');
     expect(writing.maskPii('홍길동', 'name')).toBe('홍*동');

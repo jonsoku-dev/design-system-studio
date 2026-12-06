@@ -1,8 +1,11 @@
 import { createHash } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
 import { isIP } from 'node:net';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { deflateSync, inflateRawSync, inflateSync } from 'node:zlib';
 import type {
   ImageGenerationProvider,
@@ -172,10 +175,22 @@ function isPrivateOrReservedIp(rawIp: string): boolean {
   return true;
 }
 
-export async function assertSafeHttpTarget(
+interface ResolvedSafeTarget {
+  url: URL;
+  pinnedAddress?: { address: string; family: number };
+}
+
+const SENSITIVE_REDIRECT_HEADERS = [
+  'authorization',
+  'cookie',
+  'proxy-authorization',
+  'x-api-key',
+] as const;
+
+async function resolveAndAssertSafeHttpTarget(
   rawUrl: string,
   options?: SafeHttpTargetOptions,
-): Promise<URL> {
+): Promise<ResolvedSafeTarget> {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
@@ -190,11 +205,25 @@ export async function assertSafeHttpTarget(
     );
   }
 
+  const rawHost = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase().replace(/\.+$/, '');
+  const ipFamily = isIP(rawHost);
+
   if (options?.allowPrivateNetwork === true) {
-    return parsed;
+    if (ipFamily === 4 || ipFamily === 6) {
+      return { url: parsed, pinnedAddress: { address: rawHost, family: ipFamily } };
+    }
+    if (options.dnsLookupFn && rawHost) {
+      const records = await options.dnsLookupFn(rawHost);
+      if (Array.isArray(records) && records.length > 0 && records[0]) {
+        return {
+          url: parsed,
+          pinnedAddress: { address: records[0].address, family: records[0].family },
+        };
+      }
+    }
+    return { url: parsed };
   }
 
-  const rawHost = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase().replace(/\.+$/, '');
   if (!rawHost) {
     throw new ReferenceSsrfError(rawUrl, 'Missing hostname.');
   }
@@ -210,12 +239,11 @@ export async function assertSafeHttpTarget(
     throw new ReferenceSsrfError(rawUrl, `Blocked private/local hostname "${rawHost}".`);
   }
 
-  const ipFamily = isIP(rawHost);
   if (ipFamily === 4 || ipFamily === 6) {
     if (isPrivateOrReservedIp(rawHost)) {
       throw new ReferenceSsrfError(rawUrl, `Blocked private/loopback/link-local IP "${rawHost}".`);
     }
-    return parsed;
+    return { url: parsed, pinnedAddress: { address: rawHost, family: ipFamily } };
   }
 
   const lookupFn =
@@ -242,7 +270,109 @@ export async function assertSafeHttpTarget(
     }
   }
 
-  return parsed;
+  return {
+    url: parsed,
+    pinnedAddress: { address: records[0]!.address, family: records[0]!.family },
+  };
+}
+
+export async function assertSafeHttpTarget(
+  rawUrl: string,
+  options?: SafeHttpTargetOptions,
+): Promise<URL> {
+  const resolved = await resolveAndAssertSafeHttpTarget(rawUrl, options);
+  return resolved.url;
+}
+
+function pinnedNodeHttpFetch(
+  targetUrl: URL,
+  init: RequestInit,
+  pinnedAddress?: { address: string; family: number },
+): Promise<Response> {
+  return new Promise<Response>((resolve, reject) => {
+    const isHttps = targetUrl.protocol === 'https:';
+    const headersObj: Record<string, string> = {};
+    const initHeaders = new Headers(init.headers);
+    initHeaders.forEach((value, key) => {
+      headersObj[key] = value;
+    });
+    if (!Object.keys(headersObj).some((k) => k.toLowerCase() === 'host')) {
+      headersObj['Host'] = targetUrl.host;
+    }
+
+    const customLookup = pinnedAddress
+      ? (
+          _hostname: string,
+          opts: unknown,
+          cb?: (err: NodeJS.ErrnoException | null, address: unknown, family?: number) => void,
+        ) => {
+          const callback = typeof opts === 'function' ? (opts as typeof cb) : cb;
+          const allRequested =
+            typeof opts === 'object' && opts !== null && (opts as { all?: boolean }).all === true;
+          if (!callback) return;
+          if (allRequested) {
+            callback(null, [{ address: pinnedAddress.address, family: pinnedAddress.family }]);
+          } else {
+            callback(null, pinnedAddress.address, pinnedAddress.family);
+          }
+        }
+      : undefined;
+
+    const reqOptions: https.RequestOptions = {
+      protocol: targetUrl.protocol,
+      hostname: targetUrl.hostname,
+      port: targetUrl.port ? Number(targetUrl.port) : isHttps ? 443 : 80,
+      path: `${targetUrl.pathname}${targetUrl.search}`,
+      method: init.method ?? 'GET',
+      headers: headersObj,
+      ...(customLookup ? { lookup: customLookup as never } : {}),
+      ...(isHttps ? { servername: targetUrl.hostname } : {}),
+    };
+
+    const transport = isHttps ? https : http;
+    const req = transport.request(reqOptions, (res) => {
+      const responseHeaders = new Headers();
+      for (const [k, v] of Object.entries(res.headers)) {
+        if (Array.isArray(v)) {
+          for (const item of v) responseHeaders.append(k, item);
+        } else if (v !== undefined) {
+          responseHeaders.set(k, v);
+        }
+      }
+      const status = res.statusCode ?? 200;
+      const webBody =
+        status === 204 || status === 304 || (init.method ?? 'GET').toUpperCase() === 'HEAD'
+          ? null
+          : (Readable.toWeb(res) as ReadableStream);
+      resolve(
+        new Response(webBody, {
+          status,
+          statusText: res.statusMessage ?? '',
+          headers: responseHeaders,
+        }),
+      );
+    });
+
+    const onAbort = (): void => {
+      req.destroy(init.signal?.reason instanceof Error ? init.signal.reason : new Error('Request aborted'));
+    };
+    if (init.signal) {
+      if (init.signal.aborted) {
+        onAbort();
+        reject(init.signal.reason instanceof Error ? init.signal.reason : new Error('Request aborted'));
+        return;
+      }
+      init.signal.addEventListener('abort', onAbort, { once: true });
+      req.on('close', () => init.signal?.removeEventListener('abort', onAbort));
+    }
+
+    req.on('error', reject);
+
+    if (typeof init.body === 'string' || Buffer.isBuffer(init.body) || init.body instanceof Uint8Array) {
+      req.write(init.body);
+    }
+    req.end();
+  });
 }
 
 async function readResponseBufferWithLimit(
@@ -300,20 +430,26 @@ async function fetchWithSafeRedirects(
     fetchImpl?: typeof fetch;
     allowPrivateNetwork?: boolean;
     maxRedirects?: number;
+    dnsLookupFn?: SafeHttpTargetOptions['dnsLookupFn'];
   },
 ): Promise<{ response: Response; finalUrl: string }> {
-  const fetchFn = options.fetchImpl ?? globalThis.fetch;
   const maxRedirects = options.maxRedirects ?? MAX_HTTP_REDIRECT_HOPS;
   let currentUrl = rawUrl;
+  let currentHeaders = new Headers(init.headers);
 
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
-    await assertSafeHttpTarget(currentUrl, {
+    const resolved = await resolveAndAssertSafeHttpTarget(currentUrl, {
       allowPrivateNetwork: options.allowPrivateNetwork,
+      dnsLookupFn: options.dnsLookupFn,
     });
-    const response = await fetchFn(currentUrl, {
+    const hopInit: RequestInit = {
       ...init,
+      headers: currentHeaders,
       redirect: 'manual',
-    });
+    };
+    const response = options.fetchImpl
+      ? await options.fetchImpl(currentUrl, hopInit)
+      : await pinnedNodeHttpFetch(resolved.url, hopInit, resolved.pinnedAddress);
 
     if (
       response.status === 301 ||
@@ -337,7 +473,16 @@ async function fetchWithSafeRedirects(
           `Redirect limit exceeded (max ${maxRedirects} hops).`,
         );
       }
-      currentUrl = new URL(location, currentUrl).toString();
+      const nextUrl = new URL(location, currentUrl);
+      // Strip sensitive credentials whenever redirecting across origins
+      if (resolved.url.origin !== nextUrl.origin) {
+        const sanitized = new Headers(currentHeaders);
+        for (const sensitive of SENSITIVE_REDIRECT_HEADERS) {
+          sanitized.delete(sensitive);
+        }
+        currentHeaders = sanitized;
+      }
+      currentUrl = nextUrl.toString();
       continue;
     }
 
@@ -353,6 +498,7 @@ export interface IngestReferenceOptions {
   timeoutMs?: number;
   maxBytes?: number;
   allowPrivateNetwork?: boolean;
+  dnsLookupFn?: SafeHttpTargetOptions['dnsLookupFn'];
   fetchImpl?: typeof fetch;
 }
 
@@ -887,10 +1033,27 @@ function extractTextFromPdfOperatorStream(streamText: string): string[] {
   return chunks;
 }
 
-function parsePdfBuffer(buf: Buffer): RawExtractedData {
+function isBufferTooLargeError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = (err as { code?: unknown }).code;
+  const message = (err as { message?: unknown }).message;
+  return (
+    code === 'ERR_BUFFER_TOO_LARGE' ||
+    (typeof message === 'string' && /cannot create a buffer larger than|maxOutputLength/i.test(message))
+  );
+}
+
+function parsePdfBuffer(
+  buf: Buffer,
+  maxBytes: number = DEFAULT_MAX_HTTP_RESPONSE_BYTES,
+  sourceLabel = 'pdf-stream',
+): RawExtractedData {
+  const limit =
+    Number.isFinite(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes) : DEFAULT_MAX_HTTP_RESPONSE_BYTES;
   const data = emptyRawData('pdf');
   const latin1 = buf.toString('latin1');
   const extractedTexts: string[] = [];
+  let totalInflatedBytes = 0;
 
   // 1. Uncompressed BT ... ET blocks directly in PDF
   extractedTexts.push(...extractTextFromPdfOperatorStream(latin1));
@@ -931,21 +1094,32 @@ function parsePdfBuffer(buf: Buffer): RawExtractedData {
     }
 
     if (/\/FlateDecode\b/.test(dictSlice)) {
+      const remainingBudget = Math.max(1, limit - totalInflatedBytes);
       let inflated: Buffer | null = null;
       for (const rawStream of candidates) {
         try {
-          inflated = inflateSync(rawStream);
+          inflated = inflateSync(rawStream, { maxOutputLength: remainingBudget });
           break;
-        } catch {
+        } catch (err) {
+          if (isBufferTooLargeError(err)) {
+            throw new ReferenceSizeLimitError(sourceLabel, limit, totalInflatedBytes + remainingBudget + 1);
+          }
           try {
-            inflated = inflateRawSync(rawStream);
+            inflated = inflateRawSync(rawStream, { maxOutputLength: remainingBudget });
             break;
-          } catch {
+          } catch (rawErr) {
+            if (isBufferTooLargeError(rawErr)) {
+              throw new ReferenceSizeLimitError(sourceLabel, limit, totalInflatedBytes + remainingBudget + 1);
+            }
             // try next candidate
           }
         }
       }
       if (inflated) {
+        totalInflatedBytes += inflated.byteLength;
+        if (totalInflatedBytes > limit) {
+          throw new ReferenceSizeLimitError(sourceLabel, limit, totalInflatedBytes);
+        }
         extractedTexts.push(...extractTextFromPdfOperatorStream(inflated.toString('latin1')));
       }
     }
@@ -1225,10 +1399,14 @@ function resolveBoundedLocalPath(source: string, baseDir?: string): string {
   return candidate;
 }
 
-function parseLocalBuffer(filePath: string, buf: Buffer): RawExtractedData {
+function parseLocalBuffer(
+  filePath: string,
+  buf: Buffer,
+  maxBytes: number = DEFAULT_MAX_HTTP_RESPONSE_BYTES,
+): RawExtractedData {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === '.pdf' || buf.subarray(0, 5).toString('latin1') === '%PDF-') {
-    return parsePdfBuffer(buf);
+    return parsePdfBuffer(buf, maxBytes, filePath);
   }
   const text = buf.toString('utf8');
   if (ext === '.css' || ext === '.scss') return parseCssContent(text);
@@ -1281,6 +1459,7 @@ export async function ingestReference(
         {
           fetchImpl: options.fetchImpl,
           allowPrivateNetwork: options.allowPrivateNetwork,
+          dnsLookupFn: options.dnsLookupFn,
         },
       );
 
@@ -1302,7 +1481,7 @@ export async function ingestReference(
       const buf = await readResponseBufferWithLimit(response, finalUrl, maxBytes);
       let raw: RawExtractedData;
       if (contentType.includes('application/pdf') || buf.subarray(0, 5).toString('latin1') === '%PDF-') {
-        raw = parsePdfBuffer(buf);
+        raw = parsePdfBuffer(buf, maxBytes, finalUrl);
       } else {
         const text = buf.toString('utf8');
         if (contentType.includes('application/json') || finalUrl.toLowerCase().endsWith('.json')) {
@@ -1373,8 +1552,15 @@ export async function ingestReference(
       };
     }
 
+    const maxBytes = options.maxBytes ?? DEFAULT_MAX_HTTP_RESPONSE_BYTES;
+    const limit =
+      Number.isFinite(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes) : DEFAULT_MAX_HTTP_RESPONSE_BYTES;
+    if (stat.size > limit) {
+      throw new ReferenceSizeLimitError(resolvedPath, limit, stat.size);
+    }
+
     const buf = readFileSync(resolvedPath);
-    const raw = parseLocalBuffer(resolvedPath, buf);
+    const raw = parseLocalBuffer(resolvedPath, buf, limit);
     return {
       reference: parsedRef,
       status: 'ingested',
@@ -1740,22 +1926,24 @@ export class HttpImageGenerationProvider implements ImageGenerationProvider {
   }
 
   async generate(request: ImageGenerationRequest): Promise<RasterSvgImageGenerationResult> {
-    const fetchFn = this.fetchImpl ?? globalThis.fetch;
-    await assertSafeHttpTarget(this.endpointUrl, {
+    const resolved = await resolveAndAssertSafeHttpTarget(this.endpointUrl, {
       allowPrivateNetwork: this.allowPrivateNetwork,
     });
+    const reqInit: RequestInit = {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        ...this.headers,
+      },
+      body: JSON.stringify(request),
+      redirect: 'error',
+      signal: AbortSignal.timeout(this.timeoutMs),
+    };
     try {
-      const response = await fetchFn(this.endpointUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          ...this.headers,
-        },
-        body: JSON.stringify(request),
-        redirect: 'error',
-        signal: AbortSignal.timeout(this.timeoutMs),
-      });
+      const response = this.fetchImpl
+        ? await this.fetchImpl(this.endpointUrl, reqInit)
+        : await pinnedNodeHttpFetch(resolved.url, reqInit, resolved.pinnedAddress);
 
       if (!response.ok) {
         throw new Error(`HTTP image provider returned status ${response.status}`);

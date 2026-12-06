@@ -1,35 +1,46 @@
 ---
 name: ds-create
-description: Create a new design system end-to-end from natural language (Level 1-5 intake, Guided interview, domain research, 3 distinct prototypes, partial remix, emotional feedback refinement, quality evaluation, and full bundle generation).
+description: Create a new design system end-to-end from natural language with Anti-Slop direction archetypes, DESIGN.md declaration, Tailwind v4 + shadcn/ui single-source tokens, 67-check contract audit, and optional user-opt-in-only npm packaging.
 ---
 
 # Create a Design System (`ds-create`)
 
-Follow this progressive workflow to turn any natural-language request—from a vague vibe to a detailed specification—into a complete, original design system.
+Follow this progressive, anti-slop workflow to turn any natural-language request—from a vague vibe to a detailed specification—into a complete, original, WCAG 2.2 AA grounded design system.
 
 ## Step 1: 5-Level Intake & Interview
-1. Call `dss_classify_and_interview` with the user's prompt (and optional `references` such as URLs, repos, Figma links, or guidelines).
+1. Call `dss_classify_and_interview` with the user's prompt (and optional `references` ingested safely via `dss_ingest_references`).
 2. Respect the classified level:
-   - **Level 1–3** (abstract / service / reference): Default to `guided` mode (3–7 focused questions). Collect answers and call `dss_classify_and_interview` with `sessionId` and `answers` until `readyToGenerate` is true.
+   - **Level 1–3** (abstract / service / reference): Default to `guided` mode (3–7 focused questions). Collect answers until `readyToGenerate` is true.
    - **Level 4–5** or `autonomous` mode: Proceed directly using the generated `brief`.
-3. If the user has saved preferences, resolve them via `dss_preferences` (`action: "resolve"`) respecting scope isolation.
+3. Resolve saved preferences via `dss_preferences` (`action: "resolve"`) respecting scope isolation.
 
-## Step 2: Domain & Benchmark Research
-1. Call `dss_research` with the brief (use `offline: true` when network access is restricted).
-2. Optionally inspect component tradeoffs with `dss_benchmark_query` or `dss_benchmark_compare` (e.g. `Button`, `Dialog`, `Input`, `Sheet`).
+## Step 2: Domain, License-First & Benchmark Research
+1. Call `dss_research_domain` / `dss_research` with the brief (use `offline: true` when network access is restricted).
+2. Apply **Principle 4 (License-First)**: classify any benchmarked external kit honestly (`MIT` vs `GPL-3.0` vs `Commons Clause` vs `Split` vs `Pro` vs `Credit-metered` vs `Unverified` fail-closed).
+3. Inspect component tradeoffs with `dss_benchmark_query` or `dss_benchmark_compare` (`Button`, `Dialog`, `Input`, `Sheet`, `Tabs`).
 
-## Step 3: Propose 3 Structurally Distinct Directions
+## Step 3: Propose 3 Structurally Distinct Archetype Directions
 1. Call `dss_propose_directions` with the brief (and optional `outDir` to save interactive desktop/mobile HTML prototypes).
-2. Present the 3 directions clearly: concept, typography, density, layout grammar, silhouettes, motion, and diversity score. Never offer color-only clones.
+2. Present 3 domain-matched **archetypes** chosen from the 7 named schools (`atelier`, `ledger`, `press`, `instrument`, `nordic`, `brutalist`, `glass`)—each with a declared `visualSchool`, `designThesis`, and `forbiddenCliches`.
+3. Verify `diversity.valid === true`, zero leaked debug strings (`<dt>Grammar</dt>`), zero indigo/violet-pink gradient slop, and zero floating blur orbs.
 
 ## Step 4: Remix & Emotional Feedback Loop
-1. If the user wants elements from multiple directions (e.g., "A의 분위기에 B의 버튼, C의 카드, 모션은 절제"), call `dss_remix_directions` and report any resolved style conflicts.
-2. When the user gives subjective/emotional feedback (e.g., "너무 AI 같아", "좀 더 쫀득하게", "답답해", "고급스럽지만 올드하지 않게"), call `dss_apply_feedback`, explain the concrete token/layout/motion deltas, and show the before/after CSS diff.
+1. Combine favored atmosphere, typography, buttons, cards, layout, colors, and motion via `dss_remix_directions` and report resolved style conflicts.
+2. Translate subjective cues ("너무 AI 같아", "좀 더 일본 서비스스럽게", "쫀득한 인터랙션", "답답해") via `dss_apply_feedback`, showing concrete token/layout/motion deltas and CSS diff.
 
-## Step 5: Generate Full Bundle & Verify Quality
-1. Call `dss_generate_system` with the chosen `directionId`, `scale` (`adaptive` by default, or `starter` / `standard` / `professional` / `enterprise`), and `outDir`.
-2. Run quality verification:
-   - `dss_evaluate_design` (`includeRoleCritique: true` for high-craft mode)
-   - `dss_check_cliches`
-   - `dss_auto_improve_design` (bounded loop with guaranteed rollback if score drops)
-3. Record key rationale via `dss_record_decision` and optionally start the live workbench with `dss_studio_start`.
+## Step 5: Generate Full Bundle (`DESIGN.md` + Tailwind v4 + shadcn/ui) & Proof-Gate Audit
+1. Call `dss_generate_system` with the chosen `directionId`, `scale` (`adaptive` default), `distribution` (`source-copy`, `package`, or `registry`), and `outDir`.
+2. Confirm the bundle emits:
+   - `DESIGN.md` (mandatory direction protocol — missing `DESIGN.md` = `Draft (no DESIGN.md)`)
+   - `tokens/tokens.css` + `tokens/tailwind-v4.css` (`@theme` + shadcn CSS custom properties from the same `--dss-*` SSOT)
+   - `components.json` + `registry/shadcn-registry.json` (name-based composable units)
+   - `spec/anti-slop-audit.json` (6-Contract, 67-Check ledger: `D12/S12/W10/A12/M10/E11`, `25` automated + `42` evidence)
+   - Domain-native `examples/desktop.html` and `examples/mobile.html` (zero raw primitive card dumps like `FocusRing` / `Portal`).
+3. Run quality verification respecting workflow modes (`during`, `after`, `ask`):
+   - `dss_evaluate_design` (`includeRoleCritique: true`), `dss_check_cliches`, `dss_auto_improve_design`
+   - Report honest verdict (`PASS` / `PASS WITH WAIVERS` / `FAIL` / `INCOMPLETE`). Never claim `PASS` until 4-width Chrome evidence (`320px`, `768px`, `1440px`, `1920px` with `0px` horizontal overflow), computed contrast, and keyboard verification are captured.
+
+## Step 6: Optional npm Packaging (Strict User-Opt-In-Only Publish Gate)
+- Generated `package` bundles default to `"private": true` with `tsconfig.build.json`, `README.md`, `LICENSE`, and `.npmignore`.
+- You MAY prepare the package and run a read-only dry-run plan via `dss_npm_publish` (`dryRun: true`).
+- **NEVER execute a live `npm publish`** unless the human user explicitly requests it and provides human confirmation (`dryRun: false`, `userExplicitlyApproved: true`, human `approvedBy`, and `confirmationToken`).

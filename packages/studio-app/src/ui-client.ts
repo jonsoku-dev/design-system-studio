@@ -16,6 +16,7 @@ export const STUDIO_CLIENT_JS = String.raw`
     lastGraphNlResult: null,
     selectedCompareComponent: 'Button',
     previewViewport: 'desktop',
+    selectedArchetype: 'instrument',
     sseConnected: false,
     lastFigmaError: null,
     lastToast: null,
@@ -130,9 +131,56 @@ export const STUDIO_CLIENT_JS = String.raw`
     undoBtn.textContent = 'Undo (' + state.bootstrap.undoDepth + ')';
   }
 
+  function renderAntiSlopStrip() {
+    const banner = $('design-md-status-banner');
+    const archEl = $('strip-archetype');
+    const splitEl = $('strip-check-split');
+    const verdictEl = $('strip-verdict');
+    const evidenceEl = $('strip-evidence');
+    if (!banner || !archEl || !splitEl || !verdictEl || !evidenceEl) return;
+
+    const bundle = state.bootstrap && state.bootstrap.generatedBundle;
+    const audit = bundle && bundle.antiSlopAudit ? bundle.antiSlopAudit : null;
+    const dirs = (state.bootstrap && state.bootstrap.directions) || [];
+    const activeArchetype =
+      (audit && audit.archetype) ||
+      (dirs[0] && dirs[0].archetype) ||
+      state.selectedArchetype ||
+      'instrument';
+
+    archEl.textContent = String(activeArchetype);
+
+    if (audit) {
+      const hasDesignMd = audit.designMdStatus && audit.designMdStatus.valid;
+      banner.className = hasDesignMd ? 'alert alert-ok' : 'alert alert-warn';
+      banner.innerHTML = hasDesignMd
+        ? '<strong>[DESIGN.md VERIFIED]</strong> Archetype <code>' +
+          esc(activeArchetype) +
+          '</code> declared with WCAG AA ledger and Tailwind v4 foundation.'
+        : '<strong>[DRAFT]</strong> ' +
+          esc(audit.draftLabel || 'Draft (no DESIGN.md)') +
+          ' — attach a complete <code>DESIGN.md</code> before shipping.';
+      splitEl.textContent =
+        audit.counts.pass + ' pass / ' + audit.counts.unverified + ' unverified / ' + audit.counts.fail + ' fail';
+      verdictEl.textContent = String(audit.verdict || 'INCOMPLETE');
+      evidenceEl.textContent =
+        audit.counts.unverified > 0
+          ? audit.counts.unverified + ' browser checks pending'
+          : '320 / 768 / 1440 / 1920 verified';
+    } else {
+      banner.className = 'alert alert-warn';
+      banner.innerHTML =
+        '<strong>[DRAFT]</strong> Draft (no DESIGN.md) — Generate a full system bundle to emit <code>DESIGN.md</code>, <code>tokens/tailwind-v4.css</code>, and <code>spec/anti-slop-audit.json</code>.';
+      splitEl.textContent = '25 auto / 42 evidence';
+      verdictEl.textContent = 'INCOMPLETE';
+      evidenceEl.textContent = '320 / 768 / 1440 / 1920 pending';
+    }
+  }
+
   // --- Tab 1: Generate & Remix ---
   function renderGenerate() {
     if (!state.bootstrap) return;
+    renderAntiSlopStrip();
     const dirs = state.bootstrap.directions || [];
     const div = state.bootstrap.diversityReport;
 
@@ -171,9 +219,9 @@ export const STUDIO_CLIENT_JS = String.raw`
               '</div>' +
               '<p class="muted small">' + esc(d.summary) + '</p>' +
               '<div class="token-chip-row">' +
-                '<span class="chip">Layout: ' + esc(d.tokens.layout.grammar) + '</span>' +
+                (d.archetype ? '<span class="chip">[' + esc(d.archetype) + ']</span>' : '') +
+                (d.visualSchool ? '<span class="chip">' + esc(d.visualSchool) + '</span>' : '') +
                 '<span class="chip">Density: ' + esc(d.tokens.spacing.density) + '</span>' +
-                '<span class="chip">Motion: ' + esc(d.tokens.motion.dynamics) + '</span>' +
               '</div>' +
               '<iframe class="proto-frame ' + (state.previewViewport === 'mobile' ? 'mobile' : 'desktop') + '" sandbox="allow-scripts" title="' + esc(d.concept) + '" srcdoc="' + esc(html) + '"></iframe>' +
             '</article>'
@@ -897,6 +945,14 @@ export const STUDIO_CLIENT_JS = String.raw`
         showToast(err.message, 'error');
       }
     });
+
+    const archetypeSelect = $('select-archetype');
+    if (archetypeSelect) {
+      archetypeSelect.addEventListener('change', () => {
+        state.selectedArchetype = archetypeSelect.value || 'instrument';
+        renderAntiSlopStrip();
+      });
+    }
 
     // Tab 1 actions
     $('btn-generate-directions').addEventListener('click', async () => {
