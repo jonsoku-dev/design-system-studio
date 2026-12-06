@@ -736,16 +736,19 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
   });
 
   it('R6 H3/H4/H6/M3/M8/M10/L1 regressions: publishConfig allowlist, unskippable dist/entrypoint checks, all lifecycle hooks, untrusted bundle node_modules isolation, expanded secrets + digest, and Unicode approvers', () => {
-    // M3 + L1 parity: Unicode human names pass; camelCase/dotted model IDs & o1/o3/o4-mini/Llama 4/Anthropic fail closed
-    for (const human of ['김철수', '田中愛子', 'Claude Martin', 'Aiko Tanaka']) {
+    // M3 + L1 + Carbon R6 D3 parity: Unicode & dotted human names pass; camelCase/dotted model IDs & Claude Pro/Llama 3/o1/o3-mini/o4-mini fail closed
+    for (const human of ['김철수', '田中愛子', 'Claude Martin', 'claude.martin', 'Aiko Tanaka']) {
       expect(isNonHumanApproverId(human), `Expected human approver allowed: ${human}`).toBe(false);
     }
     for (const nonHuman of [
       'ClaudeCode',
+      'Claude Pro',
       'GitHubActions',
       'o1',
       'o3',
+      'o3-mini',
       'o4-mini',
+      'Llama 3',
       'Llama 4',
       'Anthropic',
       'Fable 5.2',

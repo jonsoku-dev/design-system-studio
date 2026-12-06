@@ -2382,6 +2382,11 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
     },
     {
       regex:
+        /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?(?:(?:node|nodejs|ruby|perl|php|bun)\s+(?:--?[a-z0-9_-]+(?:=[^\s;|&]+)?\s+)*(?:-[a-z]*e|--eval)(?:\s+|=)|(?:python3?)\s+(?:--?[a-z0-9_-]+(?:=[^\s;|&]+)?\s+)*-[a-z]*c\s+)[^\n;|&]{0,200}?(?:\$\(|`)\s*(?:curl|wget)\b/i,
+      detail: 'Executes remote network script via runtime interpreter command substitution.',
+    },
+    {
+      regex:
         /(?:(?:^|[\s`'"(;&|])\.\s+|\b(?:\/[^\s`'"(;&|]*\/)?(?:bash|sh|zsh|source)\s+)<\(\s*(?:curl|wget)\b[\s\S]{0,400}?\)/i,
       detail: 'Executes remote script via shell process substitution (<(curl/wget)).',
     },
@@ -2443,8 +2448,9 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
 
   const unpinnedPkgPatterns: RegExp[] = [
     /\bnpx\s+(?:(?:-y|--yes)(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)|(?:(?:--package(?:=|\s+)\S+|-p\s+\S+)\s+)+(?:-y|--yes)(?:\s+\S+)?)/i,
+    /\bnpx\s+(?:-\S+\s+)*(?!\S+@\d+\.\d+\.\d+\b)[^\s;|&`'"-][^\s;|&`'"]*\s+(?:[^\n;|&`'"]*?\s+)?(?:-y|--yes)(?=$|[\s;|&`'"])/i,
     /\bnpx\s+(?:-\S+\s+)*\S+@latest\b/i,
-    /\bnpm\s+(?:exec|x)(?:\s+(?:-y|--yes))?(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)/i,
+    /\bnpm\s+(?:(?:-\S+\s+)*(?:-y|--yes)\s+(?:-\S+\s+)*)?(?:exec|x)(?:\s+(?:-y|--yes))?(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)/i,
     /\b(?:pnpm\s+dlx|yarn\s+dlx|pnpx|bunx|uvx|pipx\s+run)(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)/i,
   ];
   let unpinnedPkgMatch: RegExpMatchArray | null = null;

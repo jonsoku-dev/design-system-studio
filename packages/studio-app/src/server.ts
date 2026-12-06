@@ -273,6 +273,7 @@ export async function startStudioServer(
   const SENSITIVE_STUDIO_ENDPOINTS = new Set([
     '/api/approvals/issue-token',
     '/api/self-improvement/decide',
+    '/api/npm/prepare',
     '/api/npm/issue-publish-token',
     '/api/npm/publish',
     '/api/integrations/figma/permissions',
@@ -305,6 +306,28 @@ export async function startStudioServer(
   };
 
   const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+  const assertStudioSessionAuth = (
+    req: IncomingMessage,
+    pathname: string,
+  ): void => {
+    const rawSessionHeader = req.headers['x-dss-studio-session'];
+    const headerVal = Array.isArray(rawSessionHeader)
+      ? (rawSessionHeader[0] ?? '').trim()
+      : (rawSessionHeader ?? '').trim();
+    const cookies = parseCookies(req.headers.cookie);
+    const cookieVal = (cookies['dss_studio_session'] ?? '').trim();
+
+    const hasValidHeader = safeTokenEquals(headerVal, sessionHeaderNonce);
+    const hasValidCookie = safeTokenEquals(cookieVal, sessionCookieSecret);
+
+    if (!hasValidHeader || !hasValidCookie) {
+      throw new HttpBoundaryError(
+        403,
+        `Forbidden: "${pathname}" requires a valid dss_studio_session cookie and X-DSS-Studio-Session nonce.`,
+      );
+    }
+  };
 
   const assertPrivilegedOperatorAuth = (
     req: IncomingMessage,
@@ -383,18 +406,23 @@ export async function startStudioServer(
     if (STATE_CHANGING_METHODS.has(method) && PRIVILEGED_OPERATOR_ENDPOINTS.has(pathname)) {
       assertPrivilegedOperatorAuth(req, pathname, hasValidSameOrigin);
     } else if (STATE_CHANGING_METHODS.has(method) && SENSITIVE_STUDIO_ENDPOINTS.has(pathname)) {
-      // H7: Other sensitive endpoints require either a validated same-origin Origin/Referer
-      // header OR the per-session X-DSS-Studio-Session nonce.
-      const rawSession = req.headers['x-dss-studio-session'];
-      const sessionVal = Array.isArray(rawSession)
-        ? (rawSession[0] ?? '').trim()
-        : (rawSession ?? '').trim();
-      const hasValidSession = safeTokenEquals(sessionVal, sessionHeaderNonce);
-      if (!hasValidSameOrigin && !hasValidSession) {
-        throw new HttpBoundaryError(
-          403,
-          `Forbidden: "${pathname}" requires a same-origin Origin/Referer header or valid X-DSS-Studio-Session token.`,
-        );
+      if (pathname === '/api/npm/prepare') {
+        // Carbon R6 D5: ALL /api/npm/prepare calls strictly require dss_studio_session cookie + X-DSS-Studio-Session nonce.
+        assertStudioSessionAuth(req, pathname);
+      } else {
+        // H7: Other sensitive endpoints require either a validated same-origin Origin/Referer
+        // header OR the per-session X-DSS-Studio-Session nonce.
+        const rawSession = req.headers['x-dss-studio-session'];
+        const sessionVal = Array.isArray(rawSession)
+          ? (rawSession[0] ?? '').trim()
+          : (rawSession ?? '').trim();
+        const hasValidSession = safeTokenEquals(sessionVal, sessionHeaderNonce);
+        if (!hasValidSameOrigin && !hasValidSession) {
+          throw new HttpBoundaryError(
+            403,
+            `Forbidden: "${pathname}" requires a same-origin Origin/Referer header or valid X-DSS-Studio-Session token.`,
+          );
+        }
       }
     }
 

@@ -690,4 +690,85 @@ SOFTWARE.`;
     expect(lateReadmeRes.redistributionAllowed).toBe(false);
     expect(lateReadmeRes.classification).toBe('restricted-reference-only');
   });
+
+  it('Carbon R6 D1 regression: enforces strict SPDX WITH exception allowlist in evaluateSpdxExpression, triageLicenseCompliance, and inspectRepoLicense', () => {
+    // Allowlisted permissive exception remains permissive
+    const allowedSpdx = evaluateSpdxExpression('Apache-2.0 WITH LLVM-exception');
+    expect(allowedSpdx?.permissive).toBe(true);
+
+    const apacheText =
+      'Apache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n';
+    const mitText = `MIT License
+
+Copyright (c) 2026 Example Org
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
+    expect(detectLicenseFromText(mitText)?.permissive).toBe(true);
+
+    const allowedTriage = triageLicenseCompliance({
+      name: 'llvm-apache-pkg',
+      licenseField: 'Apache-2.0 WITH LLVM-exception',
+      licenseText: apacheText,
+    });
+    expect(allowedTriage.redistributionAllowed).toBe(true);
+    expect(allowedTriage.commercialSaaSAllowed).toBe(true);
+    expect(allowedTriage.selfHostedKitResaleAllowed).toBe(true);
+
+    // Unlisted WITH exceptions MUST fail closed in all three inspection paths
+    const root = createTempDir();
+    for (const expr of ['MIT WITH BSL-1.1', 'MIT WITH Evaluation-Only']) {
+      const spdx = evaluateSpdxExpression(expr);
+      expect(spdx?.permissive, `Expected non-permissive SPDX for ${expr}`).toBe(false);
+
+      const triaged = triageLicenseCompliance({
+        name: `triage-${expr}`,
+        licenseField: expr,
+        licenseText: mitText,
+      });
+      expect(triaged.redistributionAllowed, `Expected redistribution blocked for ${expr}`).toBe(false);
+      expect(triaged.commercialSaaSAllowed, `Expected SaaS blocked for ${expr}`).toBe(false);
+      expect(triaged.selfHostedKitResaleAllowed, `Expected kit resale blocked for ${expr}`).toBe(false);
+
+      const repoDir = path.join(root, expr.replace(/[^a-z0-9]+/gi, '-').toLowerCase());
+      mkdirSync(repoDir, { recursive: true });
+      writeFileSync(path.join(repoDir, 'LICENSE'), mitText, 'utf8');
+      writeFileSync(
+        path.join(repoDir, 'package.json'),
+        JSON.stringify({ name: 'custom-with-pkg', license: expr }),
+        'utf8',
+      );
+      const repoRes = inspectRepoLicense(SAMPLE_TARGET, repoDir);
+      expect(repoRes.classification, `Expected restricted repo classification for ${expr}`).toBe(
+        'restricted-reference-only',
+      );
+      expect(repoRes.redistributionAllowed, `Expected repo redistribution blocked for ${expr}`).toBe(false);
+    }
+
+    const llvmRepoDir = path.join(root, 'apache-llvm-exception');
+    mkdirSync(llvmRepoDir, { recursive: true });
+    writeFileSync(path.join(llvmRepoDir, 'LICENSE'), apacheText, 'utf8');
+    writeFileSync(
+      path.join(llvmRepoDir, 'package.json'),
+      JSON.stringify({ name: 'apache-llvm-pkg', license: 'Apache-2.0 WITH LLVM-exception' }),
+      'utf8',
+    );
+    const llvmRepoRes = inspectRepoLicense(SAMPLE_TARGET, llvmRepoDir);
+    expect(llvmRepoRes.redistributionAllowed).toBe(true);
+  });
 });
