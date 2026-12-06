@@ -1404,33 +1404,49 @@ function looksLikeLocalFilePath(source: string, ref: ParsedReference): boolean {
   return false;
 }
 
+function canonicalizePathWithMissingTail(targetPath: string): string {
+  const abs = path.resolve(targetPath);
+  try {
+    return realpathSync(abs);
+  } catch {
+    // Walk up to the deepest existing ancestor, canonicalize it, and re-append missing segments.
+  }
+
+  const tailSegments: string[] = [];
+  let cursor = abs;
+  while (true) {
+    const parent = path.dirname(cursor);
+    if (parent === cursor) {
+      return abs;
+    }
+    tailSegments.unshift(path.basename(cursor));
+    cursor = parent;
+    try {
+      return path.join(realpathSync(cursor), ...tailSegments);
+    } catch {
+      // Continue walking up to an existing ancestor
+    }
+  }
+}
+
 function resolveBoundedLocalPath(source: string, baseDir?: string): string {
   const cleanSource = source.trim();
   if (!baseDir) {
     return path.resolve(cleanSource);
   }
 
-  const resolvedBase = existsSync(baseDir) ? realpathSync(path.resolve(baseDir)) : path.resolve(baseDir);
-  const candidate = path.isAbsolute(cleanSource)
+  const resolvedBase = canonicalizePathWithMissingTail(baseDir);
+  const rawCandidate = path.isAbsolute(cleanSource)
     ? path.resolve(cleanSource)
     : path.resolve(resolvedBase, cleanSource);
+  const canonicalCandidate = canonicalizePathWithMissingTail(rawCandidate);
 
-  const rel = path.relative(resolvedBase, candidate);
-  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+  const rel = path.relative(resolvedBase, canonicalCandidate);
+  if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
     throw new ReferencePathTraversalError(cleanSource, resolvedBase);
   }
 
-  // Also defend against symlinks escaping baseDir
-  if (existsSync(candidate)) {
-    const realCandidate = realpathSync(candidate);
-    const realRel = path.relative(resolvedBase, realCandidate);
-    if (realRel.startsWith('..') || path.isAbsolute(realRel)) {
-      throw new ReferencePathTraversalError(cleanSource, resolvedBase);
-    }
-    return realCandidate;
-  }
-
-  return candidate;
+  return canonicalCandidate;
 }
 
 function parseLocalBuffer(
