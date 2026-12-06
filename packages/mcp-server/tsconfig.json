@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../core-graph" },
+    { "path": "../benchmark-pipeline" },
+    { "path": "../design-intelligence" },
+    { "path": "../integrations" },
+    { "path": "../self-improvement" },
+    { "path": "../studio-app" }
+  ]
+}

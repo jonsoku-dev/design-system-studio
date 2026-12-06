@@ -1,0 +1,25 @@
+{
+  "name": "design-system-studio-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.26.1",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/workspace-run.mjs build",
+    "typecheck": "node scripts/workspace-run.mjs typecheck",
+    "test": "vitest run",
+    "graph:sync": "node scripts/sync-project-graph.mjs",
+    "graph:check": "node scripts/sync-project-graph.mjs --check",
+    "release:build": "node scripts/build-release.mjs",
+    "verify:all": "node scripts/verify-all.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

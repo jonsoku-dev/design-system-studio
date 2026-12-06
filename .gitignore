@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.benchmark-workspace/
+.audit/
+decisions.tsv
+*.tsbuildinfo
+.tmp-*
+/coverage/
+packages/*/coverage/
+.ds-tmp-*
+*.log

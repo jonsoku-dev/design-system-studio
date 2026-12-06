@@ -1,0 +1,26 @@
+{
+  "name": "@dss/mcp-server",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@dss/core-graph": "workspace:*",
+    "@dss/benchmark-pipeline": "workspace:*",
+    "@dss/design-intelligence": "workspace:*",
+    "@dss/integrations": "workspace:*",
+    "@dss/self-improvement": "workspace:*",
+    "@dss/studio-app": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

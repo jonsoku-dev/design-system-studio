@@ -1,0 +1,19 @@
+{
+  "files": [],
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@dss/*": ["./packages/*/src/index.ts"]
+    }
+  },
+  "references": [
+    { "path": "./packages/core-graph" },
+    { "path": "./packages/benchmark-pipeline" },
+    { "path": "./packages/design-intelligence" },
+    { "path": "./packages/integrations" },
+    { "path": "./packages/self-improvement" },
+    { "path": "./packages/studio-app" },
+    { "path": "./packages/mcp-server" },
+    { "path": "./packages/plugin-packager" }
+  ]
+}
