@@ -1,7 +1,7 @@
 # Runtime Governance & Model-Policy Audit Report (P04 / P05 / P06 / Q47 / Q64)
 
 - **Verdict**: `PASS`
-- **Audited At**: `2026-12-06T19:44:25.918Z`
+- **Audited At**: `2026-12-06T20:29:32.363Z`
 - **Orca Run ID**: `run_0b7f8c9bc71d`
 - **Coordinator**: Antigravity Orchestrator (Neon)
 - **Worker Model Policy (P05)**: `antigravity/gemini-4-neon`
@@ -11,9 +11,9 @@
 
 | Policy | Status | Details |
 | :--- | :--- | :--- |
-| P04 Orca Orchestration | **PASS** | Coordinator "Antigravity Orchestrator (Neon)" verified with run run_0b7f8c9bc71d and 44 worker receipt(s). |
-| P05 Worker Model Policy | **PASS** | All 34 non-review worker receipts used antigravity/gemini-4-neon (0 unauthorized fallbacks). |
-| P06 / Q47 / Q64 Independent Cold Review | **PASS** | 10 independent review worker(s) on antigravity/gemini-4-carbon, claude/claude-opus-5-5 with 6 verified orphan snapshot(s) (0 parents, 0 forbidden files, 0 worktree writes). |
+| P04 Orca Orchestration | **PASS** | Coordinator "Antigravity Orchestrator (Neon)" verified with run run_0b7f8c9bc71d and 49 worker receipt(s). |
+| P05 Worker Model Policy | **PASS** | All 37 non-review worker receipts used antigravity/gemini-4-neon (0 unauthorized fallbacks). |
+| P06 / Q47 / Q64 Independent Cold Review | **PASS** | 12 independent review worker(s) on antigravity/gemini-4-carbon, claude/claude-opus-5-5 with 7 verified orphan snapshot(s) (0 parents, 0 forbidden files, 0 worktree writes). |
 
 ## Orphan Review Snapshot Isolation (`review-snapshot/*`)
 
@@ -24,13 +24,19 @@
 | `review-snapshot/final-r3` | 1 | 0 | 199 | 0 | **PASS** |
 | `review-snapshot/final-r4` | 1 | 0 | 200 | 0 | **PASS** |
 | `review-snapshot/final-r5` | 1 | 0 | 200 | 0 | **PASS** |
+| `review-snapshot/final-r6` | 1 | 0 | 200 | 0 | **PASS** |
 | `review-snapshot/r1` | 1 | 0 | 106 | 0 | **PASS** |
 
 ## Orca Worker Receipts (Sanitized Paths)
 
 | Dispatch ID | Task ID | Role | Model / Agent | Evidence Source | State | Workspace | Clean / Compliant |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `ctx_382d27f644e2` | `task_049d25cdc92e` | worker | `antigravity/gemini-4-neon` | orca-worker-list | ready | `workspaces/design-system-studio/m12-final-pack` | **PASS** |
+| `ctx_be8786d563fc` | `task_63cf664f33dc` | worker | `antigravity/gemini-4-neon` | orca-worker-list | ready | `workspaces/design-system-studio/m13-final-pack` | **PASS** |
+| `ctx_38be0bb13e5c` | `task_035444acb59d` | worker | `antigravity/gemini-4-neon` | orca-worker-list | succeeded | `workspaces/design-system-studio/m13-fix-figma-worktree-mcp-studio` | **PASS** |
+| `ctx_7f0e85487a4b` | `task_4ac720a50665` | worker | `antigravity/gemini-4-neon` | orca-worker-list | succeeded | `workspaces/design-system-studio/m13-fix-license-npm-graph` | **PASS** |
+| `ctx_cdb513a16aa0` | `task_f7bea8413aa8` | review | `antigravity/gemini-4-carbon` | orca-worker-list | ready | `workspaces/design-system-studio/review-final-carbon-r6` | **dirty=0, PASS** |
+| `ctx_8b4247f015c3` | `task_e7eaa711ec8a` | review | `claude/claude-opus-5-5` | orca-worker-read(provider=claude)+task-title | succeeded | `workspaces/design-system-studio/review-final-opus-r6` | **dirty=0, PASS** |
+| `ctx_382d27f644e2` | `task_049d25cdc92e` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m12-final-pack` | **PASS** |
 | `ctx_b0e64ac6e26f` | `task_f018437799fe` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m12-fix-design-bench-graph` | **PASS** |
 | `ctx_25ada2a4e555` | `task_5a5b867366f0` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m12-fix-gov-integrations-mcp-studio` | **PASS** |
 | `ctx_504ec27cb76d` | `task_3e7aa56c4923` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m12-fix-design-bench-graph` | **PASS** |
