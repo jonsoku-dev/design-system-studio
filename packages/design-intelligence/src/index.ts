@@ -10,3 +10,5 @@ export * from './culture-type-motion-writing.js';
 export * from './directions.js';
 export * from './artifact-generator.js';
 export * from './evaluator.js';
+export * from './anti-slop.js';
+export * from './npm-publisher.js';

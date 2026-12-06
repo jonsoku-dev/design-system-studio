@@ -372,6 +372,88 @@ describe('Q13 real reference ingester', () => {
       }),
     ).rejects.toThrow(ReferenceSizeLimitError);
   });
+
+  it('strips Authorization/Cookie across cross-origin redirects, pins DNS IP, and rejects PDF zip-bombs & oversized local files', async () => {
+    // 1. Cross-origin redirect strips sensitive credentials (Authorization, Cookie, X-Api-Key)
+    let capturedOrigin2Headers: Record<string, string | string[] | undefined> = {};
+    const destServer = await startLocalServer((req, res) => {
+      capturedOrigin2Headers = req.headers;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ summary: 'redirected ok', findings: [], competitors: [], differentiators: [] }));
+    });
+    const sourceServer = await startLocalServer((_req, res) => {
+      res.writeHead(302, { Location: `${destServer.url}/landing` });
+      res.end();
+    });
+
+    const fetcher = createHttpWebFetcher({
+      endpointUrl: `${sourceServer.url}/start`,
+      allowPrivateNetwork: true,
+      headers: {
+        Authorization: 'Bearer super-secret-token',
+        Cookie: 'session=secret-cookie',
+        'X-Api-Key': 'key-12345',
+        'X-Custom-Safe': 'preserved-value',
+      },
+    });
+    const res = await fetcher('ledger');
+    expect(res.summary).toBe('redirected ok');
+    expect(capturedOrigin2Headers['authorization']).toBeUndefined();
+    expect(capturedOrigin2Headers['cookie']).toBeUndefined();
+    expect(capturedOrigin2Headers['x-api-key']).toBeUndefined();
+    expect(capturedOrigin2Headers['x-custom-safe']).toBe('preserved-value');
+
+    // 2. Pinned DNS lookup prevents TOCTOU DNS rebinding (dnsLookupFn called once; Host header preserved)
+    let seenHostHeader = '';
+    const pinnedTarget = await startLocalServer((req, res) => {
+      seenHostHeader = String(req.headers.host ?? '');
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('<html><head><title>Pinned OK</title></head><body><h1>Pinned Host</h1></body></html>');
+    });
+    const pinnedPort = new URL(pinnedTarget.url).port;
+    let dnsCalls = 0;
+    const pinnedResult = await ingestReference(`http://pinned-host.example.test:${pinnedPort}/page`, {
+      offline: false,
+      allowPrivateNetwork: true,
+      dnsLookupFn: async () => {
+        dnsCalls += 1;
+        return [{ address: '127.0.0.1', family: 4 }];
+      },
+    });
+    expect(pinnedResult.status).toBe('ingested');
+    expect(dnsCalls).toBe(1);
+    expect(seenHostHeader).toBe(`pinned-host.example.test:${pinnedPort}`);
+
+    // 3. Compressed PDF /FlateDecode zip-bomb stream exceeding maxBytes throws ReferenceSizeLimitError
+    const dir = makeTempDir('dss-pdf-bomb-');
+    const hugeUncompressed = Buffer.from(`BT (${'A'.repeat(200_000)}) Tj ET`, 'latin1');
+    const tinyCompressed = deflateSync(hugeUncompressed);
+    const pdfBombPath = path.join(dir, 'bomb.pdf');
+    const pdfBombBytes = Buffer.concat([
+      Buffer.from('%PDF-1.4\n1 0 obj\n<< /Filter /FlateDecode /Length ' + tinyCompressed.length + ' >>\nstream\n', 'latin1'),
+      tinyCompressed,
+      Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+    ]);
+    expect(pdfBombBytes.byteLength).toBeLessThan(2048); // tiny file on disk!
+    writeFileSync(pdfBombPath, pdfBombBytes);
+
+    await expect(
+      ingestReference('bomb.pdf', {
+        baseDir: dir,
+        maxBytes: 4096,
+      }),
+    ).rejects.toThrow(ReferenceSizeLimitError);
+
+    // 4. Oversized local file exceeding maxBytes throws ReferenceSizeLimitError before reading
+    const bigLocalPath = path.join(dir, 'oversized.css');
+    writeFileSync(bigLocalPath, `/* ${'X'.repeat(8192)} */`, 'utf8');
+    await expect(
+      ingestReference('oversized.css', {
+        baseDir: dir,
+        maxBytes: 1024,
+      }),
+    ).rejects.toThrow(ReferenceSizeLimitError);
+  });
 });
 
 describe('Q14 pluggable HTTP web research connector', () => {

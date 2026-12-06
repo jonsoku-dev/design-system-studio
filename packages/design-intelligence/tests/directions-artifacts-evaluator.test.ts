@@ -937,5 +937,83 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       includePersonalPreferences: true,
     });
     expect(withPrefs).toHaveLength(2);
+
+    // M7 + LOW #15 regression: scrub HTML comments, <style>, <script>, vendor data-* & vendor class prefixes, and validate evaluatorType + NaN/out-of-range scores
+    const vendorHtmlA =
+      '<!-- Built with MuiSystem --><style>.MuiButton-root { color: red; }</style><script>window.__MUI__=1;</script><main data-direction-id="dir-mui" data-mui-id="secret"><button class="MuiButton-root chakra-btn ant-btn shadcn-btn tds-btn lds-btn seed-btn action-btn">Transfer</button></main>';
+    const vendorHtmlB =
+      '<!-- Built with SeedUI --><style>.seed-btn { color: blue; }</style><main data-system-id="seed-ui"><button class="seed-btn action-btn">Transfer</button></main>';
+
+    runBlindComparison(
+      [
+        {
+          id: 'cand-vendor-a',
+          sourceAttribution: 'MuiSystem',
+          viewport: '1280x800',
+          spec: bundle.spec,
+          renderedHtml: vendorHtmlA,
+        },
+        {
+          id: 'cand-vendor-b',
+          sourceAttribution: 'SeedUI',
+          viewport: '1280x800',
+          spec: structuredClone(bundle.spec),
+          renderedHtml: vendorHtmlB,
+        },
+      ],
+      [
+        {
+          id: 'ai-scrub-check',
+          evaluatorType: 'ai',
+          scoreCandidate: (view) => {
+            expect(view.renderedHtml).not.toContain('<!--');
+            expect(view.renderedHtml).not.toContain('<style>');
+            expect(view.renderedHtml).not.toContain('<script>');
+            expect(view.renderedHtml).not.toContain('MuiButton-root');
+            expect(view.renderedHtml).not.toContain('chakra-btn');
+            expect(view.renderedHtml).not.toContain('ant-btn');
+            expect(view.renderedHtml).not.toContain('shadcn-btn');
+            expect(view.renderedHtml).not.toContain('tds-btn');
+            expect(view.renderedHtml).not.toContain('lds-btn');
+            expect(view.renderedHtml).not.toContain('seed-btn');
+            expect(view.renderedHtml).not.toContain('data-mui-id');
+            expect(view.renderedHtml).not.toContain('data-direction-id');
+            expect(view.renderedHtml).toContain('action-btn');
+            expect(view.renderedHtml).toContain('Transfer');
+            return { score: 82 };
+          },
+        },
+      ],
+    );
+
+    // Invalid evaluatorType throws explicitly
+    expect(() =>
+      runBlindComparison(
+        [
+          { id: 'v1', sourceAttribution: 'A', viewport: '1280x800', spec: bundle.spec, renderedHtml: '<main><p>Same</p></main>' },
+          { id: 'v2', sourceAttribution: 'B', viewport: '1280x800', spec: bundle.spec, renderedHtml: '<main><p>Same</p></main>' },
+        ],
+        [
+          {
+            id: 'bad-type',
+            evaluatorType: 'robot' as 'ai',
+            scoreCandidate: () => ({ score: 80 }),
+          },
+        ],
+      ),
+    ).toThrow(/Invalid evaluatorType/i);
+
+    // NaN and out-of-range scores throw explicitly
+    for (const badScore of [Number.NaN, Number.POSITIVE_INFINITY, -5, 105]) {
+      expect(() =>
+        runBlindComparison(
+          [
+            { id: 'v1', sourceAttribution: 'A', viewport: '1280x800', spec: bundle.spec, renderedHtml: '<main><p>Same</p></main>' },
+            { id: 'v2', sourceAttribution: 'B', viewport: '1280x800', spec: bundle.spec, renderedHtml: '<main><p>Same</p></main>' },
+          ],
+          [{ id: 'bad-score', evaluatorType: 'ai', scoreCandidate: () => ({ score: badScore }) }],
+        ),
+      ).toThrow(/Invalid score/i);
+    }
   });
 });

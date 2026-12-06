@@ -1877,21 +1877,66 @@ const GENERIC_IDENTIFIER_STOPWORDS = new Set([
   'ds',
 ]);
 
-function normalizeHtmlForContentHash(candidate: BlindComparisonCandidate): string {
-  let normalized = candidate.renderedHtml
+const VENDOR_CLASS_PREFIX_REGEX =
+  /^(?:mui|chakra|ant|shadcn|radix|seed|tds|lds|dss|mantine|arco|primer|carbon|fluent|polaris|spectrum)(?:[-_A-Z]|$)/i;
+
+const VENDOR_DATA_ATTR_REGEX =
+  /\sdata-(?:system-id|direction-id|archetype|mui[a-z0-9-]*|chakra[a-z0-9-]*|ant[a-z0-9-]*|shadcn[a-z0-9-]*|radix[a-z0-9-]*|seed[a-z0-9-]*|tds[a-z0-9-]*|lds[a-z0-9-]*|dss[a-z0-9-]*|brand[a-z0-9-]*|vendor[a-z0-9-]*)="[^"]*"/gi;
+
+export function scrubHtmlAttribution(
+  html: string,
+  identifiers: readonly string[],
+  blindLabel: string,
+): string {
+  const lowerIdents = identifiers
+    .map((id) => id.trim().toLowerCase())
+    .filter((id) => id.length >= 3);
+
+  let scrubbed = html
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/\sdata-system-id="[^"]*"/gi, '')
-    .replace(/\sdata-direction-id="[^"]*"/gi, '')
+    .replace(/\sdata-system-id="[^"]*"/gi, ` data-blind-label="${blindLabel}"`)
+    .replace(VENDOR_DATA_ATTR_REGEX, '');
+
+  // Scrub vendor prefixes & candidate brand slugs from class="..." attributes
+  scrubbed = scrubbed.replace(/\bclass="([^"]*)"/gi, (_full, rawClasses: string) => {
+    const kept = rawClasses
+      .split(/\s+/)
+      .map((cls) => cls.trim())
+      .filter((cls) => {
+        if (!cls) return false;
+        if (VENDOR_CLASS_PREFIX_REGEX.test(cls)) return false;
+        const lowerCls = cls.toLowerCase();
+        if (lowerIdents.some((ident) => lowerCls === ident || lowerCls.startsWith(`${ident}-`) || lowerCls.startsWith(`${ident}_`))) {
+          return false;
+        }
+        return true;
+      });
+    return kept.length > 0 ? `class="${kept.join(' ')}"` : '';
+  });
+
+  // Scrub any remaining data-* attribute whose value leaks a candidate identifier
+  scrubbed = scrubbed.replace(/\s(data-[a-z0-9-]+)="([^"]*)"/gi, (full, attrName: string, attrVal: string) => {
+    if (attrName.toLowerCase() === 'data-blind-label') return full;
+    const lowerAttr = `${attrName} ${attrVal}`.toLowerCase();
+    if (lowerIdents.some((ident) => lowerAttr.includes(ident))) {
+      return '';
+    }
+    return full;
+  });
+
+  scrubbed = scrubTextAttribution(scrubbed, identifiers, blindLabel);
+  return scrubbed;
+}
+
+function normalizeHtmlForContentHash(candidate: BlindComparisonCandidate): string {
+  const identifiers = collectBrandIdentifiers(candidate);
+  const scrubbed = scrubHtmlAttribution(candidate.renderedHtml, identifiers, '[SOURCE]')
+    .replace(/\sdata-blind-label="[^"]*"/gi, '')
     .replace(/\sclass="[^"]*"/gi, '')
     .replace(/\sstyle="[^"]*"/gi, '');
-
-  const trimmedSource = candidate.sourceAttribution.trim();
-  if (trimmedSource.length > 0) {
-    normalized = normalized.replace(new RegExp(escapeRegExp(trimmedSource), 'gi'), '[SOURCE]');
-  }
-  return normalized.replace(/\s+/g, ' ').trim();
+  return scrubbed.replace(/\s+/g, ' ').trim();
 }
 
 function collectBrandIdentifiers(candidate: BlindComparisonCandidate): string[] {
@@ -1963,6 +2008,13 @@ export function runBlindComparison(
   if (evaluators.length === 0) {
     throw new Error('runBlindComparison requires at least 1 evaluator.');
   }
+  for (const evaluator of evaluators) {
+    if (evaluator.evaluatorType !== 'ai' && evaluator.evaluatorType !== 'human') {
+      throw new Error(
+        `Invalid evaluatorType for evaluator "${evaluator.id}": expected "ai" or "human", received "${String(evaluator.evaluatorType)}".`,
+      );
+    }
+  }
 
   // Compute contentHash directly from normalized HTML (sha256) so fairness cannot be spoofed
   const computedHashes = candidates.map((c) =>
@@ -2027,18 +2079,17 @@ export function runBlindComparison(
       decisions: anonymizedDecisions,
     };
 
-    // Strip source attribution and data-system-id hints from HTML before evaluation,
-    // guarding empty/whitespace sourceAttribution so new RegExp('', 'gi') is never constructed.
+    // Thoroughly scrub comments, styles, scripts, vendor attributes/class prefixes, URNs, and brand identifiers.
+    const htmlIdentifiers = [...identifiers];
     const trimmedSource = candidate.sourceAttribution.trim();
-    let strippedHtml = candidate.renderedHtml;
-    if (trimmedSource.length > 0) {
-      strippedHtml = strippedHtml.replace(new RegExp(escapeRegExp(trimmedSource), 'gi'), blindLabel);
+    if (trimmedSource.length > 0 && !htmlIdentifiers.includes(trimmedSource)) {
+      htmlIdentifiers.unshift(trimmedSource);
     }
     const trimmedUrn = candidate.spec.urn?.trim() ?? '';
-    if (trimmedUrn.length > 0) {
-      strippedHtml = strippedHtml.replace(new RegExp(escapeRegExp(trimmedUrn), 'gi'), blindLabel);
+    if (trimmedUrn.length > 0 && !htmlIdentifiers.includes(trimmedUrn)) {
+      htmlIdentifiers.unshift(trimmedUrn);
     }
-    strippedHtml = strippedHtml.replace(/data-system-id="[^"]*"/gi, `data-blind-label="${blindLabel}"`);
+    const strippedHtml = scrubHtmlAttribution(candidate.renderedHtml, htmlIdentifiers, blindLabel);
 
     const aiScores: Array<{ evaluatorId: string; score: number; notes?: string }> = [];
     const humanScores: Array<{ evaluatorId: string; score: number; notes?: string }> = [];
@@ -2050,6 +2101,17 @@ export function runBlindComparison(
         spec: strippedSpec,
         renderedHtml: strippedHtml,
       });
+      if (
+        !result ||
+        typeof result.score !== 'number' ||
+        !Number.isFinite(result.score) ||
+        result.score < 0 ||
+        result.score > 100
+      ) {
+        throw new Error(
+          `Invalid score from evaluator "${evaluator.id}": expected a finite number between 0 and 100, received "${String(result?.score)}".`,
+        );
+      }
       const entry = { evaluatorId: evaluator.id, score: result.score, notes: result.notes };
       if (evaluator.evaluatorType === 'ai') aiScores.push(entry);
       else humanScores.push(entry);

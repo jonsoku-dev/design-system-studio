@@ -1,4 +1,10 @@
 import type { DesignSystemSpec, TokenEntry } from '@dss/core-graph';
+import {
+  ARCHETYPE_PROFILES,
+  selectArchetypesForDomain,
+  solveAccessibleColorPair,
+  type DesignArchetypeId,
+} from './anti-slop.js';
 import type { BrandIdentity } from './architecture-and-brand.js';
 import { generateBrandIdentity } from './architecture-and-brand.js';
 import {
@@ -95,6 +101,10 @@ export interface DirectionCandidate {
   label: string;
   concept: string;
   summary: string;
+  archetype: DesignArchetypeId;
+  visualSchool: string;
+  designThesis: string;
+  forbiddenCliches: string[];
   locale?: LocaleCode;
   tokens: DirectionDesignTokens;
   sharedContent: SharedServiceContent;
@@ -191,7 +201,7 @@ function localeToHtmlLang(locale: LocaleCode | undefined): string {
   return primary && /^[a-z]{2,3}$/.test(primary) ? primary : 'en';
 }
 
-function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdentity): SharedServiceContent {
+export function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdentity): SharedServiceContent {
   const domain = brief.domain.toLowerCase();
   const isJa = brief.locale.toLowerCase().startsWith('ja');
   const isKo = brief.locale.toLowerCase().startsWith('ko');
@@ -354,6 +364,167 @@ function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdentity): S
   };
 }
 
+interface DomainVisualPlateData {
+  figureCaption: string;
+  specs: Array<{ label: string; value: string }>;
+  railNote: string;
+  svgPlate: string;
+  itemIndicatorSvg: (index: number, swatchColor?: string) => string;
+}
+
+function buildDomainVisualPlate(
+  domain: string,
+  tokens: DirectionDesignTokens,
+  content: SharedServiceContent,
+): DomainVisualPlateData {
+  const d = domain.trim().toLowerCase();
+  const primary = tokens.colors.primary;
+  const accent = tokens.colors.accent;
+  const border = tokens.colors.border;
+  const ink = tokens.colors.ink;
+  const subtle = tokens.colors.surfaceSubtle;
+
+  if (d === 'beauty-commerce' || d === 'beauty' || d === 'commerce') {
+    const swatches = content.items.map((it) => it.swatchColor ?? accent);
+    return {
+      figureCaption: 'SHADE SPECTRUM · UNDERTONE CALIBRATION',
+      specs: [
+        { label: 'Undertone', value: 'Neutral · Cool · Warm' },
+        { label: 'Finish', value: 'Sheer Satin Glaze' },
+        { label: 'Testing', value: 'Dermatologist Verified' },
+        { label: 'Pricing', value: 'Tax Included Upfront' },
+      ],
+      railNote: 'Verified undertone swatches and wear reviews across skin types.',
+      svgPlate: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 112" width="100%" height="112" role="img" aria-label="Pigment shade spectrum plate">
+        <rect x="0" y="0" width="360" height="112" fill="${subtle}" stroke="${border}" stroke-width="1"/>
+        <rect x="18" y="20" width="96" height="52" fill="${swatches[0] ?? primary}"/>
+        <rect x="132" y="20" width="96" height="52" fill="${swatches[1] ?? accent}"/>
+        <rect x="246" y="20" width="96" height="52" fill="${swatches[2] ?? border}"/>
+        <line x1="18" y1="88" x2="342" y2="88" stroke="${border}" stroke-width="1"/>
+        <text x="18" y="102" font-family="ui-monospace, monospace" font-size="10" fill="${ink}">04 ROSE FIG</text>
+        <text x="132" y="102" font-family="ui-monospace, monospace" font-size="10" fill="${ink}">DEW SERUM</text>
+        <text x="246" y="102" font-family="ui-monospace, monospace" font-size="10" fill="${ink}">02 PORCELAIN</text>
+      </svg>`,
+      itemIndicatorSvg: (_idx, swatchColor) =>
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 44" width="120" height="44" role="img" aria-label="Shade swatch sample">
+          <rect x="1" y="6" width="52" height="32" fill="${swatchColor ?? primary}" stroke="${border}" stroke-width="1"/>
+          <rect x="59" y="6" width="28" height="32" fill="${swatchColor ?? accent}" opacity="0.58" stroke="${border}" stroke-width="1"/>
+          <rect x="93" y="6" width="26" height="32" fill="${swatchColor ?? accent}" opacity="0.26" stroke="${border}" stroke-width="1"/>
+        </svg>`,
+    };
+  }
+
+  if (d === 'fintech' || d === 'finance') {
+    return {
+      figureCaption: 'RESERVE LEDGER · 30-DAY CLEARING CURVE',
+      specs: [
+        { label: 'Settlement', value: 'T+0 Instant Rail' },
+        { label: 'Transfer Fee', value: '0.00% Transparent' },
+        { label: 'Custody', value: 'Audited Segregation' },
+        { label: 'Verification', value: 'Biometric Signed' },
+      ],
+      railNote: 'Real-time clearing balances with exact pre-transfer fee disclosure.',
+      svgPlate: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 112" width="100%" height="112" role="img" aria-label="Portfolio clearing trend sparkline">
+        <rect x="0" y="0" width="360" height="112" fill="${subtle}" stroke="${border}" stroke-width="1"/>
+        <line x1="20" y1="30" x2="340" y2="30" stroke="${border}" stroke-dasharray="3 3"/>
+        <line x1="20" y1="62" x2="340" y2="62" stroke="${border}" stroke-dasharray="3 3"/>
+        <line x1="20" y1="90" x2="340" y2="90" stroke="${border}"/>
+        <polyline fill="none" stroke="${primary}" stroke-width="2.2" points="20,78 72,70 124,74 176,54 228,48 280,36 340,26"/>
+        <circle cx="340" cy="26" r="4" fill="${accent}"/>
+      </svg>`,
+      itemIndicatorSvg: (idx) => {
+        const pts =
+          idx === 0
+            ? '4,32 28,28 52,24 76,20 100,14 116,12'
+            : idx === 1
+              ? '4,34 28,26 52,30 76,18 100,14 116,8'
+              : '4,26 28,26 52,24 76,22 100,20 116,18';
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40" width="120" height="40" role="img" aria-label="Account balance sparkline">
+          <line x1="4" y1="36" x2="116" y2="36" stroke="${border}" stroke-width="1"/>
+          <polyline fill="none" stroke="${primary}" stroke-width="2" points="${pts}"/>
+        </svg>`;
+      },
+    };
+  }
+
+  if (d === 'healthcare') {
+    return {
+      figureCaption: 'CLINICAL CARE · READINESS OVERVIEW',
+      specs: [
+        { label: 'Records', value: 'Encrypted FHIR Sync' },
+        { label: 'Review', value: 'Clinician Signed' },
+        { label: 'Legibility', value: 'WCAG AA+ Verified' },
+        { label: 'Access', value: 'Clinic & Telehealth' },
+      ],
+      railNote: 'Verified visit schedules, biomarker panels, and prescription status.',
+      svgPlate: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 112" width="100%" height="112" role="img" aria-label="Clinical biomarker reference strip">
+        <rect x="0" y="0" width="360" height="112" fill="${subtle}" stroke="${border}" stroke-width="1"/>
+        <rect x="20" y="34" width="320" height="10" fill="${border}"/>
+        <rect x="92" y="34" width="176" height="10" fill="${primary}"/>
+        <circle cx="204" cy="39" r="6" fill="${accent}"/>
+        <text x="20" y="76" font-family="ui-monospace, monospace" font-size="11" fill="${ink}">REFERENCE RANGE · WITHIN TARGET (98/100)</text>
+      </svg>`,
+      itemIndicatorSvg: () =>
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 36" width="120" height="36" role="img" aria-label="Care status bar">
+          <rect x="4" y="14" width="112" height="8" fill="${border}"/>
+          <rect x="4" y="14" width="84" height="8" fill="${primary}"/>
+        </svg>`,
+    };
+  }
+
+  if (d === 'game' || d === 'gaming') {
+    return {
+      figureCaption: 'LOADOUT TELEMETRY · ARENA READINESS',
+      specs: [
+        { label: 'Frame Target', value: '60fps Compositor' },
+        { label: 'Controls', value: 'Keyboard & Gamepad' },
+        { label: 'Season', value: 'IV · Active Ladder' },
+        { label: 'Party Slot', value: '3 / 4 Synced' },
+      ],
+      railNote: 'Diegetic loadout stats and party readiness at full frame rate.',
+      svgPlate: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 112" width="100%" height="112" role="img" aria-label="Loadout power distribution chart">
+        <rect x="0" y="0" width="360" height="112" fill="${subtle}" stroke="${border}" stroke-width="1"/>
+        <rect x="20" y="24" width="248" height="12" fill="${primary}"/>
+        <rect x="20" y="48" width="206" height="12" fill="${accent}"/>
+        <rect x="20" y="72" width="174" height="12" fill="${ink}" opacity="0.65"/>
+      </svg>`,
+      itemIndicatorSvg: (idx) =>
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 36" width="120" height="36" role="img" aria-label="Gear rating gauge">
+          <rect x="4" y="14" width="112" height="8" fill="${border}"/>
+          <rect x="4" y="14" width="${96 - idx * 14}" height="8" fill="${accent}"/>
+        </svg>`,
+    };
+  }
+
+  return {
+    figureCaption: 'OPERATIONAL TELEMETRY · SYSTEM HEALTH',
+    specs: [
+      { label: 'Availability', value: '99.98% Rolling 30d' },
+      { label: 'Latency P95', value: '42ms Edge Verified' },
+      { label: 'Audit Trail', value: 'Immutable Ledger' },
+      { label: 'Accessibility', value: 'WCAG 2.2 AA Grounded' },
+    ],
+    railNote: 'Live operational posture, release verification, and direct actions.',
+    svgPlate: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 112" width="100%" height="112" role="img" aria-label="Operational latency trace">
+      <rect x="0" y="0" width="360" height="112" fill="${subtle}" stroke="${border}" stroke-width="1"/>
+      <line x1="20" y1="86" x2="340" y2="86" stroke="${border}" stroke-width="1"/>
+      <rect x="24" y="54" width="34" height="32" fill="${primary}" opacity="0.85"/>
+      <rect x="74" y="42" width="34" height="44" fill="${primary}" opacity="0.9"/>
+      <rect x="124" y="50" width="34" height="36" fill="${primary}" opacity="0.85"/>
+      <rect x="174" y="32" width="34" height="54" fill="${accent}"/>
+      <rect x="224" y="40" width="34" height="46" fill="${primary}"/>
+      <rect x="274" y="28" width="34" height="58" fill="${primary}"/>
+    </svg>`,
+    itemIndicatorSvg: (idx) =>
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 36" width="120" height="36" role="img" aria-label="Module telemetry bars">
+        <rect x="6" y="16" width="18" height="16" fill="${primary}" opacity="0.7"/>
+        <rect x="30" y="10" width="18" height="22" fill="${primary}"/>
+        <rect x="54" y="14" width="18" height="18" fill="${accent}"/>
+        <rect x="78" y="${8 + idx * 3}" width="18" height="${24 - idx * 3}" fill="${primary}"/>
+      </svg>`,
+  };
+}
+
 function buildPrototypeBundle(
   id: string,
   label: string,
@@ -361,14 +532,17 @@ function buildPrototypeBundle(
   tokens: DirectionDesignTokens,
   content: SharedServiceContent,
   locale: LocaleCode = 'en-US',
+  domain = 'universal',
+  archetype: DesignArchetypeId = 'press',
 ): { css: string; js: string; prototypeHtml: string; desktopHtml: string; mobileHtml: string } {
   const htmlLang = localeToHtmlLang(locale);
+  const plate = buildDomainVisualPlate(domain, tokens, content);
   const shadowValue =
     tokens.shape.elevation === 'flat-hairline'
       ? 'none'
       : tokens.shape.elevation === 'soft-layered'
-        ? '0 8px 24px rgba(17, 24, 39, 0.08), 0 1px 3px rgba(17, 24, 39, 0.05)'
-        : '4px 4px 0px rgba(17, 24, 39, 0.14)';
+        ? '0 1px 2px rgba(15, 23, 42, 0.06)'
+        : '3px 3px 0px rgba(17, 17, 17, 0.18)';
 
   const btnRadius =
     tokens.shape.buttonSilhouette === 'sharp-underline'
@@ -386,49 +560,53 @@ function buildPrototypeBundle(
     tokens.layout.grammar === 'editorial-asymmetric-magazine'
       ? `
 .layout-editorial { display: grid; grid-template-columns: 1fr; gap: var(--dir-section-gap); margin-top: var(--dir-section-gap); }
-.editorial-story { display: grid; grid-template-columns: 1.45fr 0.85fr; gap: var(--dir-grid-gap); align-items: stretch; padding: ${tokens.spacing.cardPaddingPx + 8}px; background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-lg); box-shadow: var(--dir-shadow); }
-.story-figure { margin: 0; padding: var(--dir-card-pad); background: var(--dir-surface-subtle); border-left: 2px solid var(--dir-primary); display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
-.story-specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
-.story-specs dt { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dir-ink-muted); }
-.story-specs dd { margin: 2px 0 0; font-weight: 600; }
-.editorial-margin-note { border-top: 1px solid var(--dir-border); border-bottom: 1px solid var(--dir-border); padding: 14px 0; }
-.editorial-margin-note blockquote { margin: 0; font-family: var(--dir-font-display); font-style: italic; color: var(--dir-ink-muted); }
+.editorial-story { display: grid; grid-template-columns: 1.4fr 0.9fr; gap: var(--dir-grid-gap); align-items: stretch; padding: ${tokens.spacing.cardPaddingPx + 6}px 0; border-top: 1px solid var(--dir-border); border-bottom: 1px solid var(--dir-border); background: transparent; box-shadow: var(--dir-shadow); }
+.story-figure { margin: 0; padding: var(--dir-card-pad); background: var(--dir-surface-elevated); border-left: 2px solid var(--dir-primary); display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+.story-specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding-top: 10px; border-top: 1px solid var(--dir-border); }
+.story-specs dt { font-family: var(--dir-font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dir-ink-muted); }
+.story-specs dd { margin: 3px 0 0; font-weight: 600; }
+.editorial-margin-note { border-bottom: 1px solid var(--dir-border); padding: 14px 0; }
+.editorial-margin-note blockquote { margin: 0; font-family: var(--dir-font-display); font-style: italic; color: var(--dir-ink-muted); max-width: 65ch; }
 .editorial-gallery { display: grid; grid-template-columns: repeat(${tokens.layout.desktopColumns}, minmax(0, 1fr)); gap: var(--dir-grid-gap); }
-.editorial-plate { display: grid; grid-template-columns: 0.95fr 1.05fr; gap: 18px; align-items: center; background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-md); padding: var(--dir-card-pad); box-shadow: var(--dir-shadow); transition: transform var(--dir-motion-normal) var(--dir-ease); }
+.editorial-plate { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 18px; align-items: center; background: transparent; border: ${cardBorderStyle}; border-bottom: 1px solid var(--dir-border); border-radius: var(--dir-radius-md); padding: var(--dir-card-pad) 0; box-shadow: var(--dir-shadow); transition: transform var(--dir-motion-normal) var(--dir-ease); }
 .editorial-plate:hover { transform: translateY(-2px); }
 .proto-shell[data-viewport="mobile"] .editorial-story,
 .proto-shell[data-viewport="mobile"] .editorial-gallery,
 .proto-shell[data-viewport="mobile"] .editorial-plate { grid-template-columns: 1fr; }`
       : tokens.layout.grammar === 'structured-modular-grid'
         ? `
-.workspace-subnav { margin-top: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--dir-border); padding-bottom: 10px; }
+.workspace-subnav { margin-top: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--dir-border); padding-bottom: 10px; }
 .layout-modular { display: flex; flex-direction: column; gap: var(--dir-section-gap); margin-top: 20px; }
-.kpi-strip { background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-lg); padding: var(--dir-card-pad); box-shadow: var(--dir-shadow); }
-.kpi-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--dir-grid-gap); margin: 0; }
-.kpi-tile { padding: 12px 14px; background: var(--dir-surface-subtle); border-radius: var(--dir-radius-sm); }
-.kpi-tile dt { font-size: 0.78rem; color: var(--dir-ink-muted); }
-.kpi-tile dd { margin: 4px 0 0; font-family: var(--dir-font-mono); font-variant-numeric: tabular-nums; font-size: 1.15rem; font-weight: 700; }
-.modular-hero { text-align: center; padding: ${tokens.spacing.cardPaddingPx + 6}px; background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-lg); box-shadow: var(--dir-shadow); }
-.modular-hero .proto-sub { margin-left: auto; margin-right: auto; }
-.modular-hero .proto-actions { justify-content: center; }
-.proto-grid { display: grid; grid-template-columns: repeat(${tokens.layout.desktopColumns}, minmax(0, 1fr)); gap: var(--dir-grid-gap); }
-.item-card { background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-md); padding: var(--dir-card-pad); box-shadow: var(--dir-shadow); display: flex; flex-direction: column; gap: 10px; transition: transform var(--dir-motion-normal) var(--dir-ease); }
-.item-card:hover { transform: translateY(-2px); }
+.kpi-strip { background: var(--dir-surface-elevated); border-top: 1px solid var(--dir-border); border-bottom: 1px solid var(--dir-border); padding: var(--dir-card-pad) 0; box-shadow: var(--dir-shadow); }
+.kpi-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0; }
+.kpi-tile { padding: 10px 18px; border-right: 1px solid var(--dir-border); }
+.kpi-tile:last-child { border-right: none; }
+.kpi-tile dt { font-family: var(--dir-font-mono); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--dir-ink-muted); }
+.kpi-tile dd { margin: 4px 0 0; font-family: var(--dir-font-mono); font-variant-numeric: tabular-nums; font-size: 1.2rem; font-weight: 700; }
+.modular-hero { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: var(--dir-grid-gap); align-items: center; padding: ${tokens.spacing.cardPaddingPx + 4}px; background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-lg); box-shadow: var(--dir-shadow); }
+.proto-grid { display: grid; grid-template-columns: 1fr; gap: 0; border-top: 1px solid var(--dir-border); border-bottom: 1px solid var(--dir-border); background: var(--dir-surface-elevated); }
+.item-card { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto auto; gap: 16px; align-items: center; background: transparent; border-bottom: 1px solid var(--dir-border); border-radius: var(--dir-radius-md); padding: var(--dir-card-pad); transition: transform var(--dir-motion-normal) var(--dir-ease); }
+.item-card:last-child { border-bottom: none; }
+.item-card:hover { transform: translateX(2px); }
 .proto-shell[data-viewport="mobile"] .kpi-list,
-.proto-shell[data-viewport="mobile"] .proto-grid { grid-template-columns: 1fr; }`
+.proto-shell[data-viewport="mobile"] .modular-hero,
+.proto-shell[data-viewport="mobile"] .item-card { grid-template-columns: 1fr; }
+.proto-shell[data-viewport="mobile"] .kpi-tile { border-right: none; border-bottom: 1px solid var(--dir-border); padding: 10px 0; }`
         : `
 .rail-workspace { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--dir-grid-gap); margin-top: var(--dir-section-gap); align-items: start; }
 .action-rail { display: flex; flex-direction: column; gap: 14px; background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-lg); padding: var(--dir-card-pad); box-shadow: var(--dir-shadow); }
-.rail-nav { display: flex; flex-direction: column; gap: 6px; }
+.rail-nav { display: flex; flex-direction: column; gap: 4px; }
 .rail-sheet { border-top: ${tokens.shape.borderWidthPx}px solid var(--dir-border); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
-.layout-rail-main { display: flex; flex-direction: column; gap: var(--dir-section-gap); }
-.rail-summary-bar { background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-lg); padding: var(--dir-card-pad); box-shadow: var(--dir-shadow); }
+.layout-rail-main { display: flex; flex-direction: column; gap: var(--dir-section-gap); min-width: 0; }
+.rail-summary-bar { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 16px; align-items: center; background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-lg); padding: var(--dir-card-pad); box-shadow: var(--dir-shadow); }
 .timeline { background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-lg); padding: var(--dir-card-pad); box-shadow: var(--dir-shadow); }
-.timeline-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dir-grid-gap); }
-.timeline-entry { border-left: 3px solid var(--dir-accent); padding-left: 14px; }
-.timeline-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--dir-surface-subtle); border: ${cardBorderStyle}; border-radius: var(--dir-radius-md); padding: var(--dir-card-pad); transition: transform var(--dir-motion-normal) var(--dir-ease); }
+.timeline-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
+.timeline-entry { border-bottom: 1px solid var(--dir-border); padding: 12px 0; }
+.timeline-entry:last-child { border-bottom: none; }
+.timeline-card { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; background: transparent; border-left: 2px solid var(--dir-primary); padding: 4px 0 4px 14px; transition: transform var(--dir-motion-normal) var(--dir-ease); }
 .timeline-card:hover { transform: translateX(3px); }
 .proto-shell[data-viewport="mobile"] .rail-workspace,
+.proto-shell[data-viewport="mobile"] .rail-summary-bar,
 .proto-shell[data-viewport="mobile"] .timeline-card { grid-template-columns: 1fr; }`;
 
   const css = `
@@ -460,6 +638,7 @@ function buildPrototypeBundle(
   --dir-press-scale: ${tokens.motion.pressScale};
 }
 * { box-sizing: border-box; }
+html, body { max-width: 100%; overflow-x: clip; }
 body {
   margin: 0;
   background: var(--dir-surface);
@@ -469,17 +648,17 @@ body {
   line-height: ${tokens.typography.lineHeight};
   -webkit-font-smoothing: antialiased;
 }
-.proto-shell { max-width: 1280px; margin: 0 auto; padding: 24px; transition: max-width var(--dir-motion-normal) var(--dir-ease); }
+.proto-shell { max-width: 1360px; margin: 0 auto; padding: 24px; transition: max-width var(--dir-motion-normal) var(--dir-ease); }
 .proto-shell[data-viewport="mobile"] { max-width: 390px; padding: 14px; border-left: 1px solid var(--dir-border); border-right: 1px solid var(--dir-border); min-height: 100vh; }
 .proto-topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--dir-border); }
 .proto-brand { font-family: var(--dir-font-display); font-weight: 700; letter-spacing: ${tokens.typography.letterSpacingDisplay}; font-size: 1.15rem; }
-.proto-controls { display: flex; gap: 8px; flex-wrap: wrap; }
-.proto-chip { background: var(--dir-surface-subtle); color: var(--dir-ink); border: 1px solid var(--dir-border); border-radius: var(--dir-radius-sm); padding: 6px 10px; font-size: 0.8rem; cursor: pointer; }
+.proto-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.proto-chip { background: var(--dir-surface-subtle); color: var(--dir-ink); border: 1px solid var(--dir-border); border-radius: var(--dir-radius-sm); padding: 6px 10px; font-family: var(--dir-font-mono); font-size: 0.78rem; cursor: pointer; min-height: 36px; }
 .proto-chip[aria-pressed="true"] { background: var(--dir-primary); color: var(--dir-on-primary); border-color: var(--dir-primary); }
-.proto-eyebrow { font-family: var(--dir-font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dir-accent); margin-bottom: 8px; }
-h1 { font-family: var(--dir-font-display); font-size: ${(tokens.typography.bodySizePx * tokens.typography.headingScaleRatio * 1.45).toFixed(1)}px; line-height: 1.2; letter-spacing: ${tokens.typography.letterSpacingDisplay}; margin: 0 0 12px; }
-h2 { font-family: var(--dir-font-display); margin: 0 0 6px; font-size: ${(tokens.typography.bodySizePx * tokens.typography.headingScaleRatio).toFixed(1)}px; }
-.proto-sub { color: var(--dir-ink-muted); margin: 0 0 20px; max-width: 56ch; }
+.proto-eyebrow { font-family: var(--dir-font-mono); font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dir-ink-muted); margin-bottom: 8px; }
+h1 { font-family: var(--dir-font-display); font-size: ${(tokens.typography.bodySizePx * tokens.typography.headingScaleRatio * 1.45).toFixed(1)}px; line-height: 1.2; letter-spacing: ${tokens.typography.letterSpacingDisplay}; margin: 0 0 12px; overflow-wrap: anywhere; }
+h2 { font-family: var(--dir-font-display); margin: 0 0 6px; font-size: ${(tokens.typography.bodySizePx * tokens.typography.headingScaleRatio).toFixed(1)}px; overflow-wrap: anywhere; }
+.proto-sub { color: var(--dir-ink-muted); margin: 0 0 20px; max-width: 62ch; }
 .proto-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .btn-primary {
   background: var(--dir-primary); color: var(--dir-on-primary); border: var(--dir-border-w) solid var(--dir-primary);
@@ -490,33 +669,46 @@ h2 { font-family: var(--dir-font-display); margin: 0 0 6px; font-size: ${(tokens
 .btn-secondary {
   background: transparent; color: var(--dir-ink); border: var(--dir-border-w) solid var(--dir-border);
   border-radius: var(--dir-btn-radius); padding: 12px 18px; font-weight: 500; cursor: pointer; min-height: 44px;
-  transition: transform var(--dir-motion-fast) var(--dir-ease), background-color var(--dir-motion-fast) var(--dir-ease);
+  transition: transform var(--dir-motion-fast) var(--dir-ease), opacity var(--dir-motion-fast) var(--dir-ease);
 }
 .btn-primary:focus-visible, .btn-secondary:focus-visible, .tab-btn:focus-visible, .proto-chip:focus-visible {
   outline: 2px solid var(--dir-primary); outline-offset: 2px;
 }
-.proto-tabs { display: flex; gap: 8px; }
-.tab-btn { background: transparent; border: none; color: var(--dir-ink-muted); padding: 8px 14px; border-radius: var(--dir-radius-sm); cursor: pointer; font-weight: 600; text-align: left; }
+.proto-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tab-btn { background: transparent; border: none; color: var(--dir-ink-muted); padding: 8px 12px; border-radius: var(--dir-radius-sm); cursor: pointer; font-weight: 600; text-align: left; min-height: 44px; }
 .tab-btn[aria-selected="true"] { background: var(--dir-surface-subtle); color: var(--dir-ink); border-bottom: 2px solid var(--dir-primary); }
 .item-media {
   margin: 0;
-  aspect-ratio: ${tokens.layout.mediaAspectRatio};
   border-radius: var(--dir-radius-sm);
   background: var(--dir-surface-subtle);
-  display: flex; align-items: flex-end; justify-content: space-between; padding: 12px;
+  border: 1px solid var(--dir-border);
+  display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 12px;
 }
-.item-price { font-family: var(--dir-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.05rem; }
-.item-meta { font-size: 0.82rem; color: var(--dir-ink-muted); }
+.item-price { font-family: var(--dir-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.05rem; text-align: right; white-space: nowrap; }
+.item-meta { font-size: 0.84rem; color: var(--dir-ink-muted); margin: 0; }
 ${grammarCss}
 .proto-footer { margin-top: var(--dir-section-gap); padding-top: 16px; border-top: 1px solid var(--dir-border); font-size: 0.84rem; color: var(--dir-ink-muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .toast-banner { position: fixed; bottom: 20px; right: 20px; background: var(--dir-ink); color: var(--dir-surface); padding: 12px 16px; border-radius: var(--dir-radius-md); opacity: 0; pointer-events: none; transition: opacity var(--dir-motion-fast) var(--dir-ease); }
 .toast-banner[data-open="true"] { opacity: 1; }
-@media (max-width: 640px) {
-  .proto-shell { max-width: 100%; padding: 14px; }
-  h1 { font-size: 1.55rem; }
-  .editorial-story, .editorial-gallery, .editorial-plate, .kpi-list, .proto-grid, .rail-workspace, .timeline-card { grid-template-columns: 1fr; }
-  .editorial-story > *, .rail-workspace > *, .timeline-card > * { min-width: 0; }
+@media (min-width: 1440px) {
+  .proto-shell:not([data-viewport="mobile"]) { max-width: 1360px; padding: 32px 40px; }
+}
+@media (min-width: 1920px) {
+  .proto-shell:not([data-viewport="mobile"]) { max-width: 1440px; }
+}
+@media (max-width: 768px) {
+  .proto-shell { max-width: 100%; padding: 16px; }
+  .editorial-story, .editorial-gallery, .editorial-plate, .kpi-list, .modular-hero, .item-card, .rail-workspace, .rail-summary-bar, .timeline-card { grid-template-columns: 1fr; }
+  .editorial-story > *, .modular-hero > *, .rail-workspace > *, .timeline-card > * { min-width: 0; }
+  .kpi-tile { border-right: none; border-bottom: 1px solid var(--dir-border); padding: 10px 0; }
+  .item-price { text-align: left; }
+}
+@media (max-width: 360px) {
+  .proto-shell { padding: 12px; }
+  h1 { font-size: 1.45rem; }
   .story-specs { grid-template-columns: 1fr; }
+  .proto-actions { flex-direction: column; align-items: stretch; }
+  .btn-primary, .btn-secondary { width: 100%; text-align: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -584,13 +776,13 @@ ${grammarCss}
             <button type="button" class="btn-secondary">${escapeHtml(content.secondaryCta)}</button>
           </div>
         </div>
-        <figure class="story-figure" aria-label="Editorial specification plate">
-          <figcaption class="proto-eyebrow">EDITORIAL PLATE · ${escapeHtml(concept)}</figcaption>
+        <figure class="story-figure" aria-label="Domain specification plate">
+          <figcaption class="proto-eyebrow">${escapeHtml(plate.figureCaption)}</figcaption>
+          ${plate.svgPlate}
           <dl class="story-specs">
-            <div><dt>Grammar</dt><dd>${escapeHtml(tokens.layout.grammar)}</dd></div>
-            <div><dt>Density</dt><dd>${escapeHtml(tokens.spacing.density)} (${tokens.spacing.cardPaddingPx}px)</dd></div>
-            <div><dt>Elevation</dt><dd>${escapeHtml(tokens.shape.elevation)}</dd></div>
-            <div><dt>Motion</dt><dd>${escapeHtml(tokens.motion.dynamics)} (${tokens.motion.durationNormalMs}ms)</dd></div>
+            ${plate.specs
+              .map((s) => `<div><dt>${escapeHtml(s.label)}</dt><dd>${escapeHtml(s.value)}</dd></div>`)
+              .join('\n            ')}
           </dl>
         </figure>
       </article>
@@ -603,14 +795,15 @@ ${grammarCss}
       <section class="editorial-gallery" aria-label="Curated feature plates">
         ${content.items
           .map(
-            (item) => `<article class="editorial-plate">
-          <figure class="item-media" style="${item.swatchColor ? `border-bottom: 4px solid ${escapeHtml(item.swatchColor)};` : ''}">
+            (item, idx) => `<article class="editorial-plate">
+          <figure class="item-media" style="${item.swatchColor ? `border-bottom: 3px solid ${escapeHtml(item.swatchColor)};` : ''}">
+            ${plate.itemIndicatorSvg(idx, item.swatchColor)}
             <figcaption class="item-meta">${escapeHtml(item.meta)}</figcaption>
           </figure>
           <div class="plate-body">
             <h2>${escapeHtml(item.title)}</h2>
             <p class="item-meta">${escapeHtml(item.subtitle)}</p>
-            <div class="item-price" data-numeric="true">${escapeHtml(item.price)}</div>
+            <div class="item-price" style="text-align:left;margin:8px 0;" data-numeric="true">${escapeHtml(item.price)}</div>
             <button type="button" class="btn-secondary" data-action="select-item" data-item-title="${escapeHtml(item.title)}">${escapeHtml(content.primaryCta)}</button>
           </div>
         </article>`,
@@ -641,23 +834,28 @@ ${grammarCss}
         </dl>
       </section>
       <section class="modular-hero" aria-label="Overview banner">
-        <div class="proto-eyebrow">${escapeHtml(content.eyebrow)} · ${escapeHtml(concept)}</div>
-        <h1>${escapeHtml(content.headline)}</h1>
-        <p class="proto-sub">${escapeHtml(content.subheadline)}</p>
-        <div class="proto-actions">
-          <button type="button" class="btn-primary" data-action="select-item" data-item-title="${escapeHtml(content.items[0]?.title ?? 'Featured')}">${escapeHtml(content.primaryCta)}</button>
-          <button type="button" class="btn-secondary">${escapeHtml(content.secondaryCta)}</button>
+        <div>
+          <div class="proto-eyebrow">${escapeHtml(content.eyebrow)} · ${escapeHtml(concept)}</div>
+          <h1>${escapeHtml(content.headline)}</h1>
+          <p class="proto-sub">${escapeHtml(content.subheadline)}</p>
+          <div class="proto-actions">
+            <button type="button" class="btn-primary" data-action="select-item" data-item-title="${escapeHtml(content.items[0]?.title ?? 'Featured')}">${escapeHtml(content.primaryCta)}</button>
+            <button type="button" class="btn-secondary">${escapeHtml(content.secondaryCta)}</button>
+          </div>
         </div>
+        <div>${plate.svgPlate}</div>
       </section>
-      <section class="proto-grid modular-cards" aria-label="Service catalog grid">
+      <section class="proto-grid modular-cards" aria-label="Structured comparison ledger">
         ${content.items
           .map(
-            (item) => `<article class="item-card">
-          <div class="item-media" style="${item.swatchColor ? `border-bottom: 4px solid ${escapeHtml(item.swatchColor)};` : ''}">
-            <span class="item-meta">${escapeHtml(item.meta)}</span>
+            (item, idx) => `<article class="item-card">
+          <div class="item-media" style="${item.swatchColor ? `border-bottom: 3px solid ${escapeHtml(item.swatchColor)};` : ''}">
+            ${plate.itemIndicatorSvg(idx, item.swatchColor)}
           </div>
-          <h2>${escapeHtml(item.title)}</h2>
-          <p class="item-meta">${escapeHtml(item.subtitle)}</p>
+          <div>
+            <h2>${escapeHtml(item.title)}</h2>
+            <p class="item-meta">${escapeHtml(item.subtitle)} · ${escapeHtml(item.meta)}</p>
+          </div>
           <div class="item-price" data-numeric="true">${escapeHtml(item.price)}</div>
           <button type="button" class="btn-secondary" data-action="select-item" data-item-title="${escapeHtml(item.title)}">${escapeHtml(content.primaryCta)}</button>
         </article>`,
@@ -675,7 +873,7 @@ ${grammarCss}
           ${tabsMarkup}
         </nav>
         <section class="rail-sheet" aria-label="Quick action sheet">
-          <p class="item-meta">${escapeHtml(tokens.layout.grammar)} · ${tokens.motion.durationNormalMs}ms</p>
+          <p class="item-meta">${escapeHtml(plate.railNote)}</p>
           <div class="proto-actions">
             <button type="button" class="btn-primary" data-action="select-item" data-item-title="${escapeHtml(content.items[0]?.title ?? 'Featured')}">${escapeHtml(content.primaryCta)}</button>
             <button type="button" class="btn-secondary">${escapeHtml(content.secondaryCta)}</button>
@@ -684,23 +882,27 @@ ${grammarCss}
       </aside>
       <main class="layout-rail-main">
         <section class="rail-summary-bar" aria-label="Summary header">
-          <div class="proto-eyebrow">${escapeHtml(content.eyebrow)}</div>
-          <h1>${escapeHtml(content.headline)}</h1>
-          <p class="proto-sub">${escapeHtml(content.subheadline)}</p>
+          <div>
+            <div class="proto-eyebrow">${escapeHtml(content.eyebrow)}</div>
+            <h1>${escapeHtml(content.headline)}</h1>
+            <p class="proto-sub">${escapeHtml(content.subheadline)}</p>
+          </div>
+          <div>${plate.svgPlate}</div>
         </section>
-        <section class="timeline" aria-label="Tactile activity timeline">
+        <section class="timeline" aria-label="Activity ledger timeline">
           <ol class="timeline-list">
             ${content.items
               .map(
-                (item) => `<li class="timeline-entry">
+                (item, idx) => `<li class="timeline-entry">
               <article class="timeline-card">
                 <div>
                   <h2>${escapeHtml(item.title)}</h2>
                   <p class="item-meta">${escapeHtml(item.subtitle)} · ${escapeHtml(item.meta)}</p>
                 </div>
+                <div>${plate.itemIndicatorSvg(idx, item.swatchColor)}</div>
                 <div>
                   <div class="item-price" data-numeric="true">${escapeHtml(item.price)}</div>
-                  <button type="button" class="btn-secondary" data-action="select-item" data-item-title="${escapeHtml(item.title)}">${escapeHtml(content.primaryCta)}</button>
+                  <button type="button" class="btn-secondary" style="margin-top:6px;" data-action="select-item" data-item-title="${escapeHtml(item.title)}">${escapeHtml(content.primaryCta)}</button>
                 </div>
               </article>
             </li>`,
@@ -720,7 +922,7 @@ ${grammarCss}
   <title>${escapeHtml(content.serviceTitle)} — ${escapeHtml(label)} (${escapeHtml(concept)})</title>
   <style>${css}</style>
 </head>
-<body data-direction-id="${escapeHtml(id)}" data-layout-grammar="${escapeHtml(tokens.layout.grammar)}">
+<body data-direction-id="${escapeHtml(id)}" data-archetype="${escapeHtml(archetype)}" data-layout-grammar="${escapeHtml(tokens.layout.grammar)}">
   <div id="proto-shell" class="proto-shell" data-viewport="${viewport}">
     <header class="proto-topbar">
       <div class="proto-brand">${escapeHtml(content.serviceTitle)} · <span>${escapeHtml(label)}</span></div>
@@ -934,12 +1136,32 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
   const typo = buildTypographySystem(brand, culture);
   const content = buildSharedServiceContent(context.brief, brand);
   const concepts = buildDomainDirectionConceptSet(context.brief, brand);
+  const [archA, archB, archC] = selectArchetypesForDomain(context.brief.domain);
+  const profileA = ARCHETYPE_PROFILES[archA];
+  const profileB = ARCHETYPE_PROFILES[archB];
+  const profileC = ARCHETYPE_PROFILES[archC];
+
+  const solveDirectionPalette = (raw: DirectionDesignTokens['colors']): DirectionDesignTokens['colors'] => {
+    const ink = solveAccessibleColorPair({ foreground: raw.ink, background: raw.surface, targetRatio: 4.5 });
+    const inkMuted = solveAccessibleColorPair({ foreground: raw.inkMuted, background: raw.surface, targetRatio: 4.5 });
+    const onPrimary = solveAccessibleColorPair({ foreground: raw.onPrimary, background: raw.primary, targetRatio: 4.5 });
+    return {
+      ...raw,
+      ink: ink.foreground,
+      inkMuted: inkMuted.foreground,
+      onPrimary: onPrimary.foreground,
+    };
+  };
 
   const specs: Array<{
     id: string;
     label: string;
     concept: string;
     summary: string;
+    archetype: DesignArchetypeId;
+    visualSchool: string;
+    designThesis: string;
+    forbiddenCliches: string[];
     tokens: DirectionDesignTokens;
   }> = [
     {
@@ -947,8 +1169,12 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
       label: 'Direction A',
       concept: concepts.a.concept,
       summary: concepts.a.tagline,
+      archetype: profileA.id,
+      visualSchool: profileA.namedVisualSchool,
+      designThesis: profileA.designThesis,
+      forbiddenCliches: [...profileA.forbiddenCliches],
       tokens: {
-        colors: {
+        colors: solveDirectionPalette({
           surface: brand.palette.surface,
           surfaceElevated: brand.palette.surfaceElevated,
           surfaceSubtle: brand.palette.surfaceSubtle,
@@ -958,7 +1184,7 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
           onPrimary: brand.palette.onPrimary,
           accent: brand.palette.accent,
           border: brand.palette.border,
-        },
+        }),
         typography: {
           displayFont: concepts.a.displayFont,
           bodyFont: typo.primaryBodyFont.fallbackStack,
@@ -1004,18 +1230,22 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
       label: 'Direction B',
       concept: concepts.b.concept,
       summary: concepts.b.tagline,
+      archetype: profileB.id,
+      visualSchool: profileB.namedVisualSchool,
+      designThesis: profileB.designThesis,
+      forbiddenCliches: [...profileB.forbiddenCliches],
       tokens: {
-        colors: {
-          surface: '#F7F8FA',
-          surfaceElevated: '#FFFFFF',
-          surfaceSubtle: '#ECEFF4',
-          ink: '#171B22',
-          inkMuted: '#535C6B',
+        colors: solveDirectionPalette({
+          surface: profileB.palette.background,
+          surfaceElevated: profileB.palette.surface,
+          surfaceSubtle: profileB.palette.surfaceSubtle,
+          ink: profileB.palette.foreground,
+          inkMuted: profileB.palette.mutedForeground,
           primary: brand.palette.secondary,
           onPrimary: '#FFFFFF',
           accent: brand.palette.primary,
-          border: '#DCE2EB',
-        },
+          border: profileB.palette.border,
+        }),
         typography: {
           displayFont: concepts.b.displayFont,
           bodyFont: concepts.b.bodyFont,
@@ -1033,9 +1263,9 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
           gridGapPx: 18,
         },
         shape: {
-          radiusSmPx: 6,
-          radiusMdPx: 12,
-          radiusLgPx: 16,
+          radiusSmPx: 4,
+          radiusMdPx: 8,
+          radiusLgPx: 10,
           borderWidthPx: 1,
           elevation: 'soft-layered',
           buttonSilhouette: 'balanced-rounded',
@@ -1061,18 +1291,22 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
       label: 'Direction C',
       concept: concepts.c.concept,
       summary: concepts.c.tagline,
+      archetype: profileC.id,
+      visualSchool: profileC.namedVisualSchool,
+      designThesis: profileC.designThesis,
+      forbiddenCliches: [...profileC.forbiddenCliches],
       tokens: {
-        colors: {
-          surface: '#F4F1EA',
-          surfaceElevated: '#FFFDF8',
-          surfaceSubtle: '#E8E2D5',
-          ink: '#161412',
-          inkMuted: '#4C463E',
-          primary: '#161412',
-          onPrimary: '#FFFDF8',
+        colors: solveDirectionPalette({
+          surface: profileC.palette.background,
+          surfaceElevated: profileC.palette.surface,
+          surfaceSubtle: profileC.palette.surfaceSubtle,
+          ink: profileC.palette.foreground,
+          inkMuted: profileC.palette.mutedForeground,
+          primary: profileC.palette.primary,
+          onPrimary: profileC.palette.primaryForeground,
           accent: brand.palette.primary,
-          border: '#161412',
-        },
+          border: profileC.palette.border,
+        }),
         typography: {
           displayFont: concepts.c.displayFont,
           bodyFont: concepts.c.bodyFont,
@@ -1090,9 +1324,9 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
           gridGapPx: 12,
         },
         shape: {
-          radiusSmPx: 4,
-          radiusMdPx: 8,
-          radiusLgPx: 10,
+          radiusSmPx: 2,
+          radiusMdPx: 4,
+          radiusLgPx: 4,
           borderWidthPx: 2,
           elevation: 'tactile-framed',
           buttonSilhouette: 'pill-tactile',
@@ -1123,12 +1357,18 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
       entry.tokens,
       content,
       context.brief.locale,
+      context.brief.domain,
+      entry.archetype,
     );
     return {
       id: entry.id,
       label: entry.label,
       concept: entry.concept,
       summary: entry.summary,
+      archetype: entry.archetype,
+      visualSchool: entry.visualSchool,
+      designThesis: entry.designThesis,
+      forbiddenCliches: entry.forbiddenCliches,
       locale: context.brief.locale,
       tokens: entry.tokens,
       sharedContent: content,
@@ -1532,13 +1772,26 @@ export function remixDirections(
     base.locale ??
     (base.prototypeHtml.match(/<html[^>]+lang=["']([^"']+)["']/i)?.[1] as LocaleCode | undefined) ??
     'en-US';
-  const bundle = buildPrototypeBundle(id, label, concept, tokens, base.sharedContent, inferredLocale);
+  const bundle = buildPrototypeBundle(
+    id,
+    label,
+    concept,
+    tokens,
+    base.sharedContent,
+    inferredLocale,
+    'universal',
+    base.archetype,
+  );
 
   return {
     candidate: {
       id,
       label,
       concept,
+      archetype: base.archetype,
+      visualSchool: base.visualSchool,
+      designThesis: base.designThesis,
+      forbiddenCliches: [...base.forbiddenCliches],
       locale: inferredLocale,
       summary: `Coherent remix combining ${base.id} atmosphere, ${buttonSource.id} buttons, ${cardSource.id} cards, and ${motionSource.id} motion.`,
       tokens,

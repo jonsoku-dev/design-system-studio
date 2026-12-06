@@ -1,4 +1,5 @@
 import type { ComponentSpec } from '@dss/core-graph';
+import { solveAccessibleColorPair } from './anti-slop.js';
 import type { ComponentScale, DomainKind, ProjectBrief } from './types.js';
 import { deterministicHash, escapeHtml, slugify } from './types.js';
 
@@ -740,6 +741,62 @@ const DOMAIN_PALETTES: Record<string, BrandPalette[]> = {
   ],
 };
 
+function calibrateAccessiblePalette(raw: BrandPalette): BrandPalette {
+  const inkSolved = solveAccessibleColorPair({
+    foreground: raw.ink,
+    background: raw.surface,
+    targetRatio: 4.5,
+    preserve: 'background',
+  });
+  const inkMutedSolved = solveAccessibleColorPair({
+    foreground: raw.inkMuted,
+    background: raw.surface,
+    targetRatio: 4.5,
+    preserve: 'background',
+  });
+  const primaryOnSurface = solveAccessibleColorPair({
+    foreground: raw.primary,
+    background: raw.surface,
+    targetRatio: 3.0,
+    preserve: 'background',
+  });
+  const onPrimarySolved = solveAccessibleColorPair({
+    foreground: raw.onPrimary,
+    background: primaryOnSurface.foreground,
+    targetRatio: 4.5,
+    preserve: 'background',
+  });
+  const primaryHoverSolved = solveAccessibleColorPair({
+    foreground: raw.primaryHover,
+    background: raw.surface,
+    targetRatio: 3.0,
+    preserve: 'background',
+  });
+  const darkInkSolved = solveAccessibleColorPair({
+    foreground: raw.darkInk,
+    background: raw.darkSurface,
+    targetRatio: 4.5,
+    preserve: 'background',
+  });
+  const darkInkMutedSolved = solveAccessibleColorPair({
+    foreground: raw.darkInkMuted,
+    background: raw.darkSurface,
+    targetRatio: 4.5,
+    preserve: 'background',
+  });
+
+  return {
+    ...raw,
+    primary: primaryOnSurface.foreground,
+    primaryHover: primaryHoverSolved.foreground,
+    onPrimary: onPrimarySolved.foreground,
+    ink: inkSolved.foreground,
+    inkMuted: inkMutedSolved.foreground,
+    darkInk: darkInkSolved.foreground,
+    darkInkMuted: darkInkMutedSolved.foreground,
+  };
+}
+
 function buildBrandSvgAssets(
   name: string,
   palette: BrandPalette,
@@ -769,7 +826,7 @@ export function generateBrandIdentity(brief: ProjectBrief): BrandIdentity {
   const identityAnchorHash = hash.toString(16).padStart(8, '0');
 
   const palettes = DOMAIN_PALETTES[brief.domain] ?? DOMAIN_PALETTES['universal']!;
-  const basePalette = palettes[hash % palettes.length]!;
+  const basePalette = calibrateAccessiblePalette(palettes[hash % palettes.length]!);
 
   if (isHeadless) {
     const name = brief.name ?? `${slugify(brief.projectId)} Primitives`;
@@ -823,12 +880,12 @@ export function generateBrandIdentity(brief: ProjectBrief): BrandIdentity {
 
   if (brief.existingBrand) {
     const eb = brief.existingBrand;
-    const palette: BrandPalette = {
+    const palette: BrandPalette = calibrateAccessiblePalette({
       ...basePalette,
       primary: eb.primaryColor ?? basePalette.primary,
       secondary: eb.secondaryColor ?? basePalette.secondary,
       accent: eb.accentColor ?? basePalette.accent,
-    };
+    });
     const generatedSvgs = buildBrandSvgAssets(eb.name, palette, hash);
     return {
       source: 'user-supplied',

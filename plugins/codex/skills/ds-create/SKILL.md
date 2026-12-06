@@ -1,31 +1,37 @@
 ---
 name: ds-create
-description: Codex workflow to create a new design system from natural language via 5-level intake, Guided interview, domain research, 3 structurally distinct interactive prototypes, partial remix, emotional feedback refinement, and full bundle generation.
+description: Codex workflow to create a new design system from natural language with Anti-Slop direction archetypes, DESIGN.md declaration, Tailwind v4 + shadcn/ui single-source tokens, 67-check contract audit, and optional user-opt-in-only npm packaging.
 ---
 
 # Create a Design System (`ds-create` · Codex)
 
-Execute these stages sequentially so the user compares real interactive prototypes before committing to a full system build.
+Execute these stages sequentially so the user compares real, anti-slop interactive prototypes before committing to a full system build.
 
 ## 1. Intake & Interview (Q11–Q13)
-- Call `dss_classify_and_interview` with `input` and any typed `references`.
+- Call `dss_classify_and_interview` with `input` and any typed `references` (safely ingested via `dss_ingest_references`).
 - For Level 1–3 inputs, run `guided` mode (3–7 core questions) unless the user requested `quick`, `deep`, or `autonomous`.
-- For Level 4–5 or `autonomous`, finalize the `ProjectBrief` immediately.
-- Resolve applicable user/org/project preferences with `dss_preferences` (`action: "resolve"`).
+- For Level 4–5 or `autonomous`, finalize the `ProjectBrief` immediately and resolve preferences via `dss_preferences` (`action: "resolve"`).
 
-## 2. Research & Benchmarks (Q14 / Q40–Q42)
-- Call `dss_research` (set `offline: true` in offline sandboxes).
-- Consult `dss_benchmark_compare` (e.g., `Button`, `Dialog`, `Input`, `Sheet`, `Tabs`) when selecting interaction/accessibility patterns.
+## 2. Domain, License-First & Benchmark Research (Q14 / Q40–Q42)
+- Call `dss_research_domain` / `dss_research` (set `offline: true` in offline sandboxes).
+- Apply **Principle 4 (License-First)**: classify upstream libraries strictly (`MIT` vs `GPL-3.0` vs `Commons Clause` vs `Split` vs `Pro` vs `Credit-metered` vs `Unverified` fail-closed).
+- Consult `dss_benchmark_compare` (`Button`, `Dialog`, `Input`, `Sheet`, `Tabs`) when selecting interaction/accessibility patterns.
 
-## 3. Three Distinct Prototypes (Q15)
-- Call `dss_propose_directions` (or `node ./runtime/cli.mjs directions --prompt "..." --out-dir ./preview`) to produce 3 structurally different desktop/mobile interactive prototypes using identical service content.
-- Verify `diversity.valid === true` (never present color-only variations).
+## 3. Three Structurally Distinct Archetype Prototypes (Q15)
+- Call `dss_propose_directions` (or `node ./runtime/cli.mjs directions --prompt "..." --out-dir ./preview`) to produce 3 structurally distinct prototypes mapped to domain-appropriate archetypes from the 7 named schools (`atelier`, `ledger`, `press`, `instrument`, `nordic`, `brutalist`, `glass`).
+- Verify `diversity.valid === true`, explicit `visualSchool`/`designThesis`/`forbiddenCliches`, zero debug strings, and zero AI gradient/blur-orb slop.
 
 ## 4. Remix & Emotional Feedback (Q16–Q17)
 - Combine favored atmosphere, typography, buttons, cards, layout, colors, and motion via `dss_remix_directions` and report resolved style conflicts.
-- Translate subjective cues ("너무 AI 같아", "좀 더 일본 서비스스럽게", "쫀득한 인터랙션", "답답해") via `dss_apply_feedback` and show the concrete token/layout/motion deltas and CSS diff.
+- Translate subjective cues ("너무 AI 같아", "좀 더 일본 서비스스럽게", "쫀득한 인터랙션", "답답해") via `dss_apply_feedback` and show concrete token/layout/motion deltas and CSS diff.
 
-## 5. Full Generation & Quality Gate (Q1 / Q19–Q22 / Q29–Q48)
+## 5. Full Generation (`DESIGN.md` + Tailwind v4 + shadcn/ui) & Proof-Gate Audit
 - Call `dss_generate_system` (or `node ./runtime/cli.mjs generate --prompt "..." --scale adaptive --out-dir ./design-system`).
-- Validate with `dss_evaluate_design` (`includeRoleCritique: true`), `dss_check_cliches`, and bounded `dss_auto_improve_design` (with automatic rollback on regression).
-- Record key decisions with `dss_record_decision` and offer `dss_studio_start` for live browser inspection.
+- Confirm emission of `DESIGN.md` (missing `DESIGN.md` = `Draft (no DESIGN.md)`), `tokens/tailwind-v4.css`, `components.json`, `registry/shadcn-registry.json`, `spec/anti-slop-audit.json`, and domain-native `examples/{desktop,mobile}.html`.
+- Validate with `dss_evaluate_design` (`includeRoleCritique: true`), `dss_check_cliches`, and bounded `dss_auto_improve_design` across the 6-Contract 67-Check ledger (`D12/S12/W10/A12/M10/E11`, `25` automated + `42` evidence) and workflow modes (`during`, `after`, `ask`).
+- Report honest verdicts (`PASS`, `PASS WITH WAIVERS`, `FAIL`, `INCOMPLETE`) — never claim `PASS` without 4-width Chrome evidence (`320px`, `768px`, `1440px`, `1920px` with `0px` overflow), computed contrast, and keyboard proof.
+
+## 6. Optional npm Packaging (Strict User-Opt-In-Only Publish Gate)
+- Generated `package` distributions default to `"private": true` with `tsconfig.build.json`, `README.md`, `LICENSE`, and `.npmignore`.
+- You MAY prepare packages and run read-only `dryRun: true` plans via `dss_npm_publish`.
+- **NEVER execute a real `npm publish`** unless the human user explicitly asks and provides human confirmation (`dryRun: false`, `userExplicitlyApproved: true`, human `approvedBy`, and `confirmationToken`).

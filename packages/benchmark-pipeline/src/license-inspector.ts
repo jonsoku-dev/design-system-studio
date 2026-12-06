@@ -4,6 +4,9 @@ import type {
   LicenseClassification,
   LicenseGuardRules,
   LicenseInspectionResult,
+  LicenseTriageCategory,
+  LicenseTriageInput,
+  LicenseTriageResult,
   OssRepoBenchmarkTarget,
   RestrictedReferenceTarget,
 } from './types.js';
@@ -24,6 +27,7 @@ interface LicenseMatch {
   spdxId: string;
   licenseName: string;
   permissive: boolean;
+  classificationOverride?: LicenseClassification;
 }
 
 const PERMISSIVE_SPDX_MAP: Record<string, { spdxId: string; licenseName: string }> = {
@@ -240,9 +244,74 @@ function detectLicenseFromSpdxField(fieldValue: string): LicenseMatch | null {
   return evaluateSpdxExpression(fieldValue);
 }
 
+const COMMONS_CLAUSE_REGEX =
+  /(?:commons\s+clause|does\s+not\s+grant\s+you\s+the\s+right\s+to\s+sell\s+the\s+software|without\s+limiting\s+other\s+conditions[\s\S]{0,160}sell\s+the\s+software|the\s+software\s+itself[\s\S]{0,160}(?:commons\s+clause|prohibited|not\s+sell|commercial\s+resale))/i;
+
+const SPLIT_LICENSE_ASSETS_REGEX =
+  /(?:(?:code|source)\s+(?:is\s+)?(?:licensed\s+under\s+)?mit[\s\S]{0,240}(?:sound|audio|icon|asset|brand|logo|trademark|font|illustration|media)s?[\s\S]{0,120}(?:all\s+rights\s+reserved|proprietary|restricted|non-commercial|not\s+covered|separate\s+license)|(?:sound|audio|icon|asset|brand|logo|trademark|font|illustration|media)s?\s+(?:are\s+)?(?:not\s+covered|restricted|proprietary|all\s+rights\s+reserved|licensed\s+separately))/i;
+
+const CREDIT_METERED_REGEX =
+  /(?:credit[- ]?metered|requires?\s+(?:paid\s+)?credits?|metered\s+(?:api|credits?|billing)|hosted\s+credit|pay[- ]as[- ]you[- ]go\s+credits?|credits?\s+per\s+(?:generation|render|call|request))/i;
+
+const PROPRIETARY_PRO_REGEX =
+  /(?:pro\s+(?:tier|plan|license|edition)|commercial\s+license\s+required|paid\s+(?:commercial\s+)?license|enterprise\s+license\s+only|source[- ]available|proprietary\s+license)/i;
+
 export function detectLicenseFromText(text: string): LicenseMatch | null {
-  const sample = text.slice(0, 8000);
+  const sample = text.slice(0, 12000);
   const lower = sample.toLowerCase();
+
+  // Check restrictive / modified clauses BEFORE matching permissive MIT/Apache boilerplate!
+  if (
+    COMMONS_CLAUSE_REGEX.test(sample) ||
+    (lower.includes('the software itself') && (lower.includes('sell') || lower.includes('commons clause')))
+  ) {
+    return {
+      spdxId: 'MIT-Commons-Clause',
+      licenseName: 'MIT with Commons Clause (Restricted Commercial Sale)',
+      permissive: false,
+    };
+  }
+
+  if (
+    lower.includes('gnu affero general public license') ||
+    /\bagpl(?:-?3\.0)?\b/i.test(sample)
+  ) {
+    return { spdxId: 'AGPL-3.0', licenseName: 'GNU Affero General Public License', permissive: false };
+  }
+  if (
+    lower.includes('gnu lesser general public license') ||
+    /\blgpl(?:-?[23]\.[01])?\b/i.test(sample)
+  ) {
+    return { spdxId: 'LGPL-Family', licenseName: 'GNU Lesser General Public License', permissive: false };
+  }
+  if (
+    lower.includes('gnu general public license') ||
+    /\bgpl(?:-?[23]\.0)?\b/i.test(sample)
+  ) {
+    const isV3 = /version\s+3|gpl-?3/i.test(sample);
+    return {
+      spdxId: isV3 ? 'GPL-3.0' : 'GPL-Family',
+      licenseName: isV3 ? 'GNU General Public License v3.0' : 'GNU GPL License',
+      permissive: false,
+    };
+  }
+
+  if (SPLIT_LICENSE_ASSETS_REGEX.test(sample)) {
+    return {
+      spdxId: 'MIT-Split-Assets',
+      licenseName: 'Split License (Permissive Code + Restricted Assets/Brand)',
+      permissive: false,
+      classificationOverride: 'split-license-restricted-assets',
+    };
+  }
+
+  if (PROPRIETARY_PRO_REGEX.test(sample)) {
+    return {
+      spdxId: 'PROPRIETARY-PRO',
+      licenseName: 'Proprietary / Commercial Pro License',
+      permissive: false,
+    };
+  }
 
   if (
     lower.includes('permission is hereby granted, free of charge') &&
@@ -274,9 +343,6 @@ export function detectLicenseFromText(text: string): LicenseMatch | null {
   ) {
     return { spdxId: 'ISC', licenseName: 'ISC License', permissive: true };
   }
-  if (lower.includes('gnu general public license') || lower.includes('gnu lesser general public license')) {
-    return { spdxId: 'GPL-Family', licenseName: 'GNU GPL/LGPL License', permissive: false };
-  }
   if (lower.includes('mozilla public license')) {
     return { spdxId: 'MPL-2.0', licenseName: 'Mozilla Public License 2.0', permissive: false };
   }
@@ -284,6 +350,178 @@ export function detectLicenseFromText(text: string): LicenseMatch | null {
     return { spdxId: 'PROPRIETARY', licenseName: 'Proprietary / Restricted', permissive: false };
   }
   return null;
+}
+
+export function triageLicenseCompliance(input: LicenseTriageInput): LicenseTriageResult {
+  const warnings: string[] = [];
+  const licenseText = (input.licenseText ?? '').trim();
+  const licenseField = (input.licenseField ?? '').trim();
+  const readmeText = (input.readmeText ?? '').trim();
+  const pricingNotes = (input.pricingNotes ?? '').trim();
+
+  const combinedContext = [licenseText, licenseField, readmeText, pricingNotes].filter(Boolean).join('\n');
+  const textMatch = licenseText ? detectLicenseFromText(licenseText) : null;
+  const fieldMatch = licenseField ? evaluateSpdxExpression(licenseField) : null;
+  const hasCreditDependency = CREDIT_METERED_REGEX.test(`${readmeText}\n${pricingNotes}\n${licenseText}`);
+
+  if (
+    textMatch?.spdxId === 'MIT-Commons-Clause' ||
+    COMMONS_CLAUSE_REGEX.test(combinedContext) ||
+    /commons[- ]?clause/i.test(licenseField)
+  ) {
+    warnings.push(
+      'Commons Clause detected: prohibits selling the software or offering it as a hosted/managed service.',
+    );
+    return {
+      name: input.name,
+      category: 'commons-clause',
+      spdxId: 'MIT-Commons-Clause',
+      licenseName: 'MIT with Commons Clause',
+      redistributionAllowed: false,
+      commercialSaaSAllowed: false,
+      selfHostedKitResaleAllowed: false,
+      creditDependency: hasCreditDependency,
+      warnings,
+    };
+  }
+
+  const isCopyleft =
+    (textMatch && /^(?:A|L)?GPL/i.test(textMatch.spdxId)) ||
+    (fieldMatch && !fieldMatch.permissive && /\b(?:A|L)?GPL/i.test(fieldMatch.spdxId)) ||
+    /\b(?:gnu\s+(?:affero\s+|lesser\s+)?general\s+public\s+license|agpl-?3|gpl-?[23]\.0|lgpl-?[23])\b/i.test(
+      `${licenseText}\n${licenseField}`,
+    );
+  if (isCopyleft) {
+    const spdxId =
+      textMatch?.spdxId ??
+      fieldMatch?.spdxId ??
+      (/agpl/i.test(combinedContext) ? 'AGPL-3.0' : 'GPL-3.0');
+    warnings.push(
+      `Copyleft license (${spdxId}) detected: redistribution requires reciprocal source disclosure under compatible copyleft terms.`,
+    );
+    return {
+      name: input.name,
+      category: 'copyleft-gpl',
+      spdxId,
+      licenseName: textMatch?.licenseName ?? fieldMatch?.licenseName ?? 'GNU GPL/AGPL/LGPL Copyleft License',
+      redistributionAllowed: false,
+      commercialSaaSAllowed: false,
+      selfHostedKitResaleAllowed: false,
+      creditDependency: hasCreditDependency,
+      warnings,
+    };
+  }
+
+  const isSplitLicense =
+    textMatch?.classificationOverride === 'split-license-restricted-assets' ||
+    SPLIT_LICENSE_ASSETS_REGEX.test(combinedContext) ||
+    (fieldMatch !== null &&
+      !fieldMatch.permissive &&
+      /\bAND\b/i.test(licenseField) &&
+      /\b(MIT|Apache-2\.0|BSD)\b/i.test(licenseField));
+  if (isSplitLicense) {
+    warnings.push(
+      'Split license detected: source code may be permissive, but bundled assets/sounds/icons/brand materials carry separate restrictions and MUST NOT be redistributed.',
+    );
+    return {
+      name: input.name,
+      category: 'split-license',
+      spdxId: textMatch?.spdxId ?? fieldMatch?.spdxId ?? 'MIT-Split-Assets',
+      licenseName: 'Split License (Permissive Code + Restricted Assets/Brand)',
+      redistributionAllowed: false,
+      commercialSaaSAllowed: true,
+      selfHostedKitResaleAllowed: false,
+      creditDependency: hasCreditDependency,
+      warnings,
+    };
+  }
+
+  const isProprietaryPro =
+    textMatch?.spdxId === 'PROPRIETARY' ||
+    textMatch?.spdxId === 'PROPRIETARY-PRO' ||
+    (fieldMatch !== null && fieldMatch.spdxId === 'PROPRIETARY') ||
+    PROPRIETARY_PRO_REGEX.test(combinedContext);
+  if (isProprietaryPro) {
+    warnings.push(
+      'Proprietary or paid Pro license detected: reference metadata only; copying code, tokens, or assets is prohibited.',
+    );
+    return {
+      name: input.name,
+      category: 'proprietary-pro',
+      spdxId: textMatch?.spdxId ?? fieldMatch?.spdxId ?? 'PROPRIETARY-PRO',
+      licenseName: textMatch?.licenseName ?? 'Proprietary / Commercial Pro Tier',
+      redistributionAllowed: false,
+      commercialSaaSAllowed: false,
+      selfHostedKitResaleAllowed: false,
+      creditDependency: hasCreditDependency,
+      warnings,
+    };
+  }
+
+  if (hasCreditDependency) {
+    warnings.push(
+      'Hosted credit-metered dependency detected: requires external paid credits/billing and cannot ship as an offline zero-dependency kit.',
+    );
+    return {
+      name: input.name,
+      category: 'credit-metered',
+      spdxId: textMatch?.spdxId ?? fieldMatch?.spdxId ?? 'CREDIT-METERED',
+      licenseName: 'Hosted Credit-Metered Service / Dependency',
+      redistributionAllowed: false,
+      commercialSaaSAllowed: false,
+      selfHostedKitResaleAllowed: false,
+      creditDependency: true,
+      warnings,
+    };
+  }
+
+  // Fail closed as unverified whenever full license text is not obtained
+  if (!licenseText) {
+    warnings.push(
+      'License full text was not obtained; failing closed as "unverified" until the upstream LICENSE file is inspected directly.',
+    );
+    return {
+      name: input.name,
+      category: 'unverified',
+      spdxId: fieldMatch?.spdxId ?? 'UNVERIFIED',
+      licenseName: 'Unverified License (Full Text Missing)',
+      redistributionAllowed: false,
+      commercialSaaSAllowed: false,
+      selfHostedKitResaleAllowed: false,
+      creditDependency: false,
+      warnings,
+    };
+  }
+
+  if (textMatch?.permissive && (!fieldMatch || fieldMatch.permissive)) {
+    return {
+      name: input.name,
+      category: 'mit-permissive',
+      spdxId: textMatch.spdxId,
+      licenseName: textMatch.licenseName,
+      redistributionAllowed: true,
+      commercialSaaSAllowed: true,
+      selfHostedKitResaleAllowed: true,
+      creditDependency: false,
+      warnings,
+    };
+  }
+
+  warnings.push(
+    'Unable to verify a clean permissive SPDX license from the supplied license text; failing closed as "unverified".',
+  );
+  const fallbackCategory: LicenseTriageCategory = 'unverified';
+  return {
+    name: input.name,
+    category: fallbackCategory,
+    spdxId: textMatch?.spdxId ?? fieldMatch?.spdxId ?? 'UNVERIFIED',
+    licenseName: textMatch?.licenseName ?? fieldMatch?.licenseName ?? 'Unverified License',
+    redistributionAllowed: false,
+    commercialSaaSAllowed: false,
+    selfHostedKitResaleAllowed: false,
+    creditDependency: false,
+    warnings,
+  };
 }
 
 function extractCopyrightNotice(text: string): string | undefined {
@@ -502,7 +740,7 @@ export function inspectRepoLicense(
   if (firstNonPermissive) {
     spdxId = firstNonPermissive.spdxId;
     licenseName = firstNonPermissive.licenseName;
-    classification = 'restricted-reference-only';
+    classification = firstNonPermissive.classificationOverride ?? 'restricted-reference-only';
     redistributionAllowed = false;
   } else if (firstPermissive) {
     spdxId = firstPermissive.spdxId;

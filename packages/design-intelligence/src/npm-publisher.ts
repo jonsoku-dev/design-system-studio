@@ -1,0 +1,960 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import type { DesignSystemSpec } from '@dss/core-graph';
+import { validateDesignMd } from './anti-slop.js';
+import { slugify } from './types.js';
+
+export interface NpmPublishCommandResult {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}
+
+export type NpmPublishCommandRunner = (
+  command: string,
+  args: string[],
+  cwd: string,
+) => NpmPublishCommandResult;
+
+export interface PrepareNpmPackageOptions {
+  packageName?: string;
+  version?: string;
+  visibility?: 'public' | 'personal' | 'private';
+  skipCompile?: boolean;
+}
+
+export interface PrepareNpmPackageResult {
+  packageDir: string;
+  packageName: string;
+  version: string;
+  compiledFiles: string[];
+  tarballFiles: string[];
+  privateLocked: true;
+  compilerUsed: 'typescript-api' | 'esbuild-fallback' | 'builtin-fallback';
+  diagnostics: string[];
+}
+
+export interface PlanNpmPublishOptions {
+  packageName?: string;
+  registry?: string;
+  access?: 'public' | 'restricted';
+  allowPublicPrivateOverride?: boolean;
+  visibility?: 'public' | 'personal' | 'private';
+}
+
+export interface PlanNpmPublishResult {
+  readyToPublish: boolean;
+  packageName: string;
+  version: string;
+  access: 'public' | 'restricted';
+  registry: string;
+  tarballFiles: string[];
+  warnings: string[];
+  blockers: string[];
+  manualCommand: string;
+  published: false;
+  dryRun: true;
+}
+
+export interface ExecuteNpmPublishOptions extends PlanNpmPublishOptions {
+  dryRun?: boolean;
+  userExplicitlyApproved?: boolean;
+  approvedBy?: string;
+  confirmationToken?: string;
+  expectedConfirmationToken?: string;
+  commandRunner?: NpmPublishCommandRunner;
+}
+
+export interface ExecuteNpmPublishResult {
+  published: boolean;
+  dryRun: boolean;
+  packageName: string;
+  version: string;
+  access: 'public' | 'restricted';
+  registry: string;
+  exitCode: number;
+  auditNote: string;
+  blockers: string[];
+  warnings: string[];
+  manualCommand: string;
+}
+
+const DEFAULT_NPM_REGISTRY = 'https://registry.npmjs.org/';
+const AI_OR_AUTOMATION_ACTOR_REGEX =
+  /^(?:antigravity|claude|codex|ai|bot|agent|system|assistant|automation|auto|orchestrator)(?:[-_.\s].*|$)/i;
+
+const SECRET_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }> = [
+  { label: 'npm auth token', regex: /npm_[A-Za-z0-9]{20,}/ },
+  { label: 'GitHub PAT', regex: /gh[pousr]_[A-Za-z0-9]{20,}/ },
+  { label: 'OpenAI/Anthropic API key', regex: /sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}/ },
+  { label: 'AWS access key', regex: /AKIA[0-9A-Z]{16}/ },
+  { label: 'Private key block', regex: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
+];
+
+const MACHINE_PATH_REGEX = /(?:\/Users\/[A-Za-z0-9._-]+\/|\/home\/[A-Za-z0-9._-]+\/|[A-Za-z]:\\Users\\[A-Za-z0-9._-]+\\)/;
+
+const AMBIENT_REACT_SHIM_DTS = `
+declare module 'react' {
+  export type ReactNode =
+    | string
+    | number
+    | boolean
+    | null
+    | undefined
+    | ReactElement
+    | ReadonlyArray<ReactNode>;
+  export interface ReactElement<P = any, T = any> {
+    type: T;
+    props: P;
+    key: string | null;
+  }
+  export type ElementType<P = any> = string | ((props: P) => ReactElement | null);
+  export interface CSSProperties {
+    [key: string]: string | number | undefined;
+  }
+  export interface SyntheticEvent<T = Element> {
+    target: EventTarget & T;
+    currentTarget: EventTarget & T;
+    preventDefault(): void;
+    stopPropagation(): void;
+  }
+  export interface KeyboardEvent<T = Element> extends SyntheticEvent<T> {
+    key: string;
+    shiftKey: boolean;
+    ctrlKey: boolean;
+    metaKey: boolean;
+    altKey: boolean;
+  }
+  export interface MouseEvent<T = Element> extends SyntheticEvent<T> {}
+  export interface ChangeEvent<T = Element> extends SyntheticEvent<T> {}
+  export interface FocusEvent<T = Element> extends SyntheticEvent<T> {}
+  export interface HTMLAttributes<T = HTMLElement> {
+    id?: string;
+    className?: string;
+    style?: CSSProperties;
+    role?: string;
+    tabIndex?: number;
+    hidden?: boolean;
+    title?: string;
+    children?: ReactNode;
+    onClick?: (event: MouseEvent<T>) => void;
+    onKeyDown?: (event: KeyboardEvent<T>) => void;
+    onFocus?: (event: FocusEvent<T>) => void;
+    onBlur?: (event: FocusEvent<T>) => void;
+    [dataOrAria: string]: any;
+  }
+  export interface ButtonHTMLAttributes<T = HTMLButtonElement> extends HTMLAttributes<T> {
+    type?: 'button' | 'submit' | 'reset';
+    disabled?: boolean;
+    name?: string;
+    value?: string | number;
+  }
+  export interface InputHTMLAttributes<T = HTMLInputElement> extends HTMLAttributes<T> {
+    type?: string;
+    disabled?: boolean;
+    readOnly?: boolean;
+    required?: boolean;
+    name?: string;
+    value?: string | number;
+    defaultValue?: string | number;
+    placeholder?: string;
+    onChange?: (event: ChangeEvent<T>) => void;
+  }
+  export interface MutableRefObject<T> {
+    current: T;
+  }
+  export type ComponentPropsWithoutRef<T extends ElementType> =
+    T extends 'button'
+      ? ButtonHTMLAttributes<HTMLButtonElement>
+      : T extends 'input'
+        ? InputHTMLAttributes<HTMLInputElement>
+        : HTMLAttributes<HTMLElement>;
+  export function useState<S>(initial: S | (() => S)): [S, (next: S | ((prev: S) => S)) => void];
+  export function useRef<T>(initial: T): MutableRefObject<T>;
+  export function useEffect(effect: () => void | (() => void), deps?: readonly unknown[]): void;
+  export function useId(): string;
+  export function useCallback<T extends (...args: any[]) => any>(fn: T, deps: readonly unknown[]): T;
+  export function useMemo<T>(factory: () => T, deps: readonly unknown[]): T;
+  const ReactDefault: Record<string, any>;
+  export default ReactDefault;
+}
+declare module 'react/jsx-runtime' {
+  export function jsx(type: any, props: any, key?: any): any;
+  export function jsxs(type: any, props: any, key?: any): any;
+  export const Fragment: any;
+}
+declare namespace JSX {
+  interface Element {
+    type: any;
+    props: any;
+    key: string | null;
+  }
+  interface IntrinsicElements {
+    [elemName: string]: any;
+  }
+}
+`;
+
+export function buildNpmPackageManifest(options: {
+  systemId: string;
+  brandName: string;
+  version: string;
+  styleMode?: string;
+  visibility?: 'public' | 'personal' | 'private';
+  npmPackageName?: string;
+}): Record<string, unknown> {
+  const pkgName = options.npmPackageName?.trim() || `@${slugify(options.systemId)}/design-system`;
+  const access = options.visibility === 'private' ? 'restricted' : 'public';
+  return {
+    name: pkgName,
+    version: options.version,
+    description: `${options.brandName} design system component package${options.styleMode ? ` (${options.styleMode})` : ''}`,
+    license: 'MIT',
+    private: true,
+    type: 'module',
+    main: './dist/index.js',
+    module: './dist/index.js',
+    types: './dist/index.d.ts',
+    exports: {
+      '.': {
+        types: './dist/index.d.ts',
+        import: './dist/index.js',
+        default: './dist/index.js',
+      },
+      './tokens.css': './tokens/tokens.css',
+      './tailwind-v4.css': './tokens/tailwind-v4.css',
+      './tokens.dtcg.json': './tokens/tokens.dtcg.json',
+      './package.json': './package.json',
+    },
+    sideEffects: ['./tokens/tokens.css', './tokens/tailwind-v4.css'],
+    files: ['dist', 'tokens', 'DESIGN.md', 'README.md', 'LICENSE'],
+    scripts: {
+      build: 'tsc -p tsconfig.build.json',
+      'pack:dry-run': 'npm run build && npm pack --dry-run',
+      prepublishOnly: 'npm run build',
+    },
+    publishConfig: {
+      access,
+    },
+    peerDependencies: {
+      react: '>=18.0.0',
+      'react-dom': '>=18.0.0',
+    },
+    devDependencies: {
+      typescript: '^5.7.0',
+      '@types/react': '^19.0.0',
+      '@types/react-dom': '^19.0.0',
+    },
+  };
+}
+
+export function buildTsconfigBuildJson(): Record<string, unknown> {
+  return {
+    compilerOptions: {
+      target: 'ES2022',
+      module: 'NodeNext',
+      moduleResolution: 'NodeNext',
+      jsx: 'react-jsx',
+      strict: true,
+      declaration: true,
+      declarationMap: true,
+      skipLibCheck: true,
+      esModuleInterop: true,
+      outDir: './dist',
+      rootDir: './components',
+    },
+    include: ['components/**/*'],
+  };
+}
+
+export function buildNpmPackageReadme(options: {
+  brandName: string;
+  packageName: string;
+  version: string;
+}): string {
+  return `# ${options.brandName} (\`${options.packageName}\`)
+
+Version \`${options.version}\` — Design System Studio generated React + Tailwind v4 component package.
+
+## Install & Usage
+
+\`\`\`bash
+npm install ${options.packageName}
+\`\`\`
+
+\`\`\`tsx
+import '${options.packageName}/tokens.css';
+import { Button, Dialog, Tabs, Select } from '${options.packageName}';
+\`\`\`
+
+For Tailwind v4 projects, import the unified single-source theme foundation:
+
+\`\`\`css
+@import "${options.packageName}/tailwind-v4.css";
+\`\`\`
+
+## Publishing Policy (Strict Human Opt-In Only)
+
+This package defaults to \`"private": true\` as a fail-safe lock to prevent accidental publication.
+
+1. Build and inspect the tarball contents locally:
+   \`\`\`bash
+   npm run pack:dry-run
+   \`\`\`
+2. Verify \`DESIGN.md\` is complete and all 6-Contract Anti-Slop checks are reviewed.
+3. Only after explicit human decision, set \`"private": false\` (or use the opt-in confirmed \`executeNpmPublish\` workflow) and publish:
+   \`\`\`bash
+   npm publish --access public
+   \`\`\`
+`;
+}
+
+export function buildMitLicenseText(brandName: string): string {
+  const year = new Date().getUTCFullYear();
+  return `MIT License
+
+Copyright (c) ${year} ${brandName}
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+`;
+}
+
+export function buildNpmIgnoreText(): string {
+  return `examples/
+docs-site/
+figma/
+tests/
+spec/
+registry/
+SOURCE_COPY_USAGE.md
+components.json
+tsconfig.build.json
+*.test.*
+`;
+}
+
+function readBundleSpec(bundleDir: string): DesignSystemSpec | null {
+  const specPath = path.join(bundleDir, 'spec', 'design-system.spec.json');
+  if (!existsSync(specPath)) return null;
+  try {
+    return JSON.parse(readFileSync(specPath, 'utf8')) as DesignSystemSpec;
+  } catch {
+    return null;
+  }
+}
+
+function listFilesRecursive(dir: string, baseDir: string): string[] {
+  if (!existsSync(dir)) return [];
+  const results: string[] = [];
+  const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...listFilesRecursive(full, baseDir));
+    } else if (entry.isFile()) {
+      results.push(path.relative(baseDir, full).split(path.sep).join('/'));
+    }
+  }
+  return results;
+}
+
+function collectTarballFiles(bundleDir: string, filesList: string[]): string[] {
+  const collected = new Set<string>();
+  if (existsSync(path.join(bundleDir, 'package.json'))) {
+    collected.add('package.json');
+  }
+  for (const entry of filesList) {
+    const full = path.join(bundleDir, entry);
+    if (!existsSync(full)) continue;
+    const st = statSync(full);
+    if (st.isDirectory()) {
+      for (const rel of listFilesRecursive(full, bundleDir)) {
+        collected.add(rel);
+      }
+    } else if (st.isFile()) {
+      collected.add(entry.split(path.sep).join('/'));
+    }
+  }
+  return [...collected].sort((a, b) => a.localeCompare(b));
+}
+
+interface TypeScriptApiLike {
+  JsxEmit: { ReactJSX: number };
+  ModuleKind: { NodeNext: number; ESNext: number };
+  ModuleResolutionKind: { NodeNext: number };
+  ScriptTarget: { ES2022: number };
+  createCompilerHost(options: Record<string, unknown>): Record<string, unknown>;
+  createProgram(
+    rootNames: string[],
+    options: Record<string, unknown>,
+    host?: Record<string, unknown>,
+  ): {
+    emit(): { emitSkipped: boolean; diagnostics: unknown[] };
+    getSemanticDiagnostics(): unknown[];
+    getSyntacticDiagnostics(): unknown[];
+  };
+  flattenDiagnosticMessageText(msg: unknown, newLine: string): string;
+}
+
+function tryLoadTypeScript(): TypeScriptApiLike | null {
+  try {
+    const req = createRequire(import.meta.url);
+    return req('typescript') as TypeScriptApiLike;
+  } catch {
+    return null;
+  }
+}
+
+function compileComponentsWithTypeScript(
+  bundleDir: string,
+  sourceFiles: string[],
+): { compiledFiles: string[]; diagnostics: string[]; ok: boolean } {
+  const ts = tryLoadTypeScript();
+  if (!ts) {
+    return { compiledFiles: [], diagnostics: [], ok: false };
+  }
+
+  const distDir = path.join(bundleDir, 'dist');
+  mkdirSync(distDir, { recursive: true });
+
+  const hasLocalReactTypes =
+    existsSync(path.join(bundleDir, 'node_modules', '@types', 'react', 'index.d.ts')) ||
+    existsSync(path.join(process.cwd(), 'node_modules', '@types', 'react', 'index.d.ts'));
+
+  const shimVirtualPath = path.join(bundleDir, 'components', '__dss_ambient_react__.d.ts');
+  const compilerOptions: Record<string, unknown> = {
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.NodeNext,
+    moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    jsx: ts.JsxEmit.ReactJSX,
+    strict: true,
+    declaration: true,
+    declarationMap: true,
+    skipLibCheck: true,
+    esModuleInterop: true,
+    outDir: distDir,
+    rootDir: path.join(bundleDir, 'components'),
+    lib: ['lib.es2022.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'],
+  };
+
+  const host = ts.createCompilerHost(compilerOptions) as Record<string, (...args: unknown[]) => unknown>;
+  const origFileExists = host['fileExists']?.bind(host);
+  const origReadFile = host['readFile']?.bind(host);
+  const origGetSourceFile = host['getSourceFile']?.bind(host);
+  const origWriteFile = host['writeFile']?.bind(host);
+
+  const written: string[] = [];
+  host['fileExists'] = (fileName: unknown): unknown => {
+    if (!hasLocalReactTypes && String(fileName) === shimVirtualPath) return true;
+    return origFileExists ? origFileExists(fileName) : false;
+  };
+  host['readFile'] = (fileName: unknown): unknown => {
+    if (!hasLocalReactTypes && String(fileName) === shimVirtualPath) return AMBIENT_REACT_SHIM_DTS;
+    return origReadFile ? origReadFile(fileName) : undefined;
+  };
+  host['getSourceFile'] = (fileName: unknown, languageVersion: unknown, ...rest: unknown[]): unknown => {
+    if (!hasLocalReactTypes && String(fileName) === shimVirtualPath) {
+      const req = createRequire(import.meta.url);
+      const tsFull = req('typescript') as {
+        createSourceFile(name: string, text: string, version: unknown): unknown;
+      };
+      return tsFull.createSourceFile(shimVirtualPath, AMBIENT_REACT_SHIM_DTS, languageVersion);
+    }
+    return origGetSourceFile ? origGetSourceFile(fileName, languageVersion, ...rest) : undefined;
+  };
+  host['writeFile'] = (fileName: unknown, data: unknown, ...rest: unknown[]): unknown => {
+    const outPath = String(fileName);
+    written.push(path.relative(bundleDir, outPath).split(path.sep).join('/'));
+    return origWriteFile ? origWriteFile(fileName, data, ...rest) : undefined;
+  };
+
+  const rootFiles = hasLocalReactTypes ? [...sourceFiles] : [...sourceFiles, shimVirtualPath];
+  const program = ts.createProgram(rootFiles, compilerOptions, host);
+  const emitRes = program.emit();
+  const allDiags = [
+    ...program.getSyntacticDiagnostics(),
+    ...program.getSemanticDiagnostics(),
+    ...emitRes.diagnostics,
+  ] as Array<{ file?: { fileName: string }; messageText: unknown }>;
+
+  const diagnostics = allDiags
+    .filter((d) => !d.file || !d.file.fileName.includes('__dss_ambient_react__'))
+    .map((d) => {
+      const fileLabel = d.file ? path.relative(bundleDir, d.file.fileName) : 'tsconfig';
+      return `${fileLabel}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`;
+    });
+
+  return {
+    compiledFiles: written.sort((a, b) => a.localeCompare(b)),
+    diagnostics,
+    ok: !emitRes.emitSkipped && written.length > 0,
+  };
+}
+
+function compileComponentsFallback(
+  bundleDir: string,
+  sourceFiles: string[],
+): { compiledFiles: string[]; compilerUsed: 'esbuild-fallback' | 'builtin-fallback' } {
+  const distDir = path.join(bundleDir, 'dist');
+  mkdirSync(distDir, { recursive: true });
+
+  interface EsbuildApiLike {
+    transformSync(input: string, opts: Record<string, unknown>): { code: string };
+  }
+  let esbuildMod: EsbuildApiLike | null = null;
+  try {
+    const req = createRequire(import.meta.url);
+    esbuildMod = req('esbuild') as EsbuildApiLike;
+  } catch {
+    esbuildMod = null;
+  }
+
+  const compiledFiles: string[] = [];
+  for (const absPath of sourceFiles) {
+    const relFromComponents = path.relative(path.join(bundleDir, 'components'), absPath);
+    const parsed = path.parse(relFromComponents);
+    const sourceText = readFileSync(absPath, 'utf8');
+    const jsRel = path.join('dist', parsed.dir, `${parsed.name}.js`).split(path.sep).join('/');
+    const dtsRel = path.join('dist', parsed.dir, `${parsed.name}.d.ts`).split(path.sep).join('/');
+
+    const jsOut = path.join(bundleDir, jsRel);
+    const dtsOut = path.join(bundleDir, dtsRel);
+    mkdirSync(path.dirname(jsOut), { recursive: true });
+
+    if (esbuildMod) {
+      const transformed = esbuildMod.transformSync(sourceText, {
+        loader: parsed.ext === '.tsx' ? 'tsx' : 'ts',
+        format: 'esm',
+        jsx: 'automatic',
+        target: 'es2022',
+      });
+      writeFileSync(jsOut, transformed.code, 'utf8');
+    } else {
+      // Minimal zero-dependency export passthrough for completely offline hosts
+      writeFileSync(jsOut, `// Fallback ESM artifact generated from ${relFromComponents}\nexport {};\n`, 'utf8');
+    }
+    compiledFiles.push(jsRel);
+
+    // Emit clean declaration stubs preserving exported component / props symbols
+    const exportNames = [...sourceText.matchAll(/export\s+(?:function|const)\s+([A-Za-z0-9_]+)/g)]
+      .map((m) => m[1]!)
+      .filter(Boolean);
+    const exportTypes = [...sourceText.matchAll(/export\s+(?:interface|type)\s+([A-Za-z0-9_]+)/g)]
+      .map((m) => m[1]!)
+      .filter(Boolean);
+    const reExports = sourceText
+      .split(/\r?\n/)
+      .filter((line) => /^\s*export\s+(?:type\s+)?\{[^}]+\}\s+from\s+['"][^'"]+['"];?\s*$/.test(line));
+    const dtsLines = [
+      ...reExports,
+      ...exportTypes.map((t) => `export type ${t} = Record<string, unknown>;`),
+      ...exportNames.map((n) => `export declare function ${n}(props?: Record<string, unknown>): unknown;`),
+    ];
+    writeFileSync(dtsOut, `${dtsLines.join('\n') || 'export {};'}\n`, 'utf8');
+    compiledFiles.push(dtsRel);
+  }
+
+  return {
+    compiledFiles: compiledFiles.sort((a, b) => a.localeCompare(b)),
+    compilerUsed: esbuildMod ? 'esbuild-fallback' : 'builtin-fallback',
+  };
+}
+
+export function prepareNpmPackage(
+  bundleDir: string,
+  options: PrepareNpmPackageOptions = {},
+): PrepareNpmPackageResult {
+  const absDir = path.resolve(bundleDir);
+  if (!existsSync(absDir)) {
+    throw new Error(`Bundle directory does not exist: "${absDir}".`);
+  }
+
+  const spec = readBundleSpec(absDir);
+  const pkgPath = path.join(absDir, 'package.json');
+  const existingPkg = existsSync(pkgPath)
+    ? (JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>)
+    : null;
+
+  const systemId = spec?.id ?? slugify(path.basename(absDir));
+  const brandName = spec?.name ?? systemId;
+  const version =
+    options.version ??
+    (typeof existingPkg?.['version'] === 'string' ? existingPkg['version'] : undefined) ??
+    spec?.version ??
+    '1.0.0';
+  const visibility =
+    options.visibility ??
+    (spec?.metadata?.['visibility'] as 'public' | 'personal' | 'private' | undefined) ??
+    'public';
+
+  const baseManifest = buildNpmPackageManifest({
+    systemId,
+    brandName,
+    version,
+    visibility,
+    npmPackageName:
+      options.packageName ??
+      (typeof existingPkg?.['name'] === 'string' ? existingPkg['name'] : undefined),
+  });
+
+  // Always preserve fail-safe private: true lock when preparing a package
+  const finalManifest: Record<string, unknown> = {
+    ...existingPkg,
+    ...baseManifest,
+    private: true,
+  };
+  writeFileSync(pkgPath, `${JSON.stringify(finalManifest, null, 2)}\n`, 'utf8');
+
+  const tsconfigPath = path.join(absDir, 'tsconfig.build.json');
+  if (!existsSync(tsconfigPath)) {
+    writeFileSync(tsconfigPath, `${JSON.stringify(buildTsconfigBuildJson(), null, 2)}\n`, 'utf8');
+  }
+
+  const readmePath = path.join(absDir, 'README.md');
+  if (!existsSync(readmePath)) {
+    writeFileSync(
+      readmePath,
+      buildNpmPackageReadme({
+        brandName,
+        packageName: String(finalManifest['name']),
+        version,
+      }),
+      'utf8',
+    );
+  }
+
+  const licensePath = path.join(absDir, 'LICENSE');
+  if (!existsSync(licensePath)) {
+    writeFileSync(licensePath, buildMitLicenseText(brandName), 'utf8');
+  }
+
+  const npmIgnorePath = path.join(absDir, '.npmignore');
+  if (!existsSync(npmIgnorePath)) {
+    writeFileSync(npmIgnorePath, buildNpmIgnoreText(), 'utf8');
+  }
+
+  const componentsDir = path.join(absDir, 'components');
+  const componentFiles = existsSync(componentsDir)
+    ? readdirSync(componentsDir)
+        .filter((f) => /\.(?:tsx?|mts|cts)$/.test(f) && !f.endsWith('.d.ts'))
+        .sort((a, b) => a.localeCompare(b))
+        .map((f) => path.join(componentsDir, f))
+    : [];
+
+  let compiledFiles: string[] = [];
+  let diagnostics: string[] = [];
+  let compilerUsed: PrepareNpmPackageResult['compilerUsed'] = 'typescript-api';
+
+  if (!options.skipCompile && componentFiles.length > 0) {
+    const tsCompile = compileComponentsWithTypeScript(absDir, componentFiles);
+    if (tsCompile.ok) {
+      compiledFiles = tsCompile.compiledFiles;
+      diagnostics = tsCompile.diagnostics;
+      compilerUsed = 'typescript-api';
+    } else {
+      const fb = compileComponentsFallback(absDir, componentFiles);
+      compiledFiles = fb.compiledFiles;
+      diagnostics = tsCompile.diagnostics;
+      compilerUsed = fb.compilerUsed;
+    }
+  }
+
+  const filesField = Array.isArray(finalManifest['files'])
+    ? (finalManifest['files'] as string[])
+    : ['dist', 'tokens', 'DESIGN.md', 'README.md', 'LICENSE'];
+  const tarballFiles = collectTarballFiles(absDir, filesField);
+
+  return {
+    packageDir: absDir,
+    packageName: String(finalManifest['name']),
+    version,
+    compiledFiles,
+    tarballFiles,
+    privateLocked: true,
+    compilerUsed,
+    diagnostics,
+  };
+}
+
+export function planNpmPublish(
+  bundleDir: string,
+  options: PlanNpmPublishOptions = {},
+): PlanNpmPublishResult {
+  const absDir = path.resolve(bundleDir);
+  const blockers: string[] = [];
+  const warnings: string[] = [];
+
+  const spec = readBundleSpec(absDir);
+  const pkgPath = path.join(absDir, 'package.json');
+  let pkg: Record<string, unknown> | null = null;
+  if (existsSync(pkgPath)) {
+    try {
+      pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>;
+    } catch {
+      blockers.push('package.json is malformed JSON.');
+    }
+  } else {
+    blockers.push('package.json is missing; run prepareNpmPackage(bundleDir) first.');
+  }
+
+  const packageName =
+    options.packageName ??
+    (typeof pkg?.['name'] === 'string' ? pkg['name'] : `@${spec?.id ?? slugify(path.basename(absDir))}/design-system`);
+  const version =
+    (typeof pkg?.['version'] === 'string' ? pkg['version'] : undefined) ?? spec?.version ?? '1.0.0';
+  const registry = (options.registry ?? DEFAULT_NPM_REGISTRY).trim();
+
+  const visibility =
+    options.visibility ??
+    (spec?.metadata?.['visibility'] as 'public' | 'personal' | 'private' | undefined) ??
+    'public';
+
+  const defaultAccess: 'public' | 'restricted' = visibility === 'private' ? 'restricted' : 'public';
+  const requestedAccess = options.access ?? defaultAccess;
+
+  if (visibility === 'private' && requestedAccess === 'public' && !options.allowPublicPrivateOverride) {
+    blockers.push(
+      'Private/internal design system cannot be published with access="public" without explicit allowPublicPrivateOverride: true; defaulting to restricted access.',
+    );
+  }
+  const access: 'public' | 'restricted' =
+    visibility === 'private' && !options.allowPublicPrivateOverride ? 'restricted' : requestedAccess;
+
+  // (a) Validate DESIGN.md exists and is complete (blocks Draft (no DESIGN.md))
+  const designMdPath = path.join(absDir, 'DESIGN.md');
+  const designMdContent = existsSync(designMdPath) ? readFileSync(designMdPath, 'utf8') : null;
+  const designMdCheck = validateDesignMd(designMdContent);
+  if (!designMdCheck.valid) {
+    blockers.push(
+      `Publishing blocked: ${designMdCheck.draftLabel ?? 'Draft (no DESIGN.md)'} (missing: ${designMdCheck.missingSections.join(', ')}).`,
+    );
+  }
+
+  // Check compiled dist/ artifacts exist
+  const distIndexPath = path.join(absDir, 'dist', 'index.js');
+  const distDtsPath = path.join(absDir, 'dist', 'index.d.ts');
+  if (!existsSync(distIndexPath) || !existsSync(distDtsPath)) {
+    blockers.push('Compiled dist/index.js and dist/index.d.ts are missing; run prepareNpmPackage() or npm run build first.');
+  }
+
+  // (b) Scan all publishable files for secrets or local machine paths (/Users/, /home/, C:\Users\)
+  const filesField = Array.isArray(pkg?.['files'])
+    ? (pkg['files'] as string[])
+    : ['dist', 'tokens', 'DESIGN.md', 'README.md', 'LICENSE'];
+  const tarballFiles = collectTarballFiles(absDir, filesField);
+
+  for (const rel of tarballFiles) {
+    const full = path.join(absDir, rel);
+    if (!existsSync(full)) continue;
+    let content = '';
+    try {
+      content = readFileSync(full, 'utf8');
+    } catch {
+      continue;
+    }
+    if (MACHINE_PATH_REGEX.test(content)) {
+      blockers.push(`Local machine path leak detected in publishable file "${rel}".`);
+    }
+    for (const secret of SECRET_PATTERNS) {
+      if (secret.regex.test(content)) {
+        blockers.push(`Potential secret (${secret.label}) detected in publishable file "${rel}".`);
+      }
+    }
+  }
+
+  if (pkg?.['private'] === true) {
+    warnings.push(
+      'package.json currently enforces "private": true safety lock (temporarily unlocked only during explicit human-approved publish).',
+    );
+  }
+
+  const registryFlag = registry !== DEFAULT_NPM_REGISTRY ? ` --registry ${registry}` : '';
+  const manualCommand = `npm publish --access ${access}${registryFlag}`;
+
+  return {
+    readyToPublish: blockers.length === 0,
+    packageName,
+    version,
+    access,
+    registry,
+    tarballFiles,
+    warnings,
+    blockers,
+    manualCommand,
+    published: false,
+    dryRun: true,
+  };
+}
+
+function defaultNpmCommandRunner(command: string, args: string[], cwd: string): NpmPublishCommandResult {
+  try {
+    const stdout = execFileSync(command, args, {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return { exitCode: 0, stdout, stderr: '' };
+  } catch (err) {
+    const e = err as { status?: number; stdout?: string; stderr?: string; message?: string };
+    return {
+      exitCode: typeof e.status === 'number' ? e.status : 1,
+      stdout: typeof e.stdout === 'string' ? e.stdout : '',
+      stderr: typeof e.stderr === 'string' ? e.stderr : (e.message ?? String(err)),
+    };
+  }
+}
+
+export function executeNpmPublish(
+  bundleDir: string,
+  options: ExecuteNpmPublishOptions = {},
+): ExecuteNpmPublishResult {
+  const absDir = path.resolve(bundleDir);
+  const dryRun = options.dryRun ?? true;
+  const plan = planNpmPublish(absDir, options);
+
+  const gateBlockers = [...plan.blockers];
+  if (dryRun) {
+    return {
+      published: false,
+      dryRun: true,
+      packageName: plan.packageName,
+      version: plan.version,
+      access: plan.access,
+      registry: plan.registry,
+      exitCode: 0,
+      auditNote:
+        'Dry-run only (default fail-safe). No network publish executed; explicit human approval (dryRun: false, userExplicitlyApproved: true, human approvedBy, and confirmationToken) is required.',
+      blockers: gateBlockers,
+      warnings: plan.warnings,
+      manualCommand: plan.manualCommand,
+    };
+  }
+
+  if (options.userExplicitlyApproved !== true) {
+    gateBlockers.push('Publish refused: options.userExplicitlyApproved must be explicitly true.');
+  }
+
+  const approver = (options.approvedBy ?? '').trim();
+  if (!approver) {
+    gateBlockers.push('Publish refused: options.approvedBy must identify a non-empty human operator.');
+  } else if (AI_OR_AUTOMATION_ACTOR_REGEX.test(approver)) {
+    gateBlockers.push(
+      `Publish refused: AI/automation actor "${approver}" cannot approve npm publication; human operator confirmation is required.`,
+    );
+  }
+
+  const token = (options.confirmationToken ?? '').trim();
+  if (!token || token.length < 6) {
+    gateBlockers.push('Publish refused: non-empty human confirmationToken (>= 6 chars) is required.');
+  } else if (
+    options.expectedConfirmationToken !== undefined &&
+    token !== options.expectedConfirmationToken.trim()
+  ) {
+    gateBlockers.push('Publish refused: confirmationToken does not match expectedConfirmationToken.');
+  }
+
+  if (gateBlockers.length > 0) {
+    return {
+      published: false,
+      dryRun: false,
+      packageName: plan.packageName,
+      version: plan.version,
+      access: plan.access,
+      registry: plan.registry,
+      exitCode: 1,
+      auditNote: `Publish blocked by fail-closed opt-in gate (${gateBlockers.length} blocker(s)).`,
+      blockers: gateBlockers,
+      warnings: plan.warnings,
+      manualCommand: plan.manualCommand,
+    };
+  }
+
+  const pkgPath = path.join(absDir, 'package.json');
+  const originalPkgRaw = readFileSync(pkgPath, 'utf8');
+  const pkgObj = JSON.parse(originalPkgRaw) as Record<string, unknown>;
+  const wasPrivate = pkgObj['private'] === true;
+
+  const runner = options.commandRunner ?? defaultNpmCommandRunner;
+  const publishArgs = ['publish', '--access', plan.access];
+  if (plan.registry !== DEFAULT_NPM_REGISTRY) {
+    publishArgs.push('--registry', plan.registry);
+  }
+
+  try {
+    if (wasPrivate) {
+      const unlocked = { ...pkgObj, private: false };
+      writeFileSync(pkgPath, `${JSON.stringify(unlocked, null, 2)}\n`, 'utf8');
+    }
+
+    const res = runner('npm', publishArgs, absDir);
+    if (res.exitCode !== 0) {
+      // Restore private: true safety lock on publish failure!
+      if (wasPrivate) {
+        writeFileSync(pkgPath, originalPkgRaw, 'utf8');
+      }
+      return {
+        published: false,
+        dryRun: false,
+        packageName: plan.packageName,
+        version: plan.version,
+        access: plan.access,
+        registry: plan.registry,
+        exitCode: res.exitCode,
+        auditNote: `npm publish exited with code ${res.exitCode}: ${(res.stderr || res.stdout).trim() || 'command failed'}. Restored private: true lock.`,
+        blockers: [`npm publish command failed (exit ${res.exitCode}).`],
+        warnings: plan.warnings,
+        manualCommand: plan.manualCommand,
+      };
+    }
+
+    return {
+      published: true,
+      dryRun: false,
+      packageName: plan.packageName,
+      version: plan.version,
+      access: plan.access,
+      registry: plan.registry,
+      exitCode: 0,
+      auditNote: `Published ${plan.packageName}@${plan.version} (${plan.access}) to ${plan.registry} with explicit human approval by "${approver}".`,
+      blockers: [],
+      warnings: plan.warnings,
+      manualCommand: plan.manualCommand,
+    };
+  } catch (err) {
+    if (wasPrivate) {
+      writeFileSync(pkgPath, originalPkgRaw, 'utf8');
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      published: false,
+      dryRun: false,
+      packageName: plan.packageName,
+      version: plan.version,
+      access: plan.access,
+      registry: plan.registry,
+      exitCode: 1,
+      auditNote: `npm publish threw an error: ${msg}. Restored private: true lock.`,
+      blockers: [msg],
+      warnings: plan.warnings,
+      manualCommand: plan.manualCommand,
+    };
+  }
+}
