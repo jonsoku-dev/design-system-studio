@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { GraphUrn } from './contracts.js';
+import { isGraphUrn, type GraphUrn } from './contracts.js';
 import type { TripleGraphStore } from './graph-store.js';
 
 export type ChangeChannel =
@@ -40,16 +40,27 @@ export interface SnapshotState {
   remoteRevisions?: Record<string, string>;
 }
 
+export type OfflineDivergenceStatus =
+  | 'local_only'
+  | 'remote_only'
+  | 'conflict'
+  | 'synced';
+
+export interface OfflineDivergenceEntry {
+  target: string;
+  channel: ChangeChannel;
+  lastSynced: string | null;
+  current: string | null;
+  remote?: string | null;
+  status?: OfflineDivergenceStatus;
+  targetUrns: GraphUrn[];
+}
+
 export interface OfflineReconciliationReport {
   reconciledAt: string;
   missedEvents: ChangeEvent[];
-  divergedTargets: Array<{
-    target: string;
-    channel: ChangeChannel;
-    lastSynced: string | null;
-    current: string | null;
-    targetUrns: GraphUrn[];
-  }>;
+  divergedTargets: OfflineDivergenceEntry[];
+  conflicts: OfflineDivergenceEntry[];
   affectedUrns: GraphUrn[];
 }
 
@@ -117,6 +128,89 @@ export class ChangeDetector {
       .listNodes()
       .filter((node) => node.sourcePath === normalized)
       .map((node) => node.id);
+  }
+
+  private resolveUrnsForRemoteKey(
+    store: TripleGraphStore | undefined,
+    remoteKey: string,
+    remoteKeyToUrns?: Record<string, GraphUrn[]>,
+  ): GraphUrn[] {
+    const resolved = new Set<GraphUrn>(remoteKeyToUrns?.[remoteKey] ?? []);
+    if (isGraphUrn(remoteKey)) {
+      resolved.add(remoteKey);
+    }
+    if (!store) {
+      return [...resolved].sort((a, b) => a.localeCompare(b));
+    }
+
+    for (const urn of this.resolveUrnsForPath(store, remoteKey)) {
+      resolved.add(urn);
+    }
+
+    const colonIndex = remoteKey.indexOf(':');
+    const suffix = colonIndex >= 0 ? remoteKey.slice(colonIndex + 1) : '';
+    const allNodes = store.listNodes();
+    let storeHasExplicitRemoteMetadata = false;
+
+    for (const node of allNodes) {
+      const meta = node.metadata ?? {};
+      const figmaFileKey = meta['figmaFileKey'];
+      const figmaNodeId = meta['figmaNodeId'];
+      const metaRemoteKey = meta['remoteKey'];
+      const metaRemoteId = meta['remoteId'];
+      const metaRemoteKeys = meta['remoteKeys'];
+
+      if (
+        typeof figmaFileKey === 'string' ||
+        typeof figmaNodeId === 'string' ||
+        typeof metaRemoteKey === 'string' ||
+        typeof metaRemoteId === 'string' ||
+        Array.isArray(metaRemoteKeys)
+      ) {
+        storeHasExplicitRemoteMetadata = true;
+      }
+
+      const matchesMetadata =
+        metaRemoteKey === remoteKey ||
+        metaRemoteId === remoteKey ||
+        figmaFileKey === remoteKey ||
+        figmaNodeId === remoteKey ||
+        (suffix.length > 0 &&
+          (figmaFileKey === suffix ||
+            figmaNodeId === suffix ||
+            metaRemoteKey === suffix ||
+            metaRemoteId === suffix)) ||
+        (Array.isArray(metaRemoteKeys) &&
+          (metaRemoteKeys.includes(remoteKey) ||
+            (suffix.length > 0 && metaRemoteKeys.includes(suffix))));
+
+      const matchesNodeIdentity =
+        node.slug === remoteKey ||
+        node.title === remoteKey ||
+        (suffix.length > 0 &&
+          (node.slug === suffix || node.sourcePath === suffix)) ||
+        (node.tags ?? []).includes(remoteKey);
+
+      if (matchesMetadata || matchesNodeIdentity) {
+        resolved.add(node.id);
+      }
+    }
+
+    if (
+      resolved.size === 0 &&
+      !storeHasExplicitRemoteMetadata &&
+      remoteKey.toLowerCase().startsWith('figma')
+    ) {
+      const dsNodes = store.listNodes({ scope: 'design-system' });
+      const primaryDsNodes = dsNodes.filter(
+        (n) => n.kind === 'DesignToken' || n.kind === 'Component',
+      );
+      for (const node of primaryDsNodes.length > 0 ? primaryDsNodes : dsNodes) {
+        resolved.add(node.id);
+      }
+    }
+
+    return [...resolved].sort((a, b) => a.localeCompare(b));
   }
 
   recordEvent(
@@ -251,6 +345,8 @@ export class ChangeDetector {
       if (!firstPath) continue;
 
       if (statusCode.startsWith('R') && secondPath) {
+        const oldUrns = this.resolveUrnsForPath(options?.store, firstPath);
+        const newUrns = this.resolveUrnsForPath(options?.store, secondPath);
         events.push(
           this.recordEvent(
             {
@@ -259,8 +355,37 @@ export class ChangeDetector {
               actor,
               timestamp,
               sourcePath: secondPath,
+              targetUrns: [...new Set([...oldUrns, ...newUrns])],
               summary: `Renamed ${firstPath} -> ${secondPath}`,
-              metadata: { previousPath: firstPath, statusCode },
+              metadata: {
+                oldPath: firstPath,
+                newPath: secondPath,
+                previousPath: firstPath,
+                statusCode,
+              },
+            },
+            options?.store,
+          ),
+        );
+        continue;
+      }
+
+      if (statusCode.startsWith('C') && secondPath) {
+        events.push(
+          this.recordEvent(
+            {
+              channel: 'git-diff',
+              kind: 'added',
+              actor,
+              timestamp,
+              sourcePath: secondPath,
+              summary: `Copied ${firstPath} -> ${secondPath}`,
+              metadata: {
+                copiedFrom: firstPath,
+                oldPath: firstPath,
+                newPath: secondPath,
+                statusCode,
+              },
             },
             options?.store,
           ),
@@ -292,9 +417,17 @@ export class ChangeDetector {
     return events;
   }
 
-  reconcileOffline(
-    lastSynced: SnapshotState,
-    current: SnapshotState,
+  detectGitChanges(
+    gitOutput: string,
+    options?: { actor?: string; timestamp?: string; store?: TripleGraphStore },
+  ): ChangeEvent[] {
+    return this.parseGitNameStatus(gitOutput, options);
+  }
+
+  reconcileOfflineSnapshots(
+    base: SnapshotState,
+    local: SnapshotState,
+    remote: SnapshotState,
     options?: {
       queuedRemoteEvents?: Array<
         Omit<ChangeEvent, 'id' | 'timestamp' | 'targetUrns'> & {
@@ -305,11 +438,269 @@ export class ChangeDetector {
       >;
       store?: TripleGraphStore;
       reconciledAt?: string;
+      remoteKeyToUrns?: Record<string, GraphUrn[]>;
     },
   ): OfflineReconciliationReport {
     const reconciledAt = options?.reconciledAt ?? new Date().toISOString();
     const missedEvents: ChangeEvent[] = [];
-    const divergedTargets: OfflineReconciliationReport['divergedTargets'] = [];
+    const divergedTargets: OfflineDivergenceEntry[] = [];
+    const conflicts: OfflineDivergenceEntry[] = [];
+
+    const recordTriWay = (params: {
+      target: string;
+      channel: ChangeChannel;
+      baseVal: string | undefined;
+      localVal: string | undefined;
+      remoteVal: string | undefined;
+      targetUrns: GraphUrn[];
+      sourcePath?: string;
+      summaryPrefix: string;
+      metadata?: Record<string, unknown>;
+    }): void => {
+      const { target, channel, baseVal, localVal, remoteVal, targetUrns, sourcePath } = params;
+      const localChanged = localVal !== baseVal;
+      const remoteChanged = remoteVal !== baseVal;
+      if (!localChanged && !remoteChanged) return;
+
+      let status: OfflineDivergenceStatus;
+      let kind: ChangeKind;
+      let summary: string;
+
+      if (localChanged && remoteChanged && localVal !== remoteVal) {
+        status = 'conflict';
+        kind = 'modified';
+        summary = `Conflict on ${params.summaryPrefix}: local and remote diverged from base`;
+      } else if (localChanged && remoteChanged && localVal === remoteVal) {
+        status = 'synced';
+        kind = localVal === undefined ? 'deleted' : baseVal === undefined ? 'added' : 'modified';
+        summary = `Convergent change on ${params.summaryPrefix}`;
+      } else if (localChanged) {
+        status = 'local_only';
+        kind = localVal === undefined ? 'deleted' : baseVal === undefined ? 'added' : 'modified';
+        summary = `Local offline ${kind} on ${params.summaryPrefix}`;
+      } else {
+        status = 'remote_only';
+        kind = remoteVal === undefined ? 'deleted' : baseVal === undefined ? 'added' : 'updated';
+        summary = `Remote offline ${kind} on ${params.summaryPrefix}`;
+      }
+
+      const evt = this.recordEvent(
+        {
+          channel,
+          kind,
+          actor: 'offline-reconciler',
+          timestamp: reconciledAt,
+          targetUrns,
+          sourcePath,
+          beforeHash: baseVal,
+          afterHash: status === 'remote_only' ? remoteVal : localVal,
+          summary,
+          offline: true,
+          metadata: {
+            ...params.metadata,
+            divergenceStatus: status,
+            conflict: status === 'conflict',
+            localValue: localVal,
+            remoteValue: remoteVal,
+            baseValue: baseVal,
+          },
+        },
+        options?.store,
+      );
+      missedEvents.push(evt);
+
+      const entry: OfflineDivergenceEntry = {
+        target,
+        channel,
+        lastSynced: baseVal ?? null,
+        current: localVal ?? null,
+        remote: remoteVal ?? null,
+        status,
+        targetUrns: evt.targetUrns,
+      };
+      divergedTargets.push(entry);
+      if (status === 'conflict') {
+        conflicts.push(entry);
+      }
+    };
+
+    // 1. Files
+    const allFiles = new Set([
+      ...Object.keys(base.fileHashes),
+      ...Object.keys(local.fileHashes),
+      ...Object.keys(remote.fileHashes),
+    ]);
+    for (const filePath of [...allFiles].sort()) {
+      const channel: ChangeChannel = isDocumentationPath(filePath)
+        ? 'doc-edit'
+        : 'source-file';
+      recordTriWay({
+        target: filePath,
+        channel,
+        baseVal: base.fileHashes[filePath],
+        localVal: local.fileHashes[filePath],
+        remoteVal: remote.fileHashes[filePath],
+        targetUrns: this.resolveUrnsForPath(options?.store, filePath),
+        sourcePath: filePath,
+        summaryPrefix: filePath,
+      });
+    }
+
+    // 2. Graph node fingerprints
+    const allNodes = new Set([
+      ...Object.keys(base.nodeFingerprints),
+      ...Object.keys(local.nodeFingerprints),
+      ...Object.keys(remote.nodeFingerprints),
+    ]);
+    for (const urnKey of [...allNodes].sort()) {
+      const urn = urnKey as GraphUrn;
+      recordTriWay({
+        target: urn,
+        channel: 'requirement-event',
+        baseVal: base.nodeFingerprints[urnKey],
+        localVal: local.nodeFingerprints[urnKey],
+        remoteVal: remote.nodeFingerprints[urnKey],
+        targetUrns: [urn],
+        summaryPrefix: `graph node ${urn}`,
+      });
+    }
+
+    // 3. External libraries
+    const allLibs = new Set([
+      ...Object.keys(base.externalVersions),
+      ...Object.keys(local.externalVersions),
+      ...Object.keys(remote.externalVersions),
+    ]);
+    for (const lib of [...allLibs].sort()) {
+      const linkedUrns = options?.store
+        ? options.store
+            .listNodes({ kind: 'BenchmarkSource' })
+            .filter((n) => n.slug === lib || n.title === lib)
+            .map((n) => n.id)
+        : [];
+      recordTriWay({
+        target: lib,
+        channel: 'external-library',
+        baseVal: base.externalVersions[lib],
+        localVal: local.externalVersions[lib],
+        remoteVal: remote.externalVersions[lib],
+        targetUrns: linkedUrns,
+        summaryPrefix: `external library "${lib}"`,
+        metadata: { library: lib },
+      });
+    }
+
+    // 4. Remote revisions (e.g. Figma / Studio)
+    const baseRevs = base.remoteRevisions ?? {};
+    const localRevs = local.remoteRevisions ?? {};
+    const remoteRevs = remote.remoteRevisions ?? {};
+    const allRevs = new Set([
+      ...Object.keys(baseRevs),
+      ...Object.keys(localRevs),
+      ...Object.keys(remoteRevs),
+    ]);
+    for (const remoteKey of [...allRevs].sort()) {
+      const channel: ChangeChannel = remoteKey.toLowerCase().includes('figma')
+        ? 'figma-readback'
+        : 'studio-edit';
+      const resolvedUrns = this.resolveUrnsForRemoteKey(
+        options?.store,
+        remoteKey,
+        options?.remoteKeyToUrns,
+      );
+      recordTriWay({
+        target: remoteKey,
+        channel,
+        baseVal: baseRevs[remoteKey],
+        localVal: localRevs[remoteKey],
+        remoteVal: remoteRevs[remoteKey],
+        targetUrns: resolvedUrns,
+        summaryPrefix: `remote revision ${remoteKey}`,
+        metadata: { remoteKey },
+      });
+    }
+
+    // 5. Queued remote events (detect overlap with local_only divergence as conflict)
+    for (const queued of options?.queuedRemoteEvents ?? []) {
+      const remoteKeyMeta =
+        typeof queued.metadata?.['remoteKey'] === 'string'
+          ? queued.metadata['remoteKey']
+          : undefined;
+      const inferredUrns = remoteKeyMeta
+        ? this.resolveUrnsForRemoteKey(
+            options?.store,
+            remoteKeyMeta,
+            options?.remoteKeyToUrns,
+          )
+        : [];
+      const evt = this.recordEvent(
+        {
+          ...queued,
+          targetUrns: [...new Set([...(queued.targetUrns ?? []), ...inferredUrns])],
+          offline: true,
+          timestamp: queued.timestamp ?? reconciledAt,
+        },
+        options?.store,
+      );
+      missedEvents.push(evt);
+
+      for (const entry of divergedTargets) {
+        if (entry.status !== 'local_only') continue;
+        const pathMatch = evt.sourcePath !== undefined && evt.sourcePath === entry.target;
+        const urnMatch =
+          evt.targetUrns.length > 0 &&
+          evt.targetUrns.some((u) => entry.targetUrns.includes(u));
+        if (pathMatch || urnMatch) {
+          entry.status = 'conflict';
+          entry.remote = evt.afterHash ?? evt.id;
+          if (!conflicts.includes(entry)) {
+            conflicts.push(entry);
+          }
+        }
+      }
+    }
+
+    const affectedUrnSet = new Set<GraphUrn>();
+    for (const evt of missedEvents) {
+      for (const urn of evt.targetUrns) {
+        affectedUrnSet.add(urn);
+      }
+    }
+
+    return {
+      reconciledAt,
+      missedEvents,
+      divergedTargets,
+      conflicts,
+      affectedUrns: [...affectedUrnSet].sort((a, b) => a.localeCompare(b)),
+    };
+  }
+
+  reconcileOffline(
+    lastSynced: SnapshotState,
+    current: SnapshotState,
+    options?: {
+      remote?: SnapshotState;
+      queuedRemoteEvents?: Array<
+        Omit<ChangeEvent, 'id' | 'timestamp' | 'targetUrns'> & {
+          id?: string;
+          timestamp?: string;
+          targetUrns?: GraphUrn[];
+        }
+      >;
+      store?: TripleGraphStore;
+      reconciledAt?: string;
+      remoteKeyToUrns?: Record<string, GraphUrn[]>;
+    },
+  ): OfflineReconciliationReport {
+    if (options?.remote) {
+      return this.reconcileOfflineSnapshots(lastSynced, current, options.remote, options);
+    }
+
+    const reconciledAt = options?.reconciledAt ?? new Date().toISOString();
+    const missedEvents: ChangeEvent[] = [];
+    const divergedTargets: OfflineDivergenceEntry[] = [];
+    const conflicts: OfflineDivergenceEntry[] = [];
 
     const fileEvents = this.detectFileChanges(
       lastSynced.fileHashes,
@@ -329,6 +720,7 @@ export class ChangeDetector {
           channel: evt.channel,
           lastSynced: evt.beforeHash ?? null,
           current: evt.afterHash ?? null,
+          status: 'local_only',
           targetUrns: evt.targetUrns,
         });
       }
@@ -362,6 +754,7 @@ export class ChangeDetector {
         channel: 'requirement-event',
         lastSynced: prev ?? null,
         current: curr ?? null,
+        status: 'local_only',
         targetUrns: [urn],
       });
     }
@@ -398,6 +791,7 @@ export class ChangeDetector {
         channel: 'external-library',
         lastSynced: prev ?? null,
         current: curr ?? null,
+        status: 'remote_only',
         targetUrns: linkedUrns,
       });
     }
@@ -411,37 +805,75 @@ export class ChangeDetector {
       const channel: ChangeChannel = remoteKey.toLowerCase().includes('figma')
         ? 'figma-readback'
         : 'studio-edit';
-      const evt = this.recordEvent({
-        channel,
-        kind: 'updated',
-        actor: 'offline-reconciler',
-        timestamp: reconciledAt,
-        beforeHash: prev,
-        afterHash: curr,
-        summary: `Remote revision diverged for ${remoteKey} (${prev ?? 'none'} -> ${curr ?? 'none'})`,
-        offline: true,
-        metadata: { remoteKey },
-      });
+      const resolvedUrns = this.resolveUrnsForRemoteKey(
+        options?.store,
+        remoteKey,
+        options?.remoteKeyToUrns,
+      );
+      const evt = this.recordEvent(
+        {
+          channel,
+          kind: 'updated',
+          actor: 'offline-reconciler',
+          timestamp: reconciledAt,
+          targetUrns: resolvedUrns,
+          beforeHash: prev,
+          afterHash: curr,
+          summary: `Remote revision diverged for ${remoteKey} (${prev ?? 'none'} -> ${curr ?? 'none'})`,
+          offline: true,
+          metadata: { remoteKey },
+        },
+        options?.store,
+      );
       missedEvents.push(evt);
       divergedTargets.push({
         target: remoteKey,
         channel,
         lastSynced: prev ?? null,
         current: curr ?? null,
+        remote: curr ?? null,
+        status: 'remote_only',
         targetUrns: evt.targetUrns,
       });
     }
 
     for (const queued of options?.queuedRemoteEvents ?? []) {
+      const remoteKeyMeta =
+        typeof queued.metadata?.['remoteKey'] === 'string'
+          ? queued.metadata['remoteKey']
+          : undefined;
+      const inferredUrns = remoteKeyMeta
+        ? this.resolveUrnsForRemoteKey(
+            options?.store,
+            remoteKeyMeta,
+            options?.remoteKeyToUrns,
+          )
+        : [];
       const evt = this.recordEvent(
         {
           ...queued,
+          targetUrns: [...new Set([...(queued.targetUrns ?? []), ...inferredUrns])],
           offline: true,
           timestamp: queued.timestamp ?? reconciledAt,
         },
         options?.store,
       );
       missedEvents.push(evt);
+
+      for (const entry of divergedTargets) {
+        if (entry.status !== 'local_only') continue;
+        const pathMatch = evt.sourcePath !== undefined && evt.sourcePath === entry.target;
+        const urnMatch =
+          evt.targetUrns.length > 0 &&
+          evt.targetUrns.some((u) => entry.targetUrns.includes(u));
+        if (pathMatch || urnMatch) {
+          entry.status = 'conflict';
+          entry.remote = evt.afterHash ?? evt.id;
+          if (!conflicts.includes(entry)) {
+            conflicts.push(entry);
+          }
+        }
+      }
     }
 
     const affectedUrnSet = new Set<GraphUrn>();
@@ -455,6 +887,7 @@ export class ChangeDetector {
       reconciledAt,
       missedEvents,
       divergedTargets,
+      conflicts,
       affectedUrns: [...affectedUrnSet].sort((a, b) => a.localeCompare(b)),
     };
   }
@@ -471,4 +904,25 @@ export class ChangeDetector {
       return true;
     });
   }
+}
+
+export function reconcileOfflineSnapshots(
+  base: SnapshotState,
+  local: SnapshotState,
+  remote: SnapshotState,
+  options?: {
+    queuedRemoteEvents?: Array<
+      Omit<ChangeEvent, 'id' | 'timestamp' | 'targetUrns'> & {
+        id?: string;
+        timestamp?: string;
+        targetUrns?: GraphUrn[];
+      }
+    >;
+    store?: TripleGraphStore;
+    reconciledAt?: string;
+    remoteKeyToUrns?: Record<string, GraphUrn[]>;
+  },
+): OfflineReconciliationReport {
+  const detector = new ChangeDetector();
+  return detector.reconcileOfflineSnapshots(base, local, remote, options);
 }

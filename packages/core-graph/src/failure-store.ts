@@ -43,13 +43,128 @@ function tokenize(text: string): Set<string> {
   return new Set(tokens);
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function extractNumericSuffix(id: string): number | null {
+  const match = /(\d+)$/.exec(id.trim());
+  if (!match?.[1]) return null;
+  const parsed = Number.parseInt(match[1], 10);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function containsKeyToken(textLower: string, keyLower: string): boolean {
+  if (!keyLower) return false;
+  if (/^[a-z0-9_.-]+$/i.test(keyLower)) {
+    const pattern = new RegExp(`(?:^|[^a-z0-9_-])${escapeRegExp(keyLower)}(?:$|[^a-z0-9_-])`, 'i');
+    return pattern.test(textLower);
+  }
+  return textLower.includes(keyLower);
+}
+
+function containsValueToken(textLower: string, valLower: string): boolean {
+  if (!valLower) return false;
+  if (/^[a-z0-9_.-]+$/i.test(valLower)) {
+    const pattern = new RegExp(`(?:^|[^a-z0-9_.-])${escapeRegExp(valLower)}(?:$|[^a-z0-9_.-])`, 'i');
+    return pattern.test(textLower);
+  }
+  return textLower.includes(valLower);
+}
+
+function cleanExtractedValue(raw: string): string {
+  let cleaned = raw
+    .trim()
+    .replace(/^['"`(]+|['"`),;.!?]+$/g, '');
+  if (/^[a-z0-9]/i.test(cleaned)) {
+    cleaned = cleaned.replace(/(?:이지|이|가|은|는|을|를|도|만)$/u, '');
+  }
+  return cleaned.trim().toLowerCase();
+}
+
+const CLAUSE_NEGATION_REGEX =
+  /(?:!==?|\b(?:not|except|unless|without|isn't|isnt|aren't|arent)\b|(?:아닌|아니면|아니어야|아닐|제외|않을|않으면|않는|않고))/iu;
+
+function extractNegatedValuesForKey(clauseLower: string, keyLower: string): string[] {
+  const escapedKey = escapeRegExp(keyLower);
+  const values = new Set<string>();
+  const patterns: RegExp[] = [
+    new RegExp(`${escapedKey}\\s*!==?\\s*([^\\s,;)!]+)`, 'giu'),
+    new RegExp(
+      `${escapedKey}(?:\\s+(?:is|are|was|were))?\\s+(?:not|isn't|isnt|aren't|arent)\\s+(?:(?:===?|==|=|:)\\s*)?([^\\s,;)]+)`,
+      'giu',
+    ),
+    new RegExp(
+      `\\b(?:unless|except|without)\\s+(?:when\\s+)?${escapedKey}(?:\\s*(?:===?|==|=|:|is|are)\\s*|\\s+)([^\\s,;)]+)`,
+      'giu',
+    ),
+    new RegExp(
+      `${escapedKey}(?:[이가은는의])?\\s*(?:(?:===?|==|=|:)\\s*)?([^\\s,;)]+?)\\s*(?:아닌|아니면|아니어야|아닐|제외|않을|않으면|않는|않고)`,
+      'giu',
+    ),
+  ];
+
+  for (const pattern of patterns) {
+    for (const match of clauseLower.matchAll(pattern)) {
+      const candidate = match[1] ? cleanExtractedValue(match[1]) : '';
+      if (candidate.length > 0 && candidate !== 'when' && candidate !== 'is') {
+        values.add(candidate);
+      }
+    }
+  }
+  return [...values];
+}
+
+function evaluateClauseForKey(
+  clauseLower: string,
+  keyLower: string,
+  valLower: string,
+): 'matched' | 'negated' | 'unmatched' {
+  if (!containsKeyToken(clauseLower, keyLower)) {
+    return 'unmatched';
+  }
+
+  const escapedKey = escapeRegExp(keyLower);
+  const escapedVal = escapeRegExp(valLower);
+
+  if (CLAUSE_NEGATION_REGEX.test(clauseLower)) {
+    const negatedValues = extractNegatedValuesForKey(clauseLower, keyLower);
+    if (negatedValues.length > 0) {
+      return negatedValues.includes(valLower) ? 'negated' : 'matched';
+    }
+    if (valLower.length >= 1 && containsValueToken(clauseLower, valLower)) {
+      return 'negated';
+    }
+    return 'unmatched';
+  }
+
+  const directMatchRegex = new RegExp(
+    `${escapedKey}(?:[이가은는])?\\s*(?:===?|==|=|:|\\bis\\b)\\s*['"\`]?${escapedVal}['"\`]?(?:$|[^a-z0-9_.-])`,
+    'iu',
+  );
+  if (directMatchRegex.test(clauseLower)) {
+    return 'matched';
+  }
+
+  if (valLower.length >= 2 && containsValueToken(clauseLower, valLower)) {
+    return 'matched';
+  }
+
+  return 'unmatched';
+}
+
 export class FailureStore {
   private readonly records = new Map<string, FailureRecordEntry>();
-  private sequence = 0;
+  private sequence = 1;
 
   private nextId(): string {
+    let candidate = `fail_${String(this.sequence).padStart(4, '0')}`;
+    while (this.records.has(candidate)) {
+      this.sequence += 1;
+      candidate = `fail_${String(this.sequence).padStart(4, '0')}`;
+    }
     this.sequence += 1;
-    return `fail_${String(this.sequence).padStart(4, '0')}`;
+    return candidate;
   }
 
   recordFailure(
@@ -62,6 +177,12 @@ export class FailureStore {
     graphStore?: TripleGraphStore,
   ): FailureRecordEntry {
     const id = input.id ?? this.nextId();
+    if (input.id) {
+      const suffix = extractNumericSuffix(input.id);
+      if (suffix !== null && suffix + 1 > this.sequence) {
+        this.sequence = suffix + 1;
+      }
+    }
     const recordedAt = input.recordedAt ?? new Date().toISOString();
     const urn =
       input.urn ??
@@ -222,31 +343,94 @@ export class FailureStore {
     const stillBlocked: FailureRecordEntry[] = [];
 
     for (const record of this.records.values()) {
-      if (record.status === 'resolved') continue;
+      if (record.status === 'resolved' || record.status === 'reevaluate-eligible') continue;
 
       const reasons: string[] = [];
       const prevEnv = record.environmentContext ?? {};
       const conditionLower = record.retryCondition.toLowerCase();
 
-      for (const [key, currentVal] of Object.entries(currentEnvironment)) {
-        const prevVal = prevEnv[key];
-        const keyLower = key.toLowerCase();
-        const valLower = currentVal.toLowerCase();
-
-        // 1. Key was recorded in failure environment and has now changed
-        if (prevVal !== undefined && prevVal !== currentVal) {
-          reasons.push(`Environment "${key}" changed from "${prevVal}" to "${currentVal}"`);
+      const allKnownKeys = new Set<string>([
+        ...Object.keys(currentEnvironment),
+        ...Object.keys(prevEnv),
+      ]);
+      const referencedKeys = new Set<string>();
+      for (const key of allKnownKeys) {
+        if (containsKeyToken(conditionLower, key.toLowerCase())) {
+          referencedKeys.add(key);
         }
+      }
 
-        // 2. Retry condition explicitly references key=value or value
-        if (
-          conditionLower.includes(`${keyLower}=${valLower}`) ||
-          conditionLower.includes(`${keyLower}: ${valLower}`) ||
-          (conditionLower.includes(keyLower) &&
-            valLower.length >= 2 &&
-            conditionLower.includes(valLower))
-        ) {
-          reasons.push(`Retry condition matched "${key}=${currentVal}"`);
+      if (referencedKeys.size > 0) {
+        const orBranches = conditionLower
+          .split(/\s+or\s+|\s+또는\s+/i)
+          .map((b) => b.trim())
+          .filter((b) => b.length > 0);
+
+        for (const branch of orBranches) {
+          const andClauses = branch
+            .split(/\s+and\s+|\s+그리고\s+|[,;.\n]+/i)
+            .map((c) => c.trim())
+            .filter((c) => c.length > 0);
+
+          let branchBlocked = false;
+          const branchReasons: string[] = [];
+
+          for (const [key, currentVal] of Object.entries(currentEnvironment)) {
+            if (!referencedKeys.has(key)) continue;
+            const keyLower = key.toLowerCase();
+            const valLower = currentVal.toLowerCase();
+            const prevVal = prevEnv[key];
+
+            let keyReferencedInBranch = false;
+            let keyMatched = false;
+            let keyNegated = false;
+
+            for (const clause of andClauses) {
+              if (!containsKeyToken(clause, keyLower)) continue;
+              keyReferencedInBranch = true;
+              const verdict = evaluateClauseForKey(clause, keyLower, valLower);
+              if (verdict === 'negated') {
+                keyNegated = true;
+                break;
+              }
+              if (verdict === 'matched') {
+                keyMatched = true;
+              }
+            }
+
+            if (keyNegated) {
+              branchBlocked = true;
+              break;
+            }
+            if (!keyReferencedInBranch) continue;
+
+            if (prevVal !== undefined && prevVal !== currentVal) {
+              branchReasons.push(
+                `Environment "${key}" changed from "${prevVal}" to "${currentVal}"`,
+              );
+            }
+            if (keyMatched) {
+              branchReasons.push(`Retry condition matched "${key}=${currentVal}"`);
+            }
+          }
+
+          if (!branchBlocked && branchReasons.length > 0) {
+            for (const reason of branchReasons) {
+              if (!reasons.includes(reason)) {
+                reasons.push(reason);
+              }
+            }
+          }
+        }
+      } else {
+        // No environment keys are referenced in retryCondition; only react to changes
+        // on keys that were explicitly recorded in environmentContext.
+        for (const [key, currentVal] of Object.entries(currentEnvironment)) {
+          if (!Object.prototype.hasOwnProperty.call(prevEnv, key)) continue;
+          const prevVal = prevEnv[key];
+          if (prevVal !== undefined && prevVal !== currentVal) {
+            reasons.push(`Environment "${key}" changed from "${prevVal}" to "${currentVal}"`);
+          }
         }
       }
 
@@ -327,13 +511,21 @@ export class FailureStore {
       throw new Error('FailureStore JSON must be an array of FailureRecordEntry.');
     }
     const store = new FailureStore();
+    let maxSuffix = 0;
     for (const item of raw) {
       if (typeof item !== 'object' || item === null) {
         throw new Error('Invalid FailureRecordEntry item.');
       }
       const entry = item as FailureRecordEntry;
+      if (typeof entry.id === 'string') {
+        const suffix = extractNumericSuffix(entry.id);
+        if (suffix !== null && suffix > maxSuffix) {
+          maxSuffix = suffix;
+        }
+      }
       store.recordFailure(entry);
     }
+    store.sequence = Math.max(store.sequence, maxSuffix + 1);
     return store;
   }
 }

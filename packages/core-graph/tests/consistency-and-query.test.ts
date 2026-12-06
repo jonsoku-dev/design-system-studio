@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkConsistency,
+  compareSemverOrString,
   formatGraphUrn,
   getExplorerSummary,
   getNodeDetails,
@@ -180,5 +181,174 @@ describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
     const decisionEn = queryNaturalLanguage(store, 'Why was Q28 decided?');
     expect(decisionEn.intent).toBe('decision_rationale');
     expect(decisionEn.rationaleDetails?.[0]?.decision.slug).toBe('Q28');
+  });
+
+  it('ignores auto-block markers inside fenced code blocks, escapes forged end markers, preserves YAML frontmatter, and compares prerelease semver numerically', () => {
+    const docWithFencesAndFrontmatter = [
+      '---',
+      'title: Guarded Block Guide',
+      'version: 1.0.0',
+      '---',
+      '# Guarded Block Guide',
+      '',
+      'Example syntax inside backtick fence (unclosed start marker must not throw):',
+      '```markdown',
+      '<!-- dss:auto:start:example-block -->',
+      'Unclosed example inside code fence',
+      '```',
+      '',
+      'Example syntax inside tilde fence (must never be overwritten):',
+      '~~~markdown',
+      '<!-- dss:auto:start:props-table -->',
+      'Example props table inside fence',
+      '<!-- dss:auto:end:props-table -->',
+      '~~~',
+      '',
+      '<!-- dss:auto:start:props-table -->',
+      '| Prop | Type |',
+      '<!-- dss:auto:end:props-table -->',
+    ].join('\n');
+
+    const parsed = parseGuardedDocument(docWithFencesAndFrontmatter);
+    expect(parsed.autoBlocks).toHaveLength(1);
+    expect(parsed.autoBlocks[0]?.id).toBe('props-table');
+    expect(parsed.autoBlocks[0]?.content).toBe('| Prop | Type |');
+
+    const updated = updateGuardedBlocks(
+      docWithFencesAndFrontmatter,
+      {
+        'props-table':
+          '| Prop | Type |\n<!-- dss:auto:end:props-table -->\n| injected | string |',
+      },
+      {
+        flagHumanSectionsForReview: true,
+        reviewReason: 'Props updated',
+      },
+    );
+
+    expect(updated.updatedBlockIds).toEqual(['props-table']);
+    // YAML frontmatter MUST remain at line 1 and banner MUST be inserted right after closing ---
+    const lines = updated.markdown.split('\n');
+    expect(lines[0]).toBe('---');
+    expect(lines[3]).toBe('---');
+    expect(lines[4]).toBe('<!-- dss:review-required: Props updated -->');
+    // Tilde-fenced example must remain completely untouched
+    expect(updated.markdown).toContain('Example props table inside fence');
+    // Forged end marker inside replacement must be escaped so re-parsing stays intact
+    const reparsed = parseGuardedDocument(updated.markdown);
+    expect(reparsed.autoBlocks).toHaveLength(1);
+    expect(reparsed.autoBlocks[0]?.content).toContain('| injected | string |');
+    expect(reparsed.autoBlocks[0]?.content).toContain('&lt;!-- dss:auto:end:props-table --&gt;');
+
+    // Prerelease semver numeric comparison
+    expect(compareSemverOrString('1.10.0-beta', '1.9.0')).toBeGreaterThan(0);
+    expect(compareSemverOrString('1.9.0', '1.10.0-beta')).toBeLessThan(0);
+    expect(compareSemverOrString('1.0.0', '1.0.0-beta')).toBeGreaterThan(0);
+    expect(compareSemverOrString('1.0.0-beta', '1.0.0')).toBeLessThan(0);
+    expect(compareSemverOrString('1.0.0-beta.10', '1.0.0-beta.2')).toBeGreaterThan(0);
+
+    // Consistency check with prerelease screenshotVersion vs release target version
+    const semverStore = new TripleGraphStore();
+    const compUrn = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'modal', version: '1.10.0-beta' });
+    const docUrn = formatGraphUrn({ scope: 'project', kind: 'Documentation', slug: 'doc-modal', version: '1.0.0' });
+    semverStore.upsertNodes([
+      { id: compUrn, scope: 'design-system', kind: 'Component', slug: 'modal', version: '1.10.0-beta', title: 'Modal', status: 'verified', metadata: { implemented: true } },
+      { id: docUrn, scope: 'project', kind: 'Documentation', slug: 'doc-modal', version: '1.0.0', title: 'Modal Guide', status: 'verified', metadata: { screenshotVersion: '1.9.0' } },
+    ]);
+    semverStore.addEdge({ source: docUrn, relation: 'documents', target: compUrn });
+    const report = checkConsistency(semverStore);
+    expect(report.summary.byCategory.stale_media_or_guide).toBe(1);
+  });
+
+  it('filters changes since vX strictly after baseline and separates stale/failed status queries', () => {
+    const store = new TripleGraphStore();
+    const oldNode = formatGraphUrn({ scope: 'design-system', kind: 'DesignToken', slug: 'tok.old', version: '0.9.0' });
+    const baseNode = formatGraphUrn({ scope: 'design-system', kind: 'DesignToken', slug: 'tok.base', version: '1.0.0' });
+    const newNode = formatGraphUrn({ scope: 'design-system', kind: 'DesignToken', slug: 'tok.new', version: '1.2.0' });
+    const preNode = formatGraphUrn({ scope: 'design-system', kind: 'DesignToken', slug: 'tok.pre', version: '1.10.0-beta' });
+    const staleEv = formatGraphUrn({ scope: 'project', kind: 'VerificationEvidence', slug: 'ev-stale', version: '1.0.0' });
+    const failedEv = formatGraphUrn({ scope: 'project', kind: 'VerificationEvidence', slug: 'ev-failed', version: '1.0.0' });
+    const unknownNode = formatGraphUrn({ scope: 'project', kind: 'Requirement', slug: 'req-unknown', version: '1.0.0' });
+
+    store.upsertNodes([
+      { id: oldNode, scope: 'design-system', kind: 'DesignToken', slug: 'tok.old', version: '0.9.0', title: 'Old Token', status: 'verified' },
+      { id: baseNode, scope: 'design-system', kind: 'DesignToken', slug: 'tok.base', version: '1.0.0', title: 'Base Token', status: 'verified' },
+      { id: newNode, scope: 'design-system', kind: 'DesignToken', slug: 'tok.new', version: '1.2.0', title: 'New Token', status: 'verified' },
+      { id: preNode, scope: 'design-system', kind: 'DesignToken', slug: 'tok.pre', version: '1.10.0-beta', title: 'Pre Token', status: 'verified' },
+      { id: staleEv, scope: 'project', kind: 'VerificationEvidence', slug: 'ev-stale', version: '1.0.0', title: 'Stale Evidence', status: 'stale' },
+      { id: failedEv, scope: 'project', kind: 'VerificationEvidence', slug: 'ev-failed', version: '1.0.0', title: 'Failed Evidence', status: 'failed' },
+      { id: unknownNode, scope: 'project', kind: 'Requirement', slug: 'req-unknown', version: '1.0.0', title: 'Unknown Req', status: 'unknown' },
+    ]);
+
+    // 1. Node fallback strictly > sinceVersion (excludes 0.9.0 and 1.0.0)
+    const fallbackRes = queryNaturalLanguage(store, 'changes since v1.0.0');
+    expect(fallbackRes.intent).toBe('changes_since_version');
+    expect(fallbackRes.matchedNodes.map((n) => n.id).sort()).toEqual([newNode, preNode].sort());
+
+    // 2. Change history filtered strictly after sinceVersion (metadata version & baseline timestamp)
+    const historyRes = queryNaturalLanguage(store, 'What changed since v1.0.0?', {
+      changeHistory: [
+        {
+          id: 'chg_old',
+          channel: 'studio-edit',
+          kind: 'modified',
+          timestamp: '2026-12-01T10:00:00Z',
+          actor: 'dev',
+          targetUrns: [oldNode],
+          summary: 'Old change',
+          metadata: { version: '0.9.0' },
+        },
+        {
+          id: 'chg_base',
+          channel: 'studio-edit',
+          kind: 'modified',
+          timestamp: '2026-12-02T10:00:00Z',
+          actor: 'dev',
+          targetUrns: [baseNode],
+          summary: 'Release 1.0.0 baseline',
+          metadata: { version: '1.0.0' },
+        },
+        {
+          id: 'chg_after_ver',
+          channel: 'studio-edit',
+          kind: 'modified',
+          timestamp: '2026-12-03T10:00:00Z',
+          actor: 'dev',
+          targetUrns: [newNode],
+          summary: 'Post-1.0.0 versioned change',
+          metadata: { version: '1.2.0' },
+        },
+        {
+          id: 'chg_after_ts',
+          channel: 'studio-edit',
+          kind: 'modified',
+          timestamp: '2026-12-04T10:00:00Z',
+          actor: 'dev',
+          targetUrns: [preNode],
+          summary: 'Post-1.0.0 unversioned change after baseline timestamp',
+        },
+      ],
+    });
+    expect(historyRes.changes?.map((c) => c.id)).toEqual(['chg_after_ver', 'chg_after_ts']);
+    expect(historyRes.matchedNodes.map((n) => n.id).sort()).toEqual([newNode, preNode].sort());
+
+    // 3. Separate status filter intents: stale ONLY returns stale, failed ONLY returns failed
+    const staleOnly = queryNaturalLanguage(store, 'Show stale nodes');
+    expect(staleOnly.intent).toBe('stale_features');
+    expect(staleOnly.matchedNodes.map((n) => n.id)).toEqual([staleEv]);
+
+    const failedOnly = queryNaturalLanguage(store, 'Show failed checks');
+    expect(failedOnly.intent).toBe('failed_features');
+    expect(failedOnly.matchedNodes.map((n) => n.id)).toEqual([failedEv]);
+
+    const failedShort = queryNaturalLanguage(store, 'failed');
+    expect(failedShort.intent).toBe('failed_features');
+    expect(failedShort.matchedNodes.map((n) => n.id)).toEqual([failedEv]);
+
+    const allUnverified = queryNaturalLanguage(store, 'Show unverified features');
+    expect(allUnverified.intent).toBe('unverified_features');
+    expect(allUnverified.matchedNodes.map((n) => n.id).sort()).toEqual(
+      [failedEv, staleEv, unknownNode].sort(),
+    );
   });
 });

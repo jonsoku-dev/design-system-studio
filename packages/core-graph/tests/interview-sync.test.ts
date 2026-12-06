@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +59,57 @@ describe('Interview baseline verification and import (P03)', () => {
       expect(baseline.verification.driftDetected).toBe(true);
       // Sync policy: do not inherit verified status when interview sources drift
       expect(baseline.nodes.every((n) => n.status === 'stale')).toBe(true);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('fails verification with missing_digest when a required interview file is omitted from graph.json files and reports dangling edge endpoints', () => {
+    const tempDir = mkdtempSync(path.join(tmpdir(), 'dss-interview-missing-digest-'));
+    try {
+      cpSync(interviewDir, tempDir, { recursive: true });
+      const graphJsonPath = path.join(tempDir, 'graph.json');
+      const parsed = JSON.parse(readFileSync(graphJsonPath, 'utf8')) as {
+        files: Record<string, string>;
+        edges: Array<{ source: string; relation: string; target: string }>;
+      };
+
+      // Omit a required file from graph.json files digest map (file still exists on disk)
+      delete parsed.files['round-4.md'];
+      // Add edges with unknown source and unknown target endpoints
+      parsed.edges.push(
+        { source: 'Q999', relation: 'see_also', target: 'Q01' },
+        { source: 'Q01', relation: 'see_also', target: 'UNKNOWN_NODE' },
+      );
+      writeFileSync(graphJsonPath, JSON.stringify(parsed, null, 2), 'utf8');
+
+      const report = verifyInterviewBaseline(tempDir);
+      expect(report.valid).toBe(false);
+      expect(report.driftDetected).toBe(true);
+      expect(report.missingDigestFiles).toEqual(['round-4.md']);
+      const round4Entry = report.files.find((f) => f.file === 'round-4.md');
+      expect(round4Entry?.status).toBe('missing_digest');
+      expect(report.danglingEdges).toEqual(
+        expect.arrayContaining([
+          {
+            source: 'Q999',
+            relation: 'see_also',
+            target: 'Q01',
+            missingEndpoints: ['source'],
+          },
+          {
+            source: 'Q01',
+            relation: 'see_also',
+            target: 'UNKNOWN_NODE',
+            missingEndpoints: ['target'],
+          },
+        ]),
+      );
+
+      const baseline = loadInterviewBaseline(tempDir);
+      expect(baseline.verification.valid).toBe(false);
+      expect(baseline.verification.driftDetected).toBe(true);
+      expect(baseline.danglingEdges).toHaveLength(2);
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
