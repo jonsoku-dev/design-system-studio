@@ -82,7 +82,7 @@ const POLICY_COVERAGE = {
     ],
     evidence: ['graph/project-graph.json', 'docs/release/v1.0.0/VERIFICATION_REPORT.md'],
     evidenceSuites: ['M1', 'M4', 'M5', 'M6', 'M7'],
-    gap: 'Core Graph SSOT, sync/check, in-process LiveChangeWatcher, optional Rust batch accelerator (with JS fallback), Figma live-sync, Studio Graph Explorer + SSE, and 42-tool MCP graph suite verified across M1–M7.',
+    gap: 'Core Graph SSOT, sync/check, in-process LiveChangeWatcher, optional Rust batch accelerator (with JS fallback), Figma live-sync, Studio Graph Explorer + SSE, and 48-tool MCP graph suite verified across M1–M9.',
   },
   P02: {
     status: 'verified',
@@ -254,7 +254,7 @@ const DECISION_COVERAGE_OVERRIDES = {
     ],
     evidence: ['graph/project-graph.json', 'docs/release/v1.0.0/VERIFICATION_REPORT.md'],
     evidenceSuites: ['M1', 'M3', 'M4', 'M5', 'M6', 'M7'],
-    gap: 'NL intake, AI consumer pipeline, Studio workbench, 42 MCP tools, CLI, and isolated Claude/Codex host recognition verified locally; External Gate: live paid LLM interactive chat turns inside Claude Code / Codex host.',
+    gap: 'NL intake, AI consumer pipeline, Studio workbench, 48 MCP tools, CLI, Anti-Slop 67-check 4-width Chrome evidence gate, opt-in npm packaging, and isolated Claude/Codex host recognition verified locally; External Gate: live paid LLM interactive chat turns inside Claude Code / Codex host.',
   },
   Q03: {
     status: 'verified',
@@ -2145,7 +2145,7 @@ function buildProjectGraphAndCoverage() {
       kind: 'VerificationEvidence',
       slug: 'm6-mcp-cli-suite',
       version: '1.0.0',
-      title: 'M6 MCP Server (42 Tools), CLI & Plugin Manifests Verification Evidence',
+      title: 'M6/M9 MCP Server (48 Tools), CLI & Plugin Manifests Verification Evidence',
       summary: 'Verified via @dss/mcp-server Vitest suites and isolated Claude Code & Codex host recognition + extracted stdio JSON-RPC checks.',
       status: 'verified',
       sourcePath: 'packages/mcp-server/tests/mcp-stdio.test.ts',

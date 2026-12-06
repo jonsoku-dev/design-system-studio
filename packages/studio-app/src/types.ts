@@ -19,6 +19,7 @@ import type {
   LicenseInspectionResult,
 } from '@dss/benchmark-pipeline';
 import type {
+  AntiSlopAuditReport,
   ComponentScale,
   DirectionCandidate,
   DirectionDiversityReport,
@@ -26,6 +27,7 @@ import type {
   EmotionalFeedbackInterpretation,
   InterviewMode,
   LocaleCode,
+  NpmPublishCommandRunner,
   PreferenceEntry,
   RemixResult,
   RemixSelection,
@@ -52,6 +54,7 @@ export interface StudioServerOptions {
   projectDir?: string;
   knowledgeDir?: string;
   allowPrivateNetwork?: boolean;
+  npmCommandRunner?: NpmPublishCommandRunner;
 }
 
 export interface StudioServerHandle {
@@ -127,6 +130,8 @@ export interface PersistedStudioState {
   lastRemix: RemixResult | null;
   lastFeedback: EmotionalFeedbackInterpretation | null;
   lastGeneratedBundle: StudioGeneratedBundleSummary | null;
+  lastAntiSlopAudit?: AntiSlopAuditReport | null;
+  lastDesignMd?: string | null;
   preferences: PreferenceEntry[];
   figmaPolicy: FigmaPermissionPolicy;
   figmaConflicts: MergeConflict[];
@@ -194,6 +199,8 @@ export interface StudioBootstrapPayload {
   lastRemix: RemixResult | null;
   lastFeedback: EmotionalFeedbackInterpretation | null;
   lastGeneratedBundle: StudioGeneratedBundleSummary | null;
+  lastAntiSlopAudit?: AntiSlopAuditReport | null;
+  lastDesignMd?: string | null;
   preferences: PreferenceEntry[];
   graph: StudioGraphSummaryPayload;
   knowledge: {

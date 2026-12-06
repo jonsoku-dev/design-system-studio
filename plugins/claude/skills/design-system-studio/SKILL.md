@@ -11,10 +11,10 @@ You are orchestrating **Design System Studio**, a shared MCP-backed design syste
 
 Route focused requests to the right workflow skill (or execute the corresponding `dss_*` MCP tools directly):
 
-| User Intent | Skill | Primary MCP Tools |
+| User Intent | Skill | Primary MCP Tools (48 total) |
 |---|---|---|
-| Create a new design system, compare 3 archetype directions, remix, refine tone, prepare npm package | `ds-create` | `dss_classify_and_interview`, `dss_ingest_references`, `dss_research_domain`, `dss_research`, `dss_propose_directions`, `dss_remix_directions`, `dss_apply_feedback`, `dss_generate_system`, `dss_npm_publish` |
-| Extract design system from existing code, audit token/component violations, run Anti-Slop 67-check audit, generate migration guide | `ds-audit` | `dss_extract_codebase`, `dss_audit_project`, `dss_evaluate_design`, `dss_check_cliches`, `dss_check_similarity`, `dss_blind_compare`, `dss_generate_migration`, `dss_ai_consume` |
+| Create a new design system, compare 3 archetype directions, remix, refine tone, emit `DESIGN.md`, prepare opt-in npm package | `ds-create` | `dss_classify_and_interview`, `dss_ingest_references`, `dss_research_domain`, `dss_research`, `dss_propose_directions`, `dss_remix_directions`, `dss_apply_feedback`, `dss_generate_system`, `dss_design_md`, `dss_solve_contrast`, `dss_preferences`, `dss_record_decision`, `dss_npm_publish` |
+| Extract design system from existing code, audit token/component violations, run Anti-Slop 67-check audit & dry-run fixes, triage licenses/skills, generate migration guide | `ds-audit` | `dss_extract_codebase`, `dss_audit_project`, `dss_anti_slop_audit`, `dss_anti_slop_fix`, `dss_triage_ecosystem`, `dss_evaluate_design`, `dss_check_cliches`, `dss_check_similarity`, `dss_auto_improve_design`, `dss_blind_compare`, `dss_generate_migration`, `dss_ai_consume`, `dss_extensions` |
 | Query Graph SSOT, check impact/consistency, watch live changes, sync Figma Flow, resolve SSOT conflicts | `ds-graph` | `dss_graph_status`, `dss_graph_query`, `dss_graph_impact`, `dss_graph_consistency`, `dss_watch_status`, `dss_edit_ssot`, `dss_history_rollback`, `dss_figma_sync`, `dss_figma_resolve_conflict` |
 | Scan recurring issues, schedule experiments, inspect worktree trials, evaluate cohorts & governance | `ds-improve` | `dss_improve_scan`, `dss_improve_report`, `dss_improve_decide`, `dss_improve_schedule`, `dss_improve_worktree_experiment`, `dss_cohort_eval`, `dss_governance_audit`, `dss_metrics_trend` |
 | Launch or check the local visual Studio workbench | (direct) | `dss_studio_start`, `dss_studio_status` |

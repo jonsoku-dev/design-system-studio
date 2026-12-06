@@ -201,10 +201,10 @@ describe('MCP Server over real child stdio', () => {
       const pingRes = await client.sendRequest('ping');
       expect(pingRes.result).toEqual({});
 
-      // 2. tools/list (>= 30 tools)
+      // 2. tools/list (48 tools)
       const listRes = await client.sendRequest('tools/list');
       const toolsList = (listRes.result as { tools: Array<{ name: string }> }).tools;
-      expect(toolsList.length).toBeGreaterThanOrEqual(35);
+      expect(toolsList).toHaveLength(48);
       const toolNames = new Set(toolsList.map((t) => t.name));
       for (const required of [
         'dss_classify_and_interview',
@@ -242,6 +242,12 @@ describe('MCP Server over real child stdio', () => {
         'dss_metrics_trend',
         'dss_studio_start',
         'dss_studio_status',
+        'dss_anti_slop_audit',
+        'dss_anti_slop_fix',
+        'dss_design_md',
+        'dss_solve_contrast',
+        'dss_triage_ecosystem',
+        'dss_npm_publish',
       ]) {
         expect(toolNames.has(required)).toBe(true);
       }
@@ -294,6 +300,41 @@ describe('MCP Server over real child stdio', () => {
       expect(existsSync(path.join(outDir, 'spec', 'design-system.spec.json'))).toBe(true);
       expect(existsSync(path.join(outDir, 'tokens', 'tokens.css'))).toBe(true);
       expect(existsSync(path.join(outDir, 'docs-site', 'index.html'))).toBe(true);
+
+      // 5b. Fail-closed dss_npm_publish over real stdio MCP (prepare + dry-run succeed; publish refused!)
+      const prepStdio = parseToolPayload(
+        await client.sendRequest('tools/call', {
+          name: 'dss_npm_publish',
+          arguments: { action: 'prepare', bundleDir: outDir, packageName: '@stdio-demo/beauty-ui' },
+        }),
+      );
+      expect(prepStdio.isError).toBe(false);
+      expect(prepStdio.data['privateLocked']).toBe(true);
+
+      const dryStdio = parseToolPayload(
+        await client.sendRequest('tools/call', {
+          name: 'dss_npm_publish',
+          arguments: { action: 'dry-run', bundleDir: outDir },
+        }),
+      );
+      expect(dryStdio.isError).toBe(false);
+      expect(dryStdio.data['published']).toBe(false);
+
+      const pubStdio = parseToolPayload(
+        await client.sendRequest('tools/call', {
+          name: 'dss_npm_publish',
+          arguments: {
+            action: 'publish',
+            bundleDir: outDir,
+            dryRun: false,
+            userExplicitlyApproved: true,
+            approvedBy: 'alice.kim',
+            confirmationToken: 'forged-token-123456',
+          },
+        }),
+      );
+      expect(pubStdio.isError).toBe(true);
+      expect(pubStdio.data['code']).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
 
       // 6. dss_apply_feedback (emotional Korean feedback on active spec)
       const fbRes = await client.sendRequest('tools/call', {

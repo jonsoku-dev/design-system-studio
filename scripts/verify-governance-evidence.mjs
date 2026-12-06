@@ -150,6 +150,14 @@ function main() {
             agent = DEFAULT_REVIEW_MODEL;
             agentSource = 'orca-worker-read(provider=claude)+task-title';
           } else if (
+            review &&
+            provider === 'antigravity' &&
+            raw.liveness === 'exited' &&
+            (/carbon/i.test(taskTitle ?? '') || /carbon/i.test(raw.workspace ?? ''))
+          ) {
+            agent = 'antigravity/gemini-4-carbon';
+            agentSource = 'orca-worker-read(provider=antigravity,liveness=exited)+task-title';
+          } else if (
             !review &&
             provider === 'antigravity' &&
             raw.liveness === 'exited' &&

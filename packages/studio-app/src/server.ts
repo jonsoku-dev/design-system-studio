@@ -183,6 +183,16 @@ function sendMappedError(res: ServerResponse, err: unknown): void {
     sendJson(res, 403, { error: err.message, name: err.name });
     return;
   }
+  if (
+    err instanceof Error &&
+    (err as Error & { code?: string }).code === 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED'
+  ) {
+    sendJson(res, 403, {
+      error: err.message,
+      code: 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
+    });
+    return;
+  }
 
   const message = err instanceof Error ? err.message : String(err);
   const status = /not found/i.test(message) ? 404 : 400;
@@ -208,6 +218,7 @@ export async function startStudioServer(
     projectDir: options.projectDir,
     knowledgeDir: options.knowledgeDir,
     allowPrivateNetwork: options.allowPrivateNetwork,
+    npmCommandRunner: options.npmCommandRunner,
   });
 
   const allowedHosts = new Set<string>();
@@ -601,6 +612,85 @@ export async function startStudioServer(
             ? (body['channelChange'] as ChannelChangeInput)
             : undefined;
         const result = store.scanWatchChanges(channelChange ? { channelChange } : undefined);
+        sendJson(res, 200, result);
+        return;
+      }
+
+      // 12. Anti-Slop 67-Check Audit, DESIGN.md, Ecosystem Triage & Opt-In npm Publish
+      if (method === 'POST' && pathname === '/api/anti-slop/audit') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.runAntiSlopAudit(
+          body as Parameters<StudioStateStore['runAntiSlopAudit']>[0],
+        );
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/anti-slop/fix') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.runAntiSlopFix(
+          body as Parameters<StudioStateStore['runAntiSlopFix']>[0],
+        );
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/design-md') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.handleDesignMd(
+          body as Parameters<StudioStateStore['handleDesignMd']>[0],
+        );
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/triage/ecosystem') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.runEcosystemTriage(
+          body as Parameters<StudioStateStore['runEcosystemTriage']>[0],
+        );
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/npm/prepare') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.prepareNpmPackageForStudio(
+          body as Parameters<StudioStateStore['prepareNpmPackageForStudio']>[0],
+        );
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/npm/dry-run') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.dryRunNpmPublishForStudio(
+          body as Parameters<StudioStateStore['dryRunNpmPublishForStudio']>[0],
+        );
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/npm/issue-publish-token') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        if (typeof body['issuedTo'] !== 'string' || !body['issuedTo'].trim()) {
+          throw new HttpBoundaryError(400, 'Field "issuedTo" must be a non-empty string.');
+        }
+        const issued = store.issueHumanPublishToken({
+          bundleDir: typeof body['bundleDir'] === 'string' ? body['bundleDir'] : undefined,
+          packageName: typeof body['packageName'] === 'string' ? body['packageName'] : undefined,
+          issuedTo: body['issuedTo'].trim(),
+          ttlMs: typeof body['ttlMs'] === 'number' ? body['ttlMs'] : undefined,
+        });
+        sendJson(res, 200, issued);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/npm/publish') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = store.publishNpmPackageForStudio(
+          body as Parameters<StudioStateStore['publishNpmPackageForStudio']>[0],
+        );
         sendJson(res, 200, result);
         return;
       }

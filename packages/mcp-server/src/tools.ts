@@ -19,10 +19,15 @@ import {
   type PropertyEditProposal,
   type SsotMergeResult,
 } from '@dss/core-graph';
-import type { CustomBenchmarkRegistrationInput } from '@dss/benchmark-pipeline';
+import {
+  triageLicenseCompliance,
+  type CustomBenchmarkRegistrationInput,
+  type LicenseTriageInput,
+} from '@dss/benchmark-pipeline';
 import {
   ReferencePathTraversalError,
   answerInterviewQuestion,
+  auditAntiSlop,
   auditProjectAgainstSystem,
   checkStructuralSimilarity,
   classifyInputSpecificity,
@@ -30,14 +35,20 @@ import {
   createInterviewSession,
   detectAiCliches,
   evaluateDesignSystem,
+  executeNpmPublish,
   extractFromCodebase,
   finalizeInterviewToBrief,
+  fixAntiSlopIssues,
+  generateDesignMd,
   generateDesignSystemBundle,
   generateMigrationGuide,
   generateThreeDirections,
   ingestReferences,
+  inspectSkillInstallRisk,
   interpretEmotionalFeedback,
   parseReferences,
+  planNpmPublish,
+  prepareNpmPackage,
   recordDecisionRationale,
   remixDirections,
   researchDomain,
@@ -45,12 +56,18 @@ import {
   runBlindComparison,
   runRoleCritique,
   slugify,
+  solveAccessibleColorPair,
   updateDecisionRationale,
+  validateDesignMd,
   validateDirectionDiversity,
   type AiClicheContext,
+  type AntiSlopEvidenceInput,
+  type AntiSlopWaiver,
+  type AntiSlopWorkflowMode,
   type BlindComparisonCandidate,
   type BlindEvaluator,
   type ComponentScale,
+  type DesignArchetypeId,
   type DirectionCandidate,
   type DomainKind,
   type EvaluationPurpose,
@@ -121,6 +138,8 @@ import {
 } from '@dss/self-improvement';
 import {
   consumeHumanApprovalToken,
+  consumeHumanPublishToken,
+  isNonHumanPublishActor,
   type StudioRuntimeState,
 } from './state.js';
 
@@ -3015,6 +3034,444 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           affectedUrns: event?.affectedUrns ?? [],
           impactReport: event?.impactReport ?? null,
           event,
+        };
+      },
+    },
+
+    // 43. dss_anti_slop_audit
+    {
+      definition: {
+        name: 'dss_anti_slop_audit',
+        description:
+          'Run the 6-Contract, 67-Check Anti-Slop Design Craft audit (D12/S12/W10/A12/M10/E11) with honest verdicts (PASS | PASS WITH WAIVERS | FAIL | INCOMPLETE) and Draft (no DESIGN.md) detection.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            html: { type: 'string' },
+            css: { type: 'string' },
+            designMd: { type: 'string' },
+            spec: { type: 'object' },
+            specPath: { type: 'string' },
+            archetype: {
+              type: 'string',
+              enum: ['atelier', 'ledger', 'press', 'instrument', 'nordic', 'brutalist', 'glass'],
+            },
+            mode: { type: 'string', enum: ['during', 'after', 'ask'] },
+            strict: { type: 'boolean' },
+            waivers: { type: 'array', items: { type: 'object' } },
+            evidence: { type: 'object' },
+            colorPairs: { type: 'object' },
+            now: { type: 'string' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        let spec: DesignSystemSpec | undefined;
+        if (asRecord(args['spec'])) {
+          spec = asRecord(args['spec']) as unknown as DesignSystemSpec;
+        } else if (asString(args['specPath'])) {
+          const safeSpecPath = resolveSafeOutputPath(asString(args['specPath'])!, state);
+          spec = JSON.parse(readFileSync(safeSpecPath, 'utf8')) as DesignSystemSpec;
+        } else if (
+          !asString(args['html']) &&
+          !asString(args['css']) &&
+          !asString(args['designMd']) &&
+          state.activeSpec
+        ) {
+          spec = state.activeSpec;
+        }
+        return auditAntiSlop({
+          html: asString(args['html']),
+          css: asString(args['css']),
+          designMd: args['designMd'] === null ? null : asString(args['designMd']),
+          spec,
+          archetype: asString(args['archetype']) as DesignArchetypeId | undefined,
+          mode: (asString(args['mode']) as AntiSlopWorkflowMode | undefined) ?? 'after',
+          strict: asBoolean(args['strict']) === true,
+          waivers: Array.isArray(args['waivers'])
+            ? (args['waivers'] as AntiSlopWaiver[])
+            : undefined,
+          evidence: asRecord(args['evidence']) as AntiSlopEvidenceInput | undefined,
+          colorPairs: asRecord(args['colorPairs']) as
+            | {
+                body?: { foreground: string; background: string };
+                primary?: { foreground: string; background: string };
+              }
+            | undefined,
+          now: asString(args['now']),
+        });
+      },
+    },
+
+    // 44. dss_anti_slop_fix
+    {
+      definition: {
+        name: 'dss_anti_slop_fix',
+        description:
+          'Preview or apply safe mechanical anti-slop fixes (gradient cliché removal, blur orb cleanup, WCAG AA contrast repair, prefers-reduced-motion injection, DESIGN.md draft). Defaults dryRun: true (read-only diff preview unless dryRun: false && approved: true).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            html: { type: 'string' },
+            css: { type: 'string' },
+            tokens: { type: 'object' },
+            designMd: { type: 'string' },
+            spec: { type: 'object' },
+            archetype: {
+              type: 'string',
+              enum: ['atelier', 'ledger', 'press', 'instrument', 'nordic', 'brutalist', 'glass'],
+            },
+            dryRun: { type: 'boolean', description: 'Defaults to true (read-only diff preview).' },
+            approved: { type: 'boolean', description: 'Must be true together with dryRun: false to apply fixes.' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const spec = asRecord(args['spec'])
+          ? (asRecord(args['spec']) as unknown as DesignSystemSpec)
+          : state.activeSpec ?? undefined;
+        return fixAntiSlopIssues({
+          html: asString(args['html']),
+          css: asString(args['css']),
+          tokens: asRecord(args['tokens']) as
+            | {
+                body?: { foreground: string; background: string };
+                primary?: { foreground: string; background: string };
+              }
+            | undefined,
+          designMd: args['designMd'] === null ? null : asString(args['designMd']),
+          spec,
+          archetype: asString(args['archetype']) as DesignArchetypeId | undefined,
+          dryRun: asBoolean(args['dryRun']) ?? true,
+          approved: asBoolean(args['approved']) === true,
+        });
+      },
+    },
+
+    // 45. dss_design_md
+    {
+      definition: {
+        name: 'dss_design_md',
+        description:
+          'Generate or validate a concrete DESIGN.md contract (direction, visual school, WCAG 2.2 contrast ledger, typography, layout grammar, motion/glass budgets, forbidden clichés, structured waivers). Optional outPath is strictly confined inside workspaceRoot/stateDir.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            action: { type: 'string', enum: ['generate', 'validate'] },
+            markdown: { type: 'string' },
+            designMd: { type: 'string' },
+            filePath: { type: 'string' },
+            outPath: { type: 'string' },
+            spec: { type: 'object' },
+            brief: { type: 'object' },
+            prompt: { type: 'string' },
+            domain: { type: 'string' },
+            locale: { type: 'string' },
+            archetype: {
+              type: 'string',
+              enum: ['atelier', 'ledger', 'press', 'instrument', 'nordic', 'brutalist', 'glass'],
+            },
+            forbiddenCliches: { type: 'array', items: { type: 'string' } },
+            waivers: { type: 'array', items: { type: 'object' } },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const action = (asString(args['action']) ?? 'generate') as 'generate' | 'validate';
+        if (action === 'validate') {
+          let markdown = args['markdown'] === null ? null : (asString(args['markdown']) ?? asString(args['designMd']));
+          const rawFilePath = asString(args['filePath']);
+          let resolvedFilePath: string | undefined;
+          if (!markdown && rawFilePath) {
+            resolvedFilePath = resolveSafeOutputPath(rawFilePath, state);
+            markdown = existsSync(resolvedFilePath) ? readFileSync(resolvedFilePath, 'utf8') : null;
+          }
+          const validation = validateDesignMd(markdown);
+          return {
+            action: 'validate',
+            filePath: resolvedFilePath ?? null,
+            ...validation,
+          };
+        }
+        if (action !== 'generate') {
+          throw new Error(`Unsupported dss_design_md action "${action}". Use "generate" or "validate".`);
+        }
+
+        const spec = asRecord(args['spec'])
+          ? (asRecord(args['spec']) as unknown as DesignSystemSpec)
+          : state.activeSpec ?? undefined;
+        const hasBriefInputs = Boolean(
+          asRecord(args['brief']) ||
+            asString(args['prompt']) ||
+            asString(args['domain']) ||
+            asString(args['locale']),
+        );
+        const brief = hasBriefInputs ? resolveBrief(args) : undefined;
+        const markdown = generateDesignMd({
+          spec,
+          brief,
+          archetype: asString(args['archetype']) as DesignArchetypeId | undefined,
+          forbiddenCliches: asStringArray(args['forbiddenCliches']),
+          waivers: Array.isArray(args['waivers'])
+            ? (args['waivers'] as AntiSlopWaiver[])
+            : undefined,
+        });
+        const validation = validateDesignMd(markdown);
+
+        let writtenPath: string | null = null;
+        const outPath = asString(args['outPath']);
+        if (outPath) {
+          const safeOutPath = resolveSafeOutputPath(outPath, state);
+          mkdirSync(path.dirname(safeOutPath), { recursive: true });
+          writeFileSync(safeOutPath, markdown, 'utf8');
+          writtenPath = safeOutPath;
+        }
+
+        return {
+          action: 'generate',
+          outPath: writtenPath,
+          validation,
+          markdown,
+        };
+      },
+    },
+
+    // 46. dss_solve_contrast
+    {
+      definition: {
+        name: 'dss_solve_contrast',
+        description:
+          'Verify WCAG 2.2 AA/AAA contrast ratio for a foreground/background hex pair and deterministically solve lightness adjustments to meet targetRatio.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            foreground: { type: 'string', description: 'Hex color (e.g. #64748b)' },
+            background: { type: 'string', description: 'Hex color (e.g. #ffffff)' },
+            targetRatio: { type: 'number', description: 'Target WCAG contrast ratio (default 4.5 for AA, 7.0 for AAA).' },
+            preserve: { type: 'string', enum: ['background', 'foreground'] },
+          },
+          required: ['foreground', 'background'],
+        },
+      },
+      handler: (args) => {
+        const foreground = asString(args['foreground']);
+        const background = asString(args['background']);
+        if (!foreground || !background) {
+          throw new Error('dss_solve_contrast requires foreground and background hex colors.');
+        }
+        return solveAccessibleColorPair({
+          foreground,
+          background,
+          targetRatio: asNumber(args['targetRatio']) ?? 4.5,
+          preserve: (asString(args['preserve']) as 'background' | 'foreground' | undefined) ?? 'background',
+        });
+      },
+    },
+
+    // 47. dss_triage_ecosystem
+    {
+      definition: {
+        name: 'dss_triage_ecosystem',
+        description:
+          'Run Principle 4 7-tier license compliance triage (MIT/Apache, GPL/AGPL, Commons Clause, Split-License, Proprietary Pro, Credit-Metered, Unverified) and/or Principle 5 read-approve-attach skill install risk inspection.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            mode: { type: 'string', enum: ['license', 'skill', 'both'] },
+            name: { type: 'string' },
+            licenseText: { type: 'string' },
+            licenseField: { type: 'string' },
+            readmeText: { type: 'string' },
+            pricingNotes: { type: 'string' },
+            items: { type: 'array', items: { type: 'object' } },
+            skillMarkdown: { type: 'string' },
+            skillPath: { type: 'string' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const explicitMode = asString(args['mode']) as 'license' | 'skill' | 'both' | undefined;
+        let skillMarkdown = asString(args['skillMarkdown']);
+        const skillPath = asString(args['skillPath']);
+        if (!skillMarkdown && skillPath) {
+          const safeSkillPath = resolveSafeOutputPath(skillPath, state);
+          skillMarkdown = readFileSync(safeSkillPath, 'utf8');
+        }
+
+        const hasLicenseInput = Boolean(
+          asString(args['name']) ||
+            asString(args['licenseText']) ||
+            asString(args['licenseField']) ||
+            asString(args['readmeText']) ||
+            asString(args['pricingNotes']) ||
+            (Array.isArray(args['items']) && args['items'].length > 0),
+        );
+        const hasSkillInput = Boolean(skillMarkdown);
+        const mode: 'license' | 'skill' | 'both' =
+          explicitMode ?? (hasLicenseInput && hasSkillInput ? 'both' : hasSkillInput ? 'skill' : 'license');
+
+        let licenseTriage = null;
+        let licenseBatch = null;
+        if (mode === 'license' || mode === 'both') {
+          if (Array.isArray(args['items']) && args['items'].length > 0) {
+            licenseBatch = (args['items'] as LicenseTriageInput[]).map((item) =>
+              triageLicenseCompliance({
+                name: String(item.name ?? 'unnamed-package'),
+                licenseText: item.licenseText,
+                licenseField: item.licenseField,
+                readmeText: item.readmeText,
+                pricingNotes: item.pricingNotes,
+              }),
+            );
+            licenseTriage = licenseBatch[0] ?? null;
+          } else {
+            licenseTriage = triageLicenseCompliance({
+              name: asString(args['name']) ?? 'unnamed-package',
+              licenseText: asString(args['licenseText']),
+              licenseField: asString(args['licenseField']),
+              readmeText: asString(args['readmeText']),
+              pricingNotes: asString(args['pricingNotes']),
+            });
+          }
+        }
+
+        const skillRisk =
+          mode === 'skill' || mode === 'both'
+            ? inspectSkillInstallRisk(skillMarkdown ?? '')
+            : null;
+
+        return {
+          mode,
+          licenseTriage,
+          licenseBatch,
+          skillRisk,
+        };
+      },
+    },
+
+    // 48. dss_npm_publish
+    {
+      definition: {
+        name: 'dss_npm_publish',
+        description:
+          'Prepare, dry-run plan (default), or strictly human-opt-in execute npm package publication for a confined bundleDir. Publishing via MCP ALWAYS refuses unless dryRun: false, userExplicitlyApproved: true, human approvedBy, and a valid out-of-band server-issued confirmationToken are provided.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            action: { type: 'string', enum: ['prepare', 'dry-run', 'publish'] },
+            bundleDir: { type: 'string' },
+            packageName: { type: 'string' },
+            version: { type: 'string' },
+            visibility: { type: 'string', enum: ['public', 'personal', 'private'] },
+            skipCompile: { type: 'boolean' },
+            registry: { type: 'string' },
+            access: { type: 'string', enum: ['public', 'restricted'] },
+            allowPublicPrivateOverride: { type: 'boolean' },
+            dryRun: { type: 'boolean' },
+            userExplicitlyApproved: { type: 'boolean' },
+            approvedBy: { type: 'string' },
+            confirmationToken: { type: 'string' },
+          },
+          required: ['bundleDir'],
+        },
+      },
+      handler: (args, state) => {
+        const rawBundleDir = asString(args['bundleDir']);
+        if (!rawBundleDir) {
+          throw new Error('dss_npm_publish requires a bundleDir inside workspaceRoot or stateDir.');
+        }
+        const safeBundleDir = resolveSafeOutputPath(rawBundleDir, state);
+        const action = (asString(args['action']) ?? 'dry-run') as 'prepare' | 'dry-run' | 'publish';
+        const packageName = asString(args['packageName']);
+        const visibility = asString(args['visibility']) as 'public' | 'personal' | 'private' | undefined;
+        const registry = asString(args['registry']);
+        const access = asString(args['access']) as 'public' | 'restricted' | undefined;
+        const allowPublicPrivateOverride = asBoolean(args['allowPublicPrivateOverride']);
+
+        if (action === 'prepare') {
+          return {
+            action: 'prepare',
+            ...prepareNpmPackage(safeBundleDir, {
+              packageName,
+              version: asString(args['version']),
+              visibility,
+              skipCompile: asBoolean(args['skipCompile']),
+            }),
+          };
+        }
+
+        if (action === 'dry-run') {
+          return {
+            action: 'dry-run',
+            ...planNpmPublish(safeBundleDir, {
+              packageName,
+              registry,
+              access,
+              allowPublicPrivateOverride,
+              visibility,
+            }),
+          };
+        }
+
+        if (action !== 'publish') {
+          throw new Error(`Unsupported dss_npm_publish action "${action}". Use "prepare", "dry-run", or "publish".`);
+        }
+
+        const failPublishGate = (reason: string): never => {
+          const err = new Error(reason) as Error & { code?: string };
+          err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
+          throw err;
+        };
+
+        const dryRun = asBoolean(args['dryRun']);
+        if (dryRun !== false) {
+          failPublishGate(
+            'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: action "publish" requires explicit dryRun: false alongside human approval and a server-issued confirmationToken (use action: "dry-run" to plan safely).',
+          );
+        }
+
+        const userExplicitlyApproved = asBoolean(args['userExplicitlyApproved']) === true;
+        if (!userExplicitlyApproved) {
+          failPublishGate(
+            'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: userExplicitlyApproved must be explicitly true.',
+          );
+        }
+
+        const approvedBy = asString(args['approvedBy']);
+        if (!approvedBy || isNonHumanPublishActor(approvedBy)) {
+          failPublishGate(
+            `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: approvedBy "${approvedBy ?? ''}" must identify a valid non-automation human operator.`,
+          );
+        }
+
+        const confirmationToken = asString(args['confirmationToken']);
+        const tokenValid = consumeHumanPublishToken(state, {
+          token: confirmationToken,
+          bundleDir: safeBundleDir,
+          approvedBy: approvedBy!,
+          packageName,
+        });
+        if (!tokenValid) {
+          failPublishGate(
+            'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: publishing over MCP requires a valid, unused, unexpired out-of-band server-issued confirmationToken bound to the canonical bundleDir and human approvedBy.',
+          );
+        }
+
+        return {
+          action: 'publish',
+          ...executeNpmPublish(safeBundleDir, {
+            packageName,
+            registry,
+            access,
+            allowPublicPrivateOverride,
+            visibility,
+            dryRun: false,
+            userExplicitlyApproved: true,
+            approvedBy,
+            confirmationToken,
+            expectedConfirmationToken: confirmationToken,
+            commandRunner: state.npmCommandRunner,
+          }),
         };
       },
     },

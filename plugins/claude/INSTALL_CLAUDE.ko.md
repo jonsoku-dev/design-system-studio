@@ -47,12 +47,13 @@ claude plugin validate --strict ./path/to/design-system-studio-claude
 - `DSS_KNOWLEDGE_DIR`: 버전별 벤치마크 지식 디렉터리 (미지정 시 번들 내 `./knowledge/v1.0.0` 자동 사용)
 - `DSS_STATE_DIR`: 로컬 상태·이력·자가개선 데이터 저장 경로 (기본값: `<workspace>/.dss`)
 
-### 제공되는 42개 MCP 도구 요약
+### 제공되는 48개 MCP 도구 요약
 
 | 영역 | 주요 MCP 도구 |
 |---|---|
 | 입력 분류 · 조사 · 참조 | `dss_classify_and_interview`, `dss_research`, `dss_research_domain`, `dss_ingest_references` |
 | 방향 제안 · 조합 · 생성 | `dss_propose_directions`, `dss_remix_directions`, `dss_apply_feedback`, `dss_generate_system` |
+| Anti-Slop · DESIGN.md · 대비 · 트리아지 · npm | `dss_anti_slop_audit`, `dss_anti_slop_fix`, `dss_design_md`, `dss_solve_contrast`, `dss_triage_ecosystem`, `dss_npm_publish` |
 | 코드 추출 · 감사 · 마이그레이션 | `dss_extract_codebase`, `dss_audit_project`, `dss_generate_migration` |
 | SSOT 편집 · 이력 · 취향 | `dss_edit_ssot`, `dss_history_rollback`, `dss_preferences` |
 | 품질 평가 · 획일성 · 비교 · 근거 | `dss_evaluate_design`, `dss_check_cliches`, `dss_check_similarity`, `dss_auto_improve_design`, `dss_blind_compare`, `dss_record_decision` |

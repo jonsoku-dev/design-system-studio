@@ -291,7 +291,7 @@ describe('@dss/plugin-packager', () => {
       };
     };
     expect(initResp.result?.serverInfo?.name).toBe('design-system-studio');
-    expect(toolsResp.result?.tools?.length).toBe(42);
+    expect(toolsResp.result?.tools?.length).toBe(48);
     // HIGH #3: workspaceRoot resolves to user emptyCwd (NOT plugin bundleDir/runtime), while knowledgeDir resolves from plugin runtime
     expect(realpathSync(studioStatusResp.result?.structuredContent?.workspaceRoot ?? '')).toBe(
       realpathSync(emptyCwd),

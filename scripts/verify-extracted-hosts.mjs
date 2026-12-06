@@ -463,7 +463,7 @@ async function run() {
         });
         assert(initRes.serverInfo?.name === 'design-system-studio', `${hostLabel} empty-cwd MCP serverInfo mismatch`);
         const toolsRes = await emptyMcp.request('tools/list');
-        assert(toolsRes.tools.length === 42, `${hostLabel} empty-cwd MCP expected 42 tools, got ${toolsRes.tools.length}`);
+        assert(toolsRes.tools.length === 48, `${hostLabel} empty-cwd MCP expected 48 tools, got ${toolsRes.tools.length}`);
 
         const stRes = await emptyMcp.callTool('dss_studio_status', {});
         assert(!stRes.isError, `${hostLabel} empty-cwd dss_studio_status failed`);
@@ -590,7 +590,7 @@ async function run() {
       assert(initRes.serverInfo?.name === 'design-system-studio', 'Unexpected MCP serverInfo.name');
 
       const toolsRes = await claudeMcp.request('tools/list');
-      assert(toolsRes.tools.length === 42, `Expected 42 MCP tools, got ${toolsRes.tools.length}`);
+      assert(toolsRes.tools.length === 48, `Expected 48 MCP tools, got ${toolsRes.tools.length}`);
 
       const resourcesRes = await claudeMcp.request('resources/list');
       assert(resourcesRes.resources.length === 3, `Expected 3 MCP resources, got ${resourcesRes.resources.length}`);
@@ -598,7 +598,7 @@ async function run() {
       const licRes = await claudeMcp.request('resources/read', { uri: 'dss://knowledge/v1.0.0/licenses' });
       const licData = JSON.parse(licRes.contents[0].text);
       assert(licData.length === 9, `Expected 9 benchmark licenses in resource, got ${licData.length}`);
-      report.sectionB_standaloneNodeBundle.claude.mcpChecks.push(`initialize + tools/list (42) + resources/list (3) + resources/read (9 licenses)`);
+      report.sectionB_standaloneNodeBundle.claude.mcpChecks.push(`initialize + tools/list (48) + resources/list (3) + resources/read (9 licenses)`);
 
       // Directions -> Remix -> Feedback -> Generate System
       const dirsRes = await claudeMcp.callTool('dss_propose_directions', {
@@ -645,6 +645,57 @@ async function run() {
       }
       report.sectionB_standaloneNodeBundle.claude.mcpChecks.push(
         `dss_propose_directions -> dss_remix_directions -> dss_apply_feedback -> dss_generate_system (${genRes.structuredContent.writtenFilesCount} files on disk)`,
+      );
+
+      // Smoke-test new M9 Anti-Slop, DESIGN.md, Ecosystem Triage, and fail-closed npm publish tools
+      const designMdRes = await claudeMcp.callTool('dss_design_md', {
+        action: 'generate',
+        archetype: 'ledger',
+        domain: 'fintech',
+        locale: 'ko-KR',
+      });
+      assert(!designMdRes.isError && designMdRes.structuredContent.validation?.valid === true, 'Expected valid dss_design_md output');
+
+      const antiSlopRes = await claudeMcp.callTool('dss_anti_slop_audit', {
+        html: readFileSync(path.join(genOutDir, 'docs-site', 'index.html'), 'utf8'),
+        css: `${readFileSync(path.join(genOutDir, 'tokens', 'tokens.css'), 'utf8')}\n${readFileSync(path.join(genOutDir, 'docs-site', 'styles.css'), 'utf8')}`,
+        designMd: readFileSync(path.join(genOutDir, 'DESIGN.md'), 'utf8'),
+        archetype: 'ledger',
+      });
+      assert(!antiSlopRes.isError && antiSlopRes.structuredContent.totalChecks === 67 && antiSlopRes.structuredContent.counts.fail === 0, `Expected 67-check Anti-Slop audit with 0 fails, got ${JSON.stringify(antiSlopRes.structuredContent?.counts)}`);
+
+      const triageRes = await claudeMcp.callTool('dss_triage_ecosystem', {
+        mode: 'both',
+        name: 'demo-kit',
+        licenseField: 'MIT',
+        licenseText: 'MIT License. Permission is hereby granted, free of charge, without restriction.',
+        skillMarkdown: 'Read locally before attaching.',
+      });
+      assert(!triageRes.isError && triageRes.structuredContent.licenseTriage?.category === 'mit-permissive' && triageRes.structuredContent.skillRisk?.riskTier === 'low', 'Expected clean dss_triage_ecosystem result');
+
+      const npmPrep = await claudeMcp.callTool('dss_npm_publish', {
+        action: 'prepare',
+        bundleDir: genOutDir,
+        packageName: '@extracted-host-demo/ledger-ui',
+      });
+      assert(!npmPrep.isError && npmPrep.structuredContent.privateLocked === true, 'Expected dss_npm_publish prepare privateLocked=true');
+
+      const npmDry = await claudeMcp.callTool('dss_npm_publish', {
+        action: 'dry-run',
+        bundleDir: genOutDir,
+      });
+      assert(!npmDry.isError && npmDry.structuredContent.published === false && npmDry.structuredContent.dryRun === true, 'Expected dss_npm_publish dry-run PASS');
+
+      const npmBarePub = await claudeMcp.callTool('dss_npm_publish', {
+        action: 'publish',
+        bundleDir: genOutDir,
+        dryRun: false,
+        userExplicitlyApproved: true,
+        approvedBy: 'alice.kim',
+      });
+      assert(npmBarePub.isError === true && npmBarePub.structuredContent?.code === 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED', `Expected bare MCP publish refusal, got ${JSON.stringify(npmBarePub)}`);
+      report.sectionB_standaloneNodeBundle.claude.mcpChecks.push(
+        'dss_design_md + dss_anti_slop_audit (67 checks, 0 fails) + dss_triage_ecosystem + dss_npm_publish (dry-run PASS; bare MCP publish REFUSED)',
       );
 
       // Audit project
@@ -821,8 +872,8 @@ async function run() {
       const initRes = await codexMcpClient.request('initialize', { protocolVersion: '2024-11-05', clientInfo: { name: 'codex-verify', version: '1.0.0' } });
       assert(initRes.serverInfo?.name === 'design-system-studio', 'Unexpected Codex MCP server name');
       const toolsRes = await codexMcpClient.request('tools/list');
-      assert(toolsRes.tools.length === 42, `Expected 42 tools from Codex MCP server, got ${toolsRes.tools.length}`);
-      report.sectionB_standaloneNodeBundle.codex.mcpChecks.push('initialize + tools/list (42 tools)');
+      assert(toolsRes.tools.length === 48, `Expected 48 tools from Codex MCP server, got ${toolsRes.tools.length}`);
+      report.sectionB_standaloneNodeBundle.codex.mcpChecks.push('initialize + tools/list (48 tools)');
 
       const studioStart = await codexMcpClient.callTool('dss_studio_start', { host: '127.0.0.1', port: 0, projectDir: codexProjDir });
       assert(!studioStart.isError && studioStart.structuredContent.status === 'running', 'Expected Codex extracted Studio running');

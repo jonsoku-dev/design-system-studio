@@ -514,6 +514,19 @@ export function renderStudioHtml(): string {
             <div class="telemetry-cell"><div class="telemetry-label">Evidence Gate</div><div class="telemetry-value" id="strip-evidence">320 / 768 / 1440 / 1920 pending</div></div>
           </div>
 
+          <div class="panel" id="anti-slop-workbench-panel">
+            <div class="panel-head">
+              <h3>Anti-Slop 67-Check Audit &amp; DESIGN.md Contract</h3>
+              <div class="inline-controls">
+                <button id="btn-anti-slop-audit" data-testid="btn-anti-slop-audit" class="btn btn-sm btn-primary" type="button">Run 67-Check Audit</button>
+                <button id="btn-anti-slop-fix" data-testid="btn-anti-slop-fix" class="btn btn-sm" type="button">Preview Fixes (Dry-Run)</button>
+                <button id="btn-generate-design-md" data-testid="btn-generate-design-md" class="btn btn-sm" type="button">Generate DESIGN.md</button>
+              </div>
+            </div>
+            <div id="anti-slop-audit-readout" class="small muted">Run an audit to inspect the 6-contract (D12/S12/W10/A12/M10/E11) breakdown or generate a live DESIGN.md preview.</div>
+            <pre id="design-md-preview" class="code-box" style="margin-top:10px;max-height:220px;overflow:auto;" hidden></pre>
+          </div>
+
           <div id="generated-bundle-banner" class="alert alert-ok" hidden></div>
           <div id="generate-diversity-banner" class="alert alert-ok" hidden></div>
           <div id="directions-grid" class="directions-grid" style="margin-bottom:14px;"></div>
@@ -741,6 +754,32 @@ export function renderStudioHtml(): string {
               <button id="btn-ai-audit" data-testid="btn-ai-audit" class="btn btn-primary" type="button">Run AI Consumer Audit</button>
             </div>
             <div id="ai-audit-result"></div>
+          </div>
+
+          <div class="panel" id="npm-publish-panel" data-testid="npm-publish-panel">
+            <div class="panel-head">
+              <h3>npm Package &amp; Opt-In Publish (Private-Locked Default)</h3>
+              <span class="pill">Manual Human Opt-In Only</span>
+            </div>
+            <div class="form-grid" style="margin-bottom:10px;">
+              <label class="field">Target Bundle Dir (confined to workspace/projectDir)
+                <input id="input-npm-bundle-dir" type="text" placeholder="Auto-filled after Generate Full System" />
+              </label>
+              <label class="field">Package Name
+                <input id="input-npm-package-name" type="text" placeholder="@org/design-system" />
+              </label>
+              <label class="field">Human Operator ID
+                <input id="input-npm-operator" type="text" value="studio-operator" />
+              </label>
+            </div>
+            <div class="inline-controls" style="margin-bottom:10px;">
+              <button id="btn-npm-prepare" data-testid="btn-npm-prepare" class="btn btn-sm" type="button">1. Prepare Package</button>
+              <button id="btn-npm-dry-run" data-testid="btn-npm-dry-run" class="btn btn-sm btn-primary" type="button">2. Dry-Run Plan</button>
+              <button id="btn-npm-issue-token" data-testid="btn-npm-issue-token" class="btn btn-sm" type="button">3. Issue Human Token</button>
+              <label class="small"><input id="toggle-npm-opt-in" type="checkbox" /> I explicitly approve npm publish</label>
+              <button id="btn-npm-publish" data-testid="btn-npm-publish" class="btn btn-sm" type="button">4. Verify Opt-In Publish (Dry-Run)</button>
+            </div>
+            <div id="npm-publish-result" class="small muted">Packages default to <code>"private": true</code>. Run Prepare + Dry-Run before any manual opt-in publish.</div>
           </div>
         </section>
 

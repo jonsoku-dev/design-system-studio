@@ -248,6 +248,20 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
     expect(rustAudit.findings).toEqual(jsAudit.findings);
     expect(rustAudit.findings.some((f) => f.found.toLowerCase() === '#ffffff')).toBe(false);
     expect(rustAudit.findings.some((f) => f.found.toLowerCase() === '#000000')).toBe(false);
+
+    // 4. Rust vs JS \u0085 (NEL) trim parity on inline-untokenized-style snippets (Carbon R2 LOW #8)
+    const nelDir = createTempDir('nel-parity');
+    writeFileSync(
+      path.join(nelDir, 'nel.html'),
+      '  \u0085<div style="margin: 12px;">NEL parity</div>\u0085\t\n',
+      'utf8',
+    );
+    const rustNel = batchAuditTokenViolations(nelDir, { forceEngine: 'rust' });
+    const jsNel = batchAuditTokenViolations(nelDir, { forceEngine: 'js' });
+    expect(rustNel.findings).toEqual(jsNel.findings);
+    expect(rustNel.findings).toHaveLength(1);
+    expect(rustNel.findings[0]!.found.startsWith('\u0085')).toBe(true);
+    expect(rustNel.findings[0]!.found.endsWith('\u0085')).toBe(true);
     expect(rustAudit.findings.some((f) => f.rule === 'raw-color-literal')).toBe(true);
     expect(rustAudit.findings.some((f) => f.rule === 'hardcoded-radius')).toBe(true);
     expect(rustAudit.findings.some((f) => f.rule === 'inline-untokenized-style')).toBe(true);

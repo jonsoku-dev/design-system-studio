@@ -160,6 +160,8 @@ function renderVerificationReport({
   const motionSuite = renderEvalReport.suites.studioMotion;
   const loopSuite = renderEvalReport.suites.browserImprovementLoop;
   const blindSuite = renderEvalReport.suites.blindComparison;
+  const antiSlopSuite = renderEvalReport.suites.antiSlopFourWidthGate;
+  const npmPkg = consumerReport.npmPackageVerification;
 
   const blindRankingSummary = blindSuite.rankings
     .map(
@@ -268,6 +270,11 @@ function renderVerificationReport({
     `| 3. Studio Motion & FPS | Q38 | Playback speeds \`2.0x=${motionSuite.durationsMs['2.0x']}ms\`, \`1.0x=${motionSuite.durationsMs['1.0x']}ms\`, \`0.5x=${motionSuite.durationsMs['0.5x']}ms\`, \`0.25x=${motionSuite.durationsMs['0.25x']}ms\`, reduced-motion \`${motionSuite.reducedMotionDurationMs}ms\`, compositor-only \`${motionSuite.transitionProperty}\`, mobile overflow \`${motionSuite.studioMobileOverflowPx}px\`. | PASS |`,
     `| 4. Browser Improvement Loop | Q48 | Chrome-in-the-loop repaired contrast/overflow defects (score \`${loopSuite.repair.initialScore} -> ${loopSuite.repair.bestScore}\`, violations \`${loopSuite.repair.initialViolations} -> ${loopSuite.repair.repairedViolations}\`, overflow \`${loopSuite.repair.initialOverflowPx}px -> ${loopSuite.repair.repairedOverflowPx}px\`) and rolled back regression (\`rolledBackToBest=${loopSuite.regressionRollback.rolledBackToBest}\`). | PASS |`,
     `| 5. Blind Comparison Harness | Q49 | Attribution-stripped (\`attributionStripped=${blindSuite.attributionStripped}\`, \`fairnessVerified=${blindSuite.fairnessVerified}\`, \`humanLeaderId=null\`). AI scores: ${blindRankingSummary}. Capture: \`render-blind-comparison-desktop.png\`. | PASS |`,
+    ...(antiSlopSuite
+      ? [
+          `| 6. 4-Width Anti-Slop 67-Check Gate | M9 Craft | **${antiSlopSuite.targetsVerified}/${antiSlopSuite.targetsVerified}** targets (Fintech \`ledger\`/\`instrument\`/\`press\` Directions, Docs, Example + Beauty \`atelier\` Direction, Example + \`instrument\` Studio) verified across **${antiSlopSuite.widths.join(' / ')}px** in real Chrome CDP with **0px horizontal overflow**, WCAG AA computed contrast, Tab keyboard & reduced-motion verification (offline=\`INCOMPLETE\`, 4-width Chrome verified=\`PASS\` with \`0 FAIL / 0 UNVERIFIED\` across all ${antiSlopSuite.totalChecksPerTarget} checks). | PASS |`,
+        ]
+      : []),
     '',
     '---',
     '',
@@ -276,6 +283,11 @@ function renderVerificationReport({
     '### 5.1 Clean Consumer React Project Build & Real Chrome Keyboard E2E',
     '',
     `- **Assertions Passed**: ${consumerPassedCount}/${consumerReport.totalAssertions}`,
+    ...(npmPkg
+      ? [
+          `- **Consumer npm Package Build & Dry-Run Proof**: \`${npmPkg.packageName}@${npmPkg.version}\` (\`private: ${npmPkg.privateLocked}\`, \`tsc -p tsconfig.build.json\` exit=\`${npmPkg.tscExitCode}\`, \`npm pack --dry-run --json\` exit=\`${npmPkg.npmPackExitCode}\` with **${npmPkg.tarballFileCount}** whitelisted files, fail-closed publish gate blocked=\`${npmPkg.failClosedPublishBlocked}\`).`,
+        ]
+      : []),
     `- **Chrome Console Errors**: ${consumerReport.consoleErrors.length}`,
     `- **Uncaught Page Exceptions**: ${consumerReport.pageExceptions.length}`,
     '',

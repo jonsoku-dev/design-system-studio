@@ -1590,7 +1590,13 @@ body {
 .mono-val { font-family: var(--dss-font-mono); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
 .icon-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 0; border-top: 1px solid var(--dss-color-border-default); border-left: 1px solid var(--dss-color-border-default); }
 .icon-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px; border-right: 1px solid var(--dss-color-border-default); border-bottom: 1px solid var(--dss-color-border-default); }
-@media (max-width: 820px) { .docs-layout { grid-template-columns: 1fr; } .docs-sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--dss-color-border-default); } .docs-main { padding: 20px; } }
+@media (max-width: 820px) {
+  .docs-layout { grid-template-columns: minmax(0, 1fr); }
+  .docs-sidebar { position: static; height: auto; min-width: 0; max-width: 100%; border-right: none; border-bottom: 1px solid var(--dss-color-border-default); padding: 18px 16px; }
+  .docs-main { min-width: 0; max-width: 100%; padding: 20px 16px; }
+  .specimen-table { display: block; overflow-x: auto; max-width: 100%; }
+  .code-block { max-width: 100%; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
 `.trim();
 
@@ -1681,14 +1687,14 @@ body {
       </nav>
     </aside>
     <main class="docs-main">
-      <section id="overview" class="docs-hero">
+      <header id="overview" class="docs-hero">
         <span class="version-tag">v${escapeHtml(spec.version)} · ${escapeHtml(profile.id.toUpperCase())} · Anchor ${escapeHtml(brand.identityAnchorHash)}</span>
         <h1>${escapeHtml(spec.name)}</h1>
         <p class="docs-prose">${escapeHtml(brand.philosophy)}</p>
         <ul class="docs-prose">
           ${spec.principles.map((p) => `<li>${escapeHtml(p)}</li>`).join('\n          ')}
         </ul>
-      </section>
+      </header>
 
       <section id="direction" class="docs-section">
         <h2>Direction Declaration (DESIGN.md)</h2>

@@ -4,7 +4,7 @@ import type { Readable, Writable } from 'node:stream';
 import type { FigmaPermissionPolicy } from '@dss/integrations';
 import { createMcpServer, MCP_SERVER_NAME, MCP_SERVER_VERSION, runMcpStdio } from './server.js';
 import type { StudioModuleLoader } from './runtime-paths.js';
-import { issueHumanApprovalToken } from './state.js';
+import { issueHumanApprovalToken, issueHumanPublishToken } from './state.js';
 
 export interface ParsedCliArgs {
   positionals: string[];
@@ -80,6 +80,10 @@ function formatHelpText(): string {
     '  generate --prompt "..." [--scale S]   Generate full Design System bundle',
     '  audit --project-dir DIR --spec FILE   Audit project code against a DesignSystemSpec',
     '  extract --project-dir DIR [--out F]   Extract draft tokens/components from codebase',
+    '  anti-slop <audit|fix>                 Run 67-check Anti-Slop craft audit or dry-run safe fixer',
+    '  design-md <generate|validate>         Generate or validate a concrete DESIGN.md contract',
+    '  triage [--mode license|skill|both]    Run 7-tier license compliance & skill install risk triage',
+    '  npm-publish <prepare|dry-run|publish> Prepare, dry-run plan (default), or opt-in publish npm package',
     '  graph <status|query|impact|consistency>  Inspect/check Triple-Graph SSOT',
     '  benchmark <list|compare|register>     Query, compare, or register UI library benchmarks',
     '  figma <sync|resolve>                  Run permission-gated Figma Flow sync or resolve conflicts',
@@ -472,6 +476,164 @@ export async function runCli(
           workers: workersRaw ? (JSON.parse(workersRaw) as unknown[]) : undefined,
           reviewSnapshots: snapshotsRaw ? (JSON.parse(snapshotsRaw) as unknown[]) : undefined,
         });
+      }
+
+      case 'anti-slop': {
+        const sub = positionals[1] ?? 'audit';
+        const readFlagFile = (key: string): string | undefined => {
+          const p = getStringFlag(flags, key);
+          if (!p) return undefined;
+          return readFileSync(p, 'utf8');
+        };
+        const html = getStringFlag(flags, 'html') ?? readFlagFile('html-file');
+        const css = getStringFlag(flags, 'css') ?? readFlagFile('css-file');
+        const designMd = getStringFlag(flags, 'design-md') ?? readFlagFile('design-md-file');
+        const archetype = getStringFlag(flags, 'archetype');
+        if (sub === 'audit') {
+          const evidenceRaw = getStringFlag(flags, 'evidence-json');
+          const waiversRaw = getStringFlag(flags, 'waivers-json');
+          return await invokeTool('dss_anti_slop_audit', {
+            html,
+            css,
+            designMd,
+            specPath: getStringFlag(flags, 'spec'),
+            archetype,
+            mode: getStringFlag(flags, 'mode') ?? 'after',
+            strict: getBoolFlag(flags, 'strict'),
+            evidence: evidenceRaw ? (JSON.parse(evidenceRaw) as Record<string, unknown>) : undefined,
+            waivers: waiversRaw ? (JSON.parse(waiversRaw) as unknown[]) : undefined,
+          });
+        }
+        if (sub === 'fix') {
+          const dryRunFlag = flags['dry-run'];
+          const dryRun =
+            dryRunFlag === undefined
+              ? true
+              : typeof dryRunFlag === 'string'
+                ? dryRunFlag.toLowerCase() !== 'false' && dryRunFlag !== '0'
+                : Boolean(dryRunFlag);
+          return await invokeTool('dss_anti_slop_fix', {
+            html,
+            css,
+            designMd,
+            archetype,
+            dryRun,
+            approved: getBoolFlag(flags, 'approved'),
+          });
+        }
+        writeOut(stderr, `Error: unknown anti-slop subcommand "${sub}". Use audit|fix.`);
+        return 1;
+      }
+
+      case 'design-md': {
+        const sub = positionals[1] ?? 'generate';
+        if (sub === 'generate') {
+          return await invokeTool('dss_design_md', {
+            action: 'generate',
+            prompt: getStringFlag(flags, 'prompt'),
+            domain: getStringFlag(flags, 'domain'),
+            locale: getStringFlag(flags, 'locale'),
+            archetype: getStringFlag(flags, 'archetype'),
+            outPath: getStringFlag(flags, 'out') ?? getStringFlag(flags, 'out-path'),
+          });
+        }
+        if (sub === 'validate') {
+          return await invokeTool('dss_design_md', {
+            action: 'validate',
+            markdown: getStringFlag(flags, 'markdown'),
+            filePath: getStringFlag(flags, 'file') ?? getStringFlag(flags, 'in') ?? positionals[2],
+          });
+        }
+        writeOut(stderr, `Error: unknown design-md subcommand "${sub}". Use generate|validate.`);
+        return 1;
+      }
+
+      case 'triage': {
+        const readOpt = (key: string): string | undefined => {
+          const p = getStringFlag(flags, key);
+          return p ? readFileSync(p, 'utf8') : undefined;
+        };
+        return await invokeTool('dss_triage_ecosystem', {
+          mode: getStringFlag(flags, 'mode'),
+          name: getStringFlag(flags, 'name'),
+          licenseField: getStringFlag(flags, 'license-field') ?? getStringFlag(flags, 'spdx'),
+          licenseText: getStringFlag(flags, 'license-text') ?? readOpt('license-file'),
+          readmeText: getStringFlag(flags, 'readme-text') ?? readOpt('readme-file'),
+          pricingNotes: getStringFlag(flags, 'pricing-notes'),
+          skillMarkdown: getStringFlag(flags, 'skill-markdown') ?? readOpt('skill-file'),
+          skillPath: getStringFlag(flags, 'skill-path'),
+        });
+      }
+
+      case 'npm-publish': {
+        const sub = positionals[1] ?? 'dry-run';
+        const bundleDir = getStringFlag(flags, 'bundle-dir') ?? positionals[2];
+        if (!bundleDir) {
+          writeOut(stderr, 'Error: npm-publish requires --bundle-dir <dir>.');
+          return 1;
+        }
+        if (sub === 'prepare') {
+          return await invokeTool('dss_npm_publish', {
+            action: 'prepare',
+            bundleDir,
+            packageName: getStringFlag(flags, 'package-name'),
+            version: getStringFlag(flags, 'version'),
+            visibility: getStringFlag(flags, 'visibility'),
+            skipCompile: getBoolFlag(flags, 'skip-compile'),
+          });
+        }
+        if (sub === 'dry-run') {
+          return await invokeTool('dss_npm_publish', {
+            action: 'dry-run',
+            bundleDir,
+            packageName: getStringFlag(flags, 'package-name'),
+            registry: getStringFlag(flags, 'registry'),
+            access: getStringFlag(flags, 'access'),
+            visibility: getStringFlag(flags, 'visibility'),
+            allowPublicPrivateOverride: getBoolFlag(flags, 'allow-public-private-override'),
+          });
+        }
+        if (sub === 'publish') {
+          const approvedBy = getStringFlag(flags, 'approved-by');
+          const dryRunFlag = flags['dry-run'];
+          const dryRun =
+            dryRunFlag === undefined
+              ? !getBoolFlag(flags, 'execute')
+              : typeof dryRunFlag === 'string'
+                ? dryRunFlag.toLowerCase() !== 'false' && dryRunFlag !== '0'
+                : Boolean(dryRunFlag);
+          const userExplicitlyApproved = getBoolFlag(flags, 'user-explicitly-approved');
+          let confirmationToken =
+            getStringFlag(flags, 'confirmation-token') ?? getStringFlag(flags, 'human-token');
+          if (
+            !confirmationToken &&
+            !dryRun &&
+            userExplicitlyApproved &&
+            getBoolFlag(flags, 'confirm-human-publish') &&
+            approvedBy
+          ) {
+            confirmationToken = issueHumanPublishToken(server.state, {
+              bundleDir: path.resolve(server.state.paths.workspaceRoot, bundleDir),
+              packageName: getStringFlag(flags, 'package-name'),
+              issuedTo: approvedBy,
+            });
+          }
+          return await invokeTool('dss_npm_publish', {
+            action: 'publish',
+            bundleDir,
+            packageName: getStringFlag(flags, 'package-name'),
+            registry: getStringFlag(flags, 'registry'),
+            access: getStringFlag(flags, 'access'),
+            visibility: getStringFlag(flags, 'visibility'),
+            allowPublicPrivateOverride: getBoolFlag(flags, 'allow-public-private-override'),
+            dryRun,
+            userExplicitlyApproved,
+            approvedBy,
+            confirmationToken,
+          });
+        }
+        writeOut(stderr, `Error: unknown npm-publish subcommand "${sub}". Use prepare|dry-run|publish.`);
+        return 1;
       }
 
       default:

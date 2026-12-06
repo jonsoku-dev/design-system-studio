@@ -1460,7 +1460,10 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
           : { status: 'PASS', detail: 'Layout avoids uniform 3-card box bloat.' };
       }
       case 'S04': {
-        const pillMatches = html.match(/class=["'][^"']*\b(?:pill|a11y-pill|badge)\b[^"']*["']/gi) ?? [];
+        const visibleHtml = html
+          .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+          .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+        const pillMatches = visibleHtml.match(/class=["'][^"']*\b(?:pill|a11y-pill|badge)\b[^"']*["']/gi) ?? [];
         return pillMatches.length > 8
           ? { status: 'FAIL', detail: `Detected excessive pill/badge spam (${pillMatches.length} instances).` }
           : { status: 'PASS', detail: `Restrained status indicators (${pillMatches.length} pill/badge markers).` };

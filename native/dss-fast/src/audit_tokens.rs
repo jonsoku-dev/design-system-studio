@@ -97,6 +97,34 @@ fn is_inline_ws(b: u8) -> bool {
     matches!(b, b' ' | b'\t' | 0x0b | 0x0c)
 }
 
+/// Matches ECMAScript `String.prototype.trim()` (`WhiteSpace` | `LineTerminator`).
+/// Crucially, unlike Rust's `char::is_whitespace()`, JS does NOT treat U+0085 (NEL) as whitespace.
+fn is_js_whitespace(c: char) -> bool {
+    matches!(
+        c,
+        '\u{0009}'
+            | '\u{000A}'
+            | '\u{000B}'
+            | '\u{000C}'
+            | '\u{000D}'
+            | '\u{0020}'
+            | '\u{00A0}'
+            | '\u{1680}'
+            | '\u{2000}'
+            ..='\u{200A}'
+                | '\u{2028}'
+                | '\u{2029}'
+                | '\u{202F}'
+                | '\u{205F}'
+                | '\u{3000}'
+                | '\u{FEFF}'
+    )
+}
+
+fn trim_js_whitespace(s: &str) -> &str {
+    s.trim_matches(is_js_whitespace)
+}
+
 fn find_hardcoded_radius(line: &str) -> Option<&str> {
     let bytes = line.as_bytes();
     if bytes.len() < 15 {
@@ -291,7 +319,7 @@ pub fn audit_text_tokens(
 
         // 3. Inline untokenized style literals (JSX or HTML)
         if has_inline_untokenized_style(line) {
-            let trimmed_snippet: String = line.trim().chars().take(80).collect();
+            let trimmed_snippet: String = trim_js_whitespace(line).chars().take(80).collect();
             out.push(TokenAuditFinding {
                 file_path: rel_path.to_string(),
                 line: line_num,
@@ -458,5 +486,19 @@ mod tests {
         );
         assert_eq!(html_findings.len(), 1);
         assert_eq!(html_findings[0].rule, "inline-untokenized-style");
+    }
+
+    #[test]
+    fn preserves_nel_u0085_like_js_string_trim() {
+        let allowed = HashSet::new();
+        let mut findings = Vec::new();
+        let line = "  \u{0085}<div style=\"margin: 8px;\">NEL</div>\u{0085}\t";
+        audit_text_tokens("nel.html", line, &allowed, &mut findings);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].rule, "inline-untokenized-style");
+        assert_eq!(
+            findings[0].found,
+            "\u{0085}<div style=\"margin: 8px;\">NEL</div>\u{0085}"
+        );
     }
 }
