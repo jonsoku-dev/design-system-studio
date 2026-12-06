@@ -80,6 +80,37 @@ function isSameOrNestedPath(parentPath: string, candidatePath: string): boolean 
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
+function isWithinAllowedPath(allowedRaw: string, candidateRaw: string): boolean {
+  const allowedTrim = allowedRaw.trim();
+  const candidateTrim = candidateRaw.trim();
+  if (!allowedTrim || !candidateTrim) return false;
+
+  const allowedSlash = allowedTrim.replace(/\\/g, '/');
+  const candidateSlash = candidateTrim.replace(/\\/g, '/');
+  const allowedAbs = path.isAbsolute(allowedTrim) || allowedSlash.startsWith('/');
+  const candidateAbs = path.isAbsolute(candidateTrim) || candidateSlash.startsWith('/');
+  if (allowedAbs !== candidateAbs) {
+    return false;
+  }
+
+  if (allowedAbs) {
+    return isSameOrNestedPath(allowedTrim, candidateTrim);
+  }
+
+  const virtualRoot = '/__dss_scope_root__';
+  const resolvedAllowed = path.posix.resolve(virtualRoot, allowedSlash);
+  const resolvedCandidate = path.posix.resolve(virtualRoot, candidateSlash);
+
+  const allowedRelToRoot = path.posix.relative(virtualRoot, resolvedAllowed);
+  const candRelToRoot = path.posix.relative(virtualRoot, resolvedCandidate);
+  if (allowedRelToRoot.startsWith('..') || candRelToRoot.startsWith('..')) {
+    return false;
+  }
+
+  const rel = path.posix.relative(resolvedAllowed, resolvedCandidate);
+  return rel === '' || (!rel.startsWith('..') && !path.posix.isAbsolute(rel));
+}
+
 function pathsOverlap(a: string, b: string): boolean {
   return isSameOrNestedPath(a, b) || isSameOrNestedPath(b, a);
 }
@@ -179,6 +210,10 @@ export class DualScopeManager {
     projectId?: string;
     requiredPermission?: keyof ExternalProjectPermissionGrant;
     targetDataPath?: string;
+    targetPath?: string;
+    targetPaths?: readonly string[];
+    targetActionPath?: string;
+    targetActionPaths?: readonly string[];
   }): void {
     if (request.scope === 'plugin-self-improvement') {
       if (request.targetDataPath && !isSameOrNestedPath(this.pluginDataDir, request.targetDataPath)) {
@@ -206,6 +241,23 @@ export class DualScopeManager {
       throw new ScopeIsolationError(
         `Scope B path "${request.targetDataPath}" escapes isolated project dataDir "${manifest.dataDir}".`,
       );
+    }
+
+    const actionPaths: string[] = [];
+    if (request.targetPath !== undefined) actionPaths.push(request.targetPath);
+    if (request.targetPaths) actionPaths.push(...request.targetPaths);
+    if (request.targetActionPath !== undefined) actionPaths.push(request.targetActionPath);
+    if (request.targetActionPaths) actionPaths.push(...request.targetActionPaths);
+
+    for (const candidatePath of actionPaths) {
+      const permitted = manifest.allowedPaths.some((allowed) =>
+        isWithinAllowedPath(allowed, candidatePath),
+      );
+      if (!permitted) {
+        throw new ScopeIsolationError(
+          `Scope B action path "${candidatePath}" is outside configured allowedPaths [${manifest.allowedPaths.join(', ')}] for project "${request.projectId}".`,
+        );
+      }
     }
   }
 

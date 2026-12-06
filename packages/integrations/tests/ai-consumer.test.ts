@@ -7,6 +7,7 @@ import {
   createCommonSpecEnvelope,
   handleMissingComponent,
   runAiConsumerPipeline,
+  searchExistingComponents,
 } from '@dss/integrations';
 
 function makeBeautySpec(): DesignSystemSpec {
@@ -196,5 +197,104 @@ describe('7-Step AI Consumer Pipeline (Q26) & Missing Component C->D Flow (Q27)'
     expect(approvedOutcome.step).toBe('D_propose_new_component');
     expect(approvedOutcome.proposal.approvalStatus).toBe('approved');
     expect(approvedOutcome.proposal.canEnterSharedSystem).toBe(true);
+  });
+
+  it('handles ko/ja/en tokenization, word boundaries, and penalizes compound phrases matching generic Card', () => {
+    const spec = makeBeautySpec();
+    spec.components.push(
+      {
+        id: 'card',
+        name: 'Card',
+        category: 'component',
+        description: 'Generic surface container card for grouping content',
+        props: [{ name: 'elevated', type: 'boolean', defaultValue: false }],
+        variants: [],
+        states: [{ name: 'default' }],
+        tokenRefs: ['radius.md'],
+        accessibility: { role: 'region' },
+      },
+      {
+        id: 'credit-card-form',
+        name: 'CreditCardForm',
+        category: 'pattern',
+        description: 'Payment form for entering credit card number and expiry',
+        props: [{ name: 'cardNumber', type: 'string', required: true }],
+        variants: [],
+        states: [{ name: 'default' }],
+        tokenRefs: ['spacing.md'],
+        accessibility: { role: 'form' },
+      },
+      {
+        id: 'button-ko',
+        name: '버튼',
+        category: 'component',
+        description: '기본 제출 액션 버튼 컴포넌트',
+        props: [],
+        variants: [],
+        states: [{ name: 'default' }],
+        tokenRefs: ['color.brand.primary'],
+        accessibility: { role: 'button' },
+      },
+      {
+        id: 'button-ja',
+        name: 'ボタン',
+        category: 'component',
+        description: '送信アクション用のボタンコンポーネント',
+        props: [],
+        variants: [],
+        states: [{ name: 'default' }],
+        tokenRefs: ['color.brand.primary'],
+        accessibility: { role: 'button' },
+      },
+      {
+        id: 'card-ja',
+        name: 'カード',
+        category: 'component',
+        description: '汎用コンテンツコンテナ',
+        props: [],
+        variants: [],
+        states: [{ name: 'default' }],
+        tokenRefs: ['radius.md'],
+        accessibility: { role: 'region' },
+      },
+    );
+
+    // Word boundary protection: "discard changes" must NOT match "Card"
+    const discardMatches = searchExistingComponents(spec, { intent: 'discard changes' });
+    expect(discardMatches.some((m) => m.component.id === 'card')).toBe(false);
+
+    // Compound phrase "credit card form" matches CreditCardForm strongly and penalizes generic Card
+    const ccMatches = searchExistingComponents(spec, { intent: 'credit card form' });
+    expect(ccMatches[0]?.component.id).toBe('credit-card-form');
+    expect(ccMatches.find((m) => m.component.id === 'card')).toBeUndefined();
+
+    // Even when only generic Card exists, proposing CreditCardForm should not be flagged as duplicate of Card
+    const onlyGenericCardSpec: DesignSystemSpec = {
+      ...spec,
+      components: spec.components.filter((c) => c.id !== 'credit-card-form'),
+    };
+    const ccOnGeneric = searchExistingComponents(onlyGenericCardSpec, {
+      intent: 'credit card form',
+    });
+    expect(ccOnGeneric.find((m) => m.component.id === 'card')).toBeUndefined();
+
+    // Exact intent "card" still strongly matches Card
+    const exactCard = searchExistingComponents(spec, { intent: 'card' });
+    expect(exactCard[0]?.component.id).toBe('card');
+    expect(exactCard[0]!.score).toBeGreaterThan(0.7);
+
+    // Korean tokenization (spaced & unspaced compound)
+    const koSpaced = searchExistingComponents(spec, { intent: '제출 버튼' });
+    expect(koSpaced[0]?.component.id).toBe('button-ko');
+    const koUnspaced = searchExistingComponents(spec, { intent: '제출버튼' });
+    expect(koUnspaced[0]?.component.id).toBe('button-ko');
+
+    // Japanese script-boundary tokenization ("送信ボタン" -> 送信 + ボタン)
+    const jaMatches = searchExistingComponents(spec, { intent: '送信ボタン' });
+    expect(jaMatches[0]?.component.id).toBe('button-ja');
+
+    // Japanese compound phrase "クレジットカードフォーム" penalized against generic "カード"
+    const jaCompound = searchExistingComponents(spec, { intent: 'クレジットカードフォーム' });
+    expect(jaCompound.find((m) => m.component.id === 'card-ja')).toBeUndefined();
   });
 });

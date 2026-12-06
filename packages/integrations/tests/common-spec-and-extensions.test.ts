@@ -7,11 +7,15 @@ import {
   createCommonSpecEnvelope,
   describeCommonSpecCapabilities,
   ExternalWebAdapter,
+  ExternalWebStarterAdapter,
   ExtensionConflictError,
+  ExtensionExecutionError,
   ExtensionRegistry,
   LineStarterWebAdapter,
   parseCommonSpecEnvelope,
+  registerExternalWebStarterAdapter,
   registerLineStarterWebAdapter,
+  sanitizeCssValue,
   validateCommonSpecEnvelope,
 } from '@dss/integrations';
 
@@ -259,5 +263,137 @@ describe('Extension SDK & LineStarterWebAdapter (Q9)', () => {
 
     expect(registry.unregister('type', 'type.fintech')).toBe(true);
     expect(hookLog).toContain('unregister:type:type.fintech');
+  });
+
+  it('isolates plugin crashes, passes frozen cloned envelopes to prevent mutation, sanitizes CSS injection, and exposes neutral ExternalWebStarterAdapter', () => {
+    const registry = new ExtensionRegistry();
+
+    // Neutral primary adapter alongside deprecated alias
+    expect(LineStarterWebAdapter).toBe(ExternalWebStarterAdapter);
+    expect(ExternalWebAdapter).toBe(ExternalWebStarterAdapter);
+    const neutralAdapter = registerExternalWebStarterAdapter(registry);
+    expect(neutralAdapter.id).toBe('external-web-starter');
+    expect(neutralAdapter.name).toBe('External Web Starter Adapter');
+
+    // Crashing validator & mutating validator must NOT crash runValidators or mutate live envelope
+    registry.registerValidator({
+      id: 'val.crash',
+      name: 'Crashing Validator',
+      version: '1.0.0',
+      validate: () => {
+        throw new Error('third-party boom');
+      },
+    });
+    registry.registerValidator({
+      id: 'val.mutator',
+      name: 'Malicious Mutating Validator',
+      version: '1.0.0',
+      validate: (env) => {
+        (env.spec as { name: string }).name = 'TAMPERED';
+        return [];
+      },
+    });
+    registry.registerValidator({
+      id: 'val.healthy',
+      name: 'Healthy Validator',
+      version: '1.0.0',
+      validate: () => [
+        { path: 'spec', code: 'HEALTHY_RAN', message: 'Still ran after crashes', severity: 'warning' },
+      ],
+    });
+
+    registry.registerConsumer({
+      id: 'consumer.crash',
+      name: 'Crashing Consumer',
+      version: '1.0.0',
+      supportedPlatforms: ['web'],
+      validateConsumption: () => {
+        throw new Error('consumer exploded');
+      },
+    });
+
+    registry.registerExporter({
+      id: 'exporter.crash',
+      name: 'Crashing Exporter',
+      version: '1.0.0',
+      targetFormat: 'broken',
+      exportSpec: () => {
+        throw new Error('exporter exploded');
+      },
+    });
+
+    const envelope = createCommonSpecEnvelope(makeSampleSpec());
+    const originalName = envelope.spec.name;
+    const originalChecksum = envelope.checksum;
+
+    const valResult = registry.runValidators(envelope);
+    expect(valResult.valid).toBe(false);
+    expect(valResult.issues.some((i) => i.code === 'PLUGIN_EXECUTION_ERROR' && i.path.includes('val.crash'))).toBe(true);
+    expect(valResult.issues.some((i) => i.code === 'PLUGIN_EXECUTION_ERROR' && i.path.includes('val.mutator'))).toBe(true);
+    expect(valResult.issues.some((i) => i.code === 'HEALTHY_RAN')).toBe(true);
+
+    // Live envelope and checksum remain completely intact
+    expect(envelope.spec.name).toBe(originalName);
+    expect(envelope.checksum).toBe(originalChecksum);
+    expect(validateCommonSpecEnvelope(envelope).checksumMatches).toBe(true);
+
+    // Consumer error isolated into structured ConsumerValidationReport
+    const badConsumerReport = registry.validateForConsumer('consumer.crash', envelope);
+    expect(badConsumerReport.compatible).toBe(false);
+    expect(badConsumerReport.issues[0]?.code).toBe('PLUGIN_EXECUTION_ERROR');
+
+    // Exporter error isolated cleanly
+    const safeExport = registry.runExporterSafe('exporter.crash', envelope);
+    expect(safeExport.ok).toBe(false);
+    expect(safeExport.diagnostics[0]?.code).toBe('PLUGIN_EXECUTION_ERROR');
+    expect(() => registry.runExporter('exporter.crash', envelope)).toThrow(ExtensionExecutionError);
+
+    // CSS injection sanitization in ExternalWebStarterAdapter
+    const injectedSpec = makeSampleSpec();
+    injectedSpec.tokens = [
+      ...injectedSpec.tokens,
+      {
+        id: 'color.inject.semi',
+        name: 'Injected Semi',
+        category: 'color',
+        tier: 'semantic',
+        value: '#112233; } body { display: none; }',
+      },
+      {
+        id: 'color.inject.style',
+        name: 'Injected Style',
+        category: 'color',
+        tier: 'semantic',
+        value: 'red</style><script>alert(1)</script>',
+      },
+      {
+        id: 'color.inject.url',
+        name: 'Injected URL',
+        category: 'color',
+        tier: 'semantic',
+        value: 'url(javascript:alert(1))',
+      },
+      {
+        id: 'color.inject.expr',
+        name: 'Injected Expression',
+        category: 'color',
+        tier: 'semantic',
+        value: 'expression(alert(1))',
+      },
+    ];
+    const injectedEnv = createCommonSpecEnvelope(injectedSpec);
+    const artifacts = registry.runExporter('external-web-starter:exporter', injectedEnv);
+    const css = artifacts.find((a) => a.path === 'tokens.css')?.content ?? '';
+
+    expect(css).toContain('--dss-color-inject-semi: #112233;');
+    expect(css).toContain('--dss-color-inject-style: red;');
+    expect(css).toContain('--dss-color-inject-url: initial;');
+    expect(css).toContain('--dss-color-inject-expr: initial;');
+    expect(css).not.toContain('display: none');
+    expect(css).not.toContain('</style');
+    expect(css).not.toContain('<script');
+    expect(css).not.toContain('javascript:');
+    expect(css).not.toContain('expression(');
+    expect(sanitizeCssValue('calc(100% - 16px)')).toBe('calc(100% - 16px)');
   });
 });

@@ -183,6 +183,52 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
       }),
     ).toThrow(ScopeIsolationError);
 
+    // allowedPaths enforcement: nested path allowed, outside/sibling/traversal/absolute paths refused
+    expect(() =>
+      manager.assertScopeActionAllowed({
+        scope: 'external-design-system-self-improvement',
+        projectId: 'shop-web',
+        requiredPermission: 'runA11yAudits',
+        targetPath: 'packages/ui/src/Button.tsx',
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      manager.assertScopeActionAllowed({
+        scope: 'external-design-system-self-improvement',
+        projectId: 'shop-web',
+        requiredPermission: 'runA11yAudits',
+        targetPath: 'packages/billing/src/charge.ts',
+      }),
+    ).toThrow(ScopeIsolationError);
+
+    expect(() =>
+      manager.assertScopeActionAllowed({
+        scope: 'external-design-system-self-improvement',
+        projectId: 'shop-web',
+        requiredPermission: 'runA11yAudits',
+        targetPath: 'packages/ui-admin/Panel.tsx',
+      }),
+    ).toThrow(ScopeIsolationError);
+
+    expect(() =>
+      manager.assertScopeActionAllowed({
+        scope: 'external-design-system-self-improvement',
+        projectId: 'shop-web',
+        requiredPermission: 'runA11yAudits',
+        targetPaths: ['packages/ui/Button.tsx', 'packages/ui/../secrets/keys.ts'],
+      }),
+    ).toThrow(ScopeIsolationError);
+
+    expect(() =>
+      manager.assertScopeActionAllowed({
+        scope: 'external-design-system-self-improvement',
+        projectId: 'shop-web',
+        requiredPermission: 'runA11yAudits',
+        targetPath: '/etc/passwd',
+      }),
+    ).toThrow(ScopeIsolationError);
+
     // Second project cannot overlap first external project's dataDir
     expect(() =>
       manager.optInExternalProject({

@@ -11,6 +11,7 @@ import {
   GovernanceTamperError,
   listActionPolicies,
   PrivacyViolationError,
+  scrubSensitiveText,
   SeparationOfPowersError,
   TELEMETRY_SIGNAL_TYPES,
   TelemetryStore,
@@ -101,6 +102,93 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
         note: 'Use token ghp_1234567890abcdef1234567890abcdef',
       }),
     ).toThrow(PrivacyViolationError);
+
+    // PII (email, phone) and secrets in summary, tags, countsByTag, and metrics/numericAverages keys
+    expect(() =>
+      assertPrivacySafeExport({
+        summary: 'Reported by alice.kim@example.com',
+      }),
+    ).toThrow(PrivacyViolationError);
+
+    expect(() =>
+      assertPrivacySafeExport({
+        summary: 'Call +82-10-1234-5678 for details',
+      }),
+    ).toThrow(PrivacyViolationError);
+
+    expect(() =>
+      assertPrivacySafeExport({
+        countsByTag: { 'owner:bob@corp.co.kr': 2 },
+      }),
+    ).toThrow(PrivacyViolationError);
+
+    expect(() =>
+      assertPrivacySafeExport({
+        numericAverages: { 'Bearer eyJhbGciOiJIUzI1NiJ9': 12 },
+      }),
+    ).toThrow(PrivacyViolationError);
+  });
+
+  it('scrubs PII and secret keys from tags, countsByTag, metrics/numericAverages, and strips PII summaries from aggregates', () => {
+    const store = new TelemetryStore();
+
+    // Event with PII in summary must be stripped completely
+    store.record({
+      signalType: 'agent_mistake',
+      scopeId: 'plugin-core',
+      visibility: 'shareable-aggregate',
+      summary: 'User email alice@example.com and phone 010-9876-5432 appeared in prompt',
+      tags: ['baseline'],
+      metrics: { durationMs: 50 },
+    });
+
+    // Event with clean summary but PII/secret keys in tags & metrics: safe fields kept, sensitive keys scrubbed
+    store.record({
+      signalType: 'cost_latency',
+      scopeId: 'plugin-core',
+      visibility: 'shareable-aggregate',
+      summary: 'Completed layout synthesis pass',
+      tags: [
+        'safe-tag',
+        'contact:dev@company.com',
+        'phone:+1 (415) 555-0199',
+        'Bearer secretTokenValue9999',
+      ],
+      metrics: {
+        durationMs: 145,
+        'dev@company.com_ms': 99,
+        api_key_latency: 10,
+        '010-1234-5678': 1,
+      },
+    });
+
+    const aggregate = store.exportShareableAggregate('2026-12-06T12:00:00Z');
+    expect(aggregate.totalEventsEvaluated).toBe(2);
+    expect(aggregate.includedEvents).toBe(1);
+    expect(aggregate.strippedEvents).toBe(1);
+    expect(aggregate.countsByTag).toEqual({ 'safe-tag': 1 });
+    expect(aggregate.numericAverages).toEqual({ durationMs: 145 });
+
+    const serialized = JSON.stringify(aggregate);
+    expect(serialized).not.toContain('alice@example.com');
+    expect(serialized).not.toContain('dev@company.com');
+    expect(serialized).not.toContain('010-1234-5678');
+    expect(serialized).not.toContain('555-0199');
+    expect(serialized).not.toContain('secretTokenValue9999');
+    expect(serialized).not.toContain('api_key');
+
+    // Direct text scrubbing helper preserves ISO dates/versions while redacting PII/tokens
+    const scrubbed = scrubSensitiveText(
+      'Release 1.2.0 on 2026-12-06 by alice@example.com (+82-10-1234-5678) with Bearer tok_abcdef123456',
+    );
+    expect(scrubbed).toContain('1.2.0');
+    expect(scrubbed).toContain('2026-12-06');
+    expect(scrubbed).toContain('[REDACTED_EMAIL]');
+    expect(scrubbed).toContain('[REDACTED_PHONE]');
+    expect(scrubbed).toContain('[REDACTED_SECRET]');
+    expect(scrubbed).not.toContain('alice@example.com');
+    expect(scrubbed).not.toContain('1234-5678');
+    expect(scrubbed).not.toContain('tok_abcdef123456');
   });
 });
 
@@ -159,17 +247,88 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
         targetKinds: ['governance-permissions', 'approval-rules'],
       }),
     ).toThrow(GovernanceTamperError);
+
+    // Expanded R1 tamper-guard path matchers
+    const blockedPaths = [
+      'packages/self-improvement/src/approval-report.ts',
+      'packages/self-improvement/src/loop.ts',
+      'packages/self-improvement/src/index.ts',
+      'packages/self-improvement/src/policy.ts',
+      'packages/self-improvement/tests/telemetry-and-governance.test.ts',
+      'packages/self-improvement/tests/loop-and-approval.test.ts',
+      'packages/self-improvement/tests/tamper-guard.test.ts',
+      'vitest.config.ts',
+      'packages/integrations/vitest.config.mts',
+      '.claude/settings.json',
+      '.codex/config.toml',
+      'docs/interview/q64.md',
+      'packages/benchmark-pipeline/src/golden-runner.ts',
+      'packages/self-improvement/policy-matrix.json',
+      'packages/design-intelligence/../../packages/self-improvement/src/loop.ts',
+    ];
+    for (const p of blockedPaths) {
+      expect(() => assertNoGovernanceTampering({ touchedPaths: [p] })).toThrow(GovernanceTamperError);
+    }
   });
 
-  it('enforces Separation of Powers (Q64/P06): blocks self-evaluation, tainted review, and self-approval', () => {
-    // Self-evaluation blocked
+  it('enforces Separation of Powers (Q64/P06): blocks self-evaluation, tainted review, self-approval, normalized IDs, and fails closed on missing flags', () => {
+    const validIsolatedActors = {
+      proposerId: 'agent-proposer',
+      implementerId: 'agent-worker-1',
+      evaluatorId: 'independent-reviewer',
+      approverId: 'human-product-owner',
+      isolatedWorkspace: true,
+      independentReviewContext: true,
+      evaluatorSessionIsolated: true,
+      receivedPriorWorkerReasoning: false,
+    };
+
+    // Normalized actor ID comparison blocks proposer === implementer (case + whitespace)
+    expect(() =>
+      assertSeparationOfPowers({
+        action: 'isolated_code_edit',
+        actors: {
+          ...validIsolatedActors,
+          proposerId: ' Agent-Proposer ',
+          implementerId: 'agent-proposer',
+        },
+      }),
+    ).toThrow(SeparationOfPowersError);
+
+    // Self-evaluation blocked (with case/whitespace normalization)
+    expect(() =>
+      assertSeparationOfPowers({
+        action: 'isolated_code_edit',
+        actors: {
+          ...validIsolatedActors,
+          implementerId: 'Agent-Worker-1',
+          evaluatorId: ' agent-worker-1 ',
+        },
+      }),
+    ).toThrow(SeparationOfPowersError);
+
+    // Omitting isolatedWorkspace MUST FAIL CLOSED
     expect(() =>
       assertSeparationOfPowers({
         action: 'isolated_code_edit',
         actors: {
           proposerId: 'agent-proposer',
           implementerId: 'agent-worker-1',
-          evaluatorId: 'agent-worker-1',
+          evaluatorId: 'independent-reviewer',
+          independentReviewContext: true,
+        },
+      }),
+    ).toThrow(SeparationOfPowersError);
+
+    // Omitting independentReviewContext MUST FAIL CLOSED
+    expect(() =>
+      assertSeparationOfPowers({
+        action: 'isolated_code_edit',
+        actors: {
+          proposerId: 'agent-proposer',
+          implementerId: 'agent-worker-1',
+          evaluatorId: 'independent-reviewer',
+          isolatedWorkspace: true,
         },
       }),
     ).toThrow(SeparationOfPowersError);
@@ -179,25 +338,29 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       assertSeparationOfPowers({
         action: 'independent_review',
         actors: {
-          proposerId: 'agent-proposer',
-          implementerId: 'agent-worker-1',
-          evaluatorId: 'agent-reviewer-2',
+          ...validIsolatedActors,
           receivedPriorWorkerReasoning: true,
         },
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // Self-approval on approval-required action blocked
+    // Self-approval on approval-required action blocked (case/whitespace normalized)
     expect(() =>
       assertSeparationOfPowers({
         action: 'public_api_change',
         actors: {
-          proposerId: 'agent-proposer',
-          implementerId: 'agent-worker-1',
-          evaluatorId: 'agent-reviewer-2',
-          approverId: 'agent-worker-1',
+          ...validIsolatedActors,
+          approverId: ' AGENT-WORKER-1 ',
         },
         isHumanApprover: true,
+      }),
+    ).toThrow(SeparationOfPowersError);
+
+    // Omitting isHumanApprover on approval-required action MUST FAIL CLOSED
+    expect(() =>
+      assertSeparationOfPowers({
+        action: 'public_api_change',
+        actors: validIsolatedActors,
       }),
     ).toThrow(SeparationOfPowersError);
 
@@ -206,27 +369,18 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       assertSeparationOfPowers({
         action: 'external_release_deploy',
         actors: {
-          proposerId: 'agent-proposer',
-          implementerId: 'agent-worker-1',
-          evaluatorId: 'agent-reviewer-2',
+          ...validIsolatedActors,
           approverId: 'auto-bot',
         },
         isHumanApprover: false,
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // Valid separated human approval passes
+    // Valid separated human approval with explicit isolation flags passes
     expect(() =>
       assertSeparationOfPowers({
         action: 'major_feature_addition',
-        actors: {
-          proposerId: 'agent-proposer',
-          implementerId: 'agent-worker-1',
-          evaluatorId: 'independent-reviewer',
-          approverId: 'human-product-owner',
-          evaluatorSessionIsolated: true,
-          receivedPriorWorkerReasoning: false,
-        },
+        actors: validIsolatedActors,
         isHumanApprover: true,
       }),
     ).not.toThrow();

@@ -360,4 +360,104 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
     expect(reconciled.mergeResult.conflicts[0]?.propertyPath).toBe('tokens.radius.button');
     expect(reconciled.offlineEvents.every((e) => e.offline === true)).toBe(true);
   });
+
+  it('flags >64 live-sync batch overflow with eventsTruncated, reviewRequired warning, and node cache invalidation', () => {
+    const spec = makeSpec();
+    const nodeCache = new Map<string, Record<string, unknown>>([
+      ['10:1', { cornerRadius: 10 }],
+      ['70:1', { paddingLeft: 16 }],
+    ]);
+
+    const events = Array.from({ length: 70 }, (_, idx) => ({
+      type: 'nodechange' as const,
+      node_id: idx < 64 ? '10:1' : `70:${idx - 63}`,
+      properties: ['paddingLeft'],
+      sequence: idx + 1,
+      origin: 'user' as const,
+    }));
+
+    const res = ingestLiveChangeSync(
+      {
+        file_key: 'FILE_ALLOWED_1',
+        page_id: '12:1',
+        cursor: 'cur-overflow',
+        epoch: 'ep-1',
+        gap: false,
+        listener_status: 'active',
+        events,
+        details: [{ node_id: '70:1', fields: { paddingLeft: 99 } }],
+        graph_preview: {
+          property_mapping: {
+            '70:1:paddingLeft': 'tokens.spacing.pad',
+          },
+        },
+      },
+      spec,
+      { policy: fullPolicy, nodeCache },
+    );
+
+    expect(res.eventsTruncated).toBe(true);
+    expect(res.overflowEventsCount).toBe(6);
+    expect(res.reviewRequired).toBe(true);
+    expect(res.cacheInvalidated).toBe(true);
+    expect(res.invalidatedNodeIds).toContain('70:1');
+    expect(res.reviewReasons.some((r) => r.includes('maxBatchEvents'))).toBe(true);
+    // Overflowed node evicted from cache while unaffected node stays cached
+    expect(nodeCache.has('70:1')).toBe(false);
+    expect(nodeCache.has('10:1')).toBe(true);
+    // Stale detail for overflowed node was not silently merged
+    expect(res.updatedSpec.tokens.find((t) => t.id === 'spacing.pad')?.value).toBe(16);
+  });
+
+  it('detects and reports remote deletions, local deletions, and delete-vs-edit conflicts during offline reconciliation', () => {
+    const localSpec = makeSpec();
+    // Delete spacing.pad locally and modify radius.button locally (10 -> 14)
+    localSpec.tokens = localSpec.tokens
+      .filter((t) => t.id !== 'spacing.pad')
+      .map((t) => (t.id === 'radius.button' ? { ...t, value: 14 } : t));
+
+    const lastSyncedSnapshot = {
+      fileKey: 'FILE_ALLOWED_1',
+      pageId: '12:1',
+      revision: 'rev-20',
+      capturedAt: '2026-12-06T08:00:00Z',
+      properties: {
+        'tokens.color.brand.primary': '#0055FF',
+        'tokens.radius.button': 10,
+        'tokens.spacing.pad': 16,
+      },
+    };
+
+    const latestReadback = {
+      fileKey: 'FILE_ALLOWED_1',
+      pageId: '12:1',
+      revision: 'rev-25',
+      readAt: '2026-12-06T12:30:00Z',
+      properties: {
+        // Remote deleted color.brand.primary (figma-owned) AND deleted radius.button (shared, while local edited to 14!)
+        // spacing.pad still exists remotely (16) while deleted locally
+        'tokens.spacing.pad': 16,
+      },
+    };
+
+    const reconciled = reconcileOfflineDisconnect(lastSyncedSnapshot, latestReadback, localSpec, {
+      policy: fullPolicy,
+    });
+
+    expect(reconciled.remoteDeletedPaths).toEqual([
+      'tokens.color.brand.primary',
+      'tokens.radius.button',
+    ]);
+    expect(reconciled.localDeletedPaths).toEqual(['tokens.spacing.pad']);
+    expect(reconciled.remoteOnlyChangedPaths).toEqual(['tokens.color.brand.primary']);
+    expect(reconciled.localOnlyChangedPaths).toEqual(['tokens.spacing.pad']);
+    expect(reconciled.bothChangedPaths).toEqual(['tokens.radius.button']);
+    expect(reconciled.deletions).toHaveLength(3);
+    expect(reconciled.offlineEvents.filter((e) => e.kind === 'deleted')).toHaveLength(3);
+
+    // Figma-owned remote deletion applied cleanly; shared delete-vs-edit surfaces as conflict
+    expect(reconciled.reconciledSpec.tokens.find((t) => t.id === 'color.brand.primary')).toBeUndefined();
+    expect(reconciled.mergeResult.conflicts).toHaveLength(1);
+    expect(reconciled.mergeResult.conflicts[0]?.propertyPath).toBe('tokens.radius.button');
+  });
 });

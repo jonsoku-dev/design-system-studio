@@ -6,6 +6,11 @@ import {
 } from './approval-report.js';
 import {
   assertNoGovernanceTampering,
+  assertSeparationOfPowers,
+  checkGovernanceTampering,
+  GovernanceTamperError,
+  SeparationOfPowersError,
+  type GovernanceActionCategory,
   type GovernanceActorRecord,
 } from './governance.js';
 import type { TelemetryEvent, TelemetrySignalType } from './telemetry.js';
@@ -30,6 +35,8 @@ export interface LoopExecutionConfig {
   stopOnNoNewEvidence: boolean;
   environmentContext?: Record<string, string>;
   nowMs?: () => number;
+  plannedTouchedPaths?: readonly string[];
+  plannedTargetKinds?: readonly string[];
 }
 
 export type LoopStopReason =
@@ -425,6 +432,26 @@ export function exploreFeatureCandidates(
   );
 }
 
+export interface LoopGovernanceContext {
+  action?: GovernanceActionCategory;
+  actors: GovernanceActorRecord;
+  isHumanApprover?: boolean;
+  preApprovedPolicyId?: string;
+  isolatedWorkspace?: boolean;
+  independentReviewContext?: boolean;
+}
+
+export interface LoopStepPlan {
+  touchedPaths?: readonly string[];
+  targetKinds?: readonly string[];
+  action?: GovernanceActionCategory;
+  actors?: GovernanceActorRecord;
+  isHumanApprover?: boolean;
+  preApprovedPolicyId?: string;
+  isolatedWorkspace?: boolean;
+  independentReviewContext?: boolean;
+}
+
 export interface LoopIterationStepInput {
   iteration: number;
   budgetRemaining: number;
@@ -439,6 +466,13 @@ export interface LoopIterationStepOutput {
   proposedTags?: string[];
   touchedPaths?: string[];
   targetKinds?: string[];
+  action?: GovernanceActionCategory;
+  actors?: GovernanceActorRecord;
+  isHumanApprover?: boolean;
+  preApprovedPolicyId?: string;
+  isolatedWorkspace?: boolean;
+  independentReviewContext?: boolean;
+  rollback?: () => void;
   done?: boolean;
 }
 
@@ -457,18 +491,104 @@ export interface LoopRunResult {
   featureCandidates: FeatureCandidateFinding[];
 }
 
+function validateLoopExecutionConfig(config: LoopExecutionConfig): void {
+  if (
+    !Number.isFinite(config.maxIterations) ||
+    config.maxIterations <= 0 ||
+    !Number.isInteger(config.maxIterations)
+  ) {
+    throw new Error(
+      `LoopExecutionConfig.maxIterations must be a finite positive integer, got ${String(config.maxIterations)}.`,
+    );
+  }
+  if (!Number.isFinite(config.maxBudgetUnits) || config.maxBudgetUnits <= 0) {
+    throw new Error(
+      `LoopExecutionConfig.maxBudgetUnits must be a finite positive number, got ${String(config.maxBudgetUnits)}.`,
+    );
+  }
+  if (!Number.isFinite(config.maxWallMs) || config.maxWallMs <= 0) {
+    throw new Error(
+      `LoopExecutionConfig.maxWallMs must be a finite positive number, got ${String(config.maxWallMs)}.`,
+    );
+  }
+}
+
 export class SelfImprovementLoop {
   run(options: {
     config: LoopExecutionConfig;
     telemetryEvents: readonly TelemetryEvent[];
     failureStore: FailureStore;
+    governance?: LoopGovernanceContext;
+    actors?: GovernanceActorRecord;
+    action?: GovernanceActionCategory;
+    isHumanApprover?: boolean;
+    preApprovedPolicyId?: string;
+    isolatedWorkspace?: boolean;
+    independentReviewContext?: boolean;
+    plannedTouchedPaths?: readonly string[];
+    plannedTargetKinds?: readonly string[];
+    planStep?: (input: LoopIterationStepInput) => LoopStepPlan;
+    onRollback?: (context: {
+      iteration: number;
+      touchedPaths: readonly string[];
+      targetKinds?: readonly string[];
+      error: Error;
+    }) => void;
     stepRunner?: (input: LoopIterationStepInput) => LoopIterationStepOutput;
   }): LoopRunResult {
     const { config, telemetryEvents, failureStore, stepRunner } = options;
+    validateLoopExecutionConfig(config);
+
     const nowMs = config.nowMs ?? (() => Date.now());
     const startMs = nowMs();
 
-    const defectsFound = huntRecurringDefects(telemetryEvents);
+    // Pre-flight structural tamper guard BEFORE executing any stepRunner (Q57/Q64)
+    const preFlightPaths = [
+      ...(config.plannedTouchedPaths ?? []),
+      ...(options.plannedTouchedPaths ?? []),
+    ];
+    const preFlightKinds = [
+      ...(config.plannedTargetKinds ?? []),
+      ...(options.plannedTargetKinds ?? []),
+    ];
+    if (preFlightPaths.length > 0 || preFlightKinds.length > 0) {
+      assertNoGovernanceTampering({
+        touchedPaths: preFlightPaths,
+        targetKinds: preFlightKinds,
+      });
+    }
+
+    // Runtime Separation of Powers enforcement BEFORE executing any governed loop run (Q61/Q64/P06)
+    const effectiveActors = options.governance?.actors ?? options.actors;
+    const effectiveAction = options.governance?.action ?? options.action;
+    if (effectiveActors || effectiveAction) {
+      if (!effectiveActors) {
+        throw new SeparationOfPowersError(
+          'INDEPENDENT_REVIEW_TAINTED',
+          `Governed loop action "${String(effectiveAction)}" requires an explicit GovernanceActorRecord (Q64).`,
+          { proposerId: '', implementerId: '', evaluatorId: '' },
+        );
+      }
+      assertSeparationOfPowers({
+        action: effectiveAction ?? 'isolated_code_edit',
+        actors: effectiveActors,
+        isHumanApprover: options.governance?.isHumanApprover ?? options.isHumanApprover,
+        preApprovedPolicyId:
+          options.governance?.preApprovedPolicyId ?? options.preApprovedPolicyId,
+        isolatedWorkspace:
+          options.governance?.isolatedWorkspace ??
+          options.isolatedWorkspace ??
+          effectiveActors.isolatedWorkspace,
+        independentReviewContext:
+          options.governance?.independentReviewContext ??
+          options.independentReviewContext ??
+          effectiveActors.independentReviewContext,
+      });
+    }
+
+    const defectsFound = huntRecurringDefects(telemetryEvents, {
+      actors: effectiveActors,
+    });
     const featureCandidates = exploreFeatureCandidates(telemetryEvents);
 
     const seenEvidence = new Set<string>();
@@ -479,9 +599,41 @@ export class SelfImprovementLoop {
     let budgetUnitsSpent = 0;
     let stopReason: LoopStopReason = 'completed';
 
-    // Default single-pass evidence fingerprint if no custom stepRunner provided
+    // Default scan mode when no custom stepRunner provided: respect maxIterations, budget, and wall time cleanly
     if (!stepRunner) {
+      if (defectsFound.length === 0) {
+        iterationsExecuted = 1;
+        budgetUnitsSpent = Math.min(1, config.maxBudgetUnits);
+        return {
+          trigger: config.trigger,
+          iterationsExecuted,
+          budgetUnitsSpent,
+          elapsedMs: Math.max(0, nowMs() - startMs),
+          stopReason: 'completed',
+          skippedDueToPriorFailure,
+          newlyEligibleFailures,
+          defectsFound,
+          featureCandidates,
+        };
+      }
+
       for (const defect of defectsFound) {
+        if (iterationsExecuted >= config.maxIterations) {
+          stopReason = 'max_iterations';
+          break;
+        }
+        if (Math.max(0, nowMs() - startMs) >= config.maxWallMs) {
+          stopReason = 'wall_time_exceeded';
+          break;
+        }
+        if (budgetUnitsSpent >= config.maxBudgetUnits) {
+          stopReason = 'budget_exhausted';
+          break;
+        }
+
+        iterationsExecuted += 1;
+        budgetUnitsSpent += Math.min(1, config.maxBudgetUnits - budgetUnitsSpent);
+
         const prior = checkPriorFailures(
           failureStore,
           {
@@ -494,20 +646,26 @@ export class SelfImprovementLoop {
         newlyEligibleFailures.push(...prior.newlyEligibleFailures);
         if (prior.shouldSkip) {
           skippedDueToPriorFailure.push({
-            iteration: iterationsExecuted + 1,
+            iteration: iterationsExecuted,
             blockingFailureIds: prior.blockingFailures.map((f) => f.record.id),
           });
         }
       }
+
+      if (
+        stopReason === 'completed' &&
+        skippedDueToPriorFailure.length > 0 &&
+        skippedDueToPriorFailure.length === iterationsExecuted
+      ) {
+        stopReason = 'blocked_by_failure_store';
+      }
+
       return {
         trigger: config.trigger,
-        iterationsExecuted: 1,
-        budgetUnitsSpent: 1,
+        iterationsExecuted,
+        budgetUnitsSpent,
         elapsedMs: Math.max(0, nowMs() - startMs),
-        stopReason:
-          skippedDueToPriorFailure.length > 0 && skippedDueToPriorFailure.length === defectsFound.length
-            ? 'blocked_by_failure_store'
-            : 'completed',
+        stopReason,
         skippedDueToPriorFailure,
         newlyEligibleFailures,
         defectsFound,
@@ -526,21 +684,137 @@ export class SelfImprovementLoop {
         break;
       }
 
-      const stepOut = stepRunner({
+      const stepInput: LoopIterationStepInput = {
         iteration: i,
         budgetRemaining: config.maxBudgetUnits - budgetUnitsSpent,
         elapsedMs,
-      });
+      };
 
-      iterationsExecuted += 1;
-      budgetUnitsSpent += Math.max(0, stepOut.budgetSpent);
+      // Per-iteration pre-flight tamper & separation guard BEFORE invoking stepRunner
+      if (options.planStep) {
+        const plan = options.planStep(stepInput);
+        if (
+          (plan.touchedPaths && plan.touchedPaths.length > 0) ||
+          (plan.targetKinds && plan.targetKinds.length > 0)
+        ) {
+          assertNoGovernanceTampering({
+            touchedPaths: plan.touchedPaths ?? [],
+            targetKinds: plan.targetKinds,
+          });
+        }
+        const planActors = plan.actors ?? effectiveActors;
+        if (plan.actors || plan.action) {
+          if (!planActors) {
+            throw new SeparationOfPowersError(
+              'INDEPENDENT_REVIEW_TAINTED',
+              `Planned step action "${String(plan.action)}" requires GovernanceActorRecord.`,
+              { proposerId: '', implementerId: '', evaluatorId: '' },
+            );
+          }
+          assertSeparationOfPowers({
+            action: plan.action ?? effectiveAction ?? 'isolated_code_edit',
+            actors: planActors,
+            isHumanApprover:
+              plan.isHumanApprover ??
+              options.governance?.isHumanApprover ??
+              options.isHumanApprover,
+            preApprovedPolicyId:
+              plan.preApprovedPolicyId ??
+              options.governance?.preApprovedPolicyId ??
+              options.preApprovedPolicyId,
+            isolatedWorkspace:
+              plan.isolatedWorkspace ??
+              planActors.isolatedWorkspace ??
+              options.governance?.isolatedWorkspace ??
+              options.isolatedWorkspace,
+            independentReviewContext:
+              plan.independentReviewContext ??
+              planActors.independentReviewContext ??
+              options.governance?.independentReviewContext ??
+              options.independentReviewContext,
+          });
+        }
+      }
 
+      const stepOut = stepRunner(stepInput);
+
+      if (!Number.isFinite(stepOut.budgetSpent) || stepOut.budgetSpent < 0) {
+        throw new Error(
+          `Loop step ${i} returned invalid budgetSpent: ${String(stepOut.budgetSpent)}.`,
+        );
+      }
+
+      // Post-flight tamper guard: rollback and reject if actual touchedPaths violate protected surfaces
       if (stepOut.touchedPaths || stepOut.targetKinds) {
-        assertNoGovernanceTampering({
+        const tamperCheck = checkGovernanceTampering({
           touchedPaths: stepOut.touchedPaths ?? [],
           targetKinds: stepOut.targetKinds,
         });
+        if (tamperCheck.blocked) {
+          const tamperError = new GovernanceTamperError(
+            `Self-improvement proposal blocked by post-flight structural tamper guard: ${tamperCheck.violations
+              .map((v) => `${v.surface}=${v.value} (${v.reason})`)
+              .join('; ')}`,
+            tamperCheck.violations,
+          );
+          stepOut.rollback?.();
+          options.onRollback?.({
+            iteration: i,
+            touchedPaths: stepOut.touchedPaths ?? [],
+            targetKinds: stepOut.targetKinds,
+            error: tamperError,
+          });
+          throw tamperError;
+        }
       }
+
+      // Post-flight separation check if step emitted actors/action
+      if (stepOut.actors || stepOut.action) {
+        const stepActors = stepOut.actors ?? effectiveActors;
+        try {
+          if (!stepActors) {
+            throw new SeparationOfPowersError(
+              'INDEPENDENT_REVIEW_TAINTED',
+              `Step action "${String(stepOut.action)}" requires GovernanceActorRecord.`,
+              { proposerId: '', implementerId: '', evaluatorId: '' },
+            );
+          }
+          assertSeparationOfPowers({
+            action: stepOut.action ?? effectiveAction ?? 'isolated_code_edit',
+            actors: stepActors,
+            isHumanApprover:
+              stepOut.isHumanApprover ??
+              options.governance?.isHumanApprover ??
+              options.isHumanApprover,
+            preApprovedPolicyId:
+              stepOut.preApprovedPolicyId ??
+              options.governance?.preApprovedPolicyId ??
+              options.preApprovedPolicyId,
+            isolatedWorkspace:
+              stepOut.isolatedWorkspace ??
+              stepActors.isolatedWorkspace ??
+              options.governance?.isolatedWorkspace ??
+              options.isolatedWorkspace,
+            independentReviewContext:
+              stepOut.independentReviewContext ??
+              stepActors.independentReviewContext ??
+              options.governance?.independentReviewContext ??
+              options.independentReviewContext,
+          });
+        } catch (err) {
+          stepOut.rollback?.();
+          options.onRollback?.({
+            iteration: i,
+            touchedPaths: stepOut.touchedPaths ?? [],
+            targetKinds: stepOut.targetKinds,
+            error: err instanceof Error ? err : new Error(String(err)),
+          });
+          throw err;
+        }
+      }
+
+      iterationsExecuted += 1;
+      budgetUnitsSpent += stepOut.budgetSpent;
 
       if (stepOut.proposedActionText) {
         const prior = checkPriorFailures(

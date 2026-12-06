@@ -1,5 +1,12 @@
 import type { GraphUrn } from '@dss/core-graph';
-import type { GovernanceActorRecord } from './governance.js';
+import {
+  assertSeparationOfPowers,
+  evaluateActionPolicy,
+  normalizeActorId,
+  SeparationOfPowersError,
+  type GovernanceActionCategory,
+  type GovernanceActorRecord,
+} from './governance.js';
 
 export const APPROVAL_REPORT_STATUSES = [
   'pending',
@@ -57,6 +64,7 @@ export interface ApprovalReport {
   evidenceRefs: ApprovalEvidenceRef[];
   status: ApprovalReportStatus;
   requiresDiscussion?: boolean;
+  action?: GovernanceActionCategory;
   actors?: GovernanceActorRecord;
   createdAt: string;
   updatedAt: string;
@@ -77,6 +85,7 @@ export interface BuildApprovalReportInput {
   evidenceRefs: ApprovalEvidenceRef[];
   initialStatus?: 'pending' | 'discussing';
   requiresDiscussion?: boolean;
+  action?: GovernanceActionCategory;
   actors?: GovernanceActorRecord;
   createdAt?: string;
 }
@@ -86,6 +95,12 @@ export interface ApprovalDecisionInput {
   decidedBy: string;
   note?: string;
   decidedAt?: string;
+  action?: GovernanceActionCategory;
+  actors?: GovernanceActorRecord;
+  isHumanApprover?: boolean;
+  preApprovedPolicyId?: string;
+  isolatedWorkspace?: boolean;
+  independentReviewContext?: boolean;
 }
 
 export class InvalidApprovalTransitionError extends Error {
@@ -168,6 +183,7 @@ export function buildApprovalReport(input: BuildApprovalReportInput): ApprovalRe
     evidenceRefs: input.evidenceRefs.map((e) => ({ ...e })),
     status,
     requiresDiscussion: input.requiresDiscussion,
+    action: input.action,
     actors: input.actors ? { ...input.actors } : undefined,
     createdAt: now,
     updatedAt: now,
@@ -191,6 +207,57 @@ export function applyApprovalDecision(
         allowed.length > 0 ? allowed.join(', ') : '(terminal state)'
       }.`,
     );
+  }
+
+  if (decision.nextStatus === 'approved') {
+    const actors = decision.actors ?? report.actors;
+    const action = decision.action ?? report.action;
+    const normalizedDecider = normalizeActorId(decision.decidedBy);
+
+    if (actors) {
+      const proposerId = normalizeActorId(actors.proposerId);
+      const implementerId = normalizeActorId(actors.implementerId);
+      const evaluatorId = normalizeActorId(actors.evaluatorId);
+
+      if (
+        normalizedDecider === proposerId ||
+        normalizedDecider === implementerId ||
+        normalizedDecider === evaluatorId
+      ) {
+        throw new SeparationOfPowersError(
+          'SELF_APPROVAL_FORBIDDEN',
+          `Actor "${decision.decidedBy}" cannot approve report "${report.id}" after acting as proposer/implementer/evaluator (Q64).`,
+          { ...actors, approverId: decision.decidedBy },
+        );
+      }
+
+      assertSeparationOfPowers({
+        action: action ?? 'major_feature_addition',
+        actors: {
+          ...actors,
+          approverId: decision.decidedBy,
+        },
+        isHumanApprover: decision.isHumanApprover,
+        preApprovedPolicyId: decision.preApprovedPolicyId,
+        isolatedWorkspace: decision.isolatedWorkspace ?? actors.isolatedWorkspace,
+        independentReviewContext:
+          decision.independentReviewContext ?? actors.independentReviewContext,
+      });
+    } else if (
+      decision.isHumanApprover === false ||
+      (action !== undefined && evaluateActionPolicy(action) === 'approval-required')
+    ) {
+      throw new SeparationOfPowersError(
+        'HUMAN_APPROVAL_REQUIRED',
+        `Approval of report "${report.id}" requires explicit GovernanceActorRecord and human approval (Q61/Q64).`,
+        {
+          proposerId: '',
+          implementerId: '',
+          evaluatorId: '',
+          approverId: decision.decidedBy,
+        },
+      );
+    }
   }
 
   const decidedAt = decision.decidedAt ?? new Date().toISOString();
