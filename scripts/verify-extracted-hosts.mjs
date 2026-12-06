@@ -1,0 +1,608 @@
+#!/usr/bin/env node
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { extractZipArchive } from '../packages/plugin-packager/dist/index.js';
+
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const RELEASE_DIR = path.join(rootDir, 'dist', 'releases', 'v1.0.0');
+const CLAUDE_ZIP = path.join(RELEASE_DIR, 'design-system-studio-claude-v1.0.0.zip');
+const CODEX_ZIP = path.join(RELEASE_DIR, 'design-system-studio-codex-v1.0.0.zip');
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--report-json' && argv[i + 1]) {
+      out.reportJson = path.resolve(argv[i + 1]);
+      i += 1;
+    }
+  }
+  return out;
+}
+
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(`Extracted-host verification failed: ${message}`);
+  }
+}
+
+function stripAnsi(str) {
+  return String(str || '').replace(/\x1B\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\r/g, '');
+}
+
+function runCmd(cmd, args, options = {}) {
+  const res = spawnSync(cmd, args, {
+    cwd: options.cwd,
+    env: options.env ?? process.env,
+    encoding: 'utf8',
+    timeout: options.timeoutMs ?? 45_000,
+  });
+  return {
+    command: `${cmd} ${args.join(' ')}`,
+    exitCode: res.status ?? -1,
+    stdout: stripAnsi(res.stdout || '').trim(),
+    stderr: stripAnsi(res.stderr || '').trim(),
+  };
+}
+
+class StdioMcpClient {
+  constructor(scriptPath, cwd, env = process.env) {
+    this.scriptPath = scriptPath;
+    this.cwd = cwd;
+    this.env = env;
+    this.proc = null;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.buffer = '';
+    this.stderr = '';
+  }
+
+  start() {
+    this.proc = spawn(process.execPath, [this.scriptPath, '--workspace', this.cwd], {
+      cwd: this.cwd,
+      env: this.env,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    this.proc.stderr.on('data', (chunk) => {
+      this.stderr += chunk.toString('utf8');
+    });
+    this.proc.stdout.on('data', (chunk) => {
+      this.buffer += chunk.toString('utf8');
+      this.drainBuffer();
+    });
+  }
+
+  drainBuffer() {
+    while (true) {
+      // Support both Content-Length framed and newline-delimited JSON-RPC
+      const headerEnd = this.buffer.indexOf('\r\n\r\n');
+      if (this.buffer.startsWith('Content-Length:') && headerEnd !== -1) {
+        const header = this.buffer.slice(0, headerEnd);
+        const match = /Content-Length:\s*(\d+)/i.exec(header);
+        if (!match) break;
+        const len = Number(match[1]);
+        const bodyStart = headerEnd + 4;
+        if (Buffer.byteLength(this.buffer.slice(bodyStart), 'utf8') < len) break;
+        const bodyBuf = Buffer.from(this.buffer.slice(bodyStart), 'utf8');
+        const msgText = bodyBuf.subarray(0, len).toString('utf8');
+        this.buffer = bodyBuf.subarray(len).toString('utf8');
+        this.dispatchMessage(msgText);
+        continue;
+      }
+
+      const nlIdx = this.buffer.indexOf('\n');
+      if (nlIdx === -1) break;
+      const line = this.buffer.slice(0, nlIdx).trim();
+      this.buffer = this.buffer.slice(nlIdx + 1);
+      if (!line || !line.startsWith('{')) continue;
+      this.dispatchMessage(line);
+    }
+  }
+
+  dispatchMessage(jsonText) {
+    let msg;
+    try {
+      msg = JSON.parse(jsonText);
+    } catch {
+      return;
+    }
+    if (msg.id !== undefined && this.pending.has(msg.id)) {
+      const { resolve, reject } = this.pending.get(msg.id);
+      this.pending.delete(msg.id);
+      if (msg.error) {
+        reject(new Error(`JSON-RPC error ${msg.error.code}: ${msg.error.message}`));
+      } else {
+        resolve(msg.result);
+      }
+    }
+  }
+
+  request(method, params = {}) {
+    const id = this.nextId;
+    this.nextId += 1;
+    const payload = JSON.stringify({ jsonrpc: '2.0', id, method, params });
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`MCP request timeout for ${method}. Stderr:\n${this.stderr}`));
+      }, 25_000);
+      this.pending.set(id, {
+        resolve: (val) => {
+          clearTimeout(timer);
+          resolve(val);
+        },
+        reject: (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      });
+      this.proc.stdin.write(`${payload}\n`);
+    });
+  }
+
+  async callTool(name, args = {}) {
+    return this.request('tools/call', { name, arguments: args });
+  }
+
+  async close() {
+    if (!this.proc) return;
+    try {
+      this.proc.stdin.end();
+    } catch {
+      // Ignore
+    }
+    await new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        if (this.proc.exitCode === null) this.proc.kill('SIGTERM');
+        resolve();
+      }, 2000);
+      this.proc.once('exit', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+}
+
+async function run() {
+  const cliArgs = parseArgs(process.argv.slice(2));
+  assert(existsSync(CLAUDE_ZIP), `Missing Claude release archive: ${CLAUDE_ZIP}`);
+  assert(existsSync(CODEX_ZIP), `Missing Codex release archive: ${CODEX_ZIP}`);
+
+  const tempRoot = mkdtempSync(path.join(os.tmpdir(), 'dss-hosts-verify-'));
+  const claudeExtDir = path.join(tempRoot, 'claude-ext');
+  const claudeCfgDir = path.join(tempRoot, 'claude-cfg');
+  const claudeProjDir = path.join(tempRoot, 'claude-project');
+  const codexExtDir = path.join(tempRoot, 'codex-ext');
+  const codexHomeDir = path.join(tempRoot, 'codex-home');
+  const codexProjDir = path.join(tempRoot, 'codex-project');
+
+  for (const d of [claudeExtDir, claudeCfgDir, claudeProjDir, codexExtDir, codexHomeDir, codexProjDir]) {
+    mkdirSync(d, { recursive: true });
+  }
+
+  const report = {
+    passed: false,
+    sectionA_realHostRecognition: {
+      claude: { isolatedConfigDirUsed: true, commands: [], verifiedChecks: [] },
+      codex: { isolatedCodexHomeUsed: true, commands: [], verifiedChecks: [], openGates: [] },
+    },
+    sectionB_standaloneNodeBundle: {
+      claude: { mcpChecks: [], studioHttpChecks: [] },
+      codex: { cliChecks: [], mcpChecks: [], studioHttpChecks: [] },
+    },
+  };
+
+  try {
+    extractZipArchive(CLAUDE_ZIP, claudeExtDir);
+    extractZipArchive(CODEX_ZIP, codexExtDir);
+
+    // =========================================================================
+    // SECTION A: REAL HOST RECOGNITION PROOF (isolated config dirs only!)
+    // =========================================================================
+    console.log('\n=== SECTION A: Real Host Recognition Proof (Isolated Config Dirs) ===');
+
+    const claudeEnv = { ...process.env, CLAUDE_CONFIG_DIR: claudeCfgDir };
+
+    // A1. Claude validate --strict --json
+    const cValStrict = runCmd('claude', ['plugin', 'validate', '--strict', '--json', claudeExtDir], { env: claudeEnv });
+    assert(cValStrict.exitCode === 0, `claude plugin validate --strict failed: ${cValStrict.stdout}\n${cValStrict.stderr}`);
+    const cValJson = JSON.parse(cValStrict.stdout);
+    assert(cValJson.success === true, 'Expected claude plugin validate success=true');
+    assert((cValJson.manifest?.errors ?? []).length === 0, 'Expected 0 manifest errors');
+    assert((cValJson.manifest?.warnings ?? []).length === 0, 'Expected 0 manifest warnings');
+    report.sectionA_realHostRecognition.claude.commands.push({
+      label: 'claude plugin validate --strict --json <extracted>',
+      exitCode: cValStrict.exitCode,
+      summary: `success=${cValJson.success}, errors=0, warnings=0, skills=${cValJson.provides?.skills?.length ?? 0}, mcpServers=${cValJson.provides?.mcpServers?.length ?? 0}`,
+    });
+    console.log(`  [PASS] Claude validate --strict --json (skills=${cValJson.provides?.skills?.length}, mcp=${cValJson.provides?.mcpServers?.length})`);
+
+    // A2. Claude validate --strict --json --profile directory
+    const cValDir = runCmd('claude', ['plugin', 'validate', '--strict', '--json', '--profile', 'directory', claudeExtDir], { env: claudeEnv });
+    assert(cValDir.exitCode === 0, `claude plugin validate --profile directory failed: ${cValDir.stdout}\n${cValDir.stderr}`);
+    const cValDirJson = JSON.parse(cValDir.stdout);
+    assert(cValDirJson.success === true && (cValDirJson.directory?.findings ?? []).length === 0, 'Expected 0 directory profile findings');
+    report.sectionA_realHostRecognition.claude.commands.push({
+      label: 'claude plugin validate --strict --json --profile directory <extracted>',
+      exitCode: cValDir.exitCode,
+      summary: `success=true, directory.findings=0 (512x512 icon & manifest verified)`,
+    });
+    console.log('  [PASS] Claude validate --strict --json --profile directory (0 findings)');
+
+    // A3. Claude marketplace add + install + list + details + mcp list
+    const cMktAdd = runCmd('claude', ['plugin', 'marketplace', 'add', claudeExtDir], { env: claudeEnv });
+    assert(cMktAdd.exitCode === 0, `claude plugin marketplace add failed: ${cMktAdd.stdout}\n${cMktAdd.stderr}`);
+    report.sectionA_realHostRecognition.claude.commands.push({
+      label: 'CLAUDE_CONFIG_DIR=<tmp> claude plugin marketplace add <extracted>',
+      exitCode: cMktAdd.exitCode,
+      summary: cMktAdd.stdout.split('\n').pop() || 'Added marketplace',
+    });
+
+    const cInstall = runCmd('claude', ['plugin', 'install', 'design-system-studio@design-system-studio-local'], { env: claudeEnv });
+    assert(cInstall.exitCode === 0, `claude plugin install failed: ${cInstall.stdout}\n${cInstall.stderr}`);
+    report.sectionA_realHostRecognition.claude.commands.push({
+      label: 'CLAUDE_CONFIG_DIR=<tmp> claude plugin install design-system-studio@design-system-studio-local',
+      exitCode: cInstall.exitCode,
+      summary: cInstall.stdout.split('\n').filter(Boolean).slice(-2).join(' '),
+    });
+
+    const cList = runCmd('claude', ['plugin', 'list', '--json'], { env: claudeEnv });
+    assert(cList.exitCode === 0, `claude plugin list --json failed: ${cList.stderr}`);
+    const cListJson = JSON.parse(cList.stdout);
+    const installedClaude = cListJson.find((p) => p.id === 'design-system-studio@design-system-studio-local');
+    assert(Boolean(installedClaude && installedClaude.enabled === true), 'Expected design-system-studio enabled in claude plugin list --json');
+    assert(Boolean(installedClaude.mcpServers?.['design-system-studio']), 'Expected design-system-studio MCP server entry in claude plugin list --json');
+    report.sectionA_realHostRecognition.claude.commands.push({
+      label: 'CLAUDE_CONFIG_DIR=<tmp> claude plugin list --json',
+      exitCode: cList.exitCode,
+      summary: `Recognized id=${installedClaude.id}, version=${installedClaude.version}, enabled=${installedClaude.enabled}, mcpServers=[design-system-studio]`,
+    });
+
+    const cDetails = runCmd('claude', ['plugin', 'details', 'design-system-studio'], { env: claudeEnv });
+    assert(cDetails.exitCode === 0, `claude plugin details failed: ${cDetails.stderr}`);
+    assert(cDetails.stdout.includes('Skills(5)') || cDetails.stdout.includes('Skills (5)'), `Expected 5 skills in claude plugin details, got:\n${cDetails.stdout}`);
+    assert(cDetails.stdout.includes('design-system-studio') && cDetails.stdout.includes('ds-create') && cDetails.stdout.includes('ds-audit') && cDetails.stdout.includes('ds-graph') && cDetails.stdout.includes('ds-improve'), 'Expected all 5 skill names in details');
+    report.sectionA_realHostRecognition.claude.commands.push({
+      label: 'CLAUDE_CONFIG_DIR=<tmp> claude plugin details design-system-studio',
+      exitCode: cDetails.exitCode,
+      summary: 'Recognized 5 skills (design-system-studio, ds-audit, ds-create, ds-graph, ds-improve) and 1 MCP server (design-system-studio)',
+    });
+
+    const cMcpList = runCmd('claude', ['mcp', 'list'], { env: claudeEnv });
+    assert(cMcpList.exitCode === 0, `claude mcp list failed: ${cMcpList.stderr}`);
+    assert(
+      cMcpList.stdout.includes('design-system-studio') && cMcpList.stdout.includes('Connected'),
+      `Expected Connected MCP server in claude mcp list, got:\n${cMcpList.stdout}`,
+    );
+    report.sectionA_realHostRecognition.claude.commands.push({
+      label: 'CLAUDE_CONFIG_DIR=<tmp> claude mcp list',
+      exitCode: cMcpList.exitCode,
+      summary: 'Claude Code spawned and health-checked plugin:design-system-studio:design-system-studio -> Connected',
+    });
+    report.sectionA_realHostRecognition.claude.verifiedChecks.push(
+      'Manifest + directory profile strict validation (0 errors, 0 warnings, 0 findings)',
+      'Isolated marketplace registration and plugin installation',
+      'Host plugin registry recognizes enabled plugin + 5 skills + 1 MCP server',
+      'Claude Code host `claude mcp list` spawned runtime/mcp-server.mjs and confirmed Connected',
+    );
+    console.log('  [PASS] Claude Code host recognized plugin, 5 skills, and live-connected MCP server!');
+
+    // A4. Codex isolated CODEX_HOME recognition
+    const codexEnv = { ...process.env, CODEX_HOME: codexHomeDir };
+
+    const xMktAdd = runCmd('codex', ['plugin', 'marketplace', 'add', codexExtDir], { env: codexEnv });
+    assert(xMktAdd.exitCode === 0, `codex plugin marketplace add failed: ${xMktAdd.stdout}\n${xMktAdd.stderr}`);
+    report.sectionA_realHostRecognition.codex.commands.push({
+      label: 'CODEX_HOME=<tmp> codex plugin marketplace add <extracted>',
+      exitCode: xMktAdd.exitCode,
+      summary: xMktAdd.stdout.split('\n')[0] || 'Added local marketplace',
+    });
+
+    const xAdd = runCmd('codex', ['plugin', 'add', 'design-system-studio@design-system-studio-local', '--json'], { env: codexEnv });
+    assert(xAdd.exitCode === 0, `codex plugin add failed: ${xAdd.stdout}\n${xAdd.stderr}`);
+    const xAddJson = JSON.parse(xAdd.stdout);
+    assert(xAddJson.pluginId === 'design-system-studio@design-system-studio-local', 'Expected Codex pluginId match');
+    report.sectionA_realHostRecognition.codex.commands.push({
+      label: 'CODEX_HOME=<tmp> codex plugin add design-system-studio@design-system-studio-local --json',
+      exitCode: xAdd.exitCode,
+      summary: `Installed pluginId=${xAddJson.pluginId}, version=${xAddJson.version}`,
+    });
+
+    const xList = runCmd('codex', ['plugin', 'list', '--json'], { env: codexEnv });
+    assert(xList.exitCode === 0, `codex plugin list --json failed: ${xList.stderr}`);
+    const xListJson = JSON.parse(xList.stdout);
+    const installedCodex = (xListJson.installed ?? []).find((p) => p.pluginId === 'design-system-studio@design-system-studio-local');
+    assert(Boolean(installedCodex && installedCodex.installed === true && installedCodex.enabled === true), 'Expected enabled plugin in codex plugin list --json');
+    report.sectionA_realHostRecognition.codex.commands.push({
+      label: 'CODEX_HOME=<tmp> codex plugin list --json',
+      exitCode: xList.exitCode,
+      summary: `installed=true, enabled=true, marketplace=${installedCodex.marketplaceName}`,
+    });
+
+    const xMcpList = runCmd('codex', ['mcp', 'list', '--json'], { env: codexEnv });
+    assert(xMcpList.exitCode === 0, `codex mcp list --json failed: ${xMcpList.stderr}`);
+    const xMcpJson = JSON.parse(xMcpList.stdout);
+    const codexMcp = xMcpJson.find((m) => m.name === 'design-system-studio');
+    assert(Boolean(codexMcp && codexMcp.enabled === true && codexMcp.transport?.type === 'stdio'), 'Expected design-system-studio stdio server in codex mcp list --json');
+    report.sectionA_realHostRecognition.codex.commands.push({
+      label: 'CODEX_HOME=<tmp> codex mcp list --json',
+      exitCode: xMcpList.exitCode,
+      summary: `Recognized stdio MCP server "design-system-studio" (enabled=true, command=${codexMcp.transport.command}, args=${JSON.stringify(codexMcp.transport.args)})`,
+    });
+
+    // Verify exact installed files in isolated CODEX_HOME cache
+    const cachedPluginRoot = xAddJson.installedPath;
+    assert(existsSync(path.join(cachedPluginRoot, '.codex-plugin', 'plugin.json')), 'Missing cached .codex-plugin/plugin.json');
+    assert(existsSync(path.join(cachedPluginRoot, '.mcp.json')), 'Missing cached .mcp.json');
+    for (const skill of ['design-system-studio', 'ds-create', 'ds-audit', 'ds-graph', 'ds-improve']) {
+      assert(existsSync(path.join(cachedPluginRoot, 'skills', skill, 'SKILL.md')), `Missing cached Codex skill ${skill}`);
+    }
+    assert(existsSync(path.join(cachedPluginRoot, 'runtime', 'mcp-server.mjs')), 'Missing cached Codex runtime/mcp-server.mjs');
+    assert(existsSync(path.join(cachedPluginRoot, 'runtime', 'studio-server.mjs')), 'Missing cached Codex runtime/studio-server.mjs');
+    assert(existsSync(path.join(cachedPluginRoot, 'runtime', 'knowledge', 'v1.0.0', 'catalog.json')), 'Missing cached Codex knowledge/v1.0.0/catalog.json');
+
+    report.sectionA_realHostRecognition.codex.verifiedChecks.push(
+      'Isolated CODEX_HOME marketplace registration & plugin installation',
+      'Codex host `codex plugin list --json` confirms installed=true, enabled=true',
+      'Codex host `codex mcp list --json` recognizes stdio MCP server `design-system-studio`',
+      'Cached plugin directory inside isolated CODEX_HOME contains manifest, .mcp.json, all 5 skills, runtime bundles, and knowledge/v1.0.0',
+    );
+    report.sectionA_realHostRecognition.codex.openGates.push(
+      'Live paid LLM chat turn inside Claude Code / Codex invoking MCP tools interactively is intentionally not executed in automated CI to avoid paid API spend.',
+    );
+    console.log('  [PASS] Codex host recognized plugin, 5 cached skills, and MCP server config!');
+
+    // =========================================================================
+    // SECTION B: STANDALONE EXTRACTED NODE BUNDLE PROOF
+    // =========================================================================
+    console.log('\n=== SECTION B: Standalone Extracted Node Bundle Proof ===');
+
+    // B1. Claude extracted runtime/mcp-server.mjs over real stdio JSON-RPC
+    const claudeMcp = new StdioMcpClient(path.join(claudeExtDir, 'runtime', 'mcp-server.mjs'), claudeProjDir);
+    claudeMcp.start();
+    try {
+      const initRes = await claudeMcp.request('initialize', { protocolVersion: '2024-11-05', clientInfo: { name: 'verify-hosts', version: '1.0.0' } });
+      assert(initRes.serverInfo?.name === 'design-system-studio', 'Unexpected MCP serverInfo.name');
+
+      const toolsRes = await claudeMcp.request('tools/list');
+      assert(toolsRes.tools.length === 35, `Expected 35 MCP tools, got ${toolsRes.tools.length}`);
+
+      const resourcesRes = await claudeMcp.request('resources/list');
+      assert(resourcesRes.resources.length === 3, `Expected 3 MCP resources, got ${resourcesRes.resources.length}`);
+
+      const licRes = await claudeMcp.request('resources/read', { uri: 'dss://knowledge/v1.0.0/licenses' });
+      const licData = JSON.parse(licRes.contents[0].text);
+      assert(licData.length === 9, `Expected 9 benchmark licenses in resource, got ${licData.length}`);
+      report.sectionB_standaloneNodeBundle.claude.mcpChecks.push(`initialize + tools/list (35) + resources/list (3) + resources/read (9 licenses)`);
+
+      // Directions -> Remix -> Feedback -> Generate System
+      const dirsRes = await claudeMcp.callTool('dss_propose_directions', {
+        prompt: '한국 핀테크 송금 앱 디자인 시스템',
+        domain: 'fintech',
+        locale: 'ko-KR',
+      });
+      assert(!dirsRes.isError && dirsRes.structuredContent.directions.length === 3, 'Expected 3 directions from MCP');
+
+      const d0 = dirsRes.structuredContent.directions[0].id;
+      const d1 = dirsRes.structuredContent.directions[1].id;
+      const remixRes = await claudeMcp.callTool('dss_remix_directions', {
+        atmosphereFrom: d0,
+        buttonsFrom: d1,
+        cardsFrom: d0,
+        motionFrom: d1,
+      });
+      assert(!remixRes.isError && Boolean(remixRes.structuredContent.candidate), `Expected remix candidate, got ${JSON.stringify(remixRes)}`);
+
+      const genOutDir = path.join(claudeProjDir, 'generated-ds');
+      const genRes = await claudeMcp.callTool('dss_generate_system', {
+        prompt: '한국 핀테크 송금 앱 디자인 시스템',
+        domain: 'fintech',
+        locale: 'ko-KR',
+        scale: 'standard',
+        outDir: genOutDir,
+      });
+      assert(!genRes.isError, `dss_generate_system error: ${JSON.stringify(genRes)}`);
+
+      const fbRes = await claudeMcp.callTool('dss_apply_feedback', {
+        feedback: '고급스럽지만 올드하지 않게, 좀 더 쫀득한 인터랙션',
+      });
+      assert(!fbRes.isError && fbRes.structuredContent.matchedCues.length >= 1, `Expected matched cues from feedback, got ${JSON.stringify(fbRes)}`);
+      for (const relFile of [
+        'tokens/tokens.css',
+        'tokens/tokens.dtcg.json',
+        'components/Button.tsx',
+        'components/Dialog.tsx',
+        'docs-site/index.html',
+        'examples/desktop.html',
+        'examples/mobile.html',
+      ]) {
+        assert(existsSync(path.join(genOutDir, relFile)), `Missing generated artifact ${relFile}`);
+      }
+      report.sectionB_standaloneNodeBundle.claude.mcpChecks.push(
+        `dss_propose_directions -> dss_remix_directions -> dss_apply_feedback -> dss_generate_system (${genRes.structuredContent.writtenFilesCount} files on disk)`,
+      );
+
+      // Audit project
+      mkdirSync(path.join(claudeProjDir, 'src'), { recursive: true });
+      writeFileSync(
+        path.join(claudeProjDir, 'src', 'LeakyCard.tsx'),
+        'export const LeakyCard = () => <div style={{ color: "#ff00aa", borderRadius: "19px" }}>Hi</div>;\n',
+        'utf8',
+      );
+      const auditRes = await claudeMcp.callTool('dss_audit_project', {
+        projectDir: path.join(claudeProjDir, 'src'),
+        specPath: genRes.structuredContent.specPath,
+      });
+      assert(!auditRes.isError && auditRes.structuredContent.violations.length > 0, 'Expected audit to detect raw hex/radius violations');
+
+      // Graph query
+      const graphRes = await claudeMcp.callTool('dss_graph_query', { query: '검증되지 않은 기능만 보여줘' });
+      assert(!graphRes.isError && Boolean(graphRes.structuredContent.answer), 'Expected graph query answer');
+
+      // Figma sync: 1) default deny-all refusal; 2) authorized conflict merge
+      const figmaDenied = await claudeMcp.callTool('dss_figma_sync', {
+        mode: 'plan',
+        fileKey: 'figma-demo-key',
+      });
+      assert(figmaDenied.isError === true, 'Expected default deny-all Figma sync to refuse');
+
+      const figmaAllowed = await claudeMcp.callTool('dss_figma_sync', {
+        mode: 'live-sync',
+        policy: {
+          allowedFileKeys: ['figma-demo-key'],
+          allowedOperations: ['read', 'live-sync'],
+          readEnabled: true,
+          writeEnabled: false,
+          liveSyncEnabled: true,
+          includeTextOptIn: false,
+        },
+        batch: {
+          file_key: 'figma-demo-key',
+          page_id: '0:1',
+          cursor: 'c-1',
+          epoch: 'e-1',
+          gap: false,
+          listener_status: 'active',
+          events: [
+            {
+              type: 'nodechange',
+              node_id: '1:2',
+              change_kind: 'PROPERTY_CHANGE',
+              properties: ['cornerRadius'],
+              sequence: 1,
+              origin: 'user',
+              timestamp: '2026-12-06T00:00:00Z',
+            },
+          ],
+          details: [{ node_id: '1:2', fields: { cornerRadius: '18px' } }],
+          graph_preview: {
+            property_mapping: {
+              '1:2:cornerRadius': 'tokens.radius.md',
+            },
+          },
+        },
+        concurrentProposals: [
+          {
+            propertyPath: 'tokens.radius.md',
+            change: {
+              channel: 'code',
+              actor: 'dev-1',
+              value: '10px',
+              timestamp: '2026-12-06T00:00:01Z',
+              rationale: 'Concurrent code update',
+            },
+          },
+        ],
+      });
+      assert(!figmaAllowed.isError && figmaAllowed.structuredContent.mergeResult.conflicts.length >= 1, `Expected authorized Figma live-sync to detect conflict, got: ${JSON.stringify(figmaAllowed)}`);
+
+      // Self-improvement scan & decide
+      const impScan = await claudeMcp.callTool('dss_improve_scan', {
+        trigger: 'periodic',
+        events: [
+          { signalType: 'a11y_audit', scopeId: 'plugin', outcome: 'failure', severity: 'error', defectKey: 'badge-contrast-low', locale: 'ko-KR', summary: 'Low contrast on muted badge', tags: ['a11y', 'contrast'] },
+          { signalType: 'a11y_audit', scopeId: 'plugin', outcome: 'failure', severity: 'error', defectKey: 'badge-contrast-low', locale: 'ja-JP', summary: 'Low contrast on muted badge', tags: ['a11y', 'contrast'] },
+          { signalType: 'a11y_audit', scopeId: 'plugin', outcome: 'failure', severity: 'error', defectKey: 'badge-contrast-low', locale: 'en-US', summary: 'Low contrast on muted badge', tags: ['a11y', 'contrast'] },
+        ],
+      });
+      assert(!impScan.isError && impScan.structuredContent.storedReportIds.length >= 1, 'Expected approval report from dss_improve_scan');
+      const reportId = impScan.structuredContent.storedReportIds[0];
+      const impDecide = await claudeMcp.callTool('dss_improve_decide', {
+        reportId,
+        nextStatus: 'approved',
+        decidedBy: 'host-verifier',
+        note: 'Verified in clean extracted host test',
+      });
+      assert(!impDecide.isError && impDecide.structuredContent.report.status === 'approved', 'Expected approved status');
+      report.sectionB_standaloneNodeBundle.claude.mcpChecks.push(
+        `dss_audit_project + dss_graph_query + dss_figma_sync (refusal + authorized conflict) + dss_improve_scan + dss_improve_decide`,
+      );
+
+      // Studio start from extracted runtime/studio-server.mjs
+      const studioStart = await claudeMcp.callTool('dss_studio_start', { host: '127.0.0.1', port: 0, projectDir: claudeProjDir });
+      assert(!studioStart.isError && studioStart.structuredContent.status === 'running', `Expected Studio running, got ${JSON.stringify(studioStart)}`);
+      const studioUrl = studioStart.structuredContent.url;
+      const htmlResp = await fetch(`${studioUrl}/`);
+      const stateResp = await fetch(`${studioUrl}/api/state`);
+      assert(htmlResp.status === 200 && stateResp.status === 200, 'Expected HTTP 200 on Studio / and /api/state');
+      const stateJson = await stateResp.json();
+      assert(stateJson.knowledge?.sourceCount === 9, `Expected 9 bundled knowledge sources in extracted Studio, got ${stateJson.knowledge?.sourceCount}`);
+      report.sectionB_standaloneNodeBundle.claude.studioHttpChecks.push(
+        `dss_studio_start loaded sibling ./studio-server.mjs at ${studioUrl} -> GET / (200), GET /api/state (200, 9 knowledge sources)`,
+      );
+      console.log('  [PASS] Claude extracted standalone MCP server & sibling studio-server.mjs verified end-to-end!');
+    } finally {
+      await claudeMcp.close();
+    }
+
+    // B2. Codex extracted runtime/cli.mjs + runtime/mcp-server.mjs
+    const codexCliPath = path.join(codexExtDir, 'runtime', 'cli.mjs');
+    const codexGenDir = path.join(codexProjDir, 'generated-ds');
+    mkdirSync(path.join(codexProjDir, 'src'), { recursive: true });
+    writeFileSync(
+      path.join(codexProjDir, 'src', 'BadWidget.tsx'),
+      'export const BadWidget = () => <button style={{ background: "#123456", borderRadius: "23px" }}>Go</button>;\n',
+      'utf8',
+    );
+
+    const cliSequence = [
+      { label: 'help', args: ['help'], expectExit: 0 },
+      { label: 'directions', args: ['directions', '--prompt', '일본 20대 여성 뷰티 커머스', '--locale', 'ja-JP', '--workspace', codexProjDir], expectExit: 0 },
+      { label: 'generate', args: ['generate', '--prompt', 'B2B SaaS 분석 대시보드', '--scale', 'standard', '--out-dir', codexGenDir, '--workspace', codexProjDir], expectExit: 0 },
+      { label: 'audit', args: ['audit', '--project-dir', path.join(codexProjDir, 'src'), '--spec', path.join(codexGenDir, 'spec', 'design-system.spec.json'), '--workspace', codexProjDir], expectExit: 0 },
+      { label: 'graph status', args: ['graph', 'status', '--workspace', codexProjDir], expectExit: 0 },
+      { label: 'benchmark compare', args: ['benchmark', 'compare', '--component', 'Button', '--workspace', codexProjDir], expectExit: 0 },
+      { label: 'figma sync (deny-all refusal)', args: ['figma', 'sync', '--mode', 'plan', '--spec', path.join(codexGenDir, 'spec', 'design-system.spec.json'), '--file-key', 'demo-key', '--workspace', codexProjDir], expectExit: 1 },
+      { label: 'improve scan', args: ['improve', 'scan', '--trigger', 'periodic', '--workspace', codexProjDir], expectExit: 0 },
+    ];
+
+    for (const step of cliSequence) {
+      const res = runCmd(process.execPath, [codexCliPath, ...step.args], { cwd: codexProjDir });
+      assert(res.exitCode === step.expectExit, `Codex CLI "${step.label}" expected exit ${step.expectExit}, got ${res.exitCode}:\n${res.stdout}\n${res.stderr}`);
+      report.sectionB_standaloneNodeBundle.codex.cliChecks.push(`cli.mjs ${step.label} -> exit ${res.exitCode}`);
+    }
+    assert(existsSync(path.join(codexGenDir, 'tokens', 'tokens.css')), 'Missing Codex CLI generated tokens.css');
+    assert(existsSync(path.join(codexGenDir, 'components', 'Button.tsx')), 'Missing Codex CLI generated Button.tsx');
+
+    // Codex extracted runtime/mcp-server.mjs + studio_start HTTP 200
+    const codexMcpClient = new StdioMcpClient(path.join(codexExtDir, 'runtime', 'mcp-server.mjs'), codexProjDir);
+    codexMcpClient.start();
+    try {
+      const initRes = await codexMcpClient.request('initialize', { protocolVersion: '2024-11-05', clientInfo: { name: 'codex-verify', version: '1.0.0' } });
+      assert(initRes.serverInfo?.name === 'design-system-studio', 'Unexpected Codex MCP server name');
+      const toolsRes = await codexMcpClient.request('tools/list');
+      assert(toolsRes.tools.length === 35, 'Expected 35 tools from Codex MCP server');
+      report.sectionB_standaloneNodeBundle.codex.mcpChecks.push('initialize + tools/list (35 tools)');
+
+      const studioStart = await codexMcpClient.callTool('dss_studio_start', { host: '127.0.0.1', port: 0, projectDir: codexProjDir });
+      assert(!studioStart.isError && studioStart.structuredContent.status === 'running', 'Expected Codex extracted Studio running');
+      const studioUrl = studioStart.structuredContent.url;
+      const htmlResp = await fetch(`${studioUrl}/`);
+      const stateResp = await fetch(`${studioUrl}/api/state`);
+      assert(htmlResp.status === 200 && stateResp.status === 200, 'Expected HTTP 200 from Codex extracted Studio');
+      report.sectionB_standaloneNodeBundle.codex.studioHttpChecks.push(
+        `dss_studio_start loaded sibling ./studio-server.mjs at ${studioUrl} -> GET / (200), GET /api/state (200)`,
+      );
+      console.log('  [PASS] Codex extracted standalone CLI (8 subcommands), MCP server & Studio HTTP 200 verified!');
+    } finally {
+      await codexMcpClient.close();
+    }
+
+    report.passed = true;
+    if (cliArgs.reportJson) {
+      mkdirSync(path.dirname(cliArgs.reportJson), { recursive: true });
+      writeFileSync(cliArgs.reportJson, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+    }
+    console.log('\n[verify-extracted-hosts] ALL Section A (Real Host Recognition) & Section B (Standalone Extracted Node Bundle) checks PASSED!');
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+}
+
+run().catch((err) => {
+  console.error('[verify-extracted-hosts] FAILED:', err);
+  process.exit(1);
+});

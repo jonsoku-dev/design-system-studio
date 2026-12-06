@@ -471,7 +471,7 @@ body {
 }
 .proto-shell { max-width: 1280px; margin: 0 auto; padding: 24px; transition: max-width var(--dir-motion-normal) var(--dir-ease); }
 .proto-shell[data-viewport="mobile"] { max-width: 390px; padding: 14px; border-left: 1px solid var(--dir-border); border-right: 1px solid var(--dir-border); min-height: 100vh; }
-.proto-topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--dir-border); }
+.proto-topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--dir-border); }
 .proto-brand { font-family: var(--dir-font-display); font-weight: 700; letter-spacing: ${tokens.typography.letterSpacingDisplay}; font-size: 1.15rem; }
 .proto-controls { display: flex; gap: 8px; flex-wrap: wrap; }
 .proto-chip { background: var(--dir-surface-subtle); color: var(--dir-ink); border: 1px solid var(--dir-border); border-radius: var(--dir-radius-sm); padding: 6px 10px; font-size: 0.8rem; cursor: pointer; }
@@ -512,7 +512,11 @@ ${grammarCss}
 .toast-banner { position: fixed; bottom: 20px; right: 20px; background: var(--dir-ink); color: var(--dir-surface); padding: 12px 16px; border-radius: var(--dir-radius-md); opacity: 0; pointer-events: none; transition: opacity var(--dir-motion-fast) var(--dir-ease); }
 .toast-banner[data-open="true"] { opacity: 1; }
 @media (max-width: 640px) {
+  .proto-shell { max-width: 100%; padding: 14px; }
+  h1 { font-size: 1.55rem; }
   .editorial-story, .editorial-gallery, .editorial-plate, .kpi-list, .proto-grid, .rail-workspace, .timeline-card { grid-template-columns: 1fr; }
+  .editorial-story > *, .rail-workspace > *, .timeline-card > * { min-width: 0; }
+  .story-specs { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -712,7 +716,7 @@ ${grammarCss}
 <html lang="${htmlLang}">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=${viewport === 'mobile' ? '390' : '1280'}, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(content.serviceTitle)} — ${escapeHtml(label)} (${escapeHtml(concept)})</title>
   <style>${css}</style>
 </head>
@@ -729,7 +733,7 @@ ${grammarCss}
 ${renderMainBody()}
     <footer class="proto-footer">
       <span>${escapeHtml(content.reassuranceNote)}</span>
-      <span>Direction ${escapeHtml(label)} · ${escapeHtml(concept)}</span>
+      <span>${escapeHtml(label)} · ${escapeHtml(concept)}</span>
     </footer>
   </div>
   <div id="proto-toast" class="toast-banner" role="status" aria-live="polite"></div>

@@ -1,0 +1,216 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  buildDeterministicZipBuffer,
+  buildReleaseArtifacts,
+  bundlePluginRuntimes,
+  DETERMINISTIC_DOS_DATE,
+  DETERMINISTIC_DOS_TIME,
+  extractZipArchive,
+  generateDeterministicPluginIconPng,
+  readZipEntries,
+  scanZipArchiveForLeaks,
+  UNIX_MODE_EXECUTABLE,
+  UNIX_MODE_REGULAR,
+  writeDeterministicZip,
+} from '../src/index.js';
+
+const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const tempDirs: string[] = [];
+
+function makeTempDir(prefix: string): string {
+  const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()!;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe('@dss/plugin-packager', () => {
+  it('generates deterministic 512x512 RGBA PNG plugin icons using pure node:zlib', () => {
+    const iconA = generateDeterministicPluginIconPng({ size: 512, accent: 'claude' });
+    const iconB = generateDeterministicPluginIconPng({ size: 512, accent: 'claude' });
+    const iconCodex = generateDeterministicPluginIconPng({ size: 512, accent: 'codex' });
+
+    expect(iconA.equals(iconB)).toBe(true);
+    expect(iconA.equals(iconCodex)).toBe(false);
+    // Valid PNG signature + 512x512 IHDR dimensions
+    expect(iconA.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    expect(iconA.subarray(12, 16).toString('ascii')).toBe('IHDR');
+    expect(iconA.readUInt32BE(16)).toBe(512);
+    expect(iconA.readUInt32BE(20)).toBe(512);
+    expect(iconA.length).toBeGreaterThan(2048);
+    expect(iconA.length).toBeLessThan(2 * 1024 * 1024);
+  });
+
+  it('builds byte-identical deterministic ZIP archives across separate directories with fixed timestamps and normalized permissions', () => {
+    const dirA = makeTempDir('dss-zip-a-');
+    const dirB = makeTempDir('dss-zip-b-');
+
+    const entriesA = [
+      { archivePath: 'z-last.txt', content: Buffer.from('last file\n', 'utf8') },
+      { archivePath: 'runtime/cli.mjs', content: Buffer.from('#!/usr/bin/env node\nconsole.log("ok");\n', 'utf8') },
+      { archivePath: 'a-first.json', content: Buffer.from('{"ok":true}\n', 'utf8') },
+    ];
+    // Reverse input order to prove sorting determinism
+    const entriesB = [...entriesA].reverse();
+
+    const builtA = writeDeterministicZip(entriesA, path.join(dirA, 'out.zip'));
+    const builtB = writeDeterministicZip(entriesB, path.join(dirB, 'out.zip'));
+
+    expect(builtA.sha256).toBe(builtB.sha256);
+    expect(builtA.entries).toEqual(['a-first.json', 'runtime/cli.mjs', 'z-last.txt']);
+
+    const parsed = readZipEntries(builtA.archivePath);
+    expect(parsed.map((e) => e.archivePath)).toEqual(['a-first.json', 'runtime/cli.mjs', 'z-last.txt']);
+    for (const entry of parsed) {
+      expect(entry.dosDate).toBe(DETERMINISTIC_DOS_DATE);
+      expect(entry.dosTime).toBe(DETERMINISTIC_DOS_TIME);
+    }
+    expect(parsed[0]!.unixMode).toBe(UNIX_MODE_REGULAR);
+    expect(parsed[1]!.unixMode).toBe(UNIX_MODE_EXECUTABLE);
+
+    const extractDir = makeTempDir('dss-zip-ext-');
+    extractZipArchive(builtA.archivePath, extractDir);
+    expect(readFileSync(path.join(extractDir, 'a-first.json'), 'utf8')).toBe('{"ok":true}\n');
+    expect(readFileSync(path.join(extractDir, 'runtime/cli.mjs'), 'utf8')).toContain('#!/usr/bin/env node');
+
+    expect(() =>
+      buildDeterministicZipBuffer([{ archivePath: '.DS_Store', content: Buffer.from('junk') }]),
+    ).toThrow(/macOS metadata/);
+    expect(() =>
+      buildDeterministicZipBuffer([{ archivePath: '../escape.txt', content: Buffer.from('bad') }]),
+    ).toThrow(/Unsafe archive entry path/);
+  });
+
+  it('rejects archives containing forbidden repos, interview docs, local paths, Windows paths, secrets, audit logs, or restricted code', () => {
+    const licensesJson = readFileSync(
+      path.join(workspaceRoot, 'knowledge', 'v1.0.0', 'licenses.json'),
+      'utf8',
+    );
+
+    // 1. Clean archive including restricted license boundary metadata passes
+    const cleanZip = buildDeterministicZipBuffer([
+      { archivePath: 'README.md', content: Buffer.from('# Design System Studio\n', 'utf8') },
+      {
+        archivePath: 'runtime/knowledge/v1.0.0/licenses.json',
+        content: Buffer.from(licensesJson, 'utf8'),
+      },
+    ]).buffer;
+    const cleanScan = scanZipArchiveForLeaks(cleanZip, 'clean.zip');
+    expect(cleanScan.passed).toBe(true);
+    expect(cleanScan.licenseBoundaryVerified).toBe(true);
+    expect(cleanScan.violations).toEqual([]);
+
+    // 2. Dirty archive fails every forbidden leak category
+    const dirtyZip = buildDeterministicZipBuffer([
+      { archivePath: '.benchmark-workspace/radix-ui/Button.tsx', content: Buffer.from('export const Button = () => null;\n') },
+      { archivePath: 'docs/interview/users.md', content: Buffer.from('최초 요청 사용자 승인 U1\n') },
+      { archivePath: 'round-1.md', content: Buffer.from('인터뷰 종료 · 4개 라운드\n') },
+      { archivePath: '.audit/log.txt', content: Buffer.from('audit\n') },
+      { archivePath: 'decisions.tsv', content: Buffer.from('id\tdecision\n') },
+      { archivePath: '.env', content: Buffer.from('OPENAI_API_KEY=sk-1234567890abcdefghijklmno\n') },
+      { archivePath: 'runtime/leaked-mac.mjs', content: Buffer.from('const p = "/Users/alice/project";\n') },
+      { archivePath: 'runtime/leaked-win.mjs', content: Buffer.from('const p = "C:\\\\Users\\\\alice\\\\repo";\n') },
+      { archivePath: 'runtime/leaked-key.txt', content: Buffer.from('-----BEGIN RSA PRIVATE KEY-----\nabc\n') },
+      { archivePath: 'runtime/leaked-toss.mjs', content: Buffer.from("import { Button } from '@toss/tds-mobile';\n") },
+      {
+        archivePath: 'runtime/knowledge/v1.0.0/licenses.json',
+        content: Buffer.from(
+          JSON.stringify([{ slug: 'toss-tds', redistributionAllowed: true }]),
+          'utf8',
+        ),
+      },
+    ]).buffer;
+
+    const dirtyScan = scanZipArchiveForLeaks(dirtyZip, 'dirty.zip');
+    expect(dirtyScan.passed).toBe(false);
+    const ruleIds = new Set(dirtyScan.violations.map((v) => v.ruleId));
+    expect(ruleIds.has('FORBIDDEN_BENCHMARK_WORKSPACE')).toBe(true);
+    expect(ruleIds.has('FORBIDDEN_INTERVIEW_DOCS')).toBe(true);
+    expect(ruleIds.has('FORBIDDEN_AUDIT_ARTIFACTS')).toBe(true);
+    expect(ruleIds.has('FORBIDDEN_DOTENV')).toBe(true);
+    expect(ruleIds.has('LEAK_ABSOLUTE_MACHINE_PATH')).toBe(true);
+    expect(ruleIds.has('LEAK_SECRET_OR_PRIVATE_KEY')).toBe(true);
+    expect(ruleIds.has('LEAK_RESTRICTED_PROPRIETARY_CODE')).toBe(true);
+    expect(ruleIds.has('RESTRICTED_SOURCE_MISLABELED')).toBe(true);
+  });
+
+  it('bundles all 3 self-contained ESM runtimes with zero machine paths and externalized @dss/studio-app', async () => {
+    const bundled = await bundlePluginRuntimes({ workspaceRoot });
+    expect(bundled.esbuildVersion).toMatch(/^\d+\.\d+\.\d+/);
+    expect(bundled.artifacts.map((a) => a.relativePath)).toEqual([
+      'runtime/mcp-server.mjs',
+      'runtime/cli.mjs',
+      'runtime/studio-server.mjs',
+    ]);
+
+    for (const art of bundled.artifacts) {
+      expect(art.sizeBytes).toBeGreaterThan(10_000);
+      const text = art.content.toString('utf8');
+      expect(text).not.toMatch(/\/Users\//);
+      expect(text).not.toMatch(/\/home\//);
+      expect(text).not.toMatch(/C:\\Users/i);
+    }
+    const mcpText = bundled.artifacts[0]!.content.toString('utf8');
+    expect(mcpText).toContain('studio-server.mjs');
+    expect(bundled.artifacts[2]!.content.toString('utf8')).toContain('startStudioServer');
+  }, 30_000);
+
+  it('builds reproducible Claude & Codex release archives, passes leak scan, and writes manifest/checksums/guide', async () => {
+    const outDir = makeTempDir('dss-release-out-');
+    const docsDir = makeTempDir('dss-release-docs-');
+
+    const result = await buildReleaseArtifacts({
+      workspaceRoot,
+      version: '1.0.0',
+      outputDir: outDir,
+      docsReleaseDir: docsDir,
+      syncPluginIcons: false,
+      verifyReproducibility: true,
+    });
+
+    expect(result.manifest.reproducibility.dualBuildVerified).toBe(true);
+    expect(result.manifest.reproducibility.allArchivesByteIdentical).toBe(true);
+    expect(result.manifest.leakScan.allPassed).toBe(true);
+    expect(result.manifest.leakScan.totalViolations).toBe(0);
+
+    const claudeZip = path.join(outDir, 'design-system-studio-claude-v1.0.0.zip');
+    const codexZip = path.join(outDir, 'design-system-studio-codex-v1.0.0.zip');
+    expect(existsSync(claudeZip)).toBe(true);
+    expect(existsSync(codexZip)).toBe(true);
+    expect(existsSync(path.join(outDir, 'CHECKSUMS.sha256'))).toBe(true);
+    expect(existsSync(path.join(outDir, 'RELEASE_MANIFEST.json'))).toBe(true);
+    expect(existsSync(path.join(outDir, 'INSTALL_GUIDE.ko.md'))).toBe(true);
+    expect(existsSync(path.join(docsDir, 'RELEASE_MANIFEST.json'))).toBe(true);
+
+    const claudeEntries = result.manifest.archives.claude.entries;
+    expect(claudeEntries).toContain('.claude-plugin/plugin.json');
+    expect(claudeEntries).toContain('.mcp.json');
+    expect(claudeEntries).toContain('runtime/mcp-server.mjs');
+    expect(claudeEntries).toContain('runtime/cli.mjs');
+    expect(claudeEntries).toContain('runtime/studio-server.mjs');
+    expect(claudeEntries).toContain('runtime/knowledge/v1.0.0/licenses.json');
+    expect(claudeEntries).toContain('LICENSE');
+    expect(claudeEntries).toContain('VERSION');
+
+    const codexEntries = result.manifest.archives.codex.entries;
+    expect(codexEntries).toContain('.codex-plugin/plugin.json');
+    expect(codexEntries).toContain('.agents/plugins/marketplace.json');
+    expect(codexEntries).toContain('.mcp.json');
+    expect(codexEntries).toContain('runtime/mcp-server.mjs');
+    expect(codexEntries).toContain('runtime/cli.mjs');
+    expect(codexEntries).toContain('runtime/studio-server.mjs');
+    expect(codexEntries).toContain('runtime/knowledge/v1.0.0/catalog.json');
+    expect(codexEntries).toContain('LICENSE');
+    expect(codexEntries).toContain('VERSION');
+  }, 60_000);
+});

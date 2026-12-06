@@ -1,0 +1,114 @@
+{
+  "schemaVersion": "1.0.0",
+  "name": "design-system-studio",
+  "version": "1.0.0",
+  "releaseDate": "2026-12-06",
+  "knowledgeVersion": "1.0.0",
+  "buildConfig": {
+    "nodeTarget": "node20",
+    "format": "esm",
+    "deterministicTimestamp": "2026-12-06T00:00:00Z",
+    "normalizedUnixPermissions": {
+      "regular": "0644",
+      "executable": "0755"
+    },
+    "esbuildVersion": "0.24.2",
+    "externalRuntimeDependencies": 0
+  },
+  "reproducibility": {
+    "dualBuildVerified": true,
+    "allArchivesByteIdentical": true,
+    "buildsCompared": 2
+  },
+  "leakScan": {
+    "allPassed": true,
+    "totalViolations": 0,
+    "archivesChecked": 2
+  },
+  "archives": {
+    "claude": {
+      "host": "claude",
+      "fileName": "design-system-studio-claude-v1.0.0.zip",
+      "relativePath": "dist/releases/v1.0.0/design-system-studio-claude-v1.0.0.zip",
+      "sha256FileName": "design-system-studio-claude-v1.0.0.zip.sha256",
+      "sha256": "3e89578316156fcc8d96a46ac57b0f33d5d90a4a89b883e308a04963da07cb57",
+      "sizeBytes": 781295,
+      "fileCount": 21,
+      "entries": [
+        ".claude-plugin/icon.png",
+        ".claude-plugin/marketplace.json",
+        ".claude-plugin/plugin.json",
+        ".mcp.json",
+        "INSTALL_CLAUDE.ko.md",
+        "LICENSE",
+        "README.md",
+        "VERSION",
+        "runtime/cli.mjs",
+        "runtime/knowledge/v1.0.0/analyses.json",
+        "runtime/knowledge/v1.0.0/catalog.json",
+        "runtime/knowledge/v1.0.0/comparisons.json",
+        "runtime/knowledge/v1.0.0/knowledge-graph.json",
+        "runtime/knowledge/v1.0.0/licenses.json",
+        "runtime/mcp-server.mjs",
+        "runtime/studio-server.mjs",
+        "skills/design-system-studio/SKILL.md",
+        "skills/ds-audit/SKILL.md",
+        "skills/ds-create/SKILL.md",
+        "skills/ds-graph/SKILL.md",
+        "skills/ds-improve/SKILL.md"
+      ],
+      "leakScan": {
+        "passed": true,
+        "archiveLabel": "design-system-studio-claude-v1.0.0.zip",
+        "scannedEntries": 21,
+        "scannedTextEntries": 20,
+        "scannedTextBytes": 3327193,
+        "licenseBoundaryVerified": true,
+        "violations": []
+      },
+      "reproducibleMatch": true
+    },
+    "codex": {
+      "host": "codex",
+      "fileName": "design-system-studio-codex-v1.0.0.zip",
+      "relativePath": "dist/releases/v1.0.0/design-system-studio-codex-v1.0.0.zip",
+      "sha256FileName": "design-system-studio-codex-v1.0.0.zip.sha256",
+      "sha256": "97fa9ec2df79399e1ec898ade7654fa4c3075de43ebd8bbefd85de56c082714c",
+      "sizeBytes": 784796,
+      "fileCount": 21,
+      "entries": [
+        ".agents/plugins/marketplace.json",
+        ".codex-plugin/icon.png",
+        ".codex-plugin/plugin.json",
+        ".mcp.json",
+        "INSTALL_CODEX.ko.md",
+        "LICENSE",
+        "README.md",
+        "VERSION",
+        "runtime/cli.mjs",
+        "runtime/knowledge/v1.0.0/analyses.json",
+        "runtime/knowledge/v1.0.0/catalog.json",
+        "runtime/knowledge/v1.0.0/comparisons.json",
+        "runtime/knowledge/v1.0.0/knowledge-graph.json",
+        "runtime/knowledge/v1.0.0/licenses.json",
+        "runtime/mcp-server.mjs",
+        "runtime/studio-server.mjs",
+        "skills/design-system-studio/SKILL.md",
+        "skills/ds-audit/SKILL.md",
+        "skills/ds-create/SKILL.md",
+        "skills/ds-graph/SKILL.md",
+        "skills/ds-improve/SKILL.md"
+      ],
+      "leakScan": {
+        "passed": true,
+        "archiveLabel": "design-system-studio-codex-v1.0.0.zip",
+        "scannedEntries": 21,
+        "scannedTextEntries": 20,
+        "scannedTextBytes": 3325185,
+        "licenseBoundaryVerified": true,
+        "violations": []
+      },
+      "reproducibleMatch": true
+    }
+  }
+}

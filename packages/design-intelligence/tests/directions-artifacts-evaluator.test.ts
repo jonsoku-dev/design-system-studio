@@ -64,6 +64,8 @@ describe('directions, diversity validation, remix, and emotional feedback (Q15-Q
       expect(dir.viewports.mobile.width).toBe(390);
       expect(dir.viewports.desktop.html).toContain('data-viewport="desktop"');
       expect(dir.viewports.mobile.html).toContain('data-viewport="mobile"');
+      expect(dir.prototypeHtml).toContain('width=device-width, initial-scale=1');
+      expect(dir.prototypeHtml).not.toContain('Direction Direction');
       expect(dir.prototypeHtml).toContain('<script>');
       expect(dir.prototypeHtml).toContain('prefers-reduced-motion');
     }

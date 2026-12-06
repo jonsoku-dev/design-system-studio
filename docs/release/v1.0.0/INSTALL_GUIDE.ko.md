@@ -1,0 +1,93 @@
+# Design System Studio v1.0.0 설치 및 운영 가이드
+
+> 릴리스 일자: `2026-12-06` · 번들 지식 버전: `v1.0.0` · 외부 런타임 npm 의존성: `0`
+
+이 문서는 **Claude Code**와 **Codex** 환경에 Design System Studio 배포 아카이브(`.zip`)를 설치하고, MCP 서버·CLI·로컬 Studio 워크벤치를 안전하게 운영하는 방법을 안내합니다.
+
+---
+
+## 1. 배포 아카이브 및 무결성(SHA-256) 확인
+
+| 대상 호스트 | 아카이브 파일 | 크기 (bytes) | 포함 파일 수 | SHA-256 |
+| --- | --- | ---: | ---: | --- |
+| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 781,295 | 21 | `3e89578316156fcc8d96a46ac57b0f33d5d90a4a89b883e308a04963da07cb57` |
+| Codex | `design-system-studio-codex-v1.0.0.zip` | 784,796 | 21 | `97fa9ec2df79399e1ec898ade7654fa4c3075de43ebd8bbefd85de56c082714c` |
+
+압축 해제 전 체크섬을 검증하세요:
+
+```bash
+shasum -a 256 -c CHECKSUMS.sha256
+```
+
+### 사전 요구사항
+- **Node.js 20 이상** (`node -v`로 확인)
+- Claude Code CLI 또는 Codex CLI 최신 버전
+- 별도의 `npm install`이나 빌드 단계는 필요하지 않습니다(`runtime/mcp-server.mjs`, `runtime/cli.mjs`, `runtime/studio-server.mjs`, `runtime/knowledge/v1.0.0/*` 포함).
+
+---
+
+## 2. Claude Code 설치 방법
+
+### 압축 해제 및 검증
+```bash
+unzip design-system-studio-claude-v1.0.0.zip -d ./design-system-studio-claude
+claude plugin validate --strict --json ./design-system-studio-claude
+```
+
+### 방법 A: `--plugin-dir`로 즉시 로드 (프로젝트 단위 실행 권장)
+```bash
+claude --plugin-dir ./design-system-studio-claude
+```
+
+### 방법 B: 로컬 마켓플레이스로 영구 설치
+```bash
+claude plugin marketplace add ./design-system-studio-claude
+claude plugin install design-system-studio@design-system-studio-local
+```
+
+---
+
+## 3. Codex 설치 방법
+
+### 압축 해제 및 로컬 마켓플레이스 등록
+```bash
+unzip design-system-studio-codex-v1.0.0.zip -d ./design-system-studio-codex
+codex plugin marketplace add ./design-system-studio-codex
+codex plugin list
+codex plugin add design-system-studio@design-system-studio-local
+```
+
+---
+
+## 4. MCP · CLI · 로컬 Studio 워크벤치 사용
+
+Claude와 Codex 모두 동일한 공용 MCP 서버(`runtime/mcp-server.mjs`), CLI(`runtime/cli.mjs`), 로컬 Studio(`runtime/studio-server.mjs`)를 사용합니다.
+
+### 로컬 Studio 실행
+- **대화형 MCP 도구**: 에이전트에게 "로컬 Studio 워크벤치를 열어줘"라고 요청하면 `dss_studio_start`가 `http://127.0.0.1:<port>`를 반환합니다.
+- **CLI 직접 실행**:
+```bash
+node ./design-system-studio-codex/runtime/cli.mjs studio --port 4173 --workspace .
+```
+
+### 주요 CLI 명령 예시
+```bash
+# 3가지 디자인 방향 프로토타입 제안
+node ./design-system-studio-codex/runtime/cli.mjs directions --prompt "일본 20대 여성 대상 뷰티 커머스" --locale ja-JP
+
+# 전체 디자인 시스템 번들 생성 (토큰, React TSX, 문서 사이트, Figma 자산, 예제)
+node ./design-system-studio-codex/runtime/cli.mjs generate --prompt "B2B SaaS 대시보드" --scale adaptive --out-dir ./design-system
+
+# 기존 프로젝트 위반 감사 및 Graph SSOT 일관성 검증
+node ./design-system-studio-codex/runtime/cli.mjs audit --project-dir ./src --spec ./design-system/spec/design-system.spec.json
+node ./design-system-studio-codex/runtime/cli.mjs graph consistency
+```
+
+---
+
+## 5. Figma Flow Opt-In 권한 및 개인정보 경계
+
+1. **Figma Flow 기본 전면 차단(Deny-All)**: `readEnabled`, `writeEnabled`, `liveSyncEnabled`는 모두 기본 `false`입니다. 허용된 `fileKey`와 명시적 권한 승인이 없으면 어떠한 읽기·쓰기·실시간 동기화도 실행되지 않으며 `PermissionDeniedError`를 반환합니다.
+2. **비공개 자료 및 취향 격리**: 개인(`personal`), 조직(`organization`), 프로젝트(`project`) 취향과 사내 비공개(`private`) 벤치마크는 물리적으로 분리되며 공용 배포 아카이브에 포함되지 않습니다.
+3. **라이선스 경계 준수(Q44)**: Toss TDS, LINE Design System 등 재배포 불가 대상은 `runtime/knowledge/v1.0.0/licenses.json`에 참조 메타데이터(`redistributionAllowed: false`)만 기록하며, 원본 코드·토큰·아이콘·이미지는 일절 포함하지 않습니다.
+4. **자가개선 거버넌스(Q61–Q67)**: 외부 프로젝트 디자인 시스템 자가개선(Scope B)은 해당 프로젝트에서 명시적 Opt-In을 켜기 전까지 실행되지 않으며, 주요 변경·배포·권한 규칙 변경은 반드시 사용자의 Q62 승인 보고서 결정을 거칩니다.

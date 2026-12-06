@@ -325,7 +325,9 @@ export function renderStudioHtml(): string {
     .sources-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .source-card, .conflict-card, .approval-card {
       background: #0f1624; border: 1px solid var(--border); border-radius: 9px; padding: 12px; margin-bottom: 10px;
+      min-width: 0; overflow-wrap: anywhere;
     }
+    .source-card code { overflow-wrap: anywhere; word-break: break-word; }
     .source-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
     .source-head h4 { margin: 0; font-size: 14px; }
 
@@ -349,6 +351,25 @@ export function renderStudioHtml(): string {
     .toast.visible { opacity: 1; }
     .toast[data-tone="error"] { border-color: var(--err); background: #3b1219; }
     .toast[data-tone="ok"] { border-color: var(--ok); }
+
+    @media (max-width: 900px) {
+      .workbench { height: auto; min-height: 100vh; overflow: visible; grid-template-rows: auto 1fr auto; }
+      .topbar { flex-wrap: wrap; padding: 10px 12px; gap: 8px; }
+      .workbench-badge, #header-counts { display: none; }
+      .body-grid { grid-template-columns: 1fr; overflow: visible; }
+      .left-rail {
+        flex-direction: row; flex-wrap: nowrap; overflow-x: auto;
+        border-right: none; border-bottom: 1px solid var(--border);
+        padding: 8px 10px; gap: 6px;
+      }
+      .rail-section-label { display: none; }
+      .nav-btn { width: auto; white-space: nowrap; flex-shrink: 0; padding: 6px 10px; font-size: 12px; }
+      .center-canvas { padding: 12px; overflow: visible; min-width: 0; }
+      .components-split { grid-template-columns: 1fr; }
+      .right-inspector { border-left: none; border-top: 1px solid var(--border); overflow: visible; }
+      .bottom-bar { grid-template-columns: 1fr; padding: 8px 10px; gap: 6px; }
+      .bottom-drawer-content { white-space: normal; }
+    }
   </style>
 </head>
 <body>
@@ -491,16 +512,16 @@ export function renderStudioHtml(): string {
             </div>
 
             <div class="form-grid">
-              <label class="field">Brand Primary Color (<code id="input-primary-color-hex">#2563EB</code>)
+              <label class="field"><span>Brand Primary Color (<code id="input-primary-color-hex">#2563EB</code>)</span>
                 <input id="input-primary-color" data-testid="input-primary-color" type="color" value="#2563EB" />
               </label>
-              <label class="field">Border Radius (<code id="input-radius-val">10px</code>)
+              <label class="field"><span>Border Radius (<code id="input-radius-val">10px</code>)</span>
                 <input id="input-radius" data-testid="input-radius" type="range" min="0" max="28" value="10" />
               </label>
-              <label class="field">Card Spacing Scale (<code id="input-spacing-val">20px</code>)
+              <label class="field"><span>Card Spacing Scale (<code id="input-spacing-val">20px</code>)</span>
                 <input id="input-spacing" data-testid="input-spacing" type="range" min="8" max="40" value="20" />
               </label>
-              <label class="field">Body Font Stack
+              <label class="field"><span>Body Font Stack</span>
                 <select id="select-font-family" data-testid="select-font-family">
                   <option value="Pretendard Variable, Inter, system-ui, sans-serif">Pretendard Variable / Inter</option>
                   <option value="Noto Sans JP, Hiragino Sans, system-ui, sans-serif">Noto Sans JP / Hiragino</option>
@@ -508,7 +529,7 @@ export function renderStudioHtml(): string {
                   <option value="IBM Plex Sans, system-ui, sans-serif">IBM Plex Sans</option>
                 </select>
               </label>
-              <label class="field">Motion Duration (<code id="input-motion-duration-val">220ms</code>)
+              <label class="field"><span>Motion Duration (<code id="input-motion-duration-val">220ms</code>)</span>
                 <input id="input-motion-duration" data-testid="input-motion-duration" type="range" min="80" max="600" step="10" value="220" />
               </label>
               <label class="field">Motion Easing

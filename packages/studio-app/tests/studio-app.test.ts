@@ -180,6 +180,9 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(html).toContain('data-studio-workbench="true"');
     expect(html).toContain('Authoring Workbench');
     expect(html).toContain("new EventSource('/api/events')");
+    // Mobile responsive layout & URL overflow protection (Neon Visual QA regression)
+    expect(html).toContain('@media (max-width: 900px)');
+    expect(html).toContain('overflow-wrap: anywhere');
 
     // Zero external CDN dependencies
     expect(html).not.toMatch(/https?:\/\/(cdn\.|unpkg\.com|cdn\.jsdelivr\.net|fonts\.googleapis\.com)/i);
