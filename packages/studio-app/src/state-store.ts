@@ -37,20 +37,32 @@ import {
 import type { CustomBenchmarkEntry } from '@dss/benchmark-pipeline';
 import {
   PreferenceStore,
+  ReferencePathTraversalError,
+  createHttpWebFetcher,
+  createImageProviderRegistry,
   createInterviewSession,
   finalizeInterviewToBrief,
   generateDesignSystemBundle,
   generateThreeDirections,
+  ingestReferences,
   interpretEmotionalFeedback,
   parseReferences,
   remixDirections,
+  researchDomain,
   slugify,
   validateDirectionDiversity,
   type DirectionCandidate,
   type DirectionDiversityReport,
+  type DomainKind,
+  type DomainResearchReport,
   type EmotionalFeedbackInterpretation,
   type GeneratedBundleReport,
+  type ImageGenerationRequest,
+  type IngestedReferenceResult,
+  type LocaleCode,
   type ProjectBrief,
+  type RasterSvgImageGenerationResult,
+  type RawReferenceInput,
   type RemixResult,
 } from '@dss/design-intelligence';
 import {
@@ -2268,5 +2280,155 @@ export class StudioStateStore {
   // Helper for tests/tools to expose PreferenceStore compatibility
   getPreferenceStore(): PreferenceStore {
     return PreferenceStore.fromJSON({ entries: this.state.preferences });
+  }
+
+  // --- Workflow 5: Q13 Reference Ingestion, Q14 Domain Research, Q37 Graphic Asset Generation ---
+  async ingestReferencesForStudio(input: {
+    references: ReadonlyArray<string | RawReferenceInput>;
+    offline?: boolean;
+    timeoutMs?: number;
+    scope?: 'workspace' | 'project';
+    baseDir?: string;
+  }): Promise<{ results: IngestedReferenceResult[]; count: number }> {
+    let baseDir = input.scope === 'project' ? this.stateDir : this.workspaceRoot;
+    if (input.baseDir) {
+      const candidateBase = path.resolve(input.baseDir);
+      const relWs = path.relative(this.workspaceRoot, candidateBase);
+      const relState = path.relative(this.stateDir, candidateBase);
+      const insideWs = !relWs.startsWith('..') && !path.isAbsolute(relWs);
+      const insideState = !relState.startsWith('..') && !path.isAbsolute(relState);
+      if (!insideWs && !insideState) {
+        throw new ReferencePathTraversalError(input.baseDir, this.workspaceRoot);
+      }
+      baseDir = candidateBase;
+    }
+
+    const results = await ingestReferences(input.references, {
+      baseDir,
+      offline: input.offline ?? false,
+      timeoutMs: input.timeoutMs,
+    });
+
+    this.pushHistory({
+      actor: 'studio-operator',
+      channel: 'studio',
+      action: 'references-ingested',
+      summary: `Ingested ${results.length} reference(s) (${results.filter((r) => r.status === 'ingested').length} parsed).`,
+      changedPaths: ['references'],
+    });
+
+    return {
+      results,
+      count: results.length,
+    };
+  }
+
+  async researchDomainForStudio(input: {
+    prompt?: string;
+    domain?: DomainKind;
+    locale?: LocaleCode;
+    offline?: boolean;
+    endpointUrl?: string;
+    headers?: Record<string, string>;
+    timeoutMs?: number;
+  }): Promise<{ report: DomainResearchReport }> {
+    const knowledge = this.knowledgeService.load();
+    const specMeta = this.state.activeSpec.metadata ?? {};
+    const prompt =
+      input.prompt?.trim() ||
+      `${this.state.activeSpec.name}: ${this.state.activeSpec.description ?? 'Design system domain research'}`;
+    const domain =
+      input.domain ??
+      (typeof specMeta['domain'] === 'string' ? (specMeta['domain'] as DomainKind) : 'universal');
+    const locale =
+      input.locale ??
+      (typeof specMeta['locale'] === 'string' ? (specMeta['locale'] as LocaleCode) : 'en-US');
+
+    const brief: ProjectBrief = {
+      projectId: this.state.activeSpec.id,
+      name: this.state.activeSpec.name,
+      prompt,
+      domain,
+      locale,
+      targetAudience: 'product users',
+      platforms: ['web'],
+      accessibilityTarget: 'WCAG-AA',
+      constraints: [],
+    };
+
+    const offline = input.offline ?? !input.endpointUrl;
+    const report = input.endpointUrl
+      ? await researchDomain(brief, knowledge.catalog, {
+          offline,
+          webFetcher: createHttpWebFetcher({
+            endpointUrl: input.endpointUrl,
+            headers: input.headers,
+            timeoutMs: input.timeoutMs,
+          }),
+        })
+      : researchDomain(brief, knowledge.catalog, { offline });
+
+    return { report };
+  }
+
+  async generateAssetForStudio(input: {
+    kind?: ImageGenerationRequest['kind'];
+    subject: string;
+    aspectRatio?: ImageGenerationRequest['aspectRatio'];
+    artDirectionPrompt?: string;
+    palette?: string[];
+    provider?: string;
+    endpointUrl?: string;
+    headers?: Record<string, string>;
+    timeoutMs?: number;
+    fallbackToLocal?: boolean;
+  }): Promise<{
+    provider: string;
+    availableProviders: string[];
+    request: ImageGenerationRequest;
+    result: RasterSvgImageGenerationResult;
+  }> {
+    const tokenVal = (name: string, fallback: string): string => {
+      const val = this.state.activeSpec.tokens.find((t) => t.name === name)?.value;
+      return typeof val === 'string' ? val : fallback;
+    };
+
+    const palette =
+      Array.isArray(input.palette) && input.palette.length > 0
+        ? input.palette
+        : [
+            tokenVal('color.surface.base', '#F8FAFC'),
+            tokenVal('color.brand.primary', '#2563EB'),
+            tokenVal('color.brand.accent', '#0EA5E9'),
+            tokenVal('color.ink.primary', '#0F172A'),
+          ];
+
+    const kind = input.kind ?? 'illustration';
+    const aspectRatio = input.aspectRatio ?? '4:3';
+    const request: ImageGenerationRequest = {
+      kind,
+      subject: input.subject.trim(),
+      aspectRatio,
+      palette,
+      artDirectionPrompt:
+        input.artDirectionPrompt?.trim() ||
+        `Art-directed ${kind} for ${this.state.activeSpec.name} depicting ${input.subject.trim()}`,
+    };
+
+    const registry = createImageProviderRegistry({
+      httpEndpointUrl: input.endpointUrl,
+      httpHeaders: input.headers,
+      httpTimeoutMs: input.timeoutMs,
+      httpFallbackToLocal: input.fallbackToLocal ?? true,
+      defaultProvider: input.provider,
+    });
+
+    const generated = await registry.generate(request, input.provider);
+    return {
+      provider: generated.provider,
+      availableProviders: registry.list(),
+      request,
+      result: generated.result,
+    };
   }
 }

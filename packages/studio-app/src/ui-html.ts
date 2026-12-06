@@ -271,7 +271,7 @@ export function renderStudioHtml(): string {
     .foundations-sample-btn:hover { transform: translateY(-2px); filter: brightness(1.06); }
     .motion-track {
       margin-top: 12px; background: #e2e8f0; border-radius: 999px; padding: 6px;
-      position: relative; height: 40px; display: flex; align-items: center;
+      position: relative; height: 40px; display: flex; align-items: center; overflow: hidden;
     }
     .motion-puck {
       width: 110px; height: 28px; border-radius: var(--preview-radius);
@@ -279,6 +279,7 @@ export function renderStudioHtml(): string {
       display: inline-flex; align-items: center; justify-content: center;
       transform: translateX(0);
       transition: transform var(--preview-duration) var(--preview-easing);
+      will-change: transform;
     }
     .motion-puck.is-active { transform: translateX(180px); }
 
@@ -503,8 +504,9 @@ export function renderStudioHtml(): string {
               <p style="margin:0 0 12px;color:#475569;font-size:13px;">Adjust brand color, border radius, typography, spacing, and motion tokens below — updates render instantly and persist directly into the shared SSOT.</p>
               <div class="inline-controls">
                 <button type="button" class="foundations-sample-btn">Primary CTA Button</button>
-                <button id="btn-play-motion" type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;">Trigger Motion Demo</button>
+                <button id="btn-play-motion" data-testid="btn-play-motion" type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;">Trigger Motion Demo</button>
                 <span id="motion-stage-meta" class="small" style="color:#334155;"></span>
+                <span id="motion-fps-readout" data-testid="motion-fps-readout" class="small" style="color:#0f172a;font-weight:600;font-variant-numeric:tabular-nums;">rAF: ready</span>
               </div>
               <div class="motion-track">
                 <div id="motion-demo-puck" class="motion-puck">Motion Cue</div>
@@ -541,7 +543,8 @@ export function renderStudioHtml(): string {
                 </select>
               </label>
               <label class="field">Playback Speed
-                <select id="select-motion-speed">
+                <select id="select-motion-speed" data-testid="select-motion-speed">
+                  <option value="2">2.0x Fast</option>
                   <option value="1" selected>1.0x Normal</option>
                   <option value="0.5">0.5x Slow Inspect</option>
                   <option value="0.25">0.25x Frame Inspect</option>
