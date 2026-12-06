@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   watch,
   writeFileSync,
@@ -38,36 +39,63 @@ import {
   type TokenEntry,
   type VerificationStatus,
 } from '@dss/core-graph';
-import type { CustomBenchmarkEntry } from '@dss/benchmark-pipeline';
+import {
+  triageLicenseCompliance,
+  type CustomBenchmarkEntry,
+  type LicenseTriageInput,
+  type LicenseTriageResult,
+} from '@dss/benchmark-pipeline';
 import {
   PreferenceStore,
   ReferencePathTraversalError,
+  auditAntiSlop,
   createHttpWebFetcher,
   createImageProviderRegistry,
   createInterviewSession,
+  executeNpmPublish,
   finalizeInterviewToBrief,
+  fixAntiSlopIssues,
+  generateDesignMd,
   generateDesignSystemBundle,
   generateThreeDirections,
   ingestReferences,
+  inspectSkillInstallRisk,
   interpretEmotionalFeedback,
   parseReferences,
+  planNpmPublish,
+  prepareNpmPackage,
   remixDirections,
   researchDomain,
   slugify,
+  validateDesignMd,
   validateDirectionDiversity,
+  type AntiSlopAuditInput,
+  type AntiSlopAuditReport,
+  type DesignArchetypeId,
+  type DesignMdValidationResult,
   type DirectionCandidate,
   type DirectionDiversityReport,
   type DomainKind,
   type DomainResearchReport,
   type EmotionalFeedbackInterpretation,
+  type ExecuteNpmPublishOptions,
+  type ExecuteNpmPublishResult,
+  type FixAntiSlopInput,
+  type FixAntiSlopResult,
   type GeneratedBundleReport,
   type ImageGenerationRequest,
   type IngestedReferenceResult,
   type LocaleCode,
+  type NpmPublishCommandRunner,
+  type PlanNpmPublishOptions,
+  type PlanNpmPublishResult,
+  type PrepareNpmPackageOptions,
+  type PrepareNpmPackageResult,
   type ProjectBrief,
   type RasterSvgImageGenerationResult,
   type RawReferenceInput,
   type RemixResult,
+  type SkillInstallRiskReport,
 } from '@dss/design-intelligence';
 import {
   DEFAULT_RESTRICTIVE_FIGMA_POLICY,
@@ -128,6 +156,35 @@ const MAX_UNDO_DEPTH = 40;
 const MAX_HISTORY_ENTRIES = 120;
 const DEFAULT_FIGMA_FILE_KEY = 'figma-studio-default';
 const DEFAULT_FIGMA_PAGE_ID = '0:1';
+const STUDIO_AUTOMATION_ACTOR_REGEX =
+  /^(?:antigravity|claude|codex|ai|bot|agent|system|assistant|automation|auto|orchestrator)(?:[-_.\s].*|$)/i;
+
+function canonicalizeStudioPath(targetPath: string): string {
+  const resolved = path.resolve(targetPath);
+  const tail: string[] = [];
+  let current = resolved;
+  while (!existsSync(current)) {
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    tail.unshift(path.basename(current));
+    current = parent;
+  }
+  const base = existsSync(current) ? realpathSync(current) : current;
+  return tail.length > 0 ? path.join(base, ...tail) : base;
+}
+
+function isInsideCanonicalRoot(candidate: string, root: string): boolean {
+  const rel = path.relative(path.resolve(root), path.resolve(candidate));
+  if (rel.startsWith('..') || path.isAbsolute(rel)) return false;
+  const realRel = path.relative(canonicalizeStudioPath(root), canonicalizeStudioPath(candidate));
+  return !realRel.startsWith('..') && !path.isAbsolute(realRel);
+}
+
+function isNonHumanStudioActor(actor: string | undefined): boolean {
+  const trimmed = (actor ?? '').trim();
+  if (!trimmed) return true;
+  return isNonHumanApproverId(trimmed) || STUDIO_AUTOMATION_ACTOR_REGEX.test(trimmed);
+}
 
 function sha256(content: string): string {
   return createHash('sha256').update(content, 'utf8').digest('hex');
@@ -661,12 +718,27 @@ export class StudioStateStore {
     string,
     { token: string; reportId: string; issuedTo: string; expiresAt: number; used: boolean }
   >();
+  private readonly humanPublishTokens = new Map<
+    string,
+    {
+      token: string;
+      bundleDir: string;
+      packageName?: string;
+      issuedTo: string;
+      expiresAt: number;
+      used: boolean;
+    }
+  >();
+  private readonly npmCommandRunner?: NpmPublishCommandRunner;
+  private lastAntiSlopAudit: AntiSlopAuditReport | null = null;
+  private lastDesignMd: string | null = null;
 
   constructor(options: {
     workspaceRoot: string;
     projectDir?: string;
     knowledgeDir?: string;
     allowPrivateNetwork?: boolean;
+    npmCommandRunner?: NpmPublishCommandRunner;
   }) {
     this.workspaceRoot = path.resolve(options.workspaceRoot);
     this.stateDir = options.projectDir
@@ -674,6 +746,7 @@ export class StudioStateStore {
       : path.join(this.workspaceRoot, '.dss-studio');
     this.stateFilePath = path.join(this.stateDir, 'studio-state.json');
     this.allowPrivateNetwork = options.allowPrivateNetwork === true;
+    this.npmCommandRunner = options.npmCommandRunner;
 
     mkdirSync(this.stateDir, { recursive: true });
 
@@ -1332,6 +1405,8 @@ export class StudioStateStore {
       lastRemix: this.state.lastRemix,
       lastFeedback: this.state.lastFeedback,
       lastGeneratedBundle: this.state.lastGeneratedBundle,
+      lastAntiSlopAudit: this.lastAntiSlopAudit,
+      lastDesignMd: this.lastDesignMd,
       preferences: this.state.preferences,
       graph: this.buildGraphSummary(),
       knowledge: {
@@ -1546,6 +1621,18 @@ export class StudioStateStore {
       writtenFiles: report.writtenFiles,
       generatedAt: new Date().toISOString(),
     };
+    const designMdPath = path.join(report.outputDir, 'DESIGN.md');
+    if (existsSync(designMdPath)) {
+      this.lastDesignMd = readFileSync(designMdPath, 'utf8');
+    }
+    const auditJsonPath = path.join(report.outputDir, 'spec', 'anti-slop-audit.json');
+    if (existsSync(auditJsonPath)) {
+      try {
+        this.lastAntiSlopAudit = JSON.parse(readFileSync(auditJsonPath, 'utf8')) as AntiSlopAuditReport;
+      } catch {
+        // Ignore corrupt optional audit file
+      }
+    }
     this.state.externalOptIn = {
       ...this.state.externalOptIn,
       designSystemId: report.spec.id,
@@ -2618,5 +2705,268 @@ export class StudioStateStore {
       affectedUrns: event?.affectedUrns ?? [],
       impactReport: event?.impactReport ?? null,
     };
+  }
+
+  // --- Workflow 7: Anti-Slop 67-Check Audit, DESIGN.md, Ecosystem Triage & Opt-In npm Publish ---
+
+  private resolveConfinedBundleDir(rawBundleDir?: string): string {
+    const requested = rawBundleDir?.trim() || this.state.lastGeneratedBundle?.outputDir || '';
+    if (!requested) {
+      throw new Error(
+        'A bundleDir is required (generate a design system bundle first or pass bundleDir inside projectDir/workspaceRoot).',
+      );
+    }
+    const candidate = path.isAbsolute(requested)
+      ? path.resolve(requested)
+      : path.resolve(this.stateDir, requested);
+    if (
+      !isInsideCanonicalRoot(candidate, this.stateDir) &&
+      !isInsideCanonicalRoot(candidate, this.workspaceRoot)
+    ) {
+      throw new ReferencePathTraversalError(requested, this.workspaceRoot);
+    }
+    return canonicalizeStudioPath(candidate);
+  }
+
+  runAntiSlopAudit(input: Partial<AntiSlopAuditInput> = {}): AntiSlopAuditReport {
+    const report = auditAntiSlop({
+      html: input.html,
+      css: input.css,
+      designMd: input.designMd !== undefined ? input.designMd : this.lastDesignMd,
+      spec: input.spec ?? this.state.activeSpec,
+      direction: input.direction ?? this.state.directions[0],
+      archetype: input.archetype,
+      colorPairs: input.colorPairs,
+      evidence: input.evidence,
+      waivers: input.waivers,
+      strict: input.strict === true,
+      mode: input.mode ?? 'after',
+      now: input.now,
+    });
+    this.lastAntiSlopAudit = report;
+    return report;
+  }
+
+  runAntiSlopFix(input: Partial<FixAntiSlopInput> = {}): FixAntiSlopResult {
+    return fixAntiSlopIssues({
+      html: input.html,
+      css: input.css,
+      tokens: input.tokens,
+      designMd: input.designMd !== undefined ? input.designMd : this.lastDesignMd,
+      spec: input.spec ?? this.state.activeSpec,
+      archetype: input.archetype,
+      dryRun: input.dryRun ?? true,
+      approved: input.approved === true,
+    });
+  }
+
+  handleDesignMd(input: {
+    action?: 'generate' | 'validate';
+    markdown?: string | null;
+    designMd?: string | null;
+    archetype?: DesignArchetypeId;
+    forbiddenCliches?: string[];
+  }): {
+    action: 'generate' | 'validate';
+    markdown?: string;
+    validation: DesignMdValidationResult;
+  } {
+    const action = input.action ?? 'generate';
+    if (action === 'validate') {
+      const md = input.markdown !== undefined ? input.markdown : (input.designMd !== undefined ? input.designMd : this.lastDesignMd);
+      return {
+        action: 'validate',
+        validation: validateDesignMd(md),
+      };
+    }
+    const markdown = generateDesignMd({
+      spec: this.state.activeSpec,
+      direction: this.state.directions[0],
+      archetype: input.archetype,
+      forbiddenCliches: input.forbiddenCliches,
+    });
+    this.lastDesignMd = markdown;
+    return {
+      action: 'generate',
+      markdown,
+      validation: validateDesignMd(markdown),
+    };
+  }
+
+  runEcosystemTriage(input: {
+    mode?: 'license' | 'skill' | 'both';
+    name?: string;
+    licenseText?: string;
+    licenseField?: string;
+    readmeText?: string;
+    pricingNotes?: string;
+    items?: LicenseTriageInput[];
+    skillMarkdown?: string;
+  }): {
+    mode: 'license' | 'skill' | 'both';
+    licenseTriage: LicenseTriageResult | null;
+    licenseBatch: LicenseTriageResult[] | null;
+    skillRisk: SkillInstallRiskReport | null;
+  } {
+    const hasLicense = Boolean(
+      input.name ||
+        input.licenseText ||
+        input.licenseField ||
+        input.readmeText ||
+        input.pricingNotes ||
+        (Array.isArray(input.items) && input.items.length > 0),
+    );
+    const hasSkill = Boolean(input.skillMarkdown);
+    const mode: 'license' | 'skill' | 'both' =
+      input.mode ?? (hasLicense && hasSkill ? 'both' : hasSkill ? 'skill' : 'license');
+
+    let licenseTriage: LicenseTriageResult | null = null;
+    let licenseBatch: LicenseTriageResult[] | null = null;
+    if (mode === 'license' || mode === 'both') {
+      if (Array.isArray(input.items) && input.items.length > 0) {
+        licenseBatch = input.items.map((item) => triageLicenseCompliance(item));
+        licenseTriage = licenseBatch[0] ?? null;
+      } else {
+        licenseTriage = triageLicenseCompliance({
+          name: input.name?.trim() || 'unnamed-package',
+          licenseText: input.licenseText,
+          licenseField: input.licenseField,
+          readmeText: input.readmeText,
+          pricingNotes: input.pricingNotes,
+        });
+      }
+    }
+
+    const skillRisk =
+      mode === 'skill' || mode === 'both'
+        ? inspectSkillInstallRisk(input.skillMarkdown ?? '')
+        : null;
+
+    return {
+      mode,
+      licenseTriage,
+      licenseBatch,
+      skillRisk,
+    };
+  }
+
+  prepareNpmPackageForStudio(
+    input: PrepareNpmPackageOptions & { bundleDir?: string },
+  ): PrepareNpmPackageResult {
+    const safeBundleDir = this.resolveConfinedBundleDir(input.bundleDir);
+    return prepareNpmPackage(safeBundleDir, {
+      packageName: input.packageName,
+      version: input.version,
+      visibility: input.visibility,
+      skipCompile: input.skipCompile,
+    });
+  }
+
+  dryRunNpmPublishForStudio(
+    input: PlanNpmPublishOptions & { bundleDir?: string },
+  ): PlanNpmPublishResult {
+    const safeBundleDir = this.resolveConfinedBundleDir(input.bundleDir);
+    return planNpmPublish(safeBundleDir, {
+      packageName: input.packageName,
+      registry: input.registry,
+      access: input.access,
+      allowPublicPrivateOverride: input.allowPublicPrivateOverride,
+      visibility: input.visibility,
+    });
+  }
+
+  issueHumanPublishToken(input: {
+    bundleDir?: string;
+    packageName?: string;
+    issuedTo: string;
+    ttlMs?: number;
+  }): {
+    token: string;
+    bundleDir: string;
+    packageName?: string;
+    issuedTo: string;
+    expiresAt: number;
+  } {
+    const safeBundleDir = this.resolveConfinedBundleDir(input.bundleDir);
+    const issuedTo = (input.issuedTo ?? '').trim();
+    if (!issuedTo || isNonHumanStudioActor(issuedTo)) {
+      const err = new Error(
+        `Cannot issue human npm publish token to non-human/automation actor "${issuedTo}".`,
+      ) as Error & { code?: string };
+      err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
+      throw err;
+    }
+    const ttlMs =
+      typeof input.ttlMs === 'number' && Number.isFinite(input.ttlMs) && input.ttlMs > 0
+        ? input.ttlMs
+        : 10 * 60_000;
+    const token = `hpt_${randomBytes(24).toString('hex')}`;
+    const expiresAt = Date.now() + ttlMs;
+    const packageName = input.packageName?.trim() || undefined;
+    this.humanPublishTokens.set(token, {
+      token,
+      bundleDir: safeBundleDir,
+      packageName,
+      issuedTo,
+      expiresAt,
+      used: false,
+    });
+    return { token, bundleDir: safeBundleDir, packageName, issuedTo, expiresAt };
+  }
+
+  publishNpmPackageForStudio(
+    input: ExecuteNpmPublishOptions & { bundleDir?: string },
+  ): ExecuteNpmPublishResult {
+    const safeBundleDir = this.resolveConfinedBundleDir(input.bundleDir);
+    const dryRun = input.dryRun ?? true;
+    const approvedBy = (input.approvedBy ?? '').trim();
+    const confirmationToken = (input.confirmationToken ?? '').trim();
+
+    const failGate = (message: string): never => {
+      const err = new Error(message) as Error & { code?: string };
+      err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
+      throw err;
+    };
+
+    if (input.userExplicitlyApproved !== true) {
+      failGate(
+        'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: userExplicitlyApproved must be explicitly true.',
+      );
+    }
+    if (!approvedBy || isNonHumanStudioActor(approvedBy)) {
+      failGate(
+        `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: approvedBy "${approvedBy}" must be a valid human operator.`,
+      );
+    }
+
+    const record = confirmationToken ? this.humanPublishTokens.get(confirmationToken) : undefined;
+    if (
+      !record ||
+      record.used ||
+      Date.now() > record.expiresAt ||
+      record.bundleDir !== safeBundleDir ||
+      normalizeActorId(record.issuedTo) !== normalizeActorId(approvedBy) ||
+      (record.packageName && input.packageName && record.packageName !== input.packageName.trim())
+    ) {
+      throw failGate(
+        'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: a valid, unused, unexpired token from /api/npm/issue-publish-token bound to bundleDir and human approvedBy is required.',
+      );
+    }
+
+    record.used = true;
+
+    return executeNpmPublish(safeBundleDir, {
+      packageName: input.packageName,
+      registry: input.registry,
+      access: input.access,
+      allowPublicPrivateOverride: input.allowPublicPrivateOverride,
+      visibility: input.visibility,
+      dryRun,
+      userExplicitlyApproved: true,
+      approvedBy,
+      confirmationToken,
+      expectedConfirmationToken: confirmationToken,
+      commandRunner: this.npmCommandRunner,
+    });
   }
 }

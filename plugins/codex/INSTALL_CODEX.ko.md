@@ -45,10 +45,11 @@ codex plugin list
 - `DSS_KNOWLEDGE_DIR`: 벤치마크 지식 디렉터리 경로 (기본값: 번들 내 `./knowledge/v1.0.0`)
 - `DSS_STATE_DIR`: 로컬 상태·이력·자가개선 저장 경로 (기본값: `<workspace>/.dss`)
 
-### 제공되는 42개 MCP 도구
+### 제공되는 48개 MCP 도구
 
 - **입력·조사·참조**: `dss_classify_and_interview`, `dss_research`, `dss_research_domain`, `dss_ingest_references`
 - **방향·조합·피드백·생성**: `dss_propose_directions`, `dss_remix_directions`, `dss_apply_feedback`, `dss_generate_system`
+- **Anti-Slop·DESIGN.md·대비·트리아지·npm**: `dss_anti_slop_audit`, `dss_anti_slop_fix`, `dss_design_md`, `dss_solve_contrast`, `dss_triage_ecosystem`, `dss_npm_publish`
 - **추출·감사·마이그레이션**: `dss_extract_codebase`, `dss_audit_project`, `dss_generate_migration`
 - **SSOT·이력·취향**: `dss_edit_ssot`, `dss_history_rollback`, `dss_preferences`
 - **품질·획일성·유사도·비교·근거**: `dss_evaluate_design`, `dss_check_cliches`, `dss_check_similarity`, `dss_auto_improve_design`, `dss_blind_compare`, `dss_record_decision`

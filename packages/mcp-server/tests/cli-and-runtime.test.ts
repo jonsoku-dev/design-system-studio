@@ -338,5 +338,168 @@ describe('CLI subcommands & runtime path resolution', () => {
     );
     expect(studioRes.exitCode).toBe(0);
     expect(JSON.parse(studioRes.stdout).port).toBe(4444);
+
+    // 8. New CLI subcommands: anti-slop, design-md, triage, npm-publish
+    const mdPath = path.join(stateDir, 'DESIGN.md');
+    const designMdGen = await captureCli([
+      'design-md',
+      'generate',
+      '--archetype',
+      'ledger',
+      '--domain',
+      'fintech',
+      '--locale',
+      'ko-KR',
+      '--out',
+      mdPath,
+      '--workspace',
+      repoRoot,
+      '--state-dir',
+      stateDir,
+    ]);
+    expect(designMdGen.exitCode).toBe(0);
+    expect(JSON.parse(designMdGen.stdout).validation.valid).toBe(true);
+
+    const designMdVal = await captureCli([
+      'design-md',
+      'validate',
+      '--file',
+      mdPath,
+      '--workspace',
+      repoRoot,
+      '--state-dir',
+      stateDir,
+    ]);
+    expect(designMdVal.exitCode).toBe(0);
+    expect(JSON.parse(designMdVal.stdout).valid).toBe(true);
+
+    const antiSlopAudit = await captureCli([
+      'anti-slop',
+      'audit',
+      '--design-md-file',
+      mdPath,
+      '--archetype',
+      'ledger',
+      '--html',
+      '<main><h1>Ledger</h1><button>Review transfer</button></main>',
+      '--workspace',
+      repoRoot,
+      '--state-dir',
+      stateDir,
+    ]);
+    expect(antiSlopAudit.exitCode).toBe(0);
+    expect(JSON.parse(antiSlopAudit.stdout).totalChecks).toBe(67);
+
+    const antiSlopFix = await captureCli([
+      'anti-slop',
+      'fix',
+      '--css',
+      '.hero { background: linear-gradient(135deg, #6366f1, #ec4899); }',
+      '--archetype',
+      'ledger',
+      '--workspace',
+      repoRoot,
+      '--state-dir',
+      stateDir,
+    ]);
+    expect(antiSlopFix.exitCode).toBe(0);
+    expect(JSON.parse(antiSlopFix.stdout).dryRun).toBe(true);
+    expect(JSON.parse(antiSlopFix.stdout).applied).toBe(false);
+
+    const triageUnverified = await captureCli([
+      'triage',
+      '--mode',
+      'license',
+      '--name',
+      'badge-only-lib',
+      '--license-field',
+      'MIT',
+      '--workspace',
+      repoRoot,
+      '--state-dir',
+      stateDir,
+    ]);
+    expect(triageUnverified.exitCode).toBe(0);
+    expect(JSON.parse(triageUnverified.stdout).licenseTriage.category).toBe('unverified');
+
+    const triageRes = await captureCli([
+      'triage',
+      '--mode',
+      'license',
+      '--name',
+      'mit-lib',
+      '--license-field',
+      'MIT',
+      '--license-text',
+      'MIT License. Permission is hereby granted, free of charge, to any person obtaining a copy without restriction.',
+      '--workspace',
+      repoRoot,
+      '--state-dir',
+      stateDir,
+    ]);
+    expect(triageRes.exitCode).toBe(0);
+    expect(JSON.parse(triageRes.stdout).licenseTriage.category).toBe('mit-permissive');
+
+    const npmBundle = path.join(stateDir, 'npm-cli-bundle');
+    const genNpm = await captureCli([
+      'generate',
+      '--prompt',
+      '한국 핀테크 대시보드',
+      '--scale',
+      'starter',
+      '--out-dir',
+      npmBundle,
+      '--workspace',
+      repoRoot,
+      '--state-dir',
+      stateDir,
+    ]);
+    expect(genNpm.exitCode).toBe(0);
+
+    const npmPrep = await captureCli([
+      'npm-publish',
+      'prepare',
+      '--bundle-dir',
+      npmBundle,
+      '--package-name',
+      '@cli-demo/ledger-ui',
+      '--workspace',
+      repoRoot,
+      '--state-dir',
+      stateDir,
+    ]);
+    expect(npmPrep.exitCode).toBe(0);
+    expect(JSON.parse(npmPrep.stdout).privateLocked).toBe(true);
+
+    const npmDry = await captureCli([
+      'npm-publish',
+      'dry-run',
+      '--bundle-dir',
+      npmBundle,
+      '--workspace',
+      repoRoot,
+      '--state-dir',
+      stateDir,
+    ]);
+    expect(npmDry.exitCode).toBe(0);
+    expect(JSON.parse(npmDry.stdout).published).toBe(false);
+
+    const npmBlocked = await captureCli([
+      'npm-publish',
+      'publish',
+      '--bundle-dir',
+      npmBundle,
+      '--dry-run',
+      'false',
+      '--user-explicitly-approved',
+      '--approved-by',
+      'alice.kim',
+      '--workspace',
+      repoRoot,
+      '--state-dir',
+      stateDir,
+    ]);
+    expect(npmBlocked.exitCode).toBe(1);
+    expect(JSON.parse(npmBlocked.stderr).code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
   });
 });

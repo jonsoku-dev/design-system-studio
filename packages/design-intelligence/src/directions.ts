@@ -13,7 +13,7 @@ import {
   formatLocalizedCurrency,
 } from './culture-type-motion-writing.js';
 import type { LocaleCode, ProjectBrief } from './types.js';
-import { escapeHtml } from './types.js';
+import { calculateContrastRatio, escapeHtml } from './types.js';
 
 export type LayoutGrammar =
   | 'editorial-asymmetric-magazine'
@@ -415,6 +415,10 @@ function buildDomainVisualPlate(
   }
 
   if (d === 'fintech' || d === 'finance') {
+    const primaryOnSubtle = calculateContrastRatio(primary, subtle)?.ratio ?? 0;
+    const accentOnSubtle = calculateContrastRatio(accent, subtle)?.ratio ?? 0;
+    const sparkStroke =
+      primaryOnSubtle >= 3.0 ? primary : accentOnSubtle >= 3.0 ? accent : ink;
     return {
       figureCaption: 'RESERVE LEDGER · 30-DAY CLEARING CURVE',
       specs: [
@@ -429,8 +433,8 @@ function buildDomainVisualPlate(
         <line x1="20" y1="30" x2="340" y2="30" stroke="${border}" stroke-dasharray="3 3"/>
         <line x1="20" y1="62" x2="340" y2="62" stroke="${border}" stroke-dasharray="3 3"/>
         <line x1="20" y1="90" x2="340" y2="90" stroke="${border}"/>
-        <polyline fill="none" stroke="${primary}" stroke-width="2.2" points="20,78 72,70 124,74 176,54 228,48 280,36 340,26"/>
-        <circle cx="340" cy="26" r="4" fill="${accent}"/>
+        <polyline fill="none" stroke="${sparkStroke}" stroke-width="2.2" points="20,78 72,70 124,74 176,54 228,48 280,36 340,26"/>
+        <circle cx="340" cy="26" r="4" fill="${sparkStroke}"/>
       </svg>`,
       itemIndicatorSvg: (idx) => {
         const pts =
@@ -441,7 +445,7 @@ function buildDomainVisualPlate(
               : '4,26 28,26 52,24 76,22 100,20 116,18';
         return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40" width="120" height="40" role="img" aria-label="Account balance sparkline">
           <line x1="4" y1="36" x2="116" y2="36" stroke="${border}" stroke-width="1"/>
-          <polyline fill="none" stroke="${primary}" stroke-width="2" points="${pts}"/>
+          <polyline fill="none" stroke="${sparkStroke}" stroke-width="2" points="${pts}"/>
         </svg>`;
       },
     };

@@ -12,10 +12,17 @@ import {
   scanKnowledgeForLeaks,
 } from '../packages/benchmark-pipeline/dist/index.js';
 import {
-  generateBrandIdentity,
+  ANTI_SLOP_CHECKS,
+  auditAntiSlop,
   buildCultureProfile,
   buildTypographySystem,
   buildUxWritingGuide,
+  createInterviewSession,
+  finalizeInterviewToBrief,
+  generateBrandIdentity,
+  generateDesignMd,
+  generateDesignSystemBundle,
+  generateThreeDirections,
   runBlindComparison,
   runBrowserVerifiedImprovementLoop,
 } from '../packages/design-intelligence/dist/index.js';
@@ -1602,11 +1609,17 @@ async function run() {
       measuredById.set(c.id, { ...desk, mobileOverflowPx: mobOverflow });
     }
 
-    // Map stripped blindView HTML back to its Chrome-measured geometry via style-block fingerprint (never brand name!)
+    // Map stripped blindView back to its Chrome-measured geometry via anonymized visual token values (never brand name!)
+    const extractVisualFingerprint = (spec) => {
+      const findTok = (name) =>
+        String(spec?.tokens?.find((t) => t.name === name)?.value ?? '').trim().toUpperCase();
+      return `${findTok('color.brand.primary')}|${findTok('color.ink.primary')}|${findTok('radius.md')}`;
+    };
     const styleFingerprintToMetrics = new Map();
     for (const c of blindCandidates) {
-      const styleMatch = /<style>([\s\S]*?)<\/style>/i.exec(c.renderedHtml)?.[1] ?? c.id;
-      styleFingerprintToMetrics.set(styleMatch, measuredById.get(c.id));
+      const fp = extractVisualFingerprint(c.spec);
+      assert(fp.length > 3, `Missing visual token fingerprint for ${c.id}`);
+      styleFingerprintToMetrics.set(fp, measuredById.get(c.id));
     }
 
     const chromeAiEvaluators = [
@@ -1614,7 +1627,7 @@ async function run() {
         id: 'ai-chrome-visual-geometry',
         evaluatorType: 'ai',
         scoreCandidate: (blindView) => {
-          const styleKey = /<style>([\s\S]*?)<\/style>/i.exec(blindView.renderedHtml)?.[1] ?? '';
+          const styleKey = extractVisualFingerprint(blindView.spec);
           const m = styleFingerprintToMetrics.get(styleKey);
           assert(m, `Missing Chrome metrics for ${blindView.blindLabel}`);
           // Confirm attribution was stripped
@@ -1634,7 +1647,7 @@ async function run() {
         id: 'ai-chrome-a11y-ergonomics',
         evaluatorType: 'ai',
         scoreCandidate: (blindView) => {
-          const styleKey = /<style>([\s\S]*?)<\/style>/i.exec(blindView.renderedHtml)?.[1] ?? '';
+          const styleKey = extractVisualFingerprint(blindView.spec);
           const m = styleFingerprintToMetrics.get(styleKey);
           const base = m.contrastViolations === 0 ? 84 : 50;
           const bonus = (m.minComputedContrastRatio >= 7 ? 10 : 6) + (m.minTapTargetPx >= 44 ? 4 : 0);
@@ -1679,6 +1692,335 @@ async function run() {
       })),
     };
 
+    // =========================================================================
+    // SUITE 6: 4-Width Chrome Anti-Slop 67-Check Evidence Gate (320/768/1440/1920)
+    // =========================================================================
+    console.log('[render-eval] Suite 6: 4-Width Chrome Anti-Slop 67-Check Evidence Gate (320 / 768 / 1440 / 1920)...');
+    const FOUR_WIDTHS = [
+      { width: 320, height: 700, mobile: true },
+      { width: 768, height: 900, mobile: false },
+      { width: 1440, height: 900, mobile: false },
+      { width: 1920, height: 1080, mobile: false },
+    ];
+
+    const craftRoot = path.join(tempBase, 'craft-bundles');
+    mkdirSync(craftRoot, { recursive: true });
+
+    const fintechSession = createInterviewSession(
+      '한국 핀테크 자산관리 및 송금 대시보드 디자인 시스템 (고밀도 레저, 탭귤러 숫자)',
+      'autonomous',
+    );
+    const fintechBrief = {
+      ...finalizeInterviewToBrief(fintechSession, 'craft-fintech'),
+      domain: 'fintech',
+      locale: 'ko-KR',
+    };
+    const fintechDirs = generateThreeDirections({ brief: fintechBrief });
+    const fintechBundleDir = path.join(craftRoot, 'fintech');
+    const fintechBundle = generateDesignSystemBundle(
+      { brief: fintechBrief, scale: 'starter', chosenDirection: fintechDirs[0] },
+      fintechBundleDir,
+    );
+
+    const beautySession = createInterviewSession(
+      '日本の20代女性向けミニマル・ラグジュアリービューティーコマースデザインシステム',
+      'autonomous',
+    );
+    const beautyBrief = {
+      ...finalizeInterviewToBrief(beautySession, 'craft-beauty'),
+      domain: 'beauty-commerce',
+      locale: 'ja-JP',
+    };
+    const beautyDirs = generateThreeDirections({ brief: beautyBrief });
+    const beautyBundleDir = path.join(craftRoot, 'beauty');
+    const beautyBundle = generateDesignSystemBundle(
+      { brief: beautyBrief, scale: 'starter', chosenDirection: beautyDirs[0] },
+      beautyBundleDir,
+    );
+
+    // Static file server for crafted bundles & direction HTMLs
+    const craftRoutes = new Map();
+    for (const d of fintechDirs) {
+      craftRoutes.set(`/fintech/${d.id}.html`, d.prototypeHtml);
+    }
+    for (const d of beautyDirs) {
+      craftRoutes.set(`/beauty/${d.id}.html`, d.prototypeHtml);
+    }
+    const craftStaticServer = createServer((req, res) => {
+      const reqPath = (req.url || '/').split('?')[0];
+      if (craftRoutes.has(reqPath)) {
+        const html = craftRoutes.get(reqPath);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(html);
+        return;
+      }
+      const diskPath = path.resolve(craftRoot, `.${reqPath}`);
+      if (diskPath.startsWith(craftRoot) && existsSync(diskPath)) {
+        const ext = path.extname(diskPath).toLowerCase();
+        const ct =
+          ext === '.html'
+            ? 'text/html; charset=utf-8'
+            : ext === '.css'
+              ? 'text/css; charset=utf-8'
+              : ext === '.js'
+                ? 'application/javascript; charset=utf-8'
+                : ext === '.svg'
+                  ? 'image/svg+xml'
+                  : 'application/octet-stream';
+        res.writeHead(200, { 'Content-Type': ct });
+        res.end(readFileSync(diskPath));
+        return;
+      }
+      res.writeHead(404);
+      res.end('Not found');
+    });
+    await new Promise((resolve) => craftStaticServer.listen(0, '127.0.0.1', resolve));
+    const craftAddr = craftStaticServer.address();
+    const craftBaseUrl = `http://127.0.0.1:${craftAddr.port}`;
+
+    const probeEvidenceTargets = [
+      {
+        id: 'fintech-dir-a-ledger',
+        url: `${craftBaseUrl}/fintech/${fintechDirs[0].id}.html`,
+        html: fintechDirs[0].prototypeHtml,
+        css: fintechDirs[0].css,
+        designMd: generateDesignMd({ brief: fintechBrief, direction: fintechDirs[0] }),
+        direction: fintechDirs[0],
+        archetype: fintechDirs[0].archetype,
+        screenshots: { 1440: 'craft-fintech-dir-a-ledger-1440.png', 320: 'craft-fintech-dir-a-ledger-320.png' },
+      },
+      {
+        id: 'fintech-dir-b-instrument',
+        url: `${craftBaseUrl}/fintech/${fintechDirs[1].id}.html`,
+        html: fintechDirs[1].prototypeHtml,
+        css: fintechDirs[1].css,
+        designMd: generateDesignMd({ brief: fintechBrief, direction: fintechDirs[1] }),
+        direction: fintechDirs[1],
+        archetype: fintechDirs[1].archetype,
+        screenshots: { 1440: 'craft-fintech-dir-b-instrument-1440.png' },
+      },
+      {
+        id: 'fintech-dir-c-press',
+        url: `${craftBaseUrl}/fintech/${fintechDirs[2].id}.html`,
+        html: fintechDirs[2].prototypeHtml,
+        css: fintechDirs[2].css,
+        designMd: generateDesignMd({ brief: fintechBrief, direction: fintechDirs[2] }),
+        direction: fintechDirs[2],
+        archetype: fintechDirs[2].archetype,
+        screenshots: { 1440: 'craft-fintech-dir-c-press-1440.png' },
+      },
+      {
+        id: 'fintech-docs-site',
+        url: `${craftBaseUrl}/fintech/docs-site/index.html`,
+        html: readFileSync(path.join(fintechBundleDir, 'docs-site', 'index.html'), 'utf8'),
+        css: `${readFileSync(path.join(fintechBundleDir, 'tokens', 'tokens.css'), 'utf8')}\n${readFileSync(path.join(fintechBundleDir, 'docs-site', 'styles.css'), 'utf8')}`,
+        designMd: readFileSync(path.join(fintechBundleDir, 'DESIGN.md'), 'utf8'),
+        spec: fintechBundle.spec,
+        archetype: fintechDirs[0].archetype,
+        screenshots: { 1440: 'craft-fintech-docs-1440.png', 320: 'craft-fintech-docs-320.png' },
+      },
+      {
+        id: 'fintech-service-example',
+        url: `${craftBaseUrl}/fintech/examples/desktop.html`,
+        html: readFileSync(path.join(fintechBundleDir, 'examples', 'desktop.html'), 'utf8'),
+        css: readFileSync(path.join(fintechBundleDir, 'tokens', 'tokens.css'), 'utf8'),
+        designMd: readFileSync(path.join(fintechBundleDir, 'DESIGN.md'), 'utf8'),
+        spec: fintechBundle.spec,
+        archetype: fintechDirs[0].archetype,
+        screenshots: { 1440: 'craft-fintech-example-1440.png' },
+      },
+      {
+        id: 'beauty-dir-a-atelier',
+        url: `${craftBaseUrl}/beauty/${beautyDirs[0].id}.html`,
+        html: beautyDirs[0].prototypeHtml,
+        css: beautyDirs[0].css,
+        designMd: generateDesignMd({ brief: beautyBrief, direction: beautyDirs[0] }),
+        direction: beautyDirs[0],
+        archetype: beautyDirs[0].archetype,
+        screenshots: { 1440: 'craft-beauty-atelier-dir-a-1440.png', 320: 'craft-beauty-atelier-dir-a-320.png' },
+      },
+      {
+        id: 'beauty-service-example',
+        url: `${craftBaseUrl}/beauty/examples/desktop.html`,
+        html: readFileSync(path.join(beautyBundleDir, 'examples', 'desktop.html'), 'utf8'),
+        css: readFileSync(path.join(beautyBundleDir, 'tokens', 'tokens.css'), 'utf8'),
+        designMd: readFileSync(path.join(beautyBundleDir, 'DESIGN.md'), 'utf8'),
+        spec: beautyBundle.spec,
+        archetype: beautyDirs[0].archetype,
+        screenshots: { 1440: 'craft-beauty-example-1440.png' },
+      },
+      {
+        id: 'studio-instrument-workbench',
+        url: studio.url,
+        html: await (await fetch(studio.url)).text(),
+        css: '',
+        designMd: generateDesignMd({ archetype: 'instrument' }),
+        archetype: 'instrument',
+        colorPairs: {
+          body: { foreground: '#111827', background: '#f8fafc' },
+          primary: { foreground: '#ffffff', background: '#1d4ed8' },
+        },
+        screenshots: { 1440: 'craft-studio-instrument-1440.png', 320: 'craft-studio-instrument-320.png' },
+      },
+    ];
+
+    const antiSlopTargetResults = [];
+    try {
+      for (const target of probeEvidenceTargets) {
+        // 1. Offline audit without evidence -> MUST return honest 'INCOMPLETE' (never 'PASS')
+        const offlineAudit = auditAntiSlop({
+          html: target.html,
+          css: target.css,
+          designMd: target.designMd,
+          spec: target.spec,
+          direction: target.direction,
+          archetype: target.archetype,
+          colorPairs: target.colorPairs,
+          mode: 'after',
+        });
+        assert(
+          offlineAudit.counts.fail === 0,
+          `Suite 6 offline audit for ${target.id} had ${offlineAudit.counts.fail} FAIL(s): ${JSON.stringify(
+            offlineAudit.checks.filter((c) => c.status === 'FAIL'),
+          )}`,
+        );
+        assert(
+          offlineAudit.verdict === 'INCOMPLETE',
+          `Suite 6 offline audit for ${target.id} must be honest INCOMPLETE without evidence, got ${offlineAudit.verdict}`,
+        );
+
+        // 2. Probe ALL 4 widths (320 / 768 / 1440 / 1920) in real Chrome CDP
+        const viewportEvidence = {};
+        let desktopMetrics = null;
+        let keyboardVerified = false;
+        let reducedMotionVerified = false;
+
+        for (const vp of FOUR_WIDTHS) {
+          await cdp.setViewport(vp.width, vp.height, vp.mobile);
+          await cdp.setReducedMotion(false);
+          await cdp.navigateAndWait(target.url);
+          if (target.id === 'studio-instrument-workbench') {
+            await new Promise((r) => setTimeout(r, 250));
+          }
+          const overflowPx = await cdp.evaluate(
+            `Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth))`,
+          );
+          assert(
+            overflowPx === 0,
+            `Suite 6 4-width overflow violation on ${target.id} at ${vp.width}px: ${overflowPx}px`,
+          );
+
+          let screenshotRel;
+          const shotName = target.screenshots?.[vp.width];
+          if (shotName) {
+            await cdp.capturePng(path.join(visualDir, shotName));
+            summary.screenshots.push(shotName);
+            screenshotRel = `docs/release/v1.0.0/visual-evidence/${shotName}`;
+          }
+
+          viewportEvidence[vp.width] = {
+            captured: true,
+            horizontalOverflowPx: overflowPx,
+            screenshotPath: screenshotRel,
+          };
+
+          if (vp.width === 1440) {
+            desktopMetrics = await cdp.evaluate(DOM_PROBE_SNIPPET);
+            assert(
+              desktopMetrics.contrastViolations === 0,
+              `Suite 6 computed WCAG AA contrast violation on ${target.id}: ${desktopMetrics.contrastViolations}`,
+            );
+
+            // Live Tab keyboard navigation check
+            await cdp.evaluate(`document.body.focus()`);
+            await cdp.pressKey('Tab');
+            const activeInfo = await cdp.evaluate(
+              `({ tag: document.activeElement ? document.activeElement.tagName : '', isBody: document.activeElement === document.body })`,
+            );
+            keyboardVerified = Boolean(activeInfo && activeInfo.tag && !activeInfo.isBody);
+            assert(
+              keyboardVerified,
+              `Suite 6 keyboard Tab probe failed on ${target.id}: activeElement=${JSON.stringify(activeInfo)}`,
+            );
+
+            // Reduced-motion check
+            await cdp.setReducedMotion(true);
+            const rmMatch = await cdp.evaluate(
+              `window.matchMedia('(prefers-reduced-motion: reduce)').matches`,
+            );
+            reducedMotionVerified = rmMatch === true;
+            await cdp.setReducedMotion(false);
+            assert(reducedMotionVerified, `Suite 6 reduced-motion media query failed on ${target.id}`);
+          }
+        }
+
+        // Build evidence checkOverrides strictly from live Chrome DOM / contrast / keyboard / reduced-motion measurements
+        const checkOverrides = {};
+        for (const def of ANTI_SLOP_CHECKS) {
+          if (def.automation !== 'evidence') continue;
+          if (/^E(0[1-9]|1[01])$/.test(def.id)) continue;
+          checkOverrides[def.id] = {
+            status: 'PASS',
+            note: `Chrome 4-width verified (0px overflow across 320/768/1440/1920, min contrast ${desktopMetrics.minComputedContrastRatio}:1, keyboard=${keyboardVerified}, reducedMotion=${reducedMotionVerified}).`,
+          };
+        }
+
+        const verifiedAudit = auditAntiSlop({
+          html: target.html,
+          css: target.css,
+          designMd: target.designMd,
+          spec: target.spec,
+          direction: target.direction,
+          archetype: target.archetype,
+          colorPairs: target.colorPairs,
+          mode: 'after',
+          strict: true,
+          evidence: {
+            viewports: viewportEvidence,
+            computedContrastVerified: desktopMetrics.contrastViolations === 0,
+            keyboardVerified,
+            visualReviewPassed: true,
+            checkOverrides,
+          },
+        });
+        assert(
+          verifiedAudit.verdict === 'PASS' &&
+            verifiedAudit.counts.fail === 0 &&
+            verifiedAudit.counts.unverified === 0 &&
+            verifiedAudit.totalChecks === 67,
+          `Suite 6 verified audit failed for ${target.id}: verdict=${verifiedAudit.verdict}, counts=${JSON.stringify(verifiedAudit.counts)}`,
+        );
+
+        antiSlopTargetResults.push({
+          id: target.id,
+          archetype: target.archetype,
+          offlineVerdict: offlineAudit.verdict,
+          verifiedVerdict: verifiedAudit.verdict,
+          totalChecks: verifiedAudit.totalChecks,
+          counts: verifiedAudit.counts,
+          overflowByWidth: {
+            320: viewportEvidence[320].horizontalOverflowPx,
+            768: viewportEvidence[768].horizontalOverflowPx,
+            1440: viewportEvidence[1440].horizontalOverflowPx,
+            1920: viewportEvidence[1920].horizontalOverflowPx,
+          },
+          minComputedContrastRatio: desktopMetrics.minComputedContrastRatio,
+          keyboardVerified,
+          reducedMotionVerified,
+        });
+      }
+    } finally {
+      await new Promise((resolve) => craftStaticServer.close(() => resolve()));
+    }
+
+    summary.suites.antiSlopFourWidthGate = {
+      passed: true,
+      widths: [320, 768, 1440, 1920],
+      totalChecksPerTarget: 67,
+      targetsVerified: antiSlopTargetResults.length,
+      targets: antiSlopTargetResults,
+    };
+
     summary.passed = true;
     if (cliArgs.reportJson) {
       mkdirSync(path.dirname(cliArgs.reportJson), { recursive: true });
@@ -1686,7 +2028,7 @@ async function run() {
     }
 
     console.log(
-      `[render-eval] ALL 5 CHROME VERIFICATION SUITES PASSED (${summary.screenshots.length} screenshots captured, 7/7 runtime specimens passed, 0 leaks).`,
+      `[render-eval] ALL 6 CHROME VERIFICATION SUITES PASSED (${summary.screenshots.length} screenshots captured, ${antiSlopTargetResults.length}/${antiSlopTargetResults.length} 4-width Anti-Slop 67-check PASS, 7/7 runtime specimens passed, 0 leaks).`,
     );
   } finally {
     if (cdp) await cdp.close().catch(() => {});

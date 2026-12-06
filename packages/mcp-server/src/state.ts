@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import {
   ChangeDetector,
@@ -20,6 +20,7 @@ import {
   PreferenceStore,
   type DirectionCandidate,
   type InterviewSession,
+  type NpmPublishCommandRunner,
 } from '@dss/design-intelligence';
 import {
   CommonSpecDiscoveryIndex,
@@ -63,6 +64,15 @@ export interface HumanApprovalTokenRecord {
   used: boolean;
 }
 
+export interface HumanPublishTokenRecord {
+  token: string;
+  bundleDir: string;
+  packageName?: string;
+  issuedTo: string;
+  expiresAt: number;
+  used: boolean;
+}
+
 export interface StudioRuntimeState {
   paths: ResolvedRuntimePaths;
   catalog: KnowledgeCatalog;
@@ -92,6 +102,8 @@ export interface StudioRuntimeState {
   pendingMerges: Map<string, { mergeResult: SsotMergeResult; spec: DesignSystemSpec }>;
   approvalReports: Map<string, ApprovalReport>;
   humanApprovalTokens: Map<string, HumanApprovalTokenRecord>;
+  humanPublishTokens: Map<string, HumanPublishTokenRecord>;
+  npmCommandRunner?: NpmPublishCommandRunner;
   studioHandle: StudioServerHandle | null;
 
   pushSpecRevision: (spec: DesignSystemSpec, actor: string, summary: string) => SpecRevisionEntry;
@@ -106,9 +118,96 @@ export interface CreateRuntimeStateOptions {
   studioLoader?: StudioModuleLoader;
   allowPrivateNetwork?: boolean;
   figmaPolicy?: FigmaPermissionPolicy;
+  npmCommandRunner?: NpmPublishCommandRunner;
 }
 
 const DEFAULT_HUMAN_APPROVAL_TOKEN_TTL_MS = 10 * 60_000;
+const PUBLISH_AUTOMATION_ACTOR_REGEX =
+  /^(?:antigravity|claude|codex|ai|bot|agent|system|assistant|automation|auto|orchestrator)(?:[-_.\s].*|$)/i;
+
+function canonicalizeTokenPath(targetPath: string): string {
+  const resolved = path.resolve(targetPath);
+  const tail: string[] = [];
+  let current = resolved;
+  while (!existsSync(current)) {
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    tail.unshift(path.basename(current));
+    current = parent;
+  }
+  const base = existsSync(current) ? realpathSync(current) : current;
+  return tail.length > 0 ? path.join(base, ...tail) : base;
+}
+
+export function isNonHumanPublishActor(actor: string | undefined): boolean {
+  const trimmed = (actor ?? '').trim();
+  if (!trimmed) return true;
+  return isNonHumanApproverId(trimmed) || PUBLISH_AUTOMATION_ACTOR_REGEX.test(trimmed);
+}
+
+/**
+ * Out-of-band server/operator helper (intentionally NOT exposed as an MCP tool)
+ * that mints a single-use human npm publish confirmation token bound to a canonical
+ * bundleDir and human operator.
+ */
+export function issueHumanPublishToken(
+  state: StudioRuntimeState,
+  input: { bundleDir: string; packageName?: string; issuedTo: string; ttlMs?: number },
+): string {
+  const rawBundleDir = input.bundleDir?.trim();
+  const issuedTo = input.issuedTo?.trim();
+  if (!rawBundleDir) {
+    throw new Error('issueHumanPublishToken requires a non-empty bundleDir.');
+  }
+  if (!issuedTo || isNonHumanPublishActor(issuedTo)) {
+    const err = new Error(
+      `Cannot issue human npm publish token to non-human/automation actor "${String(input.issuedTo ?? '')}".`,
+    ) as Error & { code?: string };
+    err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
+    throw err;
+  }
+  const ttlMs =
+    typeof input.ttlMs === 'number' && Number.isFinite(input.ttlMs) && input.ttlMs > 0
+      ? input.ttlMs
+      : DEFAULT_HUMAN_APPROVAL_TOKEN_TTL_MS;
+  const canonicalBundleDir = canonicalizeTokenPath(rawBundleDir);
+  const token = `hpt_${randomBytes(24).toString('hex')}`;
+  state.humanPublishTokens.set(token, {
+    token,
+    bundleDir: canonicalBundleDir,
+    packageName: input.packageName?.trim() || undefined,
+    issuedTo,
+    expiresAt: Date.now() + ttlMs,
+    used: false,
+  });
+  return token;
+}
+
+export function consumeHumanPublishToken(
+  state: StudioRuntimeState,
+  input: { token: string | undefined; bundleDir: string; approvedBy: string; packageName?: string },
+): boolean {
+  const token = input.token?.trim();
+  if (!token) return false;
+  const record = state.humanPublishTokens.get(token);
+  if (!record) return false;
+  if (record.used) return false;
+  if (Date.now() > record.expiresAt) return false;
+  const canonicalBundleDir = canonicalizeTokenPath(input.bundleDir);
+  if (record.bundleDir !== canonicalBundleDir) return false;
+  if (normalizeActorId(record.issuedTo) !== normalizeActorId(input.approvedBy)) {
+    return false;
+  }
+  if (
+    record.packageName &&
+    input.packageName &&
+    record.packageName !== input.packageName.trim()
+  ) {
+    return false;
+  }
+  record.used = true;
+  return true;
+}
 
 /**
  * Out-of-band server/operator helper (intentionally NOT exposed as an MCP tool)
@@ -310,6 +409,8 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
     pendingMerges: new Map(),
     approvalReports: new Map(),
     humanApprovalTokens: new Map(),
+    humanPublishTokens: new Map(),
+    npmCommandRunner: options.npmCommandRunner,
     studioHandle: null,
 
     pushSpecRevision(spec: DesignSystemSpec, actor: string, summary: string): SpecRevisionEntry {

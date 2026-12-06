@@ -6,7 +6,12 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { generateDesignSystemBundle } from '../packages/design-intelligence/dist/index.js';
+import {
+  executeNpmPublish,
+  generateDesignSystemBundle,
+  planNpmPublish,
+  prepareNpmPackage,
+} from '../packages/design-intelligence/dist/index.js';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -615,10 +620,115 @@ if (rootEl) {
     assert(pageExceptions.length === 0, `Expected 0 page exceptions, got ${JSON.stringify(pageExceptions)}`);
     record('runtime-health', 'Zero consumer browser errors', '0 console errors, 0 uncaught page exceptions');
 
+    // 5. Real Consumer npm Package Verification: distribution: 'package' -> tsc -p tsconfig.build.json -> npm pack --dry-run --json -> fail-closed publish gate
+    // Placed inside appDir so real tsc resolves the isolated temp consumer app's @types/react without mutating the workspace!
+    const npmPkgDir = path.join(appDir, 'consumer-npm-pkg');
+    generateDesignSystemBundle(
+      {
+        brief: {
+          projectId: 'consumer-npm-fintech',
+          name: 'K-Ledger Consumer UI',
+          prompt: '한국 핀테크 자산관리 컴포넌트 패키지 디자인 시스템',
+          domain: 'fintech',
+          locale: 'ko-KR',
+          targetAudience: 'fintech product engineers',
+          platforms: ['web'],
+          accessibilityTarget: 'WCAG-AA',
+          constraints: [],
+        },
+        version: '1.0.0',
+        scale: 'starter',
+        distribution: 'package',
+      },
+      npmPkgDir,
+    );
+
+    const preparedPkg = prepareNpmPackage(npmPkgDir, {
+      packageName: '@dss-e2e/k-ledger-ui',
+      version: '1.0.0',
+    });
+    assert(preparedPkg.privateLocked === true, 'Expected package.json private: true fail-safe lock');
+    const pkgJson = JSON.parse(readFileSync(path.join(npmPkgDir, 'package.json'), 'utf8'));
+    assert(pkgJson.private === true, 'Expected package.json on disk to have private: true by default');
+
+    // Run real tsc -p tsconfig.build.json
+    const pkgTscBin = path.join(rootDir, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
+    const tscRun = spawnSync(pkgTscBin, ['-p', 'tsconfig.build.json'], {
+      cwd: npmPkgDir,
+      encoding: 'utf8',
+      timeout: 30_000,
+    });
+    assert(
+      tscRun.status === 0,
+      `Real tsc -p tsconfig.build.json failed (exit ${tscRun.status}):\n${tscRun.stdout}\n${tscRun.stderr}`,
+    );
+    assert(existsSync(path.join(npmPkgDir, 'dist', 'index.js')), 'Missing compiled dist/index.js');
+    assert(existsSync(path.join(npmPkgDir, 'dist', 'index.d.ts')), 'Missing compiled dist/index.d.ts');
+    assert(existsSync(path.join(npmPkgDir, 'dist', 'Button.d.ts')), 'Missing compiled dist/Button.d.ts');
+    record('npm-package-tsc', 'Real tsc -p tsconfig.build.json build', 'Compiled dist/index.js, dist/index.d.ts, and component .d.ts with 0 TypeScript errors');
+
+    // Run real npm pack --dry-run --json
+    const packRun = spawnSync('npm', ['pack', '--dry-run', '--json'], {
+      cwd: npmPkgDir,
+      encoding: 'utf8',
+      timeout: 30_000,
+    });
+    assert(
+      packRun.status === 0,
+      `Real npm pack --dry-run --json failed (exit ${packRun.status}):\n${packRun.stdout}\n${packRun.stderr}`,
+    );
+    const packEntriesRaw = JSON.parse(packRun.stdout.trim());
+    const packEntry = Array.isArray(packEntriesRaw) ? packEntriesRaw[0] : packEntriesRaw;
+    const packedFiles = (packEntry?.files ?? []).map((f) => String(f.path));
+    assert(packedFiles.length >= 6, `Expected >= 6 packed tarball files, got ${packedFiles.length}`);
+    const ALLOWED_TARBALL_PREFIXES = ['dist/', 'tokens/', 'DESIGN.md', 'README.md', 'LICENSE', 'package.json'];
+    for (const fileRel of packedFiles) {
+      const allowed = ALLOWED_TARBALL_PREFIXES.some((p) => fileRel === p || fileRel.startsWith(p));
+      assert(allowed, `Unexpected non-whitelisted file in npm pack tarball: "${fileRel}"`);
+      const content = readFileSync(path.join(npmPkgDir, fileRel), 'utf8');
+      assert(!/\/Users\/|\/home\/|[A-Za-z]:\\Users\\/.test(content), `Machine path leaked in packed file "${fileRel}"`);
+      assert(!/npm_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}/.test(content), `Secret leaked in packed file "${fileRel}"`);
+    }
+    const plan = planNpmPublish(npmPkgDir, { packageName: '@dss-e2e/k-ledger-ui' });
+    assert(plan.dryRun === true && plan.published === false, 'Expected planNpmPublish dryRun=true, published=false');
+    record(
+      'npm-pack-dry-run',
+      'Real npm pack --dry-run --json whitelist & leak scan',
+      `${packedFiles.length} whitelisted files (dist/, tokens/, DESIGN.md, README.md, LICENSE, package.json), 0 leaked paths/secrets`,
+    );
+
+    // Fail-closed opt-in publish gate verification (NEVER runs real npm publish!)
+    const blockedNoApproval = executeNpmPublish(npmPkgDir, {
+      dryRun: false,
+      userExplicitlyApproved: false,
+      approvedBy: 'claude-agent',
+    });
+    assert(
+      blockedNoApproval.published === false &&
+        blockedNoApproval.exitCode !== 0 &&
+        blockedNoApproval.blockers.length >= 2,
+      `Expected executeNpmPublish to fail closed without human opt-in, got ${JSON.stringify(blockedNoApproval)}`,
+    );
+    record(
+      'npm-publish-gate',
+      'Fail-closed user-opt-in-only npm publish gate',
+      `Blocked unauthorized/automation publish with ${blockedNoApproval.blockers.length} blocker(s); private: true preserved`,
+    );
+
     const report = {
       passed: true,
       totalAssertions: assertions.length,
       assertions,
+      npmPackageVerification: {
+        packageName: pkgJson.name,
+        version: pkgJson.version,
+        privateLocked: pkgJson.private === true,
+        tscExitCode: tscRun.status,
+        npmPackExitCode: packRun.status,
+        tarballFileCount: packedFiles.length,
+        tarballFiles: packedFiles,
+        failClosedPublishBlocked: blockedNoApproval.published === false,
+      },
       consoleErrors,
       pageExceptions,
     };

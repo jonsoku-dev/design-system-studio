@@ -139,8 +139,11 @@ export const STUDIO_CLIENT_JS = String.raw`
     const evidenceEl = $('strip-evidence');
     if (!banner || !archEl || !splitEl || !verdictEl || !evidenceEl) return;
 
-    const bundle = state.bootstrap && state.bootstrap.generatedBundle;
-    const audit = bundle && bundle.antiSlopAudit ? bundle.antiSlopAudit : null;
+    const bundle = state.bootstrap && state.bootstrap.lastGeneratedBundle;
+    const audit =
+      state.lastAntiSlopAudit ||
+      (state.bootstrap && state.bootstrap.lastAntiSlopAudit) ||
+      null;
     const dirs = (state.bootstrap && state.bootstrap.directions) || [];
     const activeArchetype =
       (audit && audit.archetype) ||
@@ -167,6 +170,13 @@ export const STUDIO_CLIENT_JS = String.raw`
         audit.counts.unverified > 0
           ? audit.counts.unverified + ' browser checks pending'
           : '320 / 768 / 1440 / 1920 verified';
+    } else if (bundle && state.bootstrap && state.bootstrap.lastDesignMd) {
+      banner.className = 'alert alert-ok';
+      banner.innerHTML =
+        '<strong>[DESIGN.md VERIFIED]</strong> Generated bundle emits <code>DESIGN.md</code> — click <strong>Run 67-Check Audit</strong> to inspect.';
+      splitEl.textContent = '25 auto / 42 evidence';
+      verdictEl.textContent = 'INCOMPLETE';
+      evidenceEl.textContent = '320 / 768 / 1440 / 1920 pending';
     } else {
       banner.className = 'alert alert-warn';
       banner.innerHTML =
@@ -174,6 +184,17 @@ export const STUDIO_CLIENT_JS = String.raw`
       splitEl.textContent = '25 auto / 42 evidence';
       verdictEl.textContent = 'INCOMPLETE';
       evidenceEl.textContent = '320 / 768 / 1440 / 1920 pending';
+    }
+
+    const npmBundleInput = $('input-npm-bundle-dir');
+    if (npmBundleInput && !npmBundleInput.value && bundle && bundle.outputDir) {
+      npmBundleInput.value = bundle.outputDir;
+    }
+    const mdPre = $('design-md-preview');
+    const currentMd = state.lastDesignMd || (state.bootstrap && state.bootstrap.lastDesignMd);
+    if (mdPre && currentMd) {
+      mdPre.hidden = false;
+      mdPre.textContent = currentMd;
     }
   }
 
@@ -1035,6 +1056,69 @@ export const STUDIO_CLIENT_JS = String.raw`
       }
     });
 
+    if ($('btn-anti-slop-audit')) {
+      $('btn-anti-slop-audit').addEventListener('click', async () => {
+        try {
+          const archetype = $('select-archetype') ? $('select-archetype').value : 'instrument';
+          const res = await apiFetch('/api/anti-slop/audit', {
+            method: 'POST',
+            body: JSON.stringify({ archetype, mode: 'after' }),
+          });
+          state.lastAntiSlopAudit = res;
+          renderAntiSlopStrip();
+          const out = $('anti-slop-audit-readout');
+          if (out) {
+            out.innerHTML =
+              '<strong>Verdict:</strong> <code>' + esc(res.verdict) + '</code> · ' +
+              esc(res.counts.pass) + ' pass · ' + esc(res.counts.fail) + ' fail · ' +
+              esc(res.counts.unverified) + ' unverified (Automated pass rate: ' + esc(res.automatedPassRate) + '%)';
+          }
+          showToast('67-check Anti-Slop audit complete (' + res.verdict + ')', 'ok');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    if ($('btn-anti-slop-fix')) {
+      $('btn-anti-slop-fix').addEventListener('click', async () => {
+        try {
+          const archetype = $('select-archetype') ? $('select-archetype').value : 'instrument';
+          const res = await apiFetch('/api/anti-slop/fix', {
+            method: 'POST',
+            body: JSON.stringify({ archetype, dryRun: true, approved: false }),
+          });
+          const out = $('anti-slop-audit-readout');
+          if (out) {
+            out.innerHTML =
+              '<strong>Dry-Run Fix Preview:</strong> ' + esc(res.plannedChanges.length) +
+              ' planned change(s) (before ' + esc(res.beforeScore) + '% → after ' + esc(res.afterScore) + '%). ' +
+              '<pre class="code-box" style="margin-top:6px;">' + esc(res.diffPreview) + '</pre>';
+          }
+          showToast('Generated read-only Anti-Slop fix preview', 'ok');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    if ($('btn-generate-design-md')) {
+      $('btn-generate-design-md').addEventListener('click', async () => {
+        try {
+          const archetype = $('select-archetype') ? $('select-archetype').value : 'instrument';
+          const res = await apiFetch('/api/design-md', {
+            method: 'POST',
+            body: JSON.stringify({ action: 'generate', archetype }),
+          });
+          state.lastDesignMd = res.markdown;
+          renderAntiSlopStrip();
+          showToast('Generated DESIGN.md contract preview', 'ok');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
     $('directions-grid').addEventListener('click', async (e) => {
       const btn = e.target.closest('[data-action="generate-from-direction"]');
       if (!btn) return;
@@ -1352,6 +1436,110 @@ export const STUDIO_CLIENT_JS = String.raw`
         showToast(err.message, 'error');
       }
     });
+
+    const getNpmInputs = () => ({
+      bundleDir: ($('input-npm-bundle-dir') && $('input-npm-bundle-dir').value.trim()) || undefined,
+      packageName: ($('input-npm-package-name') && $('input-npm-package-name').value.trim()) || undefined,
+      operator: ($('input-npm-operator') && $('input-npm-operator').value.trim()) || 'studio-operator',
+    });
+
+    if ($('btn-npm-prepare')) {
+      $('btn-npm-prepare').addEventListener('click', async () => {
+        try {
+          const inp = getNpmInputs();
+          const res = await apiFetch('/api/npm/prepare', {
+            method: 'POST',
+            body: JSON.stringify({ bundleDir: inp.bundleDir, packageName: inp.packageName }),
+          });
+          const out = $('npm-publish-result');
+          if (out) {
+            out.innerHTML =
+              '<strong>Prepared:</strong> <code>' + esc(res.packageName) + '@' + esc(res.version) + '</code> · ' +
+              esc(res.tarballFiles.length) + ' tarball files · <code>private: true</code> locked.';
+          }
+          showToast('npm package prepared (private: true locked)', 'ok');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    if ($('btn-npm-dry-run')) {
+      $('btn-npm-dry-run').addEventListener('click', async () => {
+        try {
+          const inp = getNpmInputs();
+          const res = await apiFetch('/api/npm/dry-run', {
+            method: 'POST',
+            body: JSON.stringify({ bundleDir: inp.bundleDir, packageName: inp.packageName }),
+          });
+          const out = $('npm-publish-result');
+          if (out) {
+            out.innerHTML =
+              '<strong>Dry-Run Plan:</strong> ready=<code>' + esc(res.readyToPublish) + '</code> · ' +
+              esc(res.tarballFiles.length) + ' files · blockers=<code>' + esc(res.blockers.length) + '</code> · ' +
+              'manual: <code>' + esc(res.manualCommand) + '</code>';
+          }
+          showToast('npm publish dry-run plan complete', 'ok');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    if ($('btn-npm-issue-token')) {
+      $('btn-npm-issue-token').addEventListener('click', async () => {
+        try {
+          const inp = getNpmInputs();
+          const res = await apiFetch('/api/npm/issue-publish-token', {
+            method: 'POST',
+            body: JSON.stringify({
+              bundleDir: inp.bundleDir,
+              packageName: inp.packageName,
+              issuedTo: inp.operator,
+            }),
+          });
+          state.lastNpmPublishToken = res.token;
+          const out = $('npm-publish-result');
+          if (out) {
+            out.innerHTML =
+              '<strong>Human Token Issued:</strong> bound to <code>' + esc(res.issuedTo) +
+              '</code> (single-use, expires in 10m).';
+          }
+          showToast('Single-use human publish token issued', 'ok');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    if ($('btn-npm-publish')) {
+      $('btn-npm-publish').addEventListener('click', async () => {
+        try {
+          const inp = getNpmInputs();
+          const optIn = Boolean($('toggle-npm-opt-in') && $('toggle-npm-opt-in').checked);
+          const res = await apiFetch('/api/npm/publish', {
+            method: 'POST',
+            body: JSON.stringify({
+              bundleDir: inp.bundleDir,
+              packageName: inp.packageName,
+              dryRun: true,
+              userExplicitlyApproved: optIn,
+              approvedBy: inp.operator,
+              confirmationToken: state.lastNpmPublishToken || '',
+            }),
+          });
+          state.lastNpmPublishToken = null;
+          const out = $('npm-publish-result');
+          if (out) {
+            out.innerHTML =
+              '<strong>Opt-In Publish Verified (Dry-Run):</strong> ' + esc(res.auditNote);
+          }
+          showToast('Verified opt-in npm publish flow (dry-run)', 'ok');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
 
     // Tab 7 actions
     $('btn-improve-scan').addEventListener('click', async () => {

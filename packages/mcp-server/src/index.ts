@@ -27,10 +27,14 @@ export {
 
 export {
   consumeHumanApprovalToken,
+  consumeHumanPublishToken,
   createRuntimeState,
+  isNonHumanPublishActor,
   issueHumanApprovalToken,
+  issueHumanPublishToken,
   type CreateRuntimeStateOptions,
   type HumanApprovalTokenRecord,
+  type HumanPublishTokenRecord,
   type SpecRevisionEntry,
   type StudioRuntimeState,
 } from './state.js';

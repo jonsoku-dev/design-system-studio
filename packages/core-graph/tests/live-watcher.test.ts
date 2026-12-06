@@ -304,16 +304,37 @@ describe('Q53 LiveChangeWatcher', () => {
     // Create a brand-new subdirectory AFTER start() and let fs.watch debounce fire (previously crashed with EISDIR)
     const themesDir = path.join(repoDir, 'tokens', 'themes');
     mkdirSync(themesDir, { recursive: true });
+
+    // Wait robustly for macOS FSEvents/kqueue to register the new directory under parallel CPU load
+    const dirDeadline = Date.now() + 2000;
+    let nudged = false;
+    while (watcher.getStatus().watchedDirsCount <= initialDirs && Date.now() < dirDeadline) {
+      if (!nudged && Date.now() > dirDeadline - 1400) {
+        nudged = true;
+        // Touch a file inside tokens/ to wake coalesced macOS FSEvents if needed
+        writeFileSync(path.join(repoDir, 'tokens', '.watch-nudge'), '1\n', 'utf8');
+      }
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    expect(watcher.getStatus().watchedDirsCount).toBeGreaterThan(initialDirs);
+
+    // Allow newly attached fs.watch handle on tokens/themes to settle before writing inside it
     await new Promise((r) => setTimeout(r, 120));
 
-    // Now write a file inside the newly created directory and verify watcher detects it without crashing
-    writeFileSync(path.join(themesDir, 'accent.json'), '{"accent":"#0EA5E9"}\n', 'utf8');
-    const deadline = Date.now() + 1500;
+    // Now write a file inside the newly created directory and verify async watcher detects it without crashing
+    const accentPath = path.join(themesDir, 'accent.json');
+    writeFileSync(accentPath, '{"accent":"#0EA5E9"}\n', 'utf8');
+    const deadline = Date.now() + 3000;
+    let retried = false;
     while (
       !events.some((ev) => ev.events.some((e) => e.sourcePath === 'tokens/themes/accent.json')) &&
       Date.now() < deadline
     ) {
-      await new Promise((r) => setTimeout(r, 30));
+      if (!retried && Date.now() > deadline - 2200) {
+        retried = true;
+        writeFileSync(accentPath, '{"accent":"#0284C7"}\n', 'utf8');
+      }
+      await new Promise((r) => setTimeout(r, 35));
     }
 
     expect(watcher.getStatus().watchedDirsCount).toBeGreaterThan(initialDirs);
