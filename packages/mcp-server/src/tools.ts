@@ -161,14 +161,8 @@ function canonicalizePath(targetPath: string): string {
 }
 
 function isPathInsideRoot(candidate: string, root: string): boolean {
-  const resolvedRoot = path.resolve(root);
-  const resolvedCandidate = path.resolve(candidate);
-  const rel = path.relative(resolvedRoot, resolvedCandidate);
-  if (rel.startsWith('..') || path.isAbsolute(rel)) {
-    return false;
-  }
-  const realRoot = canonicalizePath(resolvedRoot);
-  const realCandidate = canonicalizePath(resolvedCandidate);
+  const realRoot = canonicalizePath(root);
+  const realCandidate = canonicalizePath(candidate);
   const realRel = path.relative(realRoot, realCandidate);
   return !realRel.startsWith('..') && !path.isAbsolute(realRel);
 }
@@ -183,7 +177,7 @@ export function resolveSafeInputPath(
   if (!allowedRoots.some((root) => isPathInsideRoot(candidate, root))) {
     throw new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
   }
-  return candidate;
+  return canonicalizePath(candidate);
 }
 
 export function resolveSafeOutputPath(

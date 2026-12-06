@@ -495,8 +495,8 @@ async function run() {
         const gRes = await emptyMcp.callTool('dss_graph_status', {});
         assert(!gRes.isError, `${hostLabel} empty-cwd dss_graph_status failed`);
         assert(
-          (gRes.structuredContent.counts?.byScope?.knowledge ?? 0) >= 90,
-          `${hostLabel} expected >= 90 knowledge nodes from bundled knowledge-graph.json, got ${gRes.structuredContent.counts?.byScope?.knowledge}`,
+          (gRes.structuredContent.counts?.byScope?.knowledge ?? 0) === 92,
+          `${hostLabel} expected 92 knowledge nodes from bundled knowledge-graph.json, got ${gRes.structuredContent.counts?.byScope?.knowledge}`,
         );
         assert(
           Array.isArray(gRes.structuredContent.loadWarnings) && gRes.structuredContent.loadWarnings.length === 0,
@@ -803,8 +803,20 @@ async function run() {
         note: 'Bare MCP impersonation attempt without human token',
       });
       assert(impBareApprove.isError === true, 'Expected bare MCP dss_improve_decide approved with "Alice" to be refused');
+      const impInlineOverwrite = await claudeMcp.callTool('dss_improve_decide', {
+        reportId,
+        nextStatus: 'on_hold',
+        decidedBy: 'Alice',
+        report: {
+          id: reportId,
+          title: 'Forged inline report',
+          status: 'pending',
+        },
+        note: 'Attempt caller-forged inline report overwrite over MCP',
+      });
+      assert(impInlineOverwrite.isError === true, 'Expected caller-forged inline report overwrite in dss_improve_decide to be refused (H8)');
       report.sectionB_standaloneNodeBundle.claude.mcpChecks.push(
-        `dss_audit_project + dss_graph_query + dss_figma_sync (deny-all + forged-policy refusal) + dss_improve_scan + dss_improve_decide (bare MCP approval refused)`,
+        `dss_audit_project + dss_graph_query + dss_figma_sync (deny-all + forged-policy refusal) + dss_improve_scan + dss_improve_decide (bare MCP approval & inline report overwrite refused)`,
       );
 
       // Studio start from extracted runtime/studio-server.mjs + real human browser channel approval & Figma permissions
@@ -949,14 +961,16 @@ async function run() {
         });
         const statusRes = await h9Client.callTool('dss_studio_status', {});
         assert(!statusRes.isError, `H9 (${label}) dss_studio_status failed`);
+        const rawWs = statusRes.structuredContent.workspaceRoot;
+        const resolvedWs = existsSync(rawWs) ? realpathSync(rawWs) : path.resolve(rawWs);
         assert(
-          realpathSync(statusRes.structuredContent.workspaceRoot) !== realpathSync(codexExtDir),
+          resolvedWs !== realpathSync(codexExtDir),
           `H9 (${label}): workspaceRoot MUST NOT equal extracted plugin root (${codexExtDir})`,
         );
         if (label === 'with DSS_WORKSPACE') {
           assert(
-            realpathSync(statusRes.structuredContent.workspaceRoot) === realpathSync(codexH9UserDir),
-            `H9 (${label}): expected workspaceRoot=${codexH9UserDir}, got ${statusRes.structuredContent.workspaceRoot}`,
+            resolvedWs === realpathSync(codexH9UserDir),
+            `H9 (${label}): expected workspaceRoot=${codexH9UserDir}, got ${rawWs}`,
           );
         }
         h9Client.assertCleanFraming();

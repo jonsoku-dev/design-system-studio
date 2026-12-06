@@ -8,4 +8,6 @@ decisions.tsv
 /coverage/
 packages/*/coverage/
 .ds-tmp-*
+.dss/
+.dss-studio/
 *.log
