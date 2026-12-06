@@ -1,0 +1,18 @@
+{
+  "name": "design-system-studio",
+  "version": "1.0.0",
+  "description": "Design System Studio for Claude Code: create, compare, audit, synchronize, and continuously improve design systems from natural language with Graph SSOT, benchmark knowledge, Figma Flow integration, and a shared local Studio workbench.",
+  "author": {
+    "name": "Design System Studio Contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "design-system",
+    "design-tokens",
+    "ui-components",
+    "accessibility",
+    "figma-flow",
+    "graph-ssot",
+    "mcp"
+  ]
+}

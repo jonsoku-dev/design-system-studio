@@ -1,0 +1,31 @@
+{
+  "name": "design-system-studio",
+  "version": "1.0.0",
+  "description": "Design System Studio for Codex: create, compare, audit, synchronize, and continuously improve design systems from natural language with Graph SSOT, benchmark knowledge, Figma Flow integration, and a shared local Studio workbench.",
+  "author": {
+    "name": "Design System Studio Contributors"
+  },
+  "license": "MIT",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "requires_local_executor": true,
+  "defaultSkill": "./skills/design-system-studio/SKILL.md",
+  "interface": {
+    "displayName": "Design System Studio",
+    "shortDescription": "자연어로 독창적인 디자인 시스템을 생성·검증·운영",
+    "longDescription": "5단계 입력 분류와 3방향 프로토타입 비교, 감성 피드백 해석, 기존 코드 추출·감사, Triple-Graph SSOT 추적, 권한 기반 Figma Flow 연동, 로컬 Studio와 자가개선 거버넌스를 제공합니다.",
+    "developerName": "Design System Studio Contributors",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "brandColor": "#1D4ED8",
+    "defaultPrompt": [
+      "일본 20대 여성 대상 뷰티 커머스 디자인 시스템을 3가지 방향으로 제안하고 비교해 줘",
+      "현재 프로젝트 코드를 분석해 디자인 시스템 토큰·컴포넌트를 추출하고 위반 사항을 감사해 줘",
+      "Graph SSOT에서 문서와 구현 불일치를 확인하고 로컬 Studio 워크벤치를 열어 줘"
+    ]
+  }
+}

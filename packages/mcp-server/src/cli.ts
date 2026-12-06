@@ -1,0 +1,409 @@
+#!/usr/bin/env node
+import { realpathSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Readable, Writable } from 'node:stream';
+import { createMcpServer, MCP_SERVER_NAME, MCP_SERVER_VERSION, runMcpStdio } from './server.js';
+import type { StudioModuleLoader } from './runtime-paths.js';
+
+export interface ParsedCliArgs {
+  positionals: string[];
+  flags: Record<string, string | boolean>;
+}
+
+export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
+  const positionals: string[] = [];
+  const flags: Record<string, string | boolean> = {};
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i]!;
+    if (token === '--') {
+      positionals.push(...argv.slice(i + 1));
+      break;
+    }
+    if (token.startsWith('--')) {
+      const stripped = token.slice(2);
+      const eqIdx = stripped.indexOf('=');
+      if (eqIdx !== -1) {
+        flags[stripped.slice(0, eqIdx)] = stripped.slice(eqIdx + 1);
+      } else {
+        const next = argv[i + 1];
+        if (next !== undefined && !next.startsWith('-')) {
+          flags[stripped] = next;
+          i += 1;
+        } else {
+          flags[stripped] = true;
+        }
+      }
+    } else if (token === '-h') {
+      flags['help'] = true;
+    } else if (token === '-v') {
+      flags['version'] = true;
+    } else {
+      positionals.push(token);
+    }
+  }
+
+  return { positionals, flags };
+}
+
+function getStringFlag(flags: Record<string, string | boolean>, key: string): string | undefined {
+  const val = flags[key];
+  return typeof val === 'string' && val.trim().length > 0 ? val.trim() : undefined;
+}
+
+function getNumberFlag(flags: Record<string, string | boolean>, key: string): number | undefined {
+  const str = getStringFlag(flags, key);
+  if (!str) return undefined;
+  const num = Number(str);
+  return Number.isFinite(num) ? num : undefined;
+}
+
+function getBoolFlag(flags: Record<string, string | boolean>, key: string): boolean {
+  const val = flags[key];
+  if (val === true) return true;
+  if (typeof val === 'string') return val.toLowerCase() === 'true' || val === '1';
+  return false;
+}
+
+function formatHelpText(): string {
+  return [
+    `${MCP_SERVER_NAME} CLI v${MCP_SERVER_VERSION}`,
+    '',
+    'Usage:',
+    '  dss <command> [subcommand] [options]',
+    '',
+    'Commands:',
+    '  mcp                                   Start JSON-RPC 2.0 MCP server over stdio',
+    '  studio [--port N] [--host H]          Start local Design System Studio workbench',
+    '  directions --prompt "..."             Generate 3 distinct design direction prototypes',
+    '  generate --prompt "..." [--scale S]   Generate full Design System bundle',
+    '  audit --project-dir DIR --spec FILE   Audit project code against a DesignSystemSpec',
+    '  extract --project-dir DIR [--out F]   Extract draft tokens/components from codebase',
+    '  graph <status|query|impact|consistency>  Inspect/check Triple-Graph SSOT',
+    '  benchmark <list|compare|register>     Query, compare, or register UI library benchmarks',
+    '  figma <sync|resolve>                  Run permission-gated Figma Flow sync or resolve conflicts',
+    '  improve <scan|report|decide|metrics>  Run self-improvement loop, review reports, or track metrics',
+    '  version                               Print CLI/MCP server version',
+    '  help                                  Show this help message',
+    '',
+    'Global Options:',
+    '  --workspace <dir>                     Workspace root directory (env: DSS_WORKSPACE)',
+    '  --knowledge-dir <dir>                 Knowledge catalog directory (env: DSS_KNOWLEDGE_DIR)',
+    '  --state-dir <dir>                     Local runtime state directory (env: DSS_STATE_DIR)',
+  ].join('\n');
+}
+
+export interface RunCliOptions {
+  stdout?: Writable;
+  stderr?: Writable;
+  stdin?: Readable;
+  cwd?: string;
+  studioLoader?: StudioModuleLoader;
+}
+
+function writeOut(stream: Writable, text: string): void {
+  stream.write(text.endsWith('\n') ? text : `${text}\n`);
+}
+
+function writeJson(stream: Writable, payload: unknown): void {
+  writeOut(stream, JSON.stringify(payload, null, 2));
+}
+
+export async function runCli(
+  argv: readonly string[] = process.argv.slice(2),
+  options: RunCliOptions = {},
+): Promise<number> {
+  const stdout = options.stdout ?? process.stdout;
+  const stderr = options.stderr ?? process.stderr;
+  const { positionals, flags } = parseCliArgs(argv);
+
+  const command = positionals[0] ?? (getBoolFlag(flags, 'version') ? 'version' : 'help');
+
+  if (command === 'help' || getBoolFlag(flags, 'help')) {
+    writeOut(stdout, formatHelpText());
+    return 0;
+  }
+
+  if (command === 'version') {
+    writeOut(stdout, `${MCP_SERVER_NAME} ${MCP_SERVER_VERSION}`);
+    return 0;
+  }
+
+  const workspaceRoot = getStringFlag(flags, 'workspace');
+  const knowledgeDir = getStringFlag(flags, 'knowledge-dir');
+  const stateDir = getStringFlag(flags, 'state-dir');
+
+  if (command === 'mcp') {
+    const input = options.stdin ?? process.stdin;
+    const { close } = runMcpStdio({
+      workspaceRoot,
+      knowledgeDir,
+      stateDir,
+      cwd: options.cwd,
+      studioLoader: options.studioLoader,
+      input,
+      output: stdout,
+      onError: (err) => {
+        writeOut(stderr, `[mcp-server] ${err.message}`);
+      },
+    });
+
+    await new Promise<void>((resolve) => {
+      const done = (): void => {
+        void close().finally(resolve);
+      };
+      input.once('end', done);
+      input.once('close', done);
+    });
+    return 0;
+  }
+
+  const server = createMcpServer({
+    workspaceRoot,
+    knowledgeDir,
+    stateDir,
+    cwd: options.cwd,
+    studioLoader: options.studioLoader,
+  });
+
+  const invokeTool = async (
+    toolName: string,
+    toolArgs: Record<string, unknown>,
+  ): Promise<number> => {
+    const res = await server.callTool(toolName, toolArgs);
+    if (res.isError) {
+      writeJson(stderr, res.structuredContent ?? { error: res.content[0]?.text ?? 'Tool error' });
+      return 1;
+    }
+    writeJson(stdout, res.structuredContent);
+    return 0;
+  };
+
+  try {
+    switch (command) {
+      case 'studio': {
+        const code = await invokeTool('dss_studio_start', {
+          host: getStringFlag(flags, 'host'),
+          port: getNumberFlag(flags, 'port'),
+          projectDir: getStringFlag(flags, 'project-dir'),
+          knowledgeDir,
+        });
+        if (code === 0 && !getBoolFlag(flags, 'keep-alive')) {
+          await server.close();
+        }
+        return code;
+      }
+
+      case 'directions': {
+        const prompt = getStringFlag(flags, 'prompt') ?? positionals.slice(1).join(' ');
+        if (!prompt) {
+          writeOut(stderr, 'Error: directions requires --prompt "<description>".');
+          return 1;
+        }
+        return await invokeTool('dss_propose_directions', {
+          prompt,
+          locale: getStringFlag(flags, 'locale'),
+          domain: getStringFlag(flags, 'domain'),
+          outDir: getStringFlag(flags, 'out-dir'),
+        });
+      }
+
+      case 'generate': {
+        const prompt = getStringFlag(flags, 'prompt') ?? positionals.slice(1).join(' ');
+        if (!prompt) {
+          writeOut(stderr, 'Error: generate requires --prompt "<description>".');
+          return 1;
+        }
+        return await invokeTool('dss_generate_system', {
+          prompt,
+          scale: getStringFlag(flags, 'scale'),
+          locale: getStringFlag(flags, 'locale'),
+          domain: getStringFlag(flags, 'domain'),
+          outDir: getStringFlag(flags, 'out-dir'),
+        });
+      }
+
+      case 'audit': {
+        const projectDir = getStringFlag(flags, 'project-dir');
+        const specPath = getStringFlag(flags, 'spec');
+        if (!projectDir || !specPath) {
+          writeOut(stderr, 'Error: audit requires --project-dir <dir> and --spec <spec.json>.');
+          return 1;
+        }
+        return await invokeTool('dss_audit_project', {
+          projectDir,
+          specPath,
+        });
+      }
+
+      case 'extract': {
+        const projectDir = getStringFlag(flags, 'project-dir');
+        if (!projectDir) {
+          writeOut(stderr, 'Error: extract requires --project-dir <dir>.');
+          return 1;
+        }
+        return await invokeTool('dss_extract_codebase', {
+          projectDir,
+          outPath: getStringFlag(flags, 'out'),
+        });
+      }
+
+      case 'graph': {
+        const sub = positionals[1] ?? 'status';
+        if (sub === 'status') {
+          return await invokeTool('dss_graph_status', {
+            scope: getStringFlag(flags, 'scope'),
+            search: getStringFlag(flags, 'search'),
+          });
+        }
+        if (sub === 'query') {
+          const query = getStringFlag(flags, 'query') ?? positionals.slice(2).join(' ');
+          return await invokeTool('dss_graph_query', {
+            query: query || undefined,
+            urn: getStringFlag(flags, 'urn'),
+            sinceVersion: getStringFlag(flags, 'since-version'),
+          });
+        }
+        if (sub === 'impact') {
+          const urn = getStringFlag(flags, 'urn') ?? positionals[2];
+          return await invokeTool('dss_graph_impact', {
+            urn,
+            maxDepth: getNumberFlag(flags, 'max-depth'),
+            invalidate: getBoolFlag(flags, 'invalidate'),
+          });
+        }
+        if (sub === 'consistency') {
+          return await invokeTool('dss_graph_consistency', {
+            strictImplementedDocs: getBoolFlag(flags, 'strict'),
+          });
+        }
+        writeOut(stderr, `Error: unknown graph subcommand "${sub}". Use status|query|impact|consistency.`);
+        return 1;
+      }
+
+      case 'benchmark': {
+        const sub = positionals[1] ?? 'list';
+        if (sub === 'list' || sub === 'query') {
+          return await invokeTool('dss_benchmark_query', {
+            query: getStringFlag(flags, 'query') ?? positionals[2],
+            kind: getStringFlag(flags, 'kind') ?? 'all',
+            visibility: getStringFlag(flags, 'visibility'),
+            limit: getNumberFlag(flags, 'limit'),
+          });
+        }
+        if (sub === 'compare') {
+          const component = getStringFlag(flags, 'component') ?? positionals[2];
+          return await invokeTool('dss_benchmark_compare', {
+            component,
+          });
+        }
+        if (sub === 'register') {
+          return await invokeTool('dss_benchmark_register', {
+            slug: getStringFlag(flags, 'slug'),
+            name: getStringFlag(flags, 'name'),
+            sourceKind: getStringFlag(flags, 'source-kind') ?? 'github-repo',
+            location: getStringFlag(flags, 'location'),
+            visibility: getStringFlag(flags, 'visibility') ?? 'personal',
+            license: getStringFlag(flags, 'license'),
+            notes: getStringFlag(flags, 'notes'),
+          });
+        }
+        writeOut(stderr, `Error: unknown benchmark subcommand "${sub}". Use list|compare|register.`);
+        return 1;
+      }
+
+      case 'figma': {
+        const sub = positionals[1] ?? 'sync';
+        if (sub === 'sync') {
+          const policyRaw = getStringFlag(flags, 'policy-json');
+          const batchRaw = getStringFlag(flags, 'batch-json');
+          return await invokeTool('dss_figma_sync', {
+            mode: getStringFlag(flags, 'mode') ?? 'plan',
+            specPath: getStringFlag(flags, 'spec'),
+            fileKey: getStringFlag(flags, 'file-key'),
+            pageId: getStringFlag(flags, 'page-id'),
+            expectedRevision: getStringFlag(flags, 'expected-revision'),
+            policy: policyRaw ? (JSON.parse(policyRaw) as Record<string, unknown>) : undefined,
+            batch: batchRaw ? (JSON.parse(batchRaw) as Record<string, unknown>) : undefined,
+          });
+        }
+        if (sub === 'resolve') {
+          const mergeRaw = getStringFlag(flags, 'merge-json');
+          return await invokeTool('dss_figma_resolve_conflict', {
+            mergeId: getStringFlag(flags, 'merge-id'),
+            mergeResult: mergeRaw ? (JSON.parse(mergeRaw) as Record<string, unknown>) : undefined,
+            specPath: getStringFlag(flags, 'spec'),
+            conflictId: getStringFlag(flags, 'conflict-id'),
+            chosenValue: getStringFlag(flags, 'chosen-value'),
+            chosenActor: getStringFlag(flags, 'chosen-actor') ?? 'cli-operator',
+            rationale: getStringFlag(flags, 'rationale') ?? 'Resolved via CLI',
+          });
+        }
+        writeOut(stderr, `Error: unknown figma subcommand "${sub}". Use sync|resolve.`);
+        return 1;
+      }
+
+      case 'improve': {
+        const sub = positionals[1] ?? 'scan';
+        if (sub === 'scan') {
+          const eventsRaw = getStringFlag(flags, 'events-json');
+          return await invokeTool('dss_improve_scan', {
+            trigger: getStringFlag(flags, 'trigger') ?? 'periodic',
+            scope: getStringFlag(flags, 'scope') ?? 'plugin-self-improvement',
+            projectId: getStringFlag(flags, 'project-id'),
+            events: eventsRaw ? (JSON.parse(eventsRaw) as unknown[]) : undefined,
+          });
+        }
+        if (sub === 'report') {
+          return await invokeTool('dss_improve_report', {
+            reportId: getStringFlag(flags, 'report-id') ?? positionals[2],
+            status: getStringFlag(flags, 'status'),
+          });
+        }
+        if (sub === 'decide') {
+          const reportRaw = getStringFlag(flags, 'report-json');
+          return await invokeTool('dss_improve_decide', {
+            reportId: getStringFlag(flags, 'report-id'),
+            report: reportRaw ? (JSON.parse(reportRaw) as Record<string, unknown>) : undefined,
+            nextStatus: getStringFlag(flags, 'status') ?? getStringFlag(flags, 'next-status'),
+            decidedBy: getStringFlag(flags, 'decided-by') ?? 'cli-operator',
+            note: getStringFlag(flags, 'note'),
+          });
+        }
+        if (sub === 'metrics') {
+          return await invokeTool('dss_metrics_trend', {
+            action: getStringFlag(flags, 'action') ?? 'list',
+            taskSetId: getStringFlag(flags, 'task-set-id'),
+            baselineVersion: getStringFlag(flags, 'baseline-version'),
+            candidateVersion: getStringFlag(flags, 'candidate-version'),
+          });
+        }
+        writeOut(stderr, `Error: unknown improve subcommand "${sub}". Use scan|report|decide|metrics.`);
+        return 1;
+      }
+
+      default:
+        writeOut(stderr, `Error: unknown command "${command}". Run "help" to see available commands.`);
+        return 1;
+    }
+  } finally {
+    await server.close();
+  }
+}
+
+function isDirectCliExecution(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(path.resolve(entry));
+  } catch {
+    return fileURLToPath(import.meta.url) === path.resolve(entry);
+  }
+}
+
+if (isDirectCliExecution()) {
+  void runCli(process.argv.slice(2)).then((exitCode) => {
+    process.exitCode = exitCode;
+  });
+}

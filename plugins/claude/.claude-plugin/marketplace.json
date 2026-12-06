@@ -1,0 +1,25 @@
+{
+  "name": "design-system-studio-local",
+  "description": "Local marketplace distribution for Design System Studio.",
+  "owner": {
+    "name": "Design System Studio Contributors"
+  },
+  "plugins": [
+    {
+      "name": "design-system-studio",
+      "source": "./",
+      "description": "Natural-language design system creation, 3-direction prototyping, codebase extraction/audit, Graph SSOT traceability, Figma Flow sync, and governed self-improvement.",
+      "category": "Developer Tools",
+      "license": "MIT",
+      "keywords": [
+        "design-system",
+        "design-tokens",
+        "ui-components",
+        "accessibility",
+        "figma-flow",
+        "graph-ssot",
+        "mcp"
+      ]
+    }
+  ]
+}
