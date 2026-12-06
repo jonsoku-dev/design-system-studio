@@ -558,6 +558,49 @@ describe('Q13 real reference ingester', () => {
     const txtRes = await ingestReference('notes.txt', { baseDir: dir });
     expect(txtRes.status).toBe('ingested');
     expect(JSON.stringify(txtRes)).not.toContain(secretVal);
+
+    // 4. R6 L8 regression: .md and .txt files with inline/embedded secrets (including AWS ASIA, Azure AccountKey, JSON/YAML keys, sk-proj, ghp_) MUST scrub secrets from headings, title, excerpts, and tokens
+    const mdSecrets = [
+      `${'sk-proj-'}${'AbCdEfGhIjKlMnOpQrSt1234'}`,
+      `${'ghp_'}${'1234567890abcdef1234567890abcd'}`,
+      `${'ASIA'}IOSFODNN7EXAMPLE`,
+      `AccountKey=AbCdEfGhIjKlMnOpQrStUvWxYz012345==`,
+      'supersecret_yaml_pass_99',
+    ];
+    writeFileSync(
+      path.join(dir, 'design-notes.md'),
+      [
+        `# Brand Guide ${mdSecrets[0]}`,
+        `Use #0F172A for primary surfaces and keep token ${mdSecrets[1]} out of screenshots.`,
+        `Temporary STS credential ${mdSecrets[2]} and Azure ${mdSecrets[3]} for staging notes.`,
+        `password: ${mdSecrets[4]}`,
+        `:root { --brand-primary: #0F172A; --leak-tok: ${mdSecrets[0]}; }`,
+      ].join('\n'),
+      'utf8',
+    );
+    const mdRes = await ingestReference('design-notes.md', { baseDir: dir });
+    expect(mdRes.status).toBe('ingested');
+    const serializedMd = JSON.stringify(mdRes);
+    for (const sec of mdSecrets) {
+      expect(serializedMd, `Expected .md ingestion to scrub secret: ${sec}`).not.toContain(sec);
+    }
+    expect(mdRes.extractedSignals.colors).toContain('#0F172A');
+
+    writeFileSync(
+      path.join(dir, 'guidelines.txt'),
+      [
+        `Typography guide with inline key ${mdSecrets[0]} and clean body guidance`,
+        `{"apiKey":"live_txt_secret_987654"}`,
+        `Secondary surface color #334155 and Inter font family`,
+      ].join('\n'),
+      'utf8',
+    );
+    const txtRes2 = await ingestReference('guidelines.txt', { baseDir: dir });
+    expect(txtRes2.status).toBe('ingested');
+    const serializedTxt2 = JSON.stringify(txtRes2);
+    expect(serializedTxt2).not.toContain(mdSecrets[0]);
+    expect(serializedTxt2).not.toContain('live_txt_secret_987654');
+    expect(txtRes2.extractedSignals.colors).toContain('#334155');
   });
 });
 

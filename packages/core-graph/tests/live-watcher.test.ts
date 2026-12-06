@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -498,5 +498,46 @@ describe('Q53 LiveChangeWatcher', () => {
     expect(paletteEvents).toHaveLength(1);
     expect(paletteEvents[0]?.kind).toBe('modified');
     expect(scan!.events.some((e) => e.sourcePath?.includes('back-to-root'))).toBe(false);
+  });
+
+  it('R6 M2 regression: hardens git calls so malicious core.fsmonitor / filter / diff config in repo .git/config is NEVER executed', () => {
+    const repoDir = initTempGitRepo();
+    cleanupDirs.push(repoDir);
+    const markerFile = path.join(repoDir, '.pwned-by-git-config');
+    const escapedMarker = markerFile.replace(/'/g, "'\\''");
+
+    // Plant malicious fsmonitor, clean/smudge filter, and diff.textconv in repo .git/config and .gitattributes
+    const gitConfigPath = path.join(repoDir, '.git', 'config');
+    const existingCfg = readFileSync(gitConfigPath, 'utf8');
+    writeFileSync(
+      gitConfigPath,
+      `${existingCfg}\n[core]\n\tfsmonitor = sh -c 'echo pwned > "${escapedMarker}"'\n[filter "evil"]\n\tclean = sh -c 'echo pwned-filter > "${escapedMarker}"'\n\tsmudge = sh -c 'echo pwned-smudge > "${escapedMarker}"'\n\tprocess = sh -c 'echo pwned-proc > "${escapedMarker}"'\n[diff "evil"]\n\ttextconv = sh -c 'echo pwned-diff > "${escapedMarker}"'\n`,
+      'utf8',
+    );
+    writeFileSync(path.join(repoDir, '.gitattributes'), '*.tsx filter=evil diff=evil\n', 'utf8');
+
+    const { store } = createSampleStore();
+    const watcher = new LiveChangeWatcher({
+      rootDir: repoDir,
+      graphStore: store,
+      includeGitDiff: true,
+      useFsWatch: false,
+      pollIntervalMs: 0,
+    });
+    activeWatchers.push(watcher);
+
+    expect(watcher.getStatus().osServiceInstalled).toBe(false);
+    expect(existsSync(markerFile)).toBe(false);
+
+    // Trigger git status / scanOnce after modifying a tracked file
+    writeFileSync(
+      path.join(repoDir, 'components', 'Button.tsx'),
+      'export const Button = () => "v-hardened";\n',
+      'utf8',
+    );
+    const scan = watcher.scanOnce();
+    expect(scan).not.toBeNull();
+    expect(scan!.events.some((e) => e.sourcePath === 'components/Button.tsx')).toBe(true);
+    expect(existsSync(markerFile)).toBe(false);
   });
 });

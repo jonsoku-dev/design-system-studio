@@ -107,25 +107,40 @@ function isRestrictedSecretFilePath(filePath: string): boolean {
 }
 
 const INGEST_SECRET_VALUE_PATTERNS: readonly RegExp[] = [
-  /npm_[A-Za-z0-9]{16,}/,
-  /(?:^|[\s:])_authToken\s*=\s*(?!\$\{)[^\s'"]{4,}/i,
-  /github_pat_[A-Za-z0-9_]{20,}/,
-  /gh[pousr]_[A-Za-z0-9_]{16,}/,
-  /glpat-[A-Za-z0-9_-]{16,}/,
-  /sk-(?:ant-[A-Za-z0-9_-]{10,}|proj-[A-Za-z0-9_-]{12,}|[A-Za-z0-9_-]{16,})/,
-  /\b(?:sk|rk)_live_[A-Za-z0-9]{8,}/,
-  /\bxox[baprs]-[A-Za-z0-9-]{6,}/,
-  /\bAIza[0-9A-Za-z_-]{30,}/,
-  /\bfigd_[A-Za-z0-9_-]{12,}/,
-  /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/,
-  /(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?):\/\/[^/\s:@]+:[^@\s]+@[^\s]+/i,
-  /AKIA[0-9A-Z]{16}/,
-  /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/,
-  /(?<![-A-Za-z0-9_])(?:[A-Z0-9_]*?(?:DB_PASSWORD|AWS_SECRET_ACCESS_KEY|DATABASE_URL|API_KEY|SECRET_KEY|ACCESS_TOKEN|AUTH_TOKEN|PRIVATE_KEY|NEXTAUTH_SECRET|STRIPE_SECRET_KEY|PASSWORD|SECRET|TOKEN))\s*(?:=|:)\s*['"]?(?!\$\{)[^\s'",}\\]{4,}/,
+  /npm_[A-Za-z0-9]{16,}/g,
+  /(?:^|[\s:])_authToken\s*=\s*(?!\$\{)[^\s'"]{4,}/gi,
+  /github_pat_[A-Za-z0-9_]{20,}/g,
+  /gh[pousr]_[A-Za-z0-9_]{16,}/g,
+  /glpat-[A-Za-z0-9_-]{16,}/g,
+  /sk-(?:ant-[A-Za-z0-9_-]{10,}|proj-[A-Za-z0-9_-]{12,}|[A-Za-z0-9_-]{16,})/g,
+  /\b(?:sk|rk)_live_[A-Za-z0-9]{8,}/g,
+  /\bxox[baprs]-[A-Za-z0-9-]{6,}/g,
+  /\bAIza[0-9A-Za-z_-]{30,}/g,
+  /\bfigd_[A-Za-z0-9_-]{12,}/g,
+  /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+  /(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?):\/\/[^/\s:@]+:[^@\s]+@[^\s]+/gi,
+  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
+  /\bAccountKey=[A-Za-z0-9+/=]{16,}/g,
+  /-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----|$)/g,
+  /(?<![-A-Za-z0-9_])(?:[A-Z0-9_]*?(?:DB_PASSWORD|AWS_SECRET_ACCESS_KEY|DATABASE_URL|API_KEY|SECRET_KEY|ACCESS_TOKEN|AUTH_TOKEN|PRIVATE_KEY|NEXTAUTH_SECRET|STRIPE_SECRET_KEY|PASSWORD|PASSWD|SECRET|TOKEN))\s*(?:=|:)\s*['"]?(?!\$\{)(?!(?:your[_-]|example|placeholder|changeme|replace[_-]|dummy|test[_-]|fake[_-]|xxx|\*\*\*))[^\s'",}\\]{4,}/g,
+  /["'](?:password|passwd|apiKey|api_key|secret|secretKey|secret_key|token|accessToken|access_token|authToken|auth_token|privateKey|private_key|clientSecret|client_secret)["']\s*:\s*["'](?!(?:your[_-]|example|placeholder|changeme|replace[_-]|dummy|test[_-]|fake[_-]|xxx|\*\*\*|\$|var\(--|--|#))[^"'\r\n]{4,}["']/gi,
+  /(?:^|[\r\n])\s*(?:password|passwd|apiKey|api_key|secret|secretKey|secret_key|token|accessToken|access_token|authToken|auth_token|privateKey|private_key|clientSecret|client_secret)\s*[:=]\s*['"]?(?!(?:your[_-]|example|placeholder|changeme|replace[_-]|dummy|test[_-]|fake[_-]|xxx|\*\*\*|\$|var\(--|--|#))[^\s'",}\]\r\n]{4,}/gi,
 ];
 
 function containsPotentialSecretText(value: string): boolean {
-  return INGEST_SECRET_VALUE_PATTERNS.some((rx) => rx.test(value));
+  return INGEST_SECRET_VALUE_PATTERNS.some((rx) => {
+    rx.lastIndex = 0;
+    return rx.test(value);
+  });
+}
+
+function scrubSecretText(value: string): string {
+  let scrubbed = value;
+  for (const rx of INGEST_SECRET_VALUE_PATTERNS) {
+    rx.lastIndex = 0;
+    scrubbed = scrubbed.replace(rx, '[REDACTED_SECRET]');
+  }
+  return scrubbed;
 }
 
 function sanitizeErrorMessage(err: unknown): string {
@@ -1045,23 +1060,30 @@ function parseSvgContent(content: string): RawExtractedData {
 
 function parseMarkdownContent(content: string): RawExtractedData {
   const data = emptyRawData('markdown');
+  const scrubbedContent = scrubSecretText(content);
   const headings: string[] = [];
   const excerpts: string[] = [];
-  for (const line of content.split(/\r?\n/)) {
+  for (const line of scrubbedContent.split(/\r?\n/)) {
     const trimmed = line.trim();
     const hMatch = /^#{1,6}\s+(.+)$/.exec(trimmed);
     if (hMatch?.[1]) {
-      headings.push(hMatch[1].trim());
+      const heading = scrubSecretText(hMatch[1].trim());
+      if (heading.length > 0 && heading !== '[REDACTED_SECRET]') {
+        headings.push(heading);
+      }
     } else if (trimmed.length >= 16 && !trimmed.startsWith('```') && !trimmed.startsWith('|')) {
-      excerpts.push(trimmed.slice(0, 180));
+      const cleaned = scrubSecretText(trimmed);
+      if (cleaned.length > 0 && cleaned !== '[REDACTED_SECRET]') {
+        excerpts.push(cleaned.slice(0, 180));
+      }
     }
   }
   data.title = headings[0];
   data.headings = dedupeStrings(headings, 40);
   data.textExcerpts = dedupeStrings(excerpts, 12);
-  data.colors = extractHexColors(content);
-  data.fontFamilies = extractFontFamilies(content);
-  data.cssCustomProperties = extractCssCustomProperties(content);
+  data.colors = extractHexColors(scrubbedContent);
+  data.fontFamilies = extractFontFamilies(scrubbedContent);
+  data.cssCustomProperties = extractCssCustomProperties(scrubbedContent);
   data.structuralCues.headings = data.headings.length;
   return data;
 }
@@ -1323,14 +1345,16 @@ function parseHtmlContent(content: string): RawExtractedData {
 
 function parsePlainTextContent(content: string, sourceLabel?: string): RawExtractedData {
   const data = emptyRawData('text');
-  data.colors = extractHexColors(content);
-  data.fontFamilies = extractFontFamilies(content);
-  data.cssCustomProperties = extractCssCustomProperties(content);
-  data.motionCues = extractMotionCues(content);
+  const scrubbedContent = scrubSecretText(content);
+  data.colors = extractHexColors(scrubbedContent);
+  data.fontFamilies = extractFontFamilies(scrubbedContent);
+  data.cssCustomProperties = extractCssCustomProperties(scrubbedContent);
+  data.motionCues = extractMotionCues(scrubbedContent);
   const safeLines = content
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter((l) => l.length > 0 && !containsPotentialSecretText(l));
+    .filter((l) => l.length > 0 && !containsPotentialSecretText(l))
+    .map((l) => scrubSecretText(l));
   const firstSafeLine = safeLines[0];
   const looksLikeRawConfigOrJson =
     firstSafeLine !== undefined &&
@@ -1376,13 +1400,15 @@ function applyAspectScope(
   const scopedExports = has('interaction') ? raw.componentExports : [];
   const scopedProps = has('interaction') ? raw.propNames : [];
   const scopedRoles = has('interaction') ? raw.ariaRoles : [];
-  const scopedHeadings = has('writing') || has('layout') ? raw.headings : [];
-  const scopedExcerpts = has('writing') ? raw.textExcerpts : [];
-  const scopedPdfText = has('writing') ? raw.pdfText : undefined;
+  const safeTitle = raw.title ? scrubSecretText(raw.title) : undefined;
+  const scopedHeadings = (has('writing') || has('layout') ? raw.headings : []).map((h) => scrubSecretText(h));
+  const scopedExcerpts = (has('writing') ? raw.textExcerpts : []).map((ex) => scrubSecretText(ex));
+  const scopedPdfText = has('writing') && raw.pdfText ? scrubSecretText(raw.pdfText) : undefined;
 
   // Scope CSS custom properties by aspect keyword so excluded aspects never leak
   const scopedCssProps: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw.cssCustomProperties)) {
+    if (containsPotentialSecretText(`${k}: ${v}`)) continue;
     const lk = k.toLowerCase();
     const isColor = /color|bg|background|ink|surface|brand|accent|border/.test(lk) || /^#[0-9a-f]{3,8}$/i.test(v);
     const isTypo = /font|type|text|line-height|letter-spacing/.test(lk);
@@ -1393,7 +1419,7 @@ function applyAspectScope(
     if (isTypo && !has('typography')) continue;
     if (isMotion && !has('motion')) continue;
     if (isLayout && !has('layout')) continue;
-    scopedCssProps[k] = v;
+    scopedCssProps[k] = scrubSecretText(v);
   }
 
   const scopedStructuralCues: IngestedStructuralCues = {
@@ -1437,8 +1463,8 @@ function applyAspectScope(
   }
   if (has('writing')) {
     byAspect.writing = {
-      title: raw.title,
-      headings: raw.headings,
+      title: safeTitle,
+      headings: scopedHeadings,
       textExcerpts: scopedExcerpts,
       ...(scopedPdfText ? { pdfText: scopedPdfText } : {}),
     };
@@ -1448,7 +1474,7 @@ function applyAspectScope(
     includedAspects: included,
     excludedAspects: excluded,
     sourceFormat: raw.sourceFormat,
-    ...(raw.title ? { title: raw.title } : {}),
+    ...(safeTitle ? { title: safeTitle } : {}),
     colors: scopedColors,
     fontFamilies: scopedFonts,
     cssCustomProperties: scopedCssProps,

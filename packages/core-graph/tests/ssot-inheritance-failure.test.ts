@@ -901,4 +901,112 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       store2.evaluateRetryConditions({ react: '18.10.0', node: '22.10.0' }).newlyEligible.map((e) => e.record.id),
     ).toEqual([numericGt.id]);
   });
+
+  it('R6 M9 + L2 regression: evaluates full SemVer 2.0 equality/inequality/prerelease and && / || operators cleanly', () => {
+    const store = new FailureStore();
+    const baseInput = {
+      scope: 'design-system' as const,
+      targetUrns: [],
+      category: 'general-defect' as const,
+      problem: 'SemVer & boolean operator evaluation',
+      hypothesis: 'SemVer 2.0 and &&/|| operators required',
+      attempt: 'Ran check',
+      diff: '+ semver',
+      failedCheck: 'semver-gate',
+      cause: 'Version mismatch',
+    };
+
+    const eqRec = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'react = 19.0',
+      environmentContext: { react: '18.0.0' },
+    });
+    const neqRec = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'react != 18.0',
+      environmentContext: { react: '18.0.0' },
+    });
+    const notGteRec = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'not (react >= 19)',
+      environmentContext: { react: '19.0.0' },
+    });
+    const gteRec = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'react >= 19.0.0',
+      environmentContext: { react: '18.0.0' },
+    });
+    const andOpRec = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'react >= 19 && node != 18',
+      environmentContext: { react: '18', node: '18' },
+    });
+    const orOpRec = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'react >= 19 || node >= 22',
+      environmentContext: { react: '18', node: '20' },
+    });
+
+    // 1. react != 18.0 MUST be false (blocked) for 18.0.0; react >= 19 && node != 18 MUST be false for { react: '18', node: '20' }
+    const step1 = store.evaluateRetryConditions({ react: '18.0.0', node: '20' });
+    expect(step1.newlyEligible.map((e) => e.record.id)).toEqual([notGteRec.id]);
+    expect(step1.stillBlocked.map((r) => r.id)).toEqual(
+      expect.arrayContaining([eqRec.id, neqRec.id, gteRec.id, andOpRec.id, orOpRec.id]),
+    );
+
+    // 2. Prerelease 20.0.0-beta.1 satisfies >= 19.0.0, so not (react >= 19) MUST remain blocked!
+    const storePre = new FailureStore();
+    const preNotGte = storePre.recordFailure({
+      ...baseInput,
+      retryCondition: 'not (react >= 19)',
+      environmentContext: { react: '19.0.0' },
+    });
+    const preGte = storePre.recordFailure({
+      ...baseInput,
+      retryCondition: 'react >= 19.0.0',
+      environmentContext: { react: '18.0.0' },
+    });
+    // 19.0.0-beta.1 < 19.0.0 per SemVer 2.0 §11.3
+    expect(storePre.evaluateRetryConditions({ react: '19.0.0-beta.1' }).newlyEligible.map((e) => e.record.id)).toEqual([
+      preNotGte.id,
+    ]);
+
+    const storePre2 = new FailureStore();
+    const preNotGte2 = storePre2.recordFailure({
+      ...baseInput,
+      retryCondition: 'not (react >= 19)',
+      environmentContext: { react: '19.0.0' },
+    });
+    const preGte2 = storePre2.recordFailure({
+      ...baseInput,
+      retryCondition: 'react >= 19.0.0',
+      environmentContext: { react: '18.0.0' },
+    });
+    const preEval = storePre2.evaluateRetryConditions({ react: '20.0.0-beta.1' });
+    expect(preEval.newlyEligible.map((e) => e.record.id)).toEqual([preGte2.id]);
+    expect(preEval.stillBlocked.map((r) => r.id)).toEqual([preNotGte2.id]);
+    expect(preGte.id).toBeTruthy();
+
+    // 3. react = 19.0 matches 19.0.0, react != 18.0 passes for 19.0.0, and && stays blocked when node=18.0.0
+    const step2 = store.evaluateRetryConditions({ react: '19.0.0', node: '18.0.0' });
+    expect(step2.newlyEligible.map((e) => e.record.id).sort()).toEqual(
+      [eqRec.id, neqRec.id, gteRec.id, orOpRec.id].sort(),
+    );
+    expect(step2.stillBlocked.map((r) => r.id)).toEqual([andOpRec.id]);
+
+    // 4. react >= 19 && node != 18 unlocks once react='19.0.0' and node='20'
+    const step3 = store.evaluateRetryConditions({ react: '19.0.0', node: '20' });
+    expect(step3.newlyEligible.map((e) => e.record.id)).toEqual([andOpRec.id]);
+
+    // 5. || operator unlocks when only right side satisfies
+    const storeOr = new FailureStore();
+    const orOnly = storeOr.recordFailure({
+      ...baseInput,
+      retryCondition: 'react >= 19 || node >= 22',
+      environmentContext: { react: '18', node: '20' },
+    });
+    expect(
+      storeOr.evaluateRetryConditions({ react: '18', node: '22.0.0' }).newlyEligible.map((e) => e.record.id),
+    ).toEqual([orOnly.id]);
+  });
 });

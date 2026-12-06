@@ -2405,6 +2405,16 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
       detail: 'Downloads a remote script to disk and immediately executes it in a shell.',
     },
     {
+      regex:
+        /(?:^|[\s`'"(;&|])(?:wget\b[^\n]*https?:\/\/\S+|curl\b[^\n]*(?:-[a-zA-Z]*[oO][a-zA-Z]*\b|--output\b|>\s*\S+)[^\n]*https?:\/\/\S+|curl\b[^\n]*https?:\/\/\S+[^\n]*(?:-[a-zA-Z]*[oO][a-zA-Z]*\b|--output\b|>\s*\S+))[\s\S]{0,600}?(?:&&|;|\r?\n)[^\n]*?(?:chmod\s+(?:\+x|[0-7]{3,4})\b|(?:^|[\s;&|])(?:\.\/[^\s;&|]+|(?:\/[^\s`'"(;&|]*\/)?(?:ba|z|da|k)?sh\s+\S+))/im,
+      detail: 'Downloads a remote script across lines and marks it executable or executes it in a shell.',
+    },
+    {
+      regex:
+        /\bdeno\s+run\b[^\n]*(?:(?:^|\s)-A(?=\s|$)|--allow-all\b|--allow-net(?:=\S*)?\b)[^\n]*https?:\/\/\S+/i,
+      detail: 'Executes a remote URL directly via deno run with elevated permissions (-A/--allow-all/--allow-net).',
+    },
+    {
       regex: /(?:curl|wget)\b[^\n]*(?:&&|;)\s*(?:(?:\/[^\s`'"(;&|]*\/)?(?:sh|bash|zsh|node|python3?|ruby|perl))\b/i,
       detail: 'Chains remote download directly into shell/script execution.',
     },
@@ -2433,6 +2443,7 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
 
   const unpinnedPkgPatterns: RegExp[] = [
     /\bnpx\s+(?:(?:-y|--yes)(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)|(?:(?:--package(?:=|\s+)\S+|-p\s+\S+)\s+)+(?:-y|--yes)(?:\s+\S+)?)/i,
+    /\bnpx\s+(?:-\S+\s+)*\S+@latest\b/i,
     /\bnpm\s+(?:exec|x)(?:\s+(?:-y|--yes))?(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)/i,
     /\b(?:pnpm\s+dlx|yarn\s+dlx|pnpx|bunx|uvx|pipx\s+run)(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)/i,
   ];

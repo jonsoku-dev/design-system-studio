@@ -1912,13 +1912,80 @@ const VENDOR_DATA_ATTR_REGEX =
 const VENDOR_DOC_OR_CDN_URL_REGEX =
   /https?:\/\/[^\s"'<>)]*(?:mui\.com|material-ui|chakra-ui|radix-ui|ant\.design|ant-design|shadcn|mantine\.dev|arco\.design|primer\.style|carbondesignsystem\.com|polaris\.shopify\.com|spectrum\.adobe\.com|fluent2\.microsoft\.design|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|esm\.sh)[^\s"'<>)]*/gi;
 
+const ZERO_WIDTH_CHAR_REGEX = /[\u200B-\u200D\uFEFF]/g;
+const INLINE_SPLIT_TAG_SEQ =
+  '(?:<\\/?(?:span|b|i|em|strong|mark|small|u|s|abbr|bdi|bdo|wbr)\\b[^>]*>)*';
+const INLINE_OPEN_TAG_SEQ =
+  '(?:<(?:span|b|i|em|strong|mark|small|u|s|abbr|bdi|bdo|wbr)\\b[^>]*>)*';
+const INLINE_CLOSE_TAG_SEQ =
+  '(?:<\\/(?:span|b|i|em|strong|mark|small|u|s|abbr|bdi|bdo|wbr)>)*';
+
+function decodeCommonHtmlEntities(input: string): string {
+  return input
+    .replace(/&#x([0-9a-fA-F]{1,6});/g, (full, hex: string) => {
+      const cp = Number.parseInt(hex, 16);
+      if (!Number.isFinite(cp) || cp < 0x09 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
+        return full;
+      }
+      return String.fromCodePoint(cp);
+    })
+    .replace(/&#(\d{1,7});/g, (full, dec: string) => {
+      const cp = Number.parseInt(dec, 10);
+      if (!Number.isFinite(cp) || cp < 0x09 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
+        return full;
+      }
+      return String.fromCodePoint(cp);
+    })
+    .replace(/&(amp|lt|gt|quot|apos);/gi, (full, entity: string) => {
+      switch (entity.toLowerCase()) {
+        case 'amp':
+          return '&';
+        case 'lt':
+          return '<';
+        case 'gt':
+          return '>';
+        case 'quot':
+          return '"';
+        case 'apos':
+          return "'";
+        default:
+          return full;
+      }
+    });
+}
+
+function normalizeAttributionText(input: string): string {
+  return decodeCommonHtmlEntities(input).replace(ZERO_WIDTH_CHAR_REGEX, '').normalize('NFKC');
+}
+
+function scrubInlineTagObfuscatedAttribution(
+  html: string,
+  identifiers: readonly string[],
+  blindLabel: string,
+): string {
+  let output = html;
+  for (const rawIdent of identifiers) {
+    const ident = normalizeAttributionText(rawIdent).trim();
+    if (ident.length < 2) continue;
+    const chars = Array.from(ident).map((ch) => escapeRegExp(ch));
+    const core = chars.join(INLINE_SPLIT_TAG_SEQ);
+    const wrapped = `${INLINE_OPEN_TAG_SEQ}${core}${INLINE_CLOSE_TAG_SEQ}`;
+    const isShortAscii = ident.length === 2 && /^[a-z0-9]{2}$/i.test(ident);
+    const regex = isShortAscii
+      ? new RegExp(`(?<![A-Za-z0-9])${wrapped}(?![A-Za-z0-9])`, 'giu')
+      : new RegExp(wrapped, 'giu');
+    output = output.replace(regex, blindLabel);
+  }
+  return output;
+}
+
 export function scrubHtmlAttribution(
   html: string,
   identifiers: readonly string[],
   blindLabel: string,
 ): string {
   const lowerIdents = identifiers
-    .map((id) => id.trim().toLowerCase())
+    .map((id) => normalizeAttributionText(id).trim().toLowerCase())
     .filter((id) => id.length >= 2);
 
   let scrubbed = html
@@ -1948,7 +2015,7 @@ export function scrubHtmlAttribution(
         .filter((cls) => {
           if (!cls) return false;
           if (VENDOR_CLASS_PREFIX_REGEX.test(cls)) return false;
-          const lowerCls = cls.toLowerCase();
+          const lowerCls = normalizeAttributionText(cls).toLowerCase();
           if (
             lowerIdents.some(
               (ident) =>
@@ -1974,7 +2041,7 @@ export function scrubHtmlAttribution(
     ) => {
       const rawId = (doubleVal ?? singleVal ?? unquotedVal ?? '').trim();
       if (!rawId) return full;
-      const lowerId = rawId.toLowerCase();
+      const lowerId = normalizeAttributionText(rawId).toLowerCase();
       if (
         VENDOR_CLASS_PREFIX_REGEX.test(rawId) ||
         lowerIdents.some(
@@ -2003,7 +2070,7 @@ export function scrubHtmlAttribution(
     ) => {
       if (attrName.toLowerCase() === 'data-blind-label') return full;
       const attrVal = doubleVal ?? singleVal ?? unquotedVal ?? '';
-      const lowerAttr = `${attrName} ${attrVal}`.toLowerCase();
+      const lowerAttr = normalizeAttributionText(`${attrName} ${attrVal}`).toLowerCase();
       if (lowerIdents.some((ident) => lowerAttr.includes(ident))) {
         return '';
       }
@@ -2014,6 +2081,13 @@ export function scrubHtmlAttribution(
   // Scrub vendor documentation and CDN URLs (e.g., mui.com, chakra-ui, radix-ui, ant.design, cdn.jsdelivr.net)
   scrubbed = scrubbed.replace(VENDOR_DOC_OR_CDN_URL_REGEX, '[REDACTED_URL]');
 
+  // Decode HTML entities, strip zero-width characters, and NFKC-normalize text outside tags
+  scrubbed = scrubbed.replace(/(<[^>]*>)|([^<]+)/g, (_m, tag: string | undefined, textNode: string | undefined) =>
+    tag !== undefined ? tag.replace(ZERO_WIDTH_CHAR_REGEX, '') : normalizeAttributionText(textNode ?? ''),
+  );
+
+  // Strip inline tags splitting brand identifiers (e.g. <span>Ac</span><span>me</span>) before final text scrub
+  scrubbed = scrubInlineTagObfuscatedAttribution(scrubbed, identifiers, blindLabel);
   scrubbed = scrubTextAttribution(scrubbed, identifiers, blindLabel);
   return scrubbed;
 }
@@ -2080,8 +2154,9 @@ function stripBrandTokenPrefix(tokenText: string, identifiers: readonly string[]
 }
 
 function scrubTextAttribution(text: string, identifiers: readonly string[], blindLabel: string): string {
-  let output = text;
-  for (const ident of identifiers) {
+  let output = normalizeAttributionText(text);
+  for (const rawIdent of identifiers) {
+    const ident = normalizeAttributionText(rawIdent).trim();
     if (ident.length < 2) continue;
     const escaped = escapeRegExp(ident);
     if (ident.length === 2 && /^[a-z0-9]{2}$/i.test(ident)) {

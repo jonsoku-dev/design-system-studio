@@ -248,7 +248,7 @@ const COMMONS_CLAUSE_REGEX =
   /(?:commons[- ]?clause|does\s+not\s+grant\s+you\s+the\s+right\s+to\s+sell\s+the\s+software|without\s+limiting\s+other\s+conditions[\s\S]{0,160}sell\s+the\s+software|the\s+software\s+itself[\s\S]{0,160}(?:commons[- ]?clause|prohibited|not\s+sell|commercial\s+resale))/i;
 
 const NON_COMMERCIAL_RIDER_REGEX =
-  /(?:\bnon[- ]?commercial\b|commercial\s+(?:use|purposes?)\s+(?:is|are)\s+(?:prohibited|forbidden|not\s+permitted|restricted)|(?:may|shall|must)\s+not\s+be\s+used\s+for\s+(?:any\s+)?commercial\s+(?:use|purposes?)|(?:cannot|can\s+not|may\s+not|shall\s+not|must\s+not)\s+be\s+used\s+commercially|excludes?\s+commercial\s+(?:use|purposes?|distribution|exploitation)|requires?\s+(?:a\s+)?(?:separate\s+)?(?:commercial|paid|enterprise)\s+license|\bsource[- ]available\b|\bbusiness\s+source\s+license\b|\bbsl[- ]?1\.1\b|\belastic\s+license\b|\bserver\s+side\s+public\s+license\b|\bsspl(?:-?1(?:\.0)?)?\b|\bfunctional\s+source\s+license\b|\bfsl[- ]?1\.1\b|\bdo\s+not\s+redistribute\b|(?:no|prohibit(?:s|ed)?|forbid(?:s|den)?)\s+(?:any\s+)?commercial\s+(?:use|purposes?|exploitation)|not\s+(?:permitted|allowed|licensed|authorized)?\s*for\s+(?:any\s+)?commercial\s+(?:use|purposes?)|(?:personal|educational|academic|internal(?:\s+(?:business|company|evaluation))?)\s+(?:or\s+(?:educational|academic|research)\s+)?(?:use|purposes?)\s+only|for\s+internal\s+use\s+only|(?:may|shall|must)\s+not\s+(?:sell|resell|redistribute|sublicense)\b[\s\S]{0,100}?(?:components?|software|library|kit|template|theme|ui\s+library|design\s+system|product)|(?:may|shall|must)\s+not\s+(?:use|include|embed|bundle|package|offer|distribute)\b[\s\S]{0,100}?(?:as\s+part\s+of\s+(?:a|any)\s+(?:ui|component)\s+library|in\s+(?:a|any)\s+(?:competing|commercial)\s+(?:ui\s+library|design\s+system|component\s+library|kit|template))|(?:may|shall|must)\s+not\s+(?:create|build|develop|offer|publish|distribute)\s+(?:a\s+|any\s+)?competing\s+(?:product|service|library|kit|framework|design\s+system)|redistribution\s+(?:is\s+)?(?:prohibited|forbidden|not\s+permitted|not\s+allowed)|\bno\s+(?:commercial\s+)?(?:resale|redistribution)\b|limited\s+to\s+(?:internal\s+)?evaluation\s+purposes?|\b(?:for\s+)?evaluation\s+(?:use|purposes?)\s+only\b|비상업적|(?:상업적|영리)(?:인)?\s*(?:목적|이용|사용|활용)?[\s\S]{0,24}?(?:금지|불가|제한|불허|할\s*수\s*없|허용되지\s*않|허가되지\s*않)|평가\s*(?:목적|용도)|재배포[\s\S]{0,24}?(?:금지|불가|제한|불허|할\s*수\s*없|허용되지\s*않|허가되지\s*않)|경쟁\s*(?:제품|서비스|라이브러리)[\s\S]{0,24}?(?:금지|불가|제한|할\s*수\s*없|허용되지\s*않)|(?:내부|개인|학술)\s*(?:사용|이용|목적)[\s\S]{0,16}?(?:한정|전용|에\s*한|으로만)|非商用|(?:商用|営利)(?:目的|利用|使用)?[\s\S]{0,24}?(?:禁止|不可|できません|出来ません|認められません|許可されません|許諾されません|お断り|禁じ)|再配布[\s\S]{0,24}?(?:禁止|不可|できません|出来ません|認められません|許可されません|お断り|禁じ)|競合(?:製品|サービス)[\s\S]{0,24}?(?:禁止|不可|できません|禁じ)|評価(?:目的|用)(?:のみ|限定)?|(?:社内|個人|学術)(?:利用|使用|目的)[\s\S]{0,16}?(?:のみ|限定|に限))/i;
+  /(?:\bnon[- ]?commercial\b|commercial\s+(?:use|purposes?)\s+(?:is|are)\s+(?:prohibited|forbidden|not\s+permitted|restricted)|(?:may|shall|must)\s+not\s+be\s+used\s+for\s+(?:any\s+)?commercial\s+(?:use|purposes?)|(?:cannot|can\s+not|may\s+not|shall\s+not|must\s+not)\s+be\s+used\s+commercially|excludes?\s+commercial\s+(?:use|purposes?|distribution|exploitation)|requires?\s+(?:a\s+)?(?:separate\s+)?(?:commercial|paid|enterprise)\s+license|\bsource[- ]available\b|\bbusiness\s+source\s+license\b|\bbusl[- ]?1\.1\b|\bbsl[- ]?1\.1\b|\belastic\s+license\b|\belastic[- ]?2\.0\b|\bserver\s+side\s+public\s+license\b|\bsspl(?:-?1(?:\.0)?)?\b|\bfunctional\s+source\s+license\b|\bfsl[- ]?1\.1(?:-(?:mit|apache-2\.0))?\b|\bcc-by-nc(?:-[a-z0-9.]+)?\b|\bdo\s+not\s+redistribute\b|(?:no|prohibit(?:s|ed)?|forbid(?:s|den)?)\s+(?:any\s+)?commercial\s+(?:use|purposes?|exploitation)|not\s+(?:permitted|allowed|licensed|authorized)?\s*for\s+(?:any\s+)?commercial\s+(?:use|purposes?)|(?:personal|educational|academic|internal(?:\s+(?:business|company|evaluation))?)\s+(?:or\s+(?:educational|academic|research)\s+)?(?:use|purposes?)\s+only|for\s+internal\s+use\s+only|(?:may|shall|must)\s+not\s+(?:sell|resell|redistribute|sublicense)\b[\s\S]{0,120}?(?:components?|software|library|kit|template|theme|ui\s+(?:kit|library)|design\s+system|product)|(?:may|shall|must)\s+not\s+be\s+(?:sold|resold|redistributed|sublicensed|used|included|bundled|packaged)\b[\s\S]{0,140}?(?:ui\s+kit|ui\s+library|component\s+library|design\s+system|competing|commercial)|(?:may|shall|must)\s+not\s+(?:use|include|embed|bundle|package|offer|distribute)\b[\s\S]{0,120}?(?:as\s+part\s+of\s+(?:a|any)\s+(?:ui\s+kit|(?:ui|component)\s+library)|in\s+(?:a|any)\s+(?:competing|commercial)\s+(?:ui\s+kit|ui\s+library|design\s+system|component\s+library|kit|template))|(?:may|shall|must)\s+not\s+(?:create|build|develop|offer|publish|distribute)\s+(?:a\s+|any\s+)?competing\s+(?:product|service|library|kit|framework|design\s+system)|(?:may|shall|must|cannot|can\s+not)\s+(?:not\s+)?(?:use|build|create|develop|offer|publish|distribute)\b[\s\S]{0,120}?\bcompetes?\s+with\b|redistribution\s+(?:is\s+)?(?:prohibited|forbidden|not\s+permitted|not\s+allowed)|\bno\s+(?:commercial\s+)?(?:resale|redistribution)\b|limited\s+to\s+(?:internal\s+)?evaluation\s+purposes?|\b(?:for\s+)?evaluation\s+(?:use|purposes?)\s+only\b|비상업적|(?:상업적|영리)(?:인)?\s*(?:목적|용도|이용|사용|활용)?[\s\S]{0,28}?(?:금지|불가|제한|불허|하(?:실|기)?\s*수\s*없|할\s*수\s*없|허용되지\s*않|허가되지\s*않|인정하지\s*않)|평가\s*(?:목적|용도)|재배포[\s\S]{0,28}?(?:금지|불가|제한|불허|하(?:실|기)?\s*수\s*없|할\s*수\s*없|허용되지\s*않|허가되지\s*않)|경쟁\s*(?:제품|서비스|라이브러리)[\s\S]{0,28}?(?:금지|불가|제한|하(?:실|기)?\s*수\s*없|할\s*수\s*없|허용되지\s*않)|(?:내부|개인|학술)\s*(?:사용|이용|목적|용도)[\s\S]{0,16}?(?:한정|전용|에\s*한|으로만)|非商用|(?:商用|営利)(?:目的|利用|使用|用途)?[\s\S]{0,28}?(?:禁止|不可|できません|出来ません|認められません|認めて(?:おり|い)?ません|認めません|許可されません|許可して(?:おり|い)?ません|許諾されません|許諾して(?:おり|い)?ません|お断り|禁じ)|再配布[\s\S]{0,28}?(?:禁止|不可|できません|出来ません|認められません|認めて(?:おり|い)?ません|認めません|許可されません|お断り|禁じ)|競合(?:製品|サービス)[\s\S]{0,28}?(?:禁止|不可|できません|禁じ)|評価(?:目的|用)(?:のみ|限定)?|(?:社内|個人|学術)(?:利用|使用|目的)[\s\S]{0,16}?(?:のみ|限定|に限))/i;
 
 const SPLIT_LICENSE_ASSETS_REGEX =
   /(?:(?:code|source)\s+(?:is\s+)?(?:licensed\s+under\s+)?mit[\s\S]{0,240}(?:sound|audio|icon|asset|brand|logo|trademark|font|illustration|media)s?[\s\S]{0,120}(?:all\s+rights\s+reserved|proprietary|restricted|non-commercial|not\s+covered|separate\s+license)|(?:sound|audio|icon|asset|brand|logo|trademark|font|illustration|media)s?\s+(?:are\s+)?(?:not\s+covered|restricted|proprietary|all\s+rights\s+reserved|licensed\s+separately))/i;
@@ -259,8 +259,138 @@ const CREDIT_METERED_REGEX =
 const PROPRIETARY_PRO_REGEX =
   /(?:pro\s+(?:tier|plan|license|edition)|commercial\s+license\s+required|paid\s+(?:commercial\s+)?license|enterprise\s+license\s+only|source[- ]available|proprietary\s+license)/i;
 
+function normalizeLicenseForCanonicalCheck(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/^[ \t]*[=#*-]{3,}[ \t]*$/gm, '')
+    .replace(/^[ \t]*(?:#+\s*|>\s*)/gm, '');
+}
+
+function stripStandardCopyrightAndSpdxLines(text: string, allowedSpdxPattern: RegExp): string {
+  const lines = text.split('\n');
+  const kept: string[] = [];
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    const spdxLine = trimmed.match(/^SPDX-License-Identifier:\s*(.+)$/i);
+    if (spdxLine && allowedSpdxPattern.test(spdxLine[1]!.trim())) {
+      continue;
+    }
+    // Clean copyright notice line only (rejects smuggled trailing sentences on copyright lines)
+    if (
+      /^(?:copyright\s*(?:\(c\)|©)?|©)\s*(?:\[yyyy\]|\d{4}(?:\s*[-,]\s*(?:\d{4}|present))?)?(?:\s+by)?\s+(?:\[name of copyright owner\]|(?:[A-Za-z0-9,._@/+&()'"<>:-]+\s*){1,18}?)(?:\.\s*(?:all\s+rights\s+reserved\.?)?|\.?)$/i.test(
+        trimmed,
+      ) &&
+      !/\.\s+(?!all\s+rights\s+reserved\b|inc\.?|ltd\.?|llc\.?|corp\.?|co\.?|gmbh\.?|s\.a\.?)[A-Za-z]/i.test(
+        trimmed,
+      )
+    ) {
+      continue;
+    }
+    if (/^all\s+rights\s+reserved\.?$/i.test(trimmed)) {
+      continue;
+    }
+    kept.push(trimmed);
+  }
+  return kept.join('\n');
+}
+
+function makeClauseRegex(template: string): RegExp {
+  const escaped = template
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/\s+/g, '\\s+');
+  return new RegExp(escaped, 'gi');
+}
+
+const MIT_CANONICAL_PATTERNS: RegExp[] = [
+  /^\s*(?:the\s+)?mit\s+license(?:\s*\(mit\))?\s*$/gim,
+  // Standard MIT grant paragraph (verbatim or canonical truncated fixture with no trailing clauses)
+  /permission\s+is\s+hereby\s+granted,\s+free\s+of\s+charge,\s+to\s+any\s+person\s+obtaining\s+a\s+copy\s+of\s+this\s+software\s+and\s+associated\s+documentation\s+files\s+\(the\s+"software"\),\s+to\s+deal\s+in\s+the\s+software\s+without\s+restriction,\s+including\s+without\s+limitation\s+the\s+rights\s+to\s+use,\s+copy,\s+modify,\s+merge,\s+publish,\s+distribute,\s+sublicense,\s+and\/or\s+sell\s+copies\s+of\s+the\s+software,\s+and\s+to\s+permit\s+persons\s+to\s+whom\s+the\s+software\s+is\s+furnished\s+to\s+do\s+so,\s+subject\s+to\s+the\s+following\s+conditions:?/gi,
+  /permission\s+is\s+hereby\s+granted,\s+free\s+of\s+charge,\s+to\s+any\s+person\s+obtaining\s+a\s+copy(?:\s+of\s+this\s+software(?:,\s*|\s+)without\s+restriction\.?|\s+without\s+restriction\.?|\s*\.\.\.)/gi,
+  /permission\s+is\s+hereby\s+granted,\s+free\s+of\s+charge,\s+without\s+restriction(?:\.|\.\.\.)?/gi,
+  /the\s+above\s+copyright\s+notice\s+and\s+this\s+permission\s+notice(?:\s+\(including\s+the\s+next\s+paragraph\))?\s+shall\s+be\s+included\s+in\s+all\s+copies\s+or\s+substantial\s+portions\s+of\s+the\s+software\.?/gi,
+  /the\s+software\s+is\s+provided\s+"as\s+is",\s+without\s+warranty\s+of\s+any\s+kind,\s+express\s+or\s+implied,\s+including\s+but\s+not\s+limited\s+to\s+the\s+warranties\s+of\s+merchantability,\s+fitness\s+for\s+a\s+particular\s+purpose\s+and\s+non-?infringement\.\s+in\s+no\s+event\s+shall\s+the\s+authors\s+or\s+copyright\s+holders\s+be\s+liable\s+for\s+any\s+claim,\s+damages\s+or\s+other\s+liability,\s+whether\s+in\s+an\s+action\s+of\s+contract,\s+tort\s+or\s+otherwise,\s+arising\s+from,\s+out\s+of,?\s+or\s+in\s+connection\s+with\s+the\s+software\s+or\s+the\s+use\s+or\s+other\s+dealings\s+in\s+the\s+software\.?/gi,
+];
+
+const BSD_CANONICAL_PATTERNS: RegExp[] = [
+  /^\s*(?:the\s+)?bsd\s+[23]-clause(?:\s+"new"|\s+"simplified"|\s+"revised")?\s+license\s*$/gim,
+  /redistribution\s+and\s+use\s+in\s+source\s+and\s+binary\s+forms,\s+with\s+or\s+without\s+modification,\s+are\s+permitted(?:\s+provided\s+that\s+the\s+following\s+conditions\s+are\s+met:?|\.)/gi,
+  /(?:^|\s)(?:[123]\.|[-*•])?\s*redistributions\s+of\s+source\s+code\s+must\s+retain\s+the\s+above\s+copyright\s+notice,\s+this\s+list\s+of\s+conditions\s+and\s+the\s+following\s+disclaimer\.?/gi,
+  /(?:^|\s)(?:[123]\.|[-*•])?\s*redistributions\s+in\s+binary\s+form\s+must\s+reproduce\s+the\s+above\s+copyright\s+notice,\s+this\s+list\s+of\s+conditions\s+and\s+the\s+following\s+disclaimer\s+in\s+the\s+documentation\s+and\/or\s+other\s+materials\s+provided\s+with\s+the\s+distribution\.?/gi,
+  /(?:^|\s)(?:3\.|[-*•])?\s*neither\s+the\s+name\s+of\s+[^.\n]{1,120}?\s+nor\s+the\s+names\s+of\s+its\s+contributors\s+may\s+be\s+used\s+to\s+endorse\s+or\s+promote\s+products\s+derived\s+from\s+this\s+software\s+without\s+specific\s+prior\s+written\s+permission\.?/gi,
+  /this\s+software\s+is\s+provided\s+by\s+[^"\n]{1,120}?\s+"as\s+is"\s+and\s+any\s+express\s+or\s+implied\s+warranties,\s+including,\s+but\s+not\s+limited\s+to,\s+the\s+implied\s+warranties\s+of\s+merchantability\s+and\s+fitness\s+for\s+a\s+particular\s+purpose\s+are\s+disclaimed\.\s+in\s+no\s+event\s+shall\s+[^.\n]{1,140}?\s+be\s+liable\s+for\s+any\s+direct,\s+indirect,\s+incidental,\s+special,\s+exemplary,\s+or\s+consequential\s+damages\s+\(including,\s+but\s+not\s+limited\s+to,\s+procurement\s+of\s+substitute\s+goods\s+or\s+services;\s+loss\s+of\s+use,\s+data,\s+or\s+profits;\s+or\s+business\s+interruption\)\s+however\s+caused\s+and\s+on\s+any\s+theory\s+of\s+liability,\s+whether\s+in\s+contract,\s+strict\s+liability,\s+or\s+tort\s+\(including\s+negligence\s+or\s+otherwise\)\s+arising\s+in\s+any\s+way\s+out\s+of\s+the\s+use\s+of\s+this\s+software,\s+even\s+if\s+advised\s+of\s+the\s+possibility\s+of\s+such\s+damage\.?/gi,
+];
+
+const ISC_CANONICAL_PATTERNS: RegExp[] = [
+  /^\s*(?:the\s+)?isc\s+license(?:\s*\(isc\))?\s*$/gim,
+  /permission\s+to\s+use,\s+copy,\s+modify,\s+and\/or\s+distribute\s+this\s+software\s+for\s+any\s+purpose\s+with\s+or\s+without\s+fee\s+is\s+hereby\s+granted,\s+provided\s+that\s+the\s+above\s+copyright\s+notice\s+and\s+this\s+permission\s+notice\s+appear\s+in\s+all\s+copies\.?/gi,
+  /the\s+software\s+is\s+provided\s+"as\s+is"\s+and\s+[^.\n]{1,120}?\s+disclaims\s+all\s+warranties\s+with\s+regard\s+to\s+this\s+software\s+including\s+all\s+implied\s+warranties\s+of\s+merchantability\s+and\s+fitness\.\s+in\s+no\s+event\s+shall\s+[^.\n]{1,120}?\s+be\s+liable\s+for\s+any\s+special,\s+direct,\s+indirect,\s+or\s+consequential\s+damages\s+or\s+any\s+damages\s+whatsoever\s+resulting\s+from\s+loss\s+of\s+use,\s+data\s+or\s+profits,\s+whether\s+in\s+an\s+action\s+of\s+contract,\s+negligence\s+or\s+other\s+tortious\s+action,\s+arising\s+out\s+of\s+or\s+in\s+connection\s+with\s+the\s+use\s+or\s+performance\s+of\s+this\s+software\.?/gi,
+];
+
+const APACHE_2_CANONICAL_CLAUSES: string[] = [
+  'Apache License',
+  'Version 2.0, January 2004',
+  'TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION',
+  '1. Definitions.',
+  '"License" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.',
+  '"Licensor" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.',
+  '"Legal Entity" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, "control" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.',
+  '"You" (or "Your") shall mean an individual or Legal Entity exercising permissions granted by this License.',
+  '"Source" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.',
+  '"Object" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.',
+  '"Work" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).',
+  '"Derivative Works" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.',
+  '"Contribution" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, "submitted" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as "Not a Contribution."',
+  '"Contributor" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.',
+  '2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.',
+  '3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.',
+  '4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:',
+  '(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and',
+  '(b) You must cause any modified files to carry prominent notices stating that You changed the files; and',
+  '(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and',
+  '(d) If the Work includes a "NOTICE" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.',
+  'You may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.',
+  '5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.',
+  '6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.',
+  '7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.',
+  '8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.',
+  '9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, and not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.',
+  'END OF TERMS AND CONDITIONS',
+  'APPENDIX: How to apply the Apache License to your work.',
+  'To apply the Apache License to your work, attach the following boilerplate notice, with the fields enclosed by brackets "[]" replaced with your own identifying information. (Don\'t include the brackets!) The text should be enclosed in the appropriate comment syntax for the file format. We also recommend that you include a file or class name and description of purpose on the same "printed page" as the copyright notice for easier identification within third-party archives.',
+  'Licensed under the Apache License, Version 2.0 (the "License");',
+  'you may not use this file except in compliance with the License.',
+  'You may obtain a copy of the License at',
+  'Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.',
+  'copyright notice that is included in or attached to the work',
+];
+
+const APACHE_2_CANONICAL_PATTERNS: RegExp[] = [
+  /https?:\/\/www\.apache\.org\/licenses\/(?:LICENSE-2\.0)?/gi,
+  ...APACHE_2_CANONICAL_CLAUSES.map(makeClauseRegex),
+];
+
+function verifyCanonicalPermissiveText(
+  rawText: string,
+  allowedSpdxPattern: RegExp,
+  canonicalPatterns: RegExp[],
+): boolean {
+  let remaining = stripStandardCopyrightAndSpdxLines(
+    normalizeLicenseForCanonicalCheck(rawText),
+    allowedSpdxPattern,
+  );
+  for (const pattern of canonicalPatterns) {
+    remaining = remaining.replace(pattern, ' ');
+  }
+  const residual = remaining.replace(/[\s.,;:()[\]"'#*_-]+/g, '');
+  return residual.length === 0;
+}
+
 export function detectLicenseFromText(text: string): LicenseMatch | null {
-  const sample = text.slice(0, 12000);
+  const sample = text;
   const lower = sample.toLowerCase();
 
   // Check restrictive / modified clauses BEFORE matching permissive MIT/Apache boilerplate!
@@ -332,31 +462,71 @@ export function detectLicenseFromText(text: string): LicenseMatch | null {
     lower.includes('permission is hereby granted, free of charge') &&
     (lower.includes('mit license') || lower.includes('without restriction'))
   ) {
-    return { spdxId: 'MIT', licenseName: 'MIT License', permissive: true };
+    if (verifyCanonicalPermissiveText(sample, /^MIT$/i, MIT_CANONICAL_PATTERNS)) {
+      return { spdxId: 'MIT', licenseName: 'MIT License', permissive: true };
+    }
+    return {
+      spdxId: 'MIT-Modified',
+      licenseName: 'Modified MIT License (Unrecognized Extra Clauses)',
+      permissive: false,
+      classificationOverride: 'restricted-modified-license',
+    };
   }
   if (
     lower.includes('apache license') &&
     (lower.includes('version 2.0') || lower.includes('apache.org/licenses/license-2.0'))
   ) {
-    return { spdxId: 'Apache-2.0', licenseName: 'Apache License 2.0', permissive: true };
+    if (verifyCanonicalPermissiveText(sample, /^Apache-2\.0$/i, APACHE_2_CANONICAL_PATTERNS)) {
+      return { spdxId: 'Apache-2.0', licenseName: 'Apache License 2.0', permissive: true };
+    }
+    return {
+      spdxId: 'Apache-2.0-Modified',
+      licenseName: 'Modified Apache License 2.0 (Unrecognized Extra Clauses)',
+      permissive: false,
+      classificationOverride: 'restricted-modified-license',
+    };
   }
   if (
     lower.includes('redistribution and use in source and binary forms') &&
     lower.includes('neither the name of')
   ) {
-    return { spdxId: 'BSD-3-Clause', licenseName: 'BSD 3-Clause License', permissive: true };
+    if (verifyCanonicalPermissiveText(sample, /^BSD-3-Clause$/i, BSD_CANONICAL_PATTERNS)) {
+      return { spdxId: 'BSD-3-Clause', licenseName: 'BSD 3-Clause License', permissive: true };
+    }
+    return {
+      spdxId: 'BSD-3-Clause-Modified',
+      licenseName: 'Modified BSD 3-Clause License (Unrecognized Extra Clauses)',
+      permissive: false,
+      classificationOverride: 'restricted-modified-license',
+    };
   }
   if (
     lower.includes('redistribution and use in source and binary forms') &&
     lower.includes('redistributions in binary form')
   ) {
-    return { spdxId: 'BSD-2-Clause', licenseName: 'BSD 2-Clause License', permissive: true };
+    if (verifyCanonicalPermissiveText(sample, /^BSD-2-Clause$/i, BSD_CANONICAL_PATTERNS)) {
+      return { spdxId: 'BSD-2-Clause', licenseName: 'BSD 2-Clause License', permissive: true };
+    }
+    return {
+      spdxId: 'BSD-2-Clause-Modified',
+      licenseName: 'Modified BSD 2-Clause License (Unrecognized Extra Clauses)',
+      permissive: false,
+      classificationOverride: 'restricted-modified-license',
+    };
   }
   if (
     lower.includes('isc license') ||
     lower.includes('permission to use, copy, modify, and/or distribute this software for any purpose with or without fee')
   ) {
-    return { spdxId: 'ISC', licenseName: 'ISC License', permissive: true };
+    if (verifyCanonicalPermissiveText(sample, /^ISC$/i, ISC_CANONICAL_PATTERNS)) {
+      return { spdxId: 'ISC', licenseName: 'ISC License', permissive: true };
+    }
+    return {
+      spdxId: 'ISC-Modified',
+      licenseName: 'Modified ISC License (Unrecognized Extra Clauses)',
+      permissive: false,
+      classificationOverride: 'restricted-modified-license',
+    };
   }
   if (lower.includes('mozilla public license')) {
     return { spdxId: 'MPL-2.0', licenseName: 'Mozilla Public License 2.0', permissive: false };
@@ -428,12 +598,9 @@ export function triageLicenseCompliance(input: LicenseTriageInput): LicenseTriag
   }
 
   const isSplitLicense =
-    textMatch?.classificationOverride === 'split-license-restricted-assets' ||
-    SPLIT_LICENSE_ASSETS_REGEX.test(combinedContext) ||
-    (fieldMatch !== null &&
-      !fieldMatch.permissive &&
-      /\bAND\b/i.test(licenseField) &&
-      /\b(MIT|Apache-2\.0|BSD)\b/i.test(licenseField));
+    (!fieldMatch || fieldMatch.permissive) &&
+    (textMatch?.classificationOverride === 'split-license-restricted-assets' ||
+      SPLIT_LICENSE_ASSETS_REGEX.test(combinedContext));
   if (isSplitLicense) {
     warnings.push(
       'Split license detected: source code may be permissive, but bundled assets/sounds/icons/brand materials carry separate restrictions and MUST NOT be redistributed.',
@@ -471,15 +638,52 @@ export function triageLicenseCompliance(input: LicenseTriageInput): LicenseTriag
       name: input.name,
       category: 'proprietary-pro',
       spdxId:
-        textMatch?.spdxId ??
+        (textMatch && !textMatch.permissive ? textMatch.spdxId : undefined) ??
+        (fieldMatch && !fieldMatch.permissive ? fieldMatch.spdxId : undefined) ??
         (hasNonCommercialRider ? 'MIT-NonCommercial' : undefined) ??
+        textMatch?.spdxId ??
         fieldMatch?.spdxId ??
         'PROPRIETARY-PRO',
       licenseName:
-        textMatch?.licenseName ??
+        (textMatch && !textMatch.permissive ? textMatch.licenseName : undefined) ??
+        (fieldMatch && !fieldMatch.permissive ? fieldMatch.licenseName : undefined) ??
         (hasNonCommercialRider
           ? 'Modified MIT / Non-Commercial License'
           : 'Proprietary / Commercial Pro Tier'),
+      redistributionAllowed: false,
+      commercialSaaSAllowed: false,
+      selfHostedKitResaleAllowed: false,
+      creditDependency: hasCreditDependency,
+      warnings,
+    };
+  }
+
+  if (textMatch?.classificationOverride === 'restricted-modified-license') {
+    warnings.push(
+      'Modified permissive license text detected (unrecognized extra clauses outside canonical license template): failing closed.',
+    );
+    return {
+      name: input.name,
+      category: 'proprietary-pro',
+      spdxId: textMatch.spdxId,
+      licenseName: textMatch.licenseName,
+      redistributionAllowed: false,
+      commercialSaaSAllowed: false,
+      selfHostedKitResaleAllowed: false,
+      creditDependency: hasCreditDependency,
+      warnings,
+    };
+  }
+
+  if (fieldMatch && !fieldMatch.permissive) {
+    warnings.push(
+      `Non-permissive SPDX expression declared (${fieldMatch.spdxId}): failing closed for redistribution, commercial SaaS, and kit resale.`,
+    );
+    return {
+      name: input.name,
+      category: 'proprietary-pro',
+      spdxId: fieldMatch.spdxId,
+      licenseName: fieldMatch.licenseName,
       redistributionAllowed: false,
       commercialSaaSAllowed: false,
       selfHostedKitResaleAllowed: false,
@@ -732,7 +936,7 @@ export function inspectRepoLicense(
       .map((entry) => entry.name)
       .sort((a, b) => a.localeCompare(b));
     for (const readmeFile of readmeCandidates) {
-      const readmeContent = readFileSync(path.join(repoDir, readmeFile), 'utf8').slice(0, 12000);
+      const readmeContent = readFileSync(path.join(repoDir, readmeFile), 'utf8');
       if (COMMONS_CLAUSE_REGEX.test(readmeContent)) {
         const match: LicenseMatch = {
           spdxId: 'MIT-Commons-Clause',

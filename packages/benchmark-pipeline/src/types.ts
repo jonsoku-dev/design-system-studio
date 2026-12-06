@@ -120,6 +120,7 @@ export interface WorkspaceManifest {
 export type LicenseClassification =
   | 'redistributable-knowledge-only'
   | 'split-license-restricted-assets'
+  | 'restricted-modified-license'
   | 'restricted-reference-only'
   | 'unknown-restricted';
 

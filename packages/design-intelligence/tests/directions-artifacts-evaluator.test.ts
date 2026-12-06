@@ -1229,4 +1229,70 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       ],
     );
   });
+
+  it('R6 L5 regression: scrubs HTML-entity, zero-width, full-width NFKC, and inline-tag-split brand attributions', () => {
+    const outDir = makeTempDir('dss-r6-l5-');
+    const baseSpec = generateDesignSystemBundle(
+      {
+        brief: {
+          projectId: 'l5-blind-base',
+          prompt: 'Design system obfuscated attribution test',
+          domain: 'developer-tools',
+          locale: 'en-US',
+        },
+      },
+      outDir,
+    ).spec;
+
+    const acmeSpec: DesignSystemSpec = {
+      ...baseSpec,
+      id: 'acme-ui',
+      name: 'Acme UI',
+      principles: ['Ａｃｍｅ precision', 'Ac\u200Bme clarity', '&#65;cme &amp; team'],
+    };
+    const zenithSpec: DesignSystemSpec = {
+      ...baseSpec,
+      id: 'zenith-ui',
+      name: 'Zenith UI',
+      principles: ['Ｚｅｎｉｔｈ precision', 'Ze\u200Dni\uFEFFth clarity', '&#x5A;enith &amp; team'],
+    };
+
+    runBlindComparison(
+      [
+        {
+          id: 'cand-acme',
+          sourceAttribution: 'Acme',
+          viewport: '1440x900',
+          spec: acmeSpec,
+          renderedHtml:
+            '<main><button>&#65;&#99;me / &#x41;cme / Ac\u200Bme / Ａｃｍｅ / <span>Ac</span><span>me</span></button></main>',
+        },
+        {
+          id: 'cand-zenith',
+          sourceAttribution: 'Zenith',
+          viewport: '1440x900',
+          spec: zenithSpec,
+          renderedHtml:
+            '<main><button>&#90;&#101;nith / &#x5A;enith / Ze\u200Bnith / Ｚｅｎｉｔｈ / <span>Ze</span><span>nith</span></button></main>',
+        },
+      ],
+      [
+        {
+          id: 'r6-l5-verifier',
+          evaluatorType: 'ai',
+          scoreCandidate: (view) => {
+            const combined = `${view.renderedHtml}\n${JSON.stringify(view.spec)}`.normalize('NFKC').toLowerCase();
+            expect(combined).not.toContain('acme');
+            expect(combined).not.toContain('zenith');
+            expect(view.renderedHtml).not.toContain('&#65;');
+            expect(view.renderedHtml).not.toContain('&#x5A;');
+            expect(view.renderedHtml).not.toContain('\u200B');
+            expect(view.renderedHtml).not.toContain('Ａｃｍｅ');
+            expect(view.renderedHtml).not.toContain('<span>Ac</span>');
+            return { score: 90 };
+          },
+        },
+      ],
+    );
+  });
 });

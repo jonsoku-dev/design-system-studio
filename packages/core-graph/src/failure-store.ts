@@ -82,20 +82,72 @@ function cleanExtractedValue(raw: string): string {
   return cleaned.trim().toLowerCase();
 }
 
-function parseVersionTuple(raw: string): number[] | null {
-  const cleaned = raw.trim().replace(/^['"`v]+|['"`]+$/gi, '');
-  if (!/^\d+(?:\.\d+)*$/.test(cleaned)) return null;
-  return cleaned.split('.').map((seg) => Number.parseInt(seg, 10));
+interface ParsedSemVer {
+  core: number[];
+  prerelease: Array<number | string>;
 }
 
-function compareVersionTuples(a: number[], b: number[]): number {
-  const len = Math.max(a.length, b.length);
+function parseSemVer(raw: string): ParsedSemVer | null {
+  const cleaned = raw.trim().replace(/^['"`v]+|['"`]+$/gi, '');
+  const match = cleaned.match(
+    /^(\d+(?:\.\d+)*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/,
+  );
+  if (!match) return null;
+  const core = match[1]!.split('.').map((seg) => Number.parseInt(seg, 10));
+  const prerelease: Array<number | string> = match[2]
+    ? match[2].split('.').map((id) => (/^\d+$/.test(id) ? Number.parseInt(id, 10) : id))
+    : [];
+  return { core, prerelease };
+}
+
+function compareSemVer(a: ParsedSemVer, b: ParsedSemVer): number {
+  const len = Math.max(a.core.length, b.core.length);
   for (let i = 0; i < len; i += 1) {
-    const av = a[i] ?? 0;
-    const bv = b[i] ?? 0;
+    const av = a.core[i] ?? 0;
+    const bv = b.core[i] ?? 0;
     if (av !== bv) return av > bv ? 1 : -1;
   }
+  const aHasPre = a.prerelease.length > 0;
+  const bHasPre = b.prerelease.length > 0;
+  if (!aHasPre && !bHasPre) return 0;
+  if (!aHasPre && bHasPre) return 1;
+  if (aHasPre && !bHasPre) return -1;
+
+  const preLen = Math.min(a.prerelease.length, b.prerelease.length);
+  for (let i = 0; i < preLen; i += 1) {
+    const ai = a.prerelease[i]!;
+    const bi = b.prerelease[i]!;
+    if (ai === bi) continue;
+    const aNum = typeof ai === 'number';
+    const bNum = typeof bi === 'number';
+    if (aNum && bNum) return ai > bi ? 1 : -1;
+    if (aNum && !bNum) return -1;
+    if (!aNum && bNum) return 1;
+    return String(ai) > String(bi) ? 1 : -1;
+  }
+  if (a.prerelease.length !== b.prerelease.length) {
+    return a.prerelease.length > b.prerelease.length ? 1 : -1;
+  }
   return 0;
+}
+
+function valuesSemanticallyEqual(
+  aRaw: string,
+  bRaw: string,
+  options?: { requireDottedSemver?: boolean },
+): boolean {
+  const aClean = cleanExtractedValue(aRaw);
+  const bClean = cleanExtractedValue(bRaw);
+  if (aClean === bClean) return true;
+  const aVer = parseSemVer(aClean);
+  const bVer = parseSemVer(bClean);
+  if (aVer && bVer) {
+    if (options?.requireDottedSemver && (aVer.core.length < 2 || bVer.core.length < 2)) {
+      return false;
+    }
+    return compareSemVer(aVer, bVer) === 0;
+  }
+  return false;
 }
 
 const CLAUSE_NEGATION_REGEX =
@@ -105,17 +157,17 @@ function extractNegatedValuesForKey(clauseLower: string, keyLower: string): stri
   const escapedKey = escapeRegExp(keyLower);
   const values = new Set<string>();
   const patterns: RegExp[] = [
-    new RegExp(`${escapedKey}\\s*!==?\\s*([^\\s,;)!]+)`, 'giu'),
+    new RegExp(`${escapedKey}\\s*!==?\\s*([^\\s,;)!&|]+)`, 'giu'),
     new RegExp(
-      `${escapedKey}(?:\\s+(?:is|are|was|were))?\\s+(?:not|isn't|isnt|aren't|arent)\\s+(?:(?:===?|==|=|:)\\s*)?([^\\s,;)]+)`,
+      `${escapedKey}(?:\\s+(?:is|are|was|were))?\\s+(?:not|isn't|isnt|aren't|arent)\\s+(?:(?:===?|==|=|:)\\s*)?([^\\s,;)&|]+)`,
       'giu',
     ),
     new RegExp(
-      `\\b(?:not|unless|except|without)\\s+(?:when\\s+)?${escapedKey}(?:\\s*(?:===?|==|=|:|is|are)\\s*|\\s+)([^\\s,;)]+)`,
+      `\\b(?:not|unless|except|without)\\s+(?:when\\s+)?${escapedKey}(?:\\s*(?:===?|==|=|:|is|are)\\s*|\\s+)([^\\s,;)&|]+)`,
       'giu',
     ),
     new RegExp(
-      `${escapedKey}(?:[이가은는의])?\\s*(?:(?:===?|==|=|:)\\s*)?([^\\s,;)]+?)\\s*(?:아닌|아니면|아니어야|아닐|제외|않을|않으면|않는|않고)`,
+      `${escapedKey}(?:[이가은는의])?\\s*(?:(?:===?|==|=|:)\\s*)?([^\\s,;)&|]+?)\\s*(?:아닌|아니면|아니어야|아닐|제외|않을|않으면|않는|않고)`,
       'giu',
     ),
   ];
@@ -138,21 +190,21 @@ function evaluateRelationalComparisonsForKey(
 ): 'matched' | 'unmatched' | null {
   const escapedKey = escapeRegExp(keyLower);
   const relRegex = new RegExp(
-    `(?:^|[\\s(,;!])(?:${escapedKey})(?:[이가은는])?\\s*(>=|<=|>|<)\\s*['"\`]?([^\\s,;)'"\`]+)['"\`]?`,
+    `(?:^|[\\s(,;!&|])(?:${escapedKey})(?:[이가은는])?\\s*(>=|<=|>|<)\\s*['"\`]?([^\\s,;)'"\`&|]+)['"\`]?`,
     'giu',
   );
   const matches = [...clauseLower.matchAll(relRegex)];
   if (matches.length === 0) return null;
 
-  const actualTuple = parseVersionTuple(valLower);
-  if (!actualTuple) return 'unmatched';
+  const actualVer = parseSemVer(valLower);
+  if (!actualVer) return 'unmatched';
 
   for (const m of matches) {
     const op = m[1];
     const rhsRaw = m[2] ? cleanExtractedValue(m[2]) : '';
-    const rhsTuple = parseVersionTuple(rhsRaw);
-    if (!rhsTuple) return 'unmatched';
-    const cmp = compareVersionTuples(actualTuple, rhsTuple);
+    const rhsVer = parseSemVer(rhsRaw);
+    if (!rhsVer) return 'unmatched';
+    const cmp = compareSemVer(actualVer, rhsVer);
     const ok =
       op === '>'
         ? cmp > 0
@@ -178,7 +230,6 @@ function evaluateClauseForKey(
   }
 
   const escapedKey = escapeRegExp(keyLower);
-  const escapedVal = escapeRegExp(valLower);
 
   const relResult = evaluateRelationalComparisonsForKey(clauseLower, keyLower, valLower);
   if (relResult !== null) {
@@ -191,7 +242,7 @@ function evaluateClauseForKey(
   if (CLAUSE_NEGATION_REGEX.test(clauseLower)) {
     const negatedValues = extractNegatedValuesForKey(clauseLower, keyLower);
     if (negatedValues.length > 0) {
-      return negatedValues.includes(valLower) ? 'negated' : 'matched';
+      return negatedValues.some((nv) => valuesSemanticallyEqual(nv, valLower)) ? 'negated' : 'matched';
     }
     if (valLower.length >= 1 && containsValueToken(clauseLower, valLower)) {
       return 'negated';
@@ -199,22 +250,18 @@ function evaluateClauseForKey(
     return 'unmatched';
   }
 
-  const directMatchRegex = new RegExp(
-    `${escapedKey}(?:[이가은는])?\\s*(?:===?|==|=|:|\\bis\\b)\\s*['"\`]?${escapedVal}['"\`]?(?:$|[^a-z0-9_.-])`,
-    'iu',
-  );
-  if (directMatchRegex.test(clauseLower)) {
-    return 'matched';
-  }
-
-  // If the clause has an explicit equality/colon operator for this key with a DIFFERENT value,
-  // do not fall through to loose substring matching.
+  // Evaluate explicit equality operators (=, ==, ===, :, is) using SemVer-aware comparison
   const explicitOpForKeyRegex = new RegExp(
-    `${escapedKey}(?:[이가은는])?\\s*(?:===?|==|=|:|\\bis\\b)\\s*['"\`]?([^\\s,;)'"\`]+)`,
-    'iu',
+    `${escapedKey}(?:[이가은는])?\\s*(?:===?|==|=|:|\\bis\\b)\\s*['"\`]?([^\\s,;)'"\`&|]+)`,
+    'giu',
   );
-  if (explicitOpForKeyRegex.test(clauseLower)) {
-    return 'unmatched';
+  const explicitMatches = [...clauseLower.matchAll(explicitOpForKeyRegex)];
+  if (explicitMatches.length > 0) {
+    const allMatch = explicitMatches.every((m) => {
+      const rhs = m[1] ? cleanExtractedValue(m[1]) : '';
+      return rhs.length > 0 && valuesSemanticallyEqual(rhs, valLower, { requireDottedSemver: true });
+    });
+    return allMatch ? 'matched' : 'unmatched';
   }
 
   if (valLower.length >= 2 && containsValueToken(clauseLower, valLower)) {
@@ -244,7 +291,7 @@ function clauseHasExplicitConstraint(clauseLower: string, keyLower: string): boo
 }
 
 const EXPLICIT_CONDITION_KEY_REGEX =
-  /(?:^|[\s(,;\n!])([a-z][a-z0-9_.-]*)\s*(?:===?|!==?|>=|<=|>|<|=|:(?!\/\/))/gi;
+  /(?:^|[\s(,;\n!&|])([a-z][a-z0-9_.-]*)\s*(?:===?|!==?|>=|<=|>|<|=|:(?!\/\/))/gi;
 const RESERVED_CONDITION_KEYWORDS = new Set([
   'and',
   'or',
@@ -294,7 +341,7 @@ type RetryExprEval = {
 function tokenizeRetryCondition(conditionLower: string): RetryExprToken[] {
   const tokens: RetryExprToken[] = [];
   const tokenRegex =
-    /(?<=^|[\s(,;\n])(?:(?:not|unless|except|without)(?:\s+when)?|!)\s*(?=\()|\(|\)|[,;\n]+|(?<=^|[\s(),;\n])(?:or|또는)(?=$|[\s(),;\n])|(?<=^|[\s(),;\n])(?:and|그리고)(?=$|[\s(),;\n])/giu;
+    /(?<=^|[\s(,;\n&|])(?:(?:not|unless|except|without)(?:\s+when)?|!)\s*(?=\()|\(|\)|&&|\|\||[,;\n]+|(?<=^|[\s(),;\n&|])(?:or|또는)(?=$|[\s(),;\n&|])|(?<=^|[\s(),;\n&|])(?:and|그리고)(?=$|[\s(),;\n&|])/giu;
   let lastIndex = 0;
 
   const pushAtom = (raw: string): void => {
@@ -315,7 +362,7 @@ function tokenizeRetryCondition(conditionLower: string): RetryExprToken[] {
       tokens.push({ type: 'lparen' });
     } else if (raw === ')') {
       tokens.push({ type: 'rparen' });
-    } else if (trimmed === 'or' || trimmed === '또는') {
+    } else if (trimmed === '||' || trimmed === 'or' || trimmed === '또는') {
       tokens.push({ type: 'or' });
     } else if (
       trimmed === '!' ||

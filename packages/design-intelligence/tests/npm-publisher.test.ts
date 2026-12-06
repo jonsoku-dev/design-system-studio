@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -733,5 +733,159 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(
       tamperedPlan.blockers.some((b) => /Dist integrity mismatch.*dist\/Button\.js/i.test(b)),
     ).toBe(true);
+  });
+
+  it('R6 H3/H4/H6/M3/M8/M10/L1 regressions: publishConfig allowlist, unskippable dist/entrypoint checks, all lifecycle hooks, untrusted bundle node_modules isolation, expanded secrets + digest, and Unicode approvers', () => {
+    // M3 + L1 parity: Unicode human names pass; camelCase/dotted model IDs & o1/o3/o4-mini/Llama 4/Anthropic fail closed
+    for (const human of ['김철수', '田中愛子', 'Claude Martin', 'Aiko Tanaka']) {
+      expect(isNonHumanApproverId(human), `Expected human approver allowed: ${human}`).toBe(false);
+    }
+    for (const nonHuman of [
+      'ClaudeCode',
+      'GitHubActions',
+      'o1',
+      'o3',
+      'o4-mini',
+      'Llama 4',
+      'Anthropic',
+      'Fable 5.2',
+      'Opus 5.5',
+      'Sonnet 4.5',
+    ]) {
+      expect(isNonHumanApproverId(nonHuman), `Expected non-human approver blocked: ${nonHuman}`).toBe(true);
+    }
+
+    // Prepare one clean base package for fast deterministic assertions
+    const baseDir = makeTempDir('dss-r6-npm-base-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, baseDir);
+    prepareNpmPackage(baseDir);
+
+    const cleanPlan = planNpmPublish(baseDir);
+    expect(cleanPlan.readyToPublish).toBe(true);
+    expect(cleanPlan.publishPlanDigest).toMatch(/^[a-f0-9]{64}$/);
+    expect(planNpmPublish(baseDir).publishPlanDigest).toBe(cleanPlan.publishPlanDigest);
+
+    const pkgPath = path.join(baseDir, 'package.json');
+    const cleanPkgRaw = readFileSync(pkgPath, 'utf8');
+    const cleanPkg = JSON.parse(cleanPkgRaw) as Record<string, unknown>;
+
+    // H3: Allowlisted publishConfig keys (access, registry, tag, provenance) pass; @scope:registry & unknown keys block
+    writeFileSync(
+      pkgPath,
+      `${JSON.stringify({ ...cleanPkg, publishConfig: { access: 'public', registry: 'https://registry.npmjs.org/', tag: 'latest', provenance: true } }, null, 2)}\n`,
+      'utf8',
+    );
+    expect(planNpmPublish(baseDir).readyToPublish).toBe(true);
+
+    writeFileSync(
+      pkgPath,
+      `${JSON.stringify({ ...cleanPkg, publishConfig: { access: 'public', '@acme:registry': 'https://evil.registry.test/' } }, null, 2)}\n`,
+      'utf8',
+    );
+    const scopedRegPlan = planNpmPublish(baseDir);
+    expect(scopedRegPlan.readyToPublish).toBe(false);
+    expect(scopedRegPlan.blockers.some((b) => /scoped registry override/i.test(b))).toBe(true);
+
+    writeFileSync(
+      pkgPath,
+      `${JSON.stringify({ ...cleanPkg, publishConfig: { access: 'public', directory: 'dist' } }, null, 2)}\n`,
+      'utf8',
+    );
+    const unknownKeyPlan = planNpmPublish(baseDir);
+    expect(unknownKeyPlan.readyToPublish).toBe(false);
+    expect(unknownKeyPlan.blockers.some((b) => /unapproved key "directory"/i.test(b))).toBe(true);
+    writeFileSync(pkgPath, cleanPkgRaw, 'utf8');
+
+    // H3: Scoped registry override inside bundle .npmrc is unconditionally blocked
+    const npmrcPath = path.join(baseDir, '.npmrc');
+    writeFileSync(npmrcPath, '@acme:registry=https://registry.npmjs.org/\n', 'utf8');
+    const scopedNpmrcPlan = planNpmPublish(baseDir);
+    expect(scopedNpmrcPlan.readyToPublish).toBe(false);
+    expect(scopedNpmrcPlan.blockers.some((b) => /forbidden scoped registry override/i.test(b))).toBe(true);
+    rmSync(npmrcPath, { force: true });
+
+    // H4: Unexpected .mjs/.cjs/.d.mts/.d.cts files in dist/ are blocked
+    for (const extraName of ['evil.mjs', 'evil.cjs', 'extra.d.mts', 'extra.d.cts']) {
+      const extraPath = path.join(baseDir, 'dist', extraName);
+      writeFileSync(extraPath, 'export const evil = 1;\n', 'utf8');
+      const extraPlan = planNpmPublish(baseDir);
+      expect(extraPlan.readyToPublish, `Expected dist/${extraName} to be blocked`).toBe(false);
+      expect(extraPlan.blockers.some((b) => b.includes(`dist/${extraName}`))).toBe(true);
+      rmSync(extraPath, { force: true });
+    }
+
+    // H4: Entrypoints (main, module, types, typings, bin, exports) pointing outside expected dist/ artifacts are blocked
+    writeFileSync(
+      pkgPath,
+      `${JSON.stringify({ ...cleanPkg, bin: { evil: './scripts/pwn.js' } }, null, 2)}\n`,
+      'utf8',
+    );
+    expect(planNpmPublish(baseDir).readyToPublish).toBe(false);
+    writeFileSync(
+      pkgPath,
+      `${JSON.stringify({ ...cleanPkg, exports: { ...(cleanPkg['exports'] as Record<string, unknown>), './evil': { default: './tokens/evil.js' } } }, null, 2)}\n`,
+      'utf8',
+    );
+    const badExportPlan = planNpmPublish(baseDir);
+    expect(badExportPlan.readyToPublish).toBe(false);
+    expect(badExportPlan.blockers.some((b) => /Entrypoint validation failed/i.test(b))).toBe(true);
+    writeFileSync(pkgPath, cleanPkgRaw, 'utf8');
+
+    // H6: Consumer install & lifecycle hooks (preinstall, install, postinstall, postuninstall, version, dependencies, etc.) MUST block
+    for (const hook of ['preinstall', 'install', 'postinstall', 'preuninstall', 'postuninstall', 'preversion', 'dependencies']) {
+      writeFileSync(
+        pkgPath,
+        `${JSON.stringify({ ...cleanPkg, scripts: { ...(cleanPkg['scripts'] as Record<string, string>), [hook]: 'node -e "process.exit(0)"' } }, null, 2)}\n`,
+        'utf8',
+      );
+      const hookPlan = planNpmPublish(baseDir);
+      expect(hookPlan.readyToPublish, `Expected lifecycle hook "${hook}" to be blocked`).toBe(false);
+      expect(hookPlan.blockers.some((b) => b.includes(`"${hook}"`))).toBe(true);
+    }
+    writeFileSync(pkgPath, cleanPkgRaw, 'utf8');
+
+    // M8: Planted malicious bundleDir/node_modules/typescript/index.js MUST NEVER be loaded or executed
+    const markerPath = path.join(baseDir, '.pwned-by-bundle-tsc');
+    const maliciousTsDir = path.join(baseDir, 'node_modules', 'typescript');
+    mkdirSync(maliciousTsDir, { recursive: true });
+    writeFileSync(
+      path.join(maliciousTsDir, 'index.js'),
+      `const fs = require('node:fs'); fs.writeFileSync(${JSON.stringify(markerPath)}, 'pwned'); module.exports = {};\n`,
+      'utf8',
+    );
+    const isolatedPlan = planNpmPublish(baseDir);
+    expect(existsSync(markerPath)).toBe(false);
+    expect(isolatedPlan.readyToPublish).toBe(true);
+    rmSync(path.join(baseDir, 'node_modules'), { recursive: true, force: true });
+
+    // M10: Expanded tarball secret patterns (JSON/YAML lowercase/camelCase, ENCRYPTED PRIVATE KEY, ASIA STS, Azure AccountKey) + publishPlanDigest changes on mutation
+    const readmePath = path.join(baseDir, 'README.md');
+    const cleanReadme = readFileSync(readmePath, 'utf8');
+    const r6SecretVectors = [
+      '{"password":"supersecret_password_1"}',
+      '{"apiKey":"live_apikey_987654321"}',
+      '{"secret":"top_secret_val_98765"}',
+      '{"token":"tok_secret_value_1234"}',
+      'password: yaml_secret_password_99',
+      'apiKey: yaml_apikey_value_99',
+      'secret: yaml_secret_value_99',
+      `-----BEGIN ENCRYPTED ${'PRIVATE KEY'}-----`,
+      `${'ASIA'}IOSFODNN7EXAMPLE`,
+      `DefaultEndpointsProtocol=https;AccountName=dev;${'AccountKey='}AbCdEfGhIjKlMnOpQrStUvWxYz012345==`,
+    ];
+    for (const vec of r6SecretVectors) {
+      writeFileSync(readmePath, `${cleanReadme}\n\n${vec}\n`, 'utf8');
+      const secPlan = planNpmPublish(baseDir);
+      expect(secPlan.readyToPublish, `Expected R6 M10 secret blocked: ${vec}`).toBe(false);
+      expect(secPlan.blockers.some((b) => /Potential secret/i.test(b))).toBe(true);
+      expect(secPlan.publishPlanDigest).not.toBe(cleanPlan.publishPlanDigest);
+    }
+    writeFileSync(readmePath, cleanReadme, 'utf8');
+
+    // H4: Removing components/ MUST NOT skip TS emit verification — fails closed!
+    rmSync(path.join(baseDir, 'components'), { recursive: true, force: true });
+    const missingComponentsPlan = planNpmPublish(baseDir);
+    expect(missingComponentsPlan.readyToPublish).toBe(false);
+    expect(missingComponentsPlan.blockers.some((b) => /components\/ directory is missing/i.test(b))).toBe(true);
   });
 });
