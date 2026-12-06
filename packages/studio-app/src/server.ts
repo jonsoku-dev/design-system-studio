@@ -6,6 +6,7 @@ import {
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { URL } from 'node:url';
+import type { ChannelChangeInput } from '@dss/core-graph';
 import { PrivacyIsolationError } from '@dss/benchmark-pipeline';
 import { ReferencePathTraversalError } from '@dss/design-intelligence';
 import { ExtensionConflictError, PermissionDeniedError } from '@dss/integrations';
@@ -438,6 +439,23 @@ export async function startStudioServer(
         const result = await store.generateAssetForStudio(
           body as Parameters<StudioStateStore['generateAssetForStudio']>[0],
         );
+        sendJson(res, 200, result);
+        return;
+      }
+
+      // 11. Q53 In-Process Live Change Watcher (no global OS service)
+      if (method === 'GET' && pathname === '/api/watch/status') {
+        sendJson(res, 200, store.getWatchStatus());
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/watch/scan') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const channelChange =
+          body['channelChange'] && typeof body['channelChange'] === 'object'
+            ? (body['channelChange'] as ChannelChangeInput)
+            : undefined;
+        const result = store.scanWatchChanges(channelChange ? { channelChange } : undefined);
         sendJson(res, 200, result);
         return;
       }

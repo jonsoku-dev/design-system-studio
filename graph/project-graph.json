@@ -84,7 +84,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "partial",
           "milestone": "M1 / M3 / M4 / M5 / M6 / M7",
-          "gap": "NL intake, AI consumer pipeline, Studio workbench, 35 MCP tools, CLI, and isolated Claude/Codex host recognition verified in M1–M7; live paid LLM chat turn execution remains an unpaid-spend open gate."
+          "gap": "NL intake, AI consumer pipeline, Studio workbench, 42 MCP tools, CLI, and isolated Claude/Codex host recognition verified locally; External Gate: live paid LLM interactive chat turns inside Claude Code / Codex host."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -120,8 +120,8 @@
           ],
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
-          "milestone": "M3",
-          "gap": "Multi-axis composition matrix, 6 presets, 12 style families, and custom registry verified in M3; Studio selector UI planned in M5."
+          "milestone": "M3 / M5 / M6",
+          "gap": "Multi-axis composition matrix, 6 presets, 12 style families, custom registry, and Studio/MCP style & generation flows verified across M3/M5/M6."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -158,7 +158,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "partial",
           "milestone": "M3 / M4 / M5 / M6 / M7",
-          "gap": "Greenfield generation, codebase extraction/audit, Studio flows, MCP tools, and Figma adapter verified in M3–M7; live signed-in Figma Desktop canvas extraction remains an external host open gate."
+          "gap": "Greenfield generation, codebase extraction/audit, Figma JSON/adapter/permissions/conflicts, Studio flows, and MCP tools verified locally; External Gate: signed-in live Figma Desktop canvas extraction/writeback."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -193,8 +193,8 @@
           ],
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
-          "milestone": "M3",
-          "gap": "Guided core-question flow, autonomous mode, and 3-direction visual candidates verified in M3; Studio interactive presentation planned in M5."
+          "milestone": "M3 / M5 / M6",
+          "gap": "Guided core-question flow, autonomous mode, 3-direction visual candidates, and interactive Studio/MCP direction presentation verified across M3/M5/M6."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -207,7 +207,7 @@
         "version": "1",
         "title": "학습 범위",
         "summary": "허용된 원본을 내려받아 코드, 실행, 렌더링을 비교하고 지식을 추출·검색·확장한다. 별도 모델 훈련은 필요성이 확인되면 검토한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "d06",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -220,7 +220,7 @@
           "interviewId": "Q06",
           "interviewType": "decision",
           "interviewStatus": "accepted",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "questionLocation": "docs/interview/round-1.md#q06",
           "round": 1,
           "relatedDecisions": [
@@ -231,9 +231,9 @@
             "Q45"
           ],
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M2 / M8",
-          "gap": "Permitted OSS cloning, structural/source analysis, license isolation, and published knowledge v1.0.0 verified in M2; live browser execution/rendering benchmark comparison planned in M8."
+          "coverageStatus": "verified",
+          "milestone": "M2 / M7",
+          "gap": "Permitted OSS cloning, structural/source analysis, license isolation, published knowledge v1.0.0, and live Chrome CDP runtime benchmarking across 7 clean-room OSS specimens verified in M2/M7."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -308,7 +308,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M1 / M3 / M4 / M5 / M6 / M7",
-          "gap": "Generation, direct edit/undo, versioning, migration guide, violation audit, consistency checks, Studio lifecycle UI, and CLI/MCP commands verified across M1–M7."
+          "gap": "Generation, direct edit/undo, versioning, migration guide, violation audit, optional Rust batch acceleration (with JS fallback), consistency checks, Studio lifecycle UI, and CLI/MCP commands verified across M1–M7."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -345,8 +345,8 @@
           ],
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
-          "milestone": "M4",
-          "gap": "Standalone Common Spec v1 (figmaFlowRequired=false), Figma Flow 1.5.1 adapter, Extension SDK, and LineStarterWebAdapter verified in M4; live MCP transport wiring planned in M6/M7."
+          "milestone": "M4 / M6 / M7",
+          "gap": "Standalone Common Spec v1 (figmaFlowRequired=false), Figma Flow 1.5.1 adapter, Extension SDK, LineStarterWebAdapter, and stdio MCP transport verified across M4/M6/M7."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -383,7 +383,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "partial",
           "milestone": "M2 / M3 / M4 / M7",
-          "gap": "12-dimension evaluator, OSS benchmark matrix, reproducible release packaging, consumer React E2E, and Neon visual QA verified in M2–M7; live human-user competitive blind evaluation panel remains an external open gate."
+          "gap": "12-dimension evaluator, OSS benchmark matrix, Chrome-rendered blind harness, reproducible release packaging, consumer React E2E, and Neon visual QA verified locally; External Gate: external human competitive benchmark evaluation panel & live market adoption."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -455,8 +455,8 @@
           ],
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
-          "milestone": "M3",
-          "gap": "Quick, Guided (3-7 questions), Deep, and Autonomous interview sessions verified in M3; interactive Studio/MCP UX planned in M5/M6."
+          "milestone": "M3 / M5 / M6",
+          "gap": "Quick, Guided (3-7 questions), Deep, and Autonomous interview sessions plus interactive Studio & MCP dss_classify_and_interview workflows verified across M3/M5/M6."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -469,7 +469,7 @@
         "version": "1",
         "title": "참조 자료",
         "summary": "URL, 저장소, 패키지, Figma, 화면, 이미지, 로고, PDF, 토큰, 코드, 문서와 취향을 받는다. 자료마다 참고할 부분을 지정할 수 있다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "d13",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -482,7 +482,7 @@
           "interviewId": "Q13",
           "interviewType": "decision",
           "interviewStatus": "accepted",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "questionLocation": "docs/interview/round-2.md#q13",
           "round": 2,
           "relatedDecisions": [
@@ -491,9 +491,9 @@
             "Q45"
           ],
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M3 / M6",
-          "gap": "All 12 reference types with per-reference aspect scoping parsed and verified in M3; live external URL/Figma/PDF ingestion connectors planned in M6."
+          "coverageStatus": "verified",
+          "milestone": "M3 / M5 / M6 / M7",
+          "gap": "All 12 reference types with aspect scoping plus real local-file (CSS/JSON/Figma/TSX/SVG/MD/PDF/HTML with path-traversal guard) & HTTP URL ingestion verified across Studio /api/references/ingest and MCP dss_ingest_references."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -506,7 +506,7 @@
         "version": "1",
         "title": "자동 조사",
         "summary": "시장, 경쟁 서비스, 사용자, UI 라이브러리와 축적한 지식을 조사한다. 외부 접근이 제한되면 로컬 지식만 사용한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "d14",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -519,7 +519,7 @@
           "interviewId": "Q14",
           "interviewType": "decision",
           "interviewStatus": "accepted",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "questionLocation": "docs/interview/round-2.md#q14",
           "round": 2,
           "relatedDecisions": [
@@ -528,9 +528,9 @@
             "Q43"
           ],
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M2 / M3 / M6",
-          "gap": "KnowledgeCatalog-backed research and offline local-only fallback verified in M2/M3; live external market/competitor fetcher adapter planned in M6."
+          "coverageStatus": "verified",
+          "milestone": "M2 / M3 / M5 / M6 / M7",
+          "gap": "KnowledgeCatalog-backed research, strict offline fallback, and pluggable live HTTP web fetcher (createHttpWebFetcher) verified across Studio /api/research/domain and MCP dss_research_domain (paid external search APIs remain optional operator-configured endpoints)."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -936,8 +936,8 @@
           ],
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
-          "milestone": "M1",
-          "gap": "Core inheritance, version pinning, selective upstream update, and override preservation verified in M1; Studio inheritance UI planned in M5."
+          "milestone": "M1 / M5 / M6",
+          "gap": "Core inheritance, version pinning, selective upstream update, override preservation, and Studio/MCP spec lineage state verified across M1/M5/M6."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1048,8 +1048,8 @@
           ],
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
-          "milestone": "M1 / M4",
-          "gap": "SSOT merge, multi-wildcard property ownership rules, 3-way conflict resolution, and Figma Flow readback sync verified in M1/M4/M4b; Studio direct-edit channel planned in M5."
+          "milestone": "M1 / M4 / M5 / M6",
+          "gap": "SSOT merge, multi-wildcard property ownership rules, 3-way conflict resolution, Figma Flow readback sync, Studio direct-edit channel with undo, and MCP dss_edit_ssot/dss_figma_sync verified across M1/M4/M5/M6."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1085,8 +1085,8 @@
           ],
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
-          "milestone": "M3",
-          "gap": "12-dimension evaluator with purpose-based weighting verified in M3; live browser visual telemetry planned in M5/M8."
+          "milestone": "M3 / M5 / M7",
+          "gap": "12-dimension evaluator with purpose-based weighting and live headless Chrome DOM/contrast/layout visual telemetry verified across M3/M5/M7."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1195,8 +1195,8 @@
           ],
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
-          "milestone": "M1 / M3 / M4",
-          "gap": "DecisionRationale contracts, authoring/editing, Graph SSOT queries, and cross-plugin Common Spec export verified in M1/M3/M4; Studio rationale UI planned in M5."
+          "milestone": "M1 / M3 / M4 / M5 / M6",
+          "gap": "DecisionRationale contracts, authoring/editing, Graph SSOT queries, Common Spec export, Studio Inspector rationale display, and MCP dss_record_decision verified across M1/M3/M4/M5/M6."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1282,7 +1282,7 @@
         "version": "1",
         "title": "문화와 시장",
         "summary": "한국·일본·영어권을 우선한다. 현지 서비스 조사와 언어별 실제 화면을 근거로 정보 구성, 조판, 문체와 표현을 정한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "d35",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -1295,7 +1295,7 @@
           "interviewId": "Q35",
           "interviewType": "decision",
           "interviewStatus": "accepted",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "questionLocation": "docs/interview/round-3.md#q35",
           "round": 3,
           "relatedDecisions": [
@@ -1304,9 +1304,9 @@
             "Q39"
           ],
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M3 / M8",
-          "gap": "Localized ko-KR, ja-JP, and en-US culture profiles verified in M3; live local-service visual benchmark evidence planned in M8."
+          "coverageStatus": "verified",
+          "milestone": "M3 / M7",
+          "gap": "Localized ko-KR, ja-JP, and en-US culture profiles verified via Chrome-rendered desktop/mobile visual evidence (render-culture-{ko,ja,en}-{desktop,mobile}.png) and Neon visual QA in M3/M7."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1319,7 +1319,7 @@
         "version": "1",
         "title": "타이포그래피",
         "summary": "서체 탐색과 라이선스, 다국어 조합, 크기 보정, 숫자, 반응형 조판, 로딩과 가독성을 검토한다. 실제 폰트를 적용해 비교한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "d36",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -1332,7 +1332,7 @@
           "interviewId": "Q36",
           "interviewType": "decision",
           "interviewStatus": "accepted",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "questionLocation": "docs/interview/round-3.md#q36",
           "round": 3,
           "relatedDecisions": [
@@ -1341,9 +1341,9 @@
             "Q49"
           ],
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M3 / M5 / M8",
-          "gap": "Multilingual font pairing, license metadata, size compensation, tabular figures, and responsive scales verified in M3; live font-loaded browser comparison planned in M5/M8."
+          "coverageStatus": "verified",
+          "milestone": "M3 / M5 / M7",
+          "gap": "Multilingual font pairing, license metadata, size compensation, tabular figures, responsive scales, and Chrome-rendered computed typography/hierarchy verification across ko-KR/ja-JP/en-US verified in M3/M5/M7."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1356,7 +1356,7 @@
         "version": "1",
         "title": "그래픽 자산",
         "summary": "선택적으로 아이콘, 일러스트, 캐릭터, 3D와 스킨 등을 만든다. 편집 가능한 그래픽을 우선하고 이미지 생성 시에도 아트 디렉션을 유지한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "d37",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -1369,7 +1369,7 @@
           "interviewId": "Q37",
           "interviewType": "decision",
           "interviewStatus": "accepted",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "questionLocation": "docs/interview/round-3.md#q37",
           "round": 3,
           "relatedDecisions": [
@@ -1377,9 +1377,9 @@
             "Q34"
           ],
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M3 / M6",
-          "gap": "Editable SVG icon (>=12), illustration, and pattern system plus art-directed image provider contract verified in M3; external raster/3D generation provider wiring planned in M6."
+          "coverageStatus": "verified",
+          "milestone": "M3 / M5 / M7",
+          "gap": "Editable SVG icon (>=12), illustration, and pattern system plus real pure-Node raster PNG + art-directed SVG provider, pluggable HTTP image provider adapter with fallback, and Studio /api/assets/generate verified in M3/M5/M7."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1392,7 +1392,7 @@
         "version": "1",
         "title": "모션",
         "summary": "모션 토큰, 동작 미리보기, 재생 속도와 편집, 제스처, 피드백, 모션 감소와 실제 성능 검증을 포함한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "d38",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -1405,7 +1405,7 @@
           "interviewId": "Q38",
           "interviewType": "decision",
           "interviewStatus": "accepted",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "questionLocation": "docs/interview/round-3.md#q38",
           "round": 3,
           "relatedDecisions": [
@@ -1414,9 +1414,9 @@
             "Q30"
           ],
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M3 / M5 / M8",
-          "gap": "Motion tokens, reduced-motion handling, and frame-budget/layout-thrash validation verified in M3; interactive playback-speed Studio preview and runtime FPS profiling planned in M5/M8."
+          "coverageStatus": "verified",
+          "milestone": "M3 / M5 / M7",
+          "gap": "Motion tokens, reduced-motion handling, frame-budget/layout-thrash checks, interactive Studio 2.0x/1.0x/0.5x/0.25x playback speed + rAF FPS profiler, and Chrome CDP duration/reduced-motion verification verified in M3/M5/M7."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1503,7 +1503,7 @@
         "version": "1",
         "title": "소스 분석",
         "summary": "API, 구조, 상태, 접근성, 상호작용, 스타일, 예외, 테스트, 성능, 문서, 변경 이력과 설계 이유를 실행 근거와 함께 분석한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "d41",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -1516,7 +1516,7 @@
           "interviewId": "Q41",
           "interviewType": "decision",
           "interviewStatus": "accepted",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "questionLocation": "docs/interview/round-3.md#q41",
           "round": 3,
           "relatedDecisions": [
@@ -1525,9 +1525,9 @@
             "Q43"
           ],
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M2 / M8",
-          "gap": "12-dimension source/structural analysis across 7 OSS libraries with commit-linked evidence verified in M2; live runtime/browser execution profiling planned in M8."
+          "coverageStatus": "verified",
+          "milestone": "M2 / M7",
+          "gap": "12-dimension source/structural analysis and live headless Chrome CDP runtime execution profiling (DOM/ARIA/keyboard/contrast/rAF/reduced-motion) across all 7 permitted OSS models verified in M2/M7."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1674,8 +1674,8 @@
           ],
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
-          "milestone": "M2",
-          "gap": "Public/personal/private benchmark partitioning and public export isolation verified in M2; Studio/CLI registration UX planned in M5/M6."
+          "milestone": "M2 / M5 / M6",
+          "gap": "Public/personal/private benchmark partitioning, public export isolation, Studio custom benchmark registration UI (/api/benchmarks/register), and MCP dss_benchmark_register verified across M2/M5/M6."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1725,7 +1725,7 @@
         "version": "1",
         "title": "평가 독립성",
         "summary": "생성과 평가를 분리한다. 복잡도와 비용에 맞춰 검토 역할을 배정하고 고품질 모드에서는 독립적으로 평가한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "d47",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -1738,7 +1738,7 @@
           "interviewId": "Q47",
           "interviewType": "decision",
           "interviewStatus": "accepted",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "questionLocation": "docs/interview/round-3.md#q47",
           "round": 3,
           "relatedDecisions": [
@@ -1747,9 +1747,9 @@
             "Q64"
           ],
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M3 / M4 / M8",
-          "gap": "8-role critique separation and reviewer independence guard verified in M3/M4; live separate-session cross-model review execution planned in M8."
+          "coverageStatus": "verified",
+          "milestone": "M3 / M4 / M7",
+          "gap": "8-role critique separation, reviewer independence guard, and live separate-session Opus 5.5 review audit on orphan review-snapshot/* branch verified via scripts/verify-governance-evidence.mjs (docs/release/v1.0.0/GOVERNANCE_AUDIT.md)."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1762,7 +1762,7 @@
         "version": "1",
         "title": "자동 디자인 개선",
         "summary": "생성, 렌더링, 검토, 수정, 비교를 반복한다. 품질, 개선 폭, 시간, 비용과 횟수로 종료하고 퇴보하면 최선의 결과를 복원한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "d48",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -1775,7 +1775,7 @@
           "interviewId": "Q48",
           "interviewType": "decision",
           "interviewStatus": "accepted",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "questionLocation": "docs/interview/round-3.md#q48",
           "round": 3,
           "relatedDecisions": [
@@ -1785,9 +1785,9 @@
             "Q66"
           ],
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M3 / M5 / M8",
-          "gap": "Bounded critique/revise/compare loop with budget/delta stoppers and best-snapshot rollback verified in M3; live headless browser render verification inside loop planned in M5/M8."
+          "coverageStatus": "verified",
+          "milestone": "M3 / M5 / M7",
+          "gap": "Bounded critique/revise/compare auto-improvement loop with live headless Chrome DOM/contrast/overflow telemetry, automatic defect repair, and best-snapshot regression rollback verified in M3/M7."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1823,8 +1823,8 @@
           ],
           "interviewDate": "2026-12-06",
           "coverageStatus": "partial",
-          "milestone": "M3 / M8",
-          "gap": "Source-redacted blind comparison separating AI vs human scores verified in M3; live rendered comparison & real user evaluation panel planned in M8."
+          "milestone": "M3 / M7",
+          "gap": "Chrome-rendered attribution-stripped blind comparison across generated vs MUI/shadcn/SEED baselines with honest humanAverageScore: null verified via scripts/verify-render-eval.mjs; External Gate: real human blind evaluation panel."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1936,8 +1936,8 @@
           ],
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
-          "milestone": "M1",
-          "gap": "All 26 entity kinds & 12 edge relations modeled and synchronized; deeper AST symbol-level extraction planned in later milestones."
+          "milestone": "M1 / M7",
+          "gap": "All 26 entity kinds & 12 edge relations modeled, SHA-256 synchronized, and validated across workspace modules, tests, knowledge artifacts, and release evidence (deeper per-symbol AST granularity remains an optional future refinement)."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -1950,7 +1950,7 @@
         "version": "1",
         "title": "변경 감지",
         "summary": "연결된 파일, Git, 그래프, Figma, Studio, 외부 원본, 테스트와 에이전트의 변경을 신속히 감지한다. 재접속 시 누락을 대조한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "d53",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -1963,7 +1963,7 @@
           "interviewId": "Q53",
           "interviewType": "decision",
           "interviewStatus": "accepted",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "questionLocation": "docs/interview/round-4.md#q53",
           "round": 4,
           "relatedDecisions": [
@@ -1972,9 +1972,9 @@
             "Q63"
           ],
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M1 / M4 / M5 / M6",
-          "gap": "Multi-channel change tracking, Figma live-change-sync ingestion, and offline snapshot reconciliation verified in M1/M4; live FS/Git/Studio daemon watchers planned in M5/M6."
+          "coverageStatus": "verified",
+          "milestone": "M1 / M4 / M5 / M6 / M7",
+          "gap": "Multi-channel change tracking, Figma live-change-sync ingestion, offline snapshot reconciliation, and in-process FS/Git/Studio LiveChangeWatcher (/api/watch/status, /api/watch/scan, SSE, MCP dss_watch_status; osServiceInstalled: false, no global OS daemon installed per policy) verified across M1–M7."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -2175,7 +2175,7 @@
         "version": "1",
         "title": "선제적 수정",
         "summary": "사용자 신고 전에도 반복 문제를 탐지하고 원인 분석, 재현 테스트, 격리 수정, 부작용 검증과 개선안 제출까지 수행한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "d59",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -2188,7 +2188,7 @@
           "interviewId": "Q59",
           "interviewType": "decision",
           "interviewStatus": "accepted",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "questionLocation": "docs/interview/round-4.md#q59",
           "round": 4,
           "relatedDecisions": [
@@ -2197,9 +2197,9 @@
             "Q64"
           ],
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M4 / M8",
-          "gap": "Proactive recurring defect clustering, hypothesis, repro test, isolated patch proposal, and cross-locale verification verified in M4; live isolated git worktree/CI execution planned in M8."
+          "coverageStatus": "verified",
+          "milestone": "M4 / M6 / M7",
+          "gap": "Proactive recurring defect clustering, hypothesis, repro test, isolated git worktree experiment runner (worktree-runner.ts) with real test execution, cross-locale safety checks, approval report creation, guaranteed cleanup, and MCP dss_improve_worktree_experiment verified in M4/M6/M7."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -2273,8 +2273,8 @@
           ],
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
-          "milestone": "M4",
-          "gap": "Immutable 17-category governance policy matrix separating autonomous, low-risk policy-gated, and explicit-approval actions verified in M4; Studio approval queue planned in M5."
+          "milestone": "M4 / M5 / M6",
+          "gap": "Immutable 17-category governance policy matrix separating autonomous, low-risk policy-gated, and explicit-approval actions, Studio approval queue UI, and MCP dss_improve_decide verified across M4/M5/M6."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -2324,7 +2324,7 @@
         "version": "1",
         "title": "실행 조건",
         "summary": "작업 완료, 변경, 문제 재발, 벤치마크 등록, 정기 점검, 릴리스 준비와 유휴 시간을 활용한다. 예산과 시간을 제한하고 새 근거 없는 반복을 중지한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "d63",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -2337,7 +2337,7 @@
           "interviewId": "Q63",
           "interviewType": "decision",
           "interviewStatus": "accepted",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "questionLocation": "docs/interview/round-4.md#q63",
           "round": 4,
           "relatedDecisions": [
@@ -2346,9 +2346,9 @@
             "Q59"
           ],
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M4 / M6 / M8",
-          "gap": "Trigger taxonomy and budget/time/no-new-evidence loop stoppers verified in M4; scheduled idle/CI trigger daemon planned in M6/M8."
+          "coverageStatus": "verified",
+          "milestone": "M4 / M6 / M7",
+          "gap": "Trigger taxonomy, budget/time/no-new-evidence loop stoppers, in-process TriggerScheduler with durable JSONL run history, and MCP dss_improve_schedule / CLI improve-schedule verified in M4/M6/M7 (strictly in-process with osServiceInstalled: false; no global OS cron installed per policy)."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -2361,7 +2361,7 @@
         "version": "1",
         "title": "검증 독립성",
         "summary": "구현, 독립 평가와 승인 권한을 분리한다. 기준 테스트와 독립 평가 데이터를 보호하고 기존 버전과 비교한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "d64",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -2374,7 +2374,7 @@
           "interviewId": "Q64",
           "interviewType": "decision",
           "interviewStatus": "accepted",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "questionLocation": "docs/interview/round-4.md#q64",
           "round": 4,
           "relatedDecisions": [
@@ -2383,9 +2383,9 @@
             "Q61"
           ],
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M4 / M8",
-          "gap": "Separation of powers (blocking self-evaluation, tainted review, self-approval) and golden-test tamper guard verified in M4; live separate-session cross-model review runner planned in M8."
+          "coverageStatus": "verified",
+          "milestone": "M4 / M6 / M7",
+          "gap": "Separation of powers, golden-test tamper guard, and automated runtime audit of live Orca worker receipts + orphan review-snapshot/* isolation verified via scripts/verify-governance-evidence.mjs and MCP dss_governance_audit (docs/release/v1.0.0/GOVERNANCE_AUDIT.md)."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -2459,8 +2459,8 @@
           ],
           "interviewDate": "2026-12-06",
           "coverageStatus": "partial",
-          "milestone": "M4 / M8",
-          "gap": "Longitudinal cohort metrics tracker across all 11 areas and version-to-version success criteria verified in M4; multi-release live benchmark tracking planned in M8."
+          "milestone": "M4 / M6 / M7",
+          "gap": "Longitudinal cohort metrics tracker, multi-version cohort execution runner (cohort-runner.ts), durable cohort history, and MCP dss_cohort_eval / CLI cohort-eval verified locally; External Gate: multi-month live production telemetry cohorts."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -2513,6 +2513,24 @@
         "status": "verified",
         "sourcePath": "docs/architecture/ARCHITECTURE.md",
         "sha256": "f62e6eb6b24c4571aff021e15a292630d2618c410f051ad5e0ab13226d676e5f",
+        "tags": [
+          "documentation",
+          "m7"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/architecture/RUST_ACCELERATION.md@1.0.0",
+        "scope": "project",
+        "kind": "Documentation",
+        "slug": "docs/architecture/RUST_ACCELERATION.md",
+        "version": "1.0.0",
+        "title": "RUST_ACCELERATION.md",
+        "summary": "Release/architecture artifact (docs/architecture/RUST_ACCELERATION.md)",
+        "status": "verified",
+        "sourcePath": "docs/architecture/RUST_ACCELERATION.md",
+        "sha256": "2540302f183808ba721b71d80b3df48a4ae69a84f8bfaf595ec48e9215c273de",
         "tags": [
           "documentation",
           "m7"
@@ -2749,6 +2767,24 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Documentation:docs/benchmarks/RUNTIME_BENCHMARKS.md@1.0.0",
+        "scope": "project",
+        "kind": "Documentation",
+        "slug": "docs/benchmarks/RUNTIME_BENCHMARKS.md",
+        "version": "1.0.0",
+        "title": "RUNTIME_BENCHMARKS.md",
+        "summary": "Published benchmark documentation (docs/benchmarks/RUNTIME_BENCHMARKS.md)",
+        "status": "verified",
+        "sourcePath": "docs/benchmarks/RUNTIME_BENCHMARKS.md",
+        "tags": [
+          "auto-guarded",
+          "benchmarks",
+          "m7"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Documentation:docs/coverage/COVERAGE_MATRIX.md@1.0.0",
         "scope": "project",
         "kind": "Documentation",
@@ -2766,6 +2802,23 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/GOVERNANCE_AUDIT.md@1.0.0",
+        "scope": "project",
+        "kind": "Documentation",
+        "slug": "docs/release/v1.0.0/GOVERNANCE_AUDIT.md",
+        "version": "1.0.0",
+        "title": "GOVERNANCE_AUDIT.md",
+        "summary": "Release/architecture artifact (docs/release/v1.0.0/GOVERNANCE_AUDIT.md)",
+        "status": "verified",
+        "sourcePath": "docs/release/v1.0.0/GOVERNANCE_AUDIT.md",
+        "tags": [
+          "documentation",
+          "m7"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Documentation:docs/release/v1.0.0/INSTALL_GUIDE.ko.md@1.0.0",
         "scope": "project",
         "kind": "Documentation",
@@ -2775,7 +2828,6 @@
         "summary": "Release/architecture artifact (docs/release/v1.0.0/INSTALL_GUIDE.ko.md)",
         "status": "verified",
         "sourcePath": "docs/release/v1.0.0/INSTALL_GUIDE.ko.md",
-        "sha256": "9a6db5bf658951554cfb3e7ac7c157416c15ffc103eefd6f2df2fb7e9d63a011",
         "tags": [
           "documentation",
           "m7"
@@ -2810,7 +2862,7 @@
         "summary": "Release/architecture artifact (docs/release/v1.0.0/VISUAL_INSPECTION.md)",
         "status": "verified",
         "sourcePath": "docs/release/v1.0.0/VISUAL_INSPECTION.md",
-        "sha256": "3f356fa84060d1f6a853470cc70217dad84240e9c4a7871996864bc2c6ea1cb4",
+        "sha256": "4780a13dca699e62a71298e82a1765a5f198a7caeb385a3fa1d40e10ab7d8777",
         "tags": [
           "documentation",
           "m7"
@@ -3029,7 +3081,7 @@
         "summary": "Source module in @dss/benchmark-pipeline",
         "status": "verified",
         "sourcePath": "packages/benchmark-pipeline/src/index.ts",
-        "sha256": "702f98d9d755412b1db298fe5c090f7be5833216f1e164914d924042be654bc4",
+        "sha256": "5dacc1ce00179dace55f77ae6e5834558795986ccdeaab90b18610b7662a8fc7",
         "tags": [
           "benchmark-pipeline",
           "source-module"
@@ -3084,6 +3136,24 @@
         "status": "verified",
         "sourcePath": "packages/benchmark-pipeline/src/registry.ts",
         "sha256": "15a3c0bb34f1d462afa7d02ff6bb8dd9bdf2804d83c5f3a3c6f888512c6bfd12",
+        "tags": [
+          "benchmark-pipeline",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/benchmark-pipeline/src/runtime-benchmark.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/benchmark-pipeline/src/runtime-benchmark.ts",
+        "version": "1.0.0",
+        "title": "runtime-benchmark.ts",
+        "summary": "Source module in @dss/benchmark-pipeline",
+        "status": "verified",
+        "sourcePath": "packages/benchmark-pipeline/src/runtime-benchmark.ts",
+        "sha256": "b074fcf615a4469d6c33f0d476f50224b7328b7ac202a4edbfeb422a69c297a3",
         "tags": [
           "benchmark-pipeline",
           "source-module"
@@ -3264,7 +3334,7 @@
         "summary": "Source module in @dss/core-graph",
         "status": "verified",
         "sourcePath": "packages/core-graph/src/index.ts",
-        "sha256": "94baf21ecf60aa443724769b3884e02b2400e2530b529289204ae7b22a779f6e",
+        "sha256": "37bd19259038b6f1597c7ae7e20ef2f40a30c5eba2b093ce688a26af3a9c239c",
         "tags": [
           "core-graph",
           "source-module"
@@ -3309,6 +3379,24 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/core-graph/src/live-watcher.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/core-graph/src/live-watcher.ts",
+        "version": "1.0.0",
+        "title": "live-watcher.ts",
+        "summary": "Source module in @dss/core-graph",
+        "status": "verified",
+        "sourcePath": "packages/core-graph/src/live-watcher.ts",
+        "sha256": "27956a344a4174098c84004e733bd025536255c20e9f58f3d0a289e0b2fcef94",
+        "tags": [
+          "core-graph",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/core-graph/src/query-engine.ts@1.0.0",
         "scope": "project",
         "kind": "Module",
@@ -3319,6 +3407,24 @@
         "status": "verified",
         "sourcePath": "packages/core-graph/src/query-engine.ts",
         "sha256": "683978c7d23cedf91440efb3001d49c801313223da8ea800e791aa6114f54e39",
+        "tags": [
+          "core-graph",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/core-graph/src/rust-bridge.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/core-graph/src/rust-bridge.ts",
+        "version": "1.0.0",
+        "title": "rust-bridge.ts",
+        "summary": "Source module in @dss/core-graph",
+        "status": "verified",
+        "sourcePath": "packages/core-graph/src/rust-bridge.ts",
+        "sha256": "c8beeeb79c535c90d7b43f72d5bfa38311e4afb9c7f222147e66b34e78fd7913",
         "tags": [
           "core-graph",
           "source-module"
@@ -3445,7 +3551,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/evaluator.ts",
-        "sha256": "03d451718acd4968ccfbe58577e99bdd8c624651b3082de4c94d9f206935ad65",
+        "sha256": "bb68fbcc6c99c4a5623505031a0a2c8a083f777bc16d42da15cc88ff9b1aeba3",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3463,7 +3569,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/index.ts",
-        "sha256": "415b2df1ca24bb630626cd718ac22de276a8f8254e343fd6c3159c1d872ac5d2",
+        "sha256": "d88b6f1507abc3071d9caddbabf616fb5271e7d103c6b8d5bf12e258c27dba29",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3500,6 +3606,24 @@
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/preferences.ts",
         "sha256": "faed128fe084275d5c8d73a46ef297e882dff14a13fdc75768d9b1b0bb35f7b0",
+        "tags": [
+          "design-intelligence",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/reference-ingester.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/design-intelligence/src/reference-ingester.ts",
+        "version": "1.0.0",
+        "title": "reference-ingester.ts",
+        "summary": "Source module in @dss/design-intelligence",
+        "status": "verified",
+        "sourcePath": "packages/design-intelligence/src/reference-ingester.ts",
+        "sha256": "8879389d9ac43154e77527a64540aa3231b9539fcb4a82057a3b70004d2063b7",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3681,7 +3805,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/cli.ts",
-        "sha256": "ebb3d0de82aa8e3c35040e618f46c1293c856612551e319bf3d4b5530fd0abf6",
+        "sha256": "889f47e989303e5bbd842771ef01e6333eb004aff2f82bc76756c40dce0fcec7",
         "tags": [
           "mcp-server",
           "source-module"
@@ -3807,7 +3931,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/tools.ts",
-        "sha256": "c52b1428cf1ca65b033c93057c58b8bac212fab5630bdfcf7c600c2f04dc0348",
+        "sha256": "0626ac9efbcbefedd0cecb7abf020993a84f5e52d0bd68ee2d83bc06e866ad44",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4016,6 +4140,24 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/cohort-runner.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/self-improvement/src/cohort-runner.ts",
+        "version": "1.0.0",
+        "title": "cohort-runner.ts",
+        "summary": "Source module in @dss/self-improvement",
+        "status": "verified",
+        "sourcePath": "packages/self-improvement/src/cohort-runner.ts",
+        "sha256": "64a418f6d0803f30b97fffcf0269a433b1612f7d133dc7dd35a8d6836a409f25",
+        "tags": [
+          "self-improvement",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/self-improvement/src/dual-scope.ts@1.0.0",
         "scope": "project",
         "kind": "Module",
@@ -4061,7 +4203,7 @@
         "summary": "Source module in @dss/self-improvement",
         "status": "verified",
         "sourcePath": "packages/self-improvement/src/index.ts",
-        "sha256": "f4e57d8e33aaf0d8bceea6e47bfb48944bea5fbe5a83f392a8363f9199b7026a",
+        "sha256": "91f712672f994f55f6aaae821ae6b16f58ca29beaa60d556d0435e85f03d27ce",
         "tags": [
           "self-improvement",
           "source-module"
@@ -4088,6 +4230,42 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/runtime-audit.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/self-improvement/src/runtime-audit.ts",
+        "version": "1.0.0",
+        "title": "runtime-audit.ts",
+        "summary": "Source module in @dss/self-improvement",
+        "status": "verified",
+        "sourcePath": "packages/self-improvement/src/runtime-audit.ts",
+        "sha256": "14fc02e085a28f34b3b5cf6f598433774eb680c29baaa9bc28f4924f1adc2e14",
+        "tags": [
+          "self-improvement",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/scheduler.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/self-improvement/src/scheduler.ts",
+        "version": "1.0.0",
+        "title": "scheduler.ts",
+        "summary": "Source module in @dss/self-improvement",
+        "status": "verified",
+        "sourcePath": "packages/self-improvement/src/scheduler.ts",
+        "sha256": "c96a41928ebee72d18b23f271d09bdfb28e43bd34ef6a6f47249e415f57fe542",
+        "tags": [
+          "self-improvement",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/self-improvement/src/telemetry.ts@1.0.0",
         "scope": "project",
         "kind": "Module",
@@ -4098,6 +4276,24 @@
         "status": "verified",
         "sourcePath": "packages/self-improvement/src/telemetry.ts",
         "sha256": "ae887f00342baad94148b1ee49885c4598154939079f7dd243c8226f7578f67e",
+        "tags": [
+          "self-improvement",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/worktree-runner.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/self-improvement/src/worktree-runner.ts",
+        "version": "1.0.0",
+        "title": "worktree-runner.ts",
+        "summary": "Source module in @dss/self-improvement",
+        "status": "verified",
+        "sourcePath": "packages/self-improvement/src/worktree-runner.ts",
+        "sha256": "7c544b1aa8b5f4c1460e0f6ce17bacb347f4175f9f0f19b62b952f827ce64edc",
         "tags": [
           "self-improvement",
           "source-module"
@@ -4170,7 +4366,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/server.ts",
-        "sha256": "93634173cb15f98602419a52c13db07d7e63d51b05f84e7b4b830a72e3e35cb1",
+        "sha256": "992551d5e72a8bb965560d443d8f6255e89b9477434a4db57cf386d92d5baf95",
         "tags": [
           "source-module",
           "studio-app"
@@ -4188,7 +4384,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/state-store.ts",
-        "sha256": "cbed18e805fd5679d84460d21495cea2d4d25a8e9aa63d55a2f3f0a0b8a7a2cb",
+        "sha256": "45bc1ffeb86bc57cb5ef8551d17ceec8b575d1378bdb9c520915be5fcba8d9a8",
         "tags": [
           "source-module",
           "studio-app"
@@ -4224,7 +4420,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/ui-client.ts",
-        "sha256": "4b803b49fa4232315be53f14bc2474e930f62950284bf5588cf978740a95eb3b",
+        "sha256": "c77da2ff17e4be74b3896455c0e5fdc3d1465e9544795011915596a49a5cfda5",
         "tags": [
           "source-module",
           "studio-app"
@@ -4242,10 +4438,28 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/ui-html.ts",
-        "sha256": "494772eac140f9a8d81b77b47c58bcb44ef28c4efabb0b67e42423a35056974f",
+        "sha256": "3311cb777284b0bee367e1f69b2f5dc1f6fdc5319e458da1a4548eea3cf97cfb",
         "tags": [
           "source-module",
           "studio-app"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/bench-rust-hotpath.mjs@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "scripts/bench-rust-hotpath.mjs",
+        "version": "1.0.0",
+        "title": "bench-rust-hotpath.mjs",
+        "summary": "Verifies 12/12 byte-for-byte parity and A/A noise-controlled speedups for optional native/dss-fast Rust batch accelerator.",
+        "status": "verified",
+        "sourcePath": "scripts/bench-rust-hotpath.mjs",
+        "sha256": "42cbd829e634d471bd41d4f051870e8361d6972f7f7a4d98efa02d340942380f",
+        "tags": [
+          "m7",
+          "script"
         ],
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -4260,9 +4474,63 @@
         "summary": "Synchronizes interview baseline, workspace modules, knowledge v1.0.0, project graph JSON, and coverage matrix.",
         "status": "verified",
         "sourcePath": "scripts/sync-project-graph.mjs",
-        "sha256": "92bad5729758115b5b96612d4016deedb0720a467c23feef4984eb83252daf95",
+        "sha256": "9704988317174693f46cdd9e3d871895fc564469ff375c72cfca01d1dc5966ef",
         "tags": [
           "graph-sync",
+          "script"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-all.mjs@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "scripts/verify-all.mjs",
+        "version": "1.0.0",
+        "title": "verify-all.mjs",
+        "summary": "Runs all 10 automated end-to-end verification stages and renders VERIFICATION_REPORT.md.",
+        "status": "verified",
+        "sourcePath": "scripts/verify-all.mjs",
+        "sha256": "0f88aa9bd3c202c504dbcaf1c8b264cbaeb11ec363e259e128ec2ca57d9df710",
+        "tags": [
+          "m7",
+          "script"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-governance-evidence.mjs@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "scripts/verify-governance-evidence.mjs",
+        "version": "1.0.0",
+        "title": "verify-governance-evidence.mjs",
+        "summary": "Audits live Orca orchestration receipts and orphan review-snapshot isolation against P04/P05/P06/Q47/Q64.",
+        "status": "verified",
+        "sourcePath": "scripts/verify-governance-evidence.mjs",
+        "sha256": "e9aa193f95259d63b525ef0f4f6dde383f67400b447f444761b034e7d9e47f12",
+        "tags": [
+          "m7",
+          "script"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "scripts/verify-render-eval.mjs",
+        "version": "1.0.0",
+        "title": "verify-render-eval.mjs",
+        "summary": "Runs live headless Chrome CDP runtime benchmarks, culture/typography/motion checks, browser improvement loop, and blind comparison.",
+        "status": "verified",
+        "sourcePath": "scripts/verify-render-eval.mjs",
+        "sha256": "dcc8cc6d57e0655dc66d179cfae2b723220dbd4ac32b3de01c7ee69214d6e74a",
+        "tags": [
+          "m7",
           "script"
         ],
         "createdAt": "2026-12-06",
@@ -4292,7 +4560,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M1 / M4 / M5 / M6 / M7",
-          "gap": "Core Graph SSOT, sync/check, Figma live-sync, Studio Graph Explorer + SSE, and MCP graph tools verified across M1–M7."
+          "gap": "Core Graph SSOT, sync/check, in-process LiveChangeWatcher, optional Rust batch accelerator (with JS fallback), Figma live-sync, Studio Graph Explorer + SSE, and 42-tool MCP graph suite verified across M1–M7."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -4305,7 +4573,7 @@
         "version": "1",
         "title": "자가개선",
         "summary": "사용자는 토론과 승인에 집중한다. 시스템은 허용된 데이터를 바탕으로 탐지, 가설, 격리 실험, 독립 검증과 개선안 제출을 수행한다. 외부 프로젝트는 직접 활성화해야 한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "p02",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -4317,11 +4585,11 @@
           "interviewId": "P02",
           "interviewType": "directive",
           "interviewStatus": "confirmed",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
+          "coverageStatus": "verified",
           "milestone": "M4 / M5 / M6 / M7",
-          "gap": "Telemetry, governance, loop, Studio approval dashboard, MCP tools, and Scope B opt-in verified in M4–M7; persistent OS daemon / live isolated git worktree CI runner remains an external ops open gate."
+          "gap": "Telemetry, governance, loop, isolated git worktree runner, in-process TriggerScheduler, multi-version cohort runner, Studio approval dashboard, MCP tools, and Scope B opt-in verified in M4–M7 (strictly in-process with osServiceInstalled: false; no global OS daemon or cron installed per policy)."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -4363,7 +4631,7 @@
         "version": "1",
         "title": "Orca 오케스트레이션",
         "summary": "Orca의 오케스트레이터는 반드시 Antigravity Neon으로 지정한다. 다른 모델을 조정자로 대체하지 않는다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "p04",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -4375,11 +4643,11 @@
           "interviewId": "P04",
           "interviewType": "directive",
           "interviewStatus": "confirmed",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M1 / M4 / M8",
-          "gap": "Policy rule tracked in Graph SSOT and governance contracts; automated Orca orchestrator runtime/model verification against live execution logs planned in M8."
+          "coverageStatus": "verified",
+          "milestone": "M1 / M4 / M7",
+          "gap": "Verified via runtime-audit.ts and scripts/verify-governance-evidence.mjs against live Orca run receipts (docs/release/v1.0.0/GOVERNANCE_AUDIT.md, 0 violations)."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -4392,7 +4660,7 @@
         "version": "1",
         "title": "개발 전담",
         "summary": "현 단계의 개발은 Antigravity에서만 진행한다. 설계·구현·수정·테스트 작성·개발 작업 배정에는 Neon을 사용한다. 다른 모델로 자동 전환하지 않는다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "p05",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -4404,11 +4672,11 @@
           "interviewId": "P05",
           "interviewType": "directive",
           "interviewStatus": "confirmed",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M1 / M4 / M8",
-          "gap": "Policy rule tracked in Graph SSOT and governance contracts; automated Antigravity Neon dev-runtime gate planned in M8."
+          "coverageStatus": "verified",
+          "milestone": "M1 / M4 / M7",
+          "gap": "Verified via runtime-audit.ts and scripts/verify-governance-evidence.mjs confirming all non-review implementation workers ran on antigravity/gemini-4-neon with 0 unauthorized fallbacks (docs/release/v1.0.0/GOVERNANCE_AUDIT.md)."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -4421,7 +4689,7 @@
         "version": "1",
         "title": "다른 모델의 역할",
         "summary": "다른 모델은 이전 대화, 작업자의 판단과 기존 리뷰를 전달받지 않는 독립 리뷰에만 참여할 수 있다. 검토 대상과 필요한 평가 기준만 제공한다. 수정은 Antigravity에서 담당한다.",
-        "status": "unknown",
+        "status": "verified",
         "sourcePath": "docs/interview/README.md",
         "anchor": "p06",
         "sha256": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
@@ -4433,11 +4701,11 @@
           "interviewId": "P06",
           "interviewType": "directive",
           "interviewStatus": "confirmed",
-          "implementationStatus": "partial",
+          "implementationStatus": "verified",
           "interviewDate": "2026-12-06",
-          "coverageStatus": "partial",
-          "milestone": "M1 / M4 / M8",
-          "gap": "Separation-of-powers and context-isolation guards verified in M4; live separate-session cross-model review harness planned in M8."
+          "coverageStatus": "verified",
+          "milestone": "M1 / M4 / M7",
+          "gap": "Separation-of-powers, context-isolation guards, claude/claude-opus-5-5 independent review receipt, and orphan review-snapshot/* branch (0 parents, 0 forbidden files, 0 worktree writes) verified via scripts/verify-governance-evidence.mjs (docs/release/v1.0.0/GOVERNANCE_AUDIT.md)."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -4452,7 +4720,6 @@
         "summary": "Release/architecture artifact (docs/release/v1.0.0/RELEASE_MANIFEST.json)",
         "status": "verified",
         "sourcePath": "docs/release/v1.0.0/RELEASE_MANIFEST.json",
-        "sha256": "e106934b631639c10af1343f20625245e391a4093e446b1103727668b0e56fe6",
         "tags": [
           "m7",
           "release-manifest"
@@ -4556,6 +4823,24 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Specification:knowledge/v1.0.0/runtime-benchmarks.json@1.0.0",
+        "scope": "project",
+        "kind": "Specification",
+        "slug": "knowledge/v1.0.0/runtime-benchmarks.json",
+        "version": "1.0.0",
+        "title": "runtime-benchmarks.json",
+        "summary": "Published knowledge artifact (knowledge/v1.0.0/runtime-benchmarks.json) produced by @dss/benchmark-pipeline",
+        "status": "verified",
+        "sourcePath": "knowledge/v1.0.0/runtime-benchmarks.json",
+        "tags": [
+          "knowledge-artifact",
+          "m7",
+          "v1.0.0"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/benchmark-pipeline/tests/analyzer-and-cross-compare.test.ts@1.0.0",
         "scope": "project",
         "kind": "TestCase",
@@ -4602,6 +4887,24 @@
         "status": "verified",
         "sourcePath": "packages/benchmark-pipeline/tests/publisher-privacy-and-updates.test.ts",
         "sha256": "9e322f883497ff09abb4b6efff46382bbce6aeb55148a14d4e4416d1d17d3d27",
+        "tags": [
+          "benchmark-pipeline",
+          "vitest"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/benchmark-pipeline/tests/runtime-benchmark.test.ts@1.0.0",
+        "scope": "project",
+        "kind": "TestCase",
+        "slug": "packages/benchmark-pipeline/tests/runtime-benchmark.test.ts",
+        "version": "1.0.0",
+        "title": "runtime-benchmark.test.ts",
+        "summary": "Vitest test suite in @dss/benchmark-pipeline",
+        "status": "verified",
+        "sourcePath": "packages/benchmark-pipeline/tests/runtime-benchmark.test.ts",
+        "sha256": "582e4b6029eea429a4e9de2a99fb3adaaf9486cfa5be1ecc8ee6ac5deed39b8f",
         "tags": [
           "benchmark-pipeline",
           "vitest"
@@ -4682,6 +4985,42 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:TestCase:packages/core-graph/tests/live-watcher.test.ts@1.0.0",
+        "scope": "project",
+        "kind": "TestCase",
+        "slug": "packages/core-graph/tests/live-watcher.test.ts",
+        "version": "1.0.0",
+        "title": "live-watcher.test.ts",
+        "summary": "Vitest test suite in @dss/core-graph",
+        "status": "verified",
+        "sourcePath": "packages/core-graph/tests/live-watcher.test.ts",
+        "sha256": "4c2256243600e5996a314dda8955d54ae7e8b1f3ea5753e67ef5088bfb8ff357",
+        "tags": [
+          "core-graph",
+          "vitest"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/core-graph/tests/rust-bridge.test.ts@1.0.0",
+        "scope": "project",
+        "kind": "TestCase",
+        "slug": "packages/core-graph/tests/rust-bridge.test.ts",
+        "version": "1.0.0",
+        "title": "rust-bridge.test.ts",
+        "summary": "Vitest test suite in @dss/core-graph",
+        "status": "verified",
+        "sourcePath": "packages/core-graph/tests/rust-bridge.test.ts",
+        "sha256": "321ccec3f4a1a8154067534719162a04c50f749730657a53887f92f18d62e25b",
+        "tags": [
+          "core-graph",
+          "vitest"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/core-graph/tests/ssot-inheritance-failure.test.ts@1.0.0",
         "scope": "project",
         "kind": "TestCase",
@@ -4746,6 +5085,24 @@
         "status": "verified",
         "sourcePath": "packages/design-intelligence/tests/intake-preferences-types.test.ts",
         "sha256": "69db6d3a1511db1afd5661deb8e5734dbfd8888fd325e90e6f02e4f49cf40934",
+        "tags": [
+          "design-intelligence",
+          "vitest"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts@1.0.0",
+        "scope": "project",
+        "kind": "TestCase",
+        "slug": "packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts",
+        "version": "1.0.0",
+        "title": "reference-provider-and-browser-loop.test.ts",
+        "summary": "Vitest test suite in @dss/design-intelligence",
+        "status": "verified",
+        "sourcePath": "packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts",
+        "sha256": "efd0a8c234019f4cdb636b446e2c96fc58ba8d2f5481f3751ceb0193c315ee46",
         "tags": [
           "design-intelligence",
           "vitest"
@@ -4853,7 +5210,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/tools-coverage.test.ts",
-        "sha256": "8aefd9538666ca3a473c577356b600f3927a037b2816bc347d7abde7ec81e109",
+        "sha256": "5bbcb8b4c3d6bbc441f426c41dc0bb9a444d50d600d7985025303880a5b506b8",
         "tags": [
           "mcp-server",
           "vitest"
@@ -4934,6 +5291,24 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0",
+        "scope": "project",
+        "kind": "TestCase",
+        "slug": "packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts",
+        "version": "1.0.0",
+        "title": "worktree-scheduler-cohort-audit.test.ts",
+        "summary": "Vitest test suite in @dss/self-improvement",
+        "status": "verified",
+        "sourcePath": "packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts",
+        "sha256": "c6e19f4936a94aebaeb1427f90055f53137bcdcc70a0a7bb0c407f13bf6f0037",
+        "tags": [
+          "self-improvement",
+          "vitest"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
         "scope": "project",
         "kind": "TestCase",
@@ -4943,7 +5318,7 @@
         "summary": "Vitest test suite in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/tests/studio-app.test.ts",
-        "sha256": "8ce2e5b8286bcd4d3a1f83ebd9ad56a6bce005be51300b904d22393b5dc96e10",
+        "sha256": "90bc230d6da5f6170356bb7a1122ece0312cfc1c2f0498e7ec739ebdcc2509a1",
         "tags": [
           "studio-app",
           "vitest"
@@ -5176,7 +5551,7 @@
         "slug": "m5-studio-app-suite",
         "version": "1.0.0",
         "title": "M5 Shared Local Studio Workbench & Headless Chrome E2E Evidence",
-        "summary": "Verified via @dss/studio-app Vitest suite and scripts/verify-studio-browser.mjs across all 7 tabs with 0 console errors and 23 Neon-inspected screenshots.",
+        "summary": "Verified via @dss/studio-app Vitest suite and scripts/verify-studio-browser.mjs across all 7 tabs with 0 console errors and 30 Neon-inspected screenshots (23 Studio/direction + 7 render/eval captures).",
         "status": "verified",
         "sourcePath": "packages/studio-app/tests/studio-app.test.ts",
         "tags": [
@@ -5192,7 +5567,7 @@
         "kind": "VerificationEvidence",
         "slug": "m6-mcp-cli-suite",
         "version": "1.0.0",
-        "title": "M6 MCP Server (35 Tools), CLI & Plugin Manifests Verification Evidence",
+        "title": "M6 MCP Server (42 Tools), CLI & Plugin Manifests Verification Evidence",
         "summary": "Verified via @dss/mcp-server Vitest suites and isolated Claude Code & Codex host recognition + extracted stdio JSON-RPC checks.",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/mcp-stdio.test.ts",
@@ -5209,8 +5584,8 @@
         "kind": "VerificationEvidence",
         "slug": "m7-packaging-e2e-suite",
         "version": "1.0.0",
-        "title": "M7 Reproducible Packager, Leak Scanner, Consumer Keyboard E2E & Host Verification",
-        "summary": "Verified via @dss/plugin-packager Vitest suite, dual-build byte-identical ZIPs, leak scanner, consumer React tsc + Chrome keyboard E2E, and scripts/verify-all.mjs.",
+        "title": "M7 Reproducible Packager, Leak Scanner, Render/Eval, Governance & Host Verification",
+        "summary": "Verified via @dss/plugin-packager Vitest suite, dual-build byte-identical ZIPs, leak scanner, consumer React tsc + Chrome keyboard E2E, render/eval suite, governance audit, and 10-stage scripts/verify-all.mjs.",
         "status": "verified",
         "sourcePath": "packages/plugin-packager/tests/packager.test.ts",
         "tags": [
@@ -9722,6 +10097,27 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Documentation:docs/architecture/RUST_ACCELERATION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q08@1",
+        "source": "urn:dss:project:Documentation:docs/architecture/RUST_ACCELERATION.md@1.0.0",
+        "relation": "documents",
+        "target": "urn:dss:project:DesignDecision:Q08@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/architecture/RUST_ACCELERATION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:Documentation:docs/architecture/RUST_ACCELERATION.md@1.0.0",
+        "relation": "documents",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/architecture/RUST_ACCELERATION.md@1.0.0--documents-->urn:dss:project:PolicyRule:P01@1",
+        "source": "urn:dss:project:Documentation:docs/architecture/RUST_ACCELERATION.md@1.0.0",
+        "relation": "documents",
+        "target": "urn:dss:project:PolicyRule:P01@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Documentation:docs/benchmarks/COMPARISON_MATRIX.md@1.0.0--derives_from-->urn:dss:project:Module:packages/benchmark-pipeline@1.0.0",
         "source": "urn:dss:project:Documentation:docs/benchmarks/COMPARISON_MATRIX.md@1.0.0",
         "relation": "derives_from",
@@ -9866,6 +10262,27 @@
         "source": "urn:dss:project:Documentation:docs/benchmarks/README.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q43@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/benchmarks/RUNTIME_BENCHMARKS.md@1.0.0--derives_from-->urn:dss:project:Module:packages/benchmark-pipeline@1.0.0",
+        "source": "urn:dss:project:Documentation:docs/benchmarks/RUNTIME_BENCHMARKS.md@1.0.0",
+        "relation": "derives_from",
+        "target": "urn:dss:project:Module:packages/benchmark-pipeline@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/benchmarks/RUNTIME_BENCHMARKS.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q06@1",
+        "source": "urn:dss:project:Documentation:docs/benchmarks/RUNTIME_BENCHMARKS.md@1.0.0",
+        "relation": "documents",
+        "target": "urn:dss:project:DesignDecision:Q06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/benchmarks/RUNTIME_BENCHMARKS.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q41@1",
+        "source": "urn:dss:project:Documentation:docs/benchmarks/RUNTIME_BENCHMARKS.md@1.0.0",
+        "relation": "documents",
+        "target": "urn:dss:project:DesignDecision:Q41@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -10380,6 +10797,41 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q47@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/GOVERNANCE_AUDIT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q47@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q64@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/GOVERNANCE_AUDIT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q64@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:PolicyRule:P04@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/GOVERNANCE_AUDIT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:PolicyRule:P04@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:PolicyRule:P05@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/GOVERNANCE_AUDIT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:PolicyRule:P05@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:PolicyRule:P06@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/GOVERNANCE_AUDIT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:PolicyRule:P06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Documentation:docs/release/v1.0.0/INSTALL_GUIDE.ko.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q01@1",
         "source": "urn:dss:project:Documentation:docs/release/v1.0.0/INSTALL_GUIDE.ko.md@1.0.0",
         "relation": "documents",
@@ -10415,6 +10867,13 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q06@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q08@1",
         "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
@@ -10422,10 +10881,31 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q09@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q09@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q10@1",
         "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q10@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q13@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q13@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q14@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q14@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -10478,10 +10958,94 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q28@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q28@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q29@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q29@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q35@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q35@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q36@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q36@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q37@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q37@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q38@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q38@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q41@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q41@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q47@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q47@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q48@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q48@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q49@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q49@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q56@1",
         "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q56@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q59@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q59@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -10492,10 +11056,38 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q61@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q61@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q62@1",
         "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q62@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q63@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q63@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q64@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q64@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q66@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q66@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -10510,6 +11102,27 @@
         "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:PolicyRule:P02@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:PolicyRule:P04@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:PolicyRule:P04@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:PolicyRule:P05@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:PolicyRule:P05@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:PolicyRule:P06@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VERIFICATION_REPORT.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:PolicyRule:P06@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -10548,6 +11161,34 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q35@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0",
+        "relation": "documents",
+        "target": "urn:dss:project:DesignDecision:Q35@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q36@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0",
+        "relation": "documents",
+        "target": "urn:dss:project:DesignDecision:Q36@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q38@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0",
+        "relation": "documents",
+        "target": "urn:dss:project:DesignDecision:Q38@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q49@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0",
+        "relation": "documents",
+        "target": "urn:dss:project:DesignDecision:Q49@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q56@1",
         "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0",
         "relation": "documents",
@@ -10559,6 +11200,34 @@
         "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q62@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0--references-->urn:dss:project:DesignDecision:Q35@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q35@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0--references-->urn:dss:project:DesignDecision:Q36@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q36@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0--references-->urn:dss:project:DesignDecision:Q38@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q38@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0--references-->urn:dss:project:DesignDecision:Q49@1",
+        "source": "urn:dss:project:Documentation:docs/release/v1.0.0/VISUAL_INSPECTION.md@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q49@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -10847,6 +11516,27 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/benchmark-pipeline/src/runtime-benchmark.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/benchmark-pipeline@1.0.0",
+        "source": "urn:dss:project:Module:packages/benchmark-pipeline/src/runtime-benchmark.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/benchmark-pipeline@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/benchmark-pipeline/src/runtime-benchmark.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q06@1",
+        "source": "urn:dss:project:Module:packages/benchmark-pipeline/src/runtime-benchmark.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/benchmark-pipeline/src/runtime-benchmark.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q41@1",
+        "source": "urn:dss:project:Module:packages/benchmark-pipeline/src/runtime-benchmark.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q41@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/benchmark-pipeline/src/types.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/benchmark-pipeline@1.0.0",
         "source": "urn:dss:project:Module:packages/benchmark-pipeline/src/types.ts@1.0.0",
         "relation": "depends_on",
@@ -11113,6 +11803,27 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/core-graph/src/live-watcher.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/core-graph@1.0.0",
+        "source": "urn:dss:project:Module:packages/core-graph/src/live-watcher.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/core-graph@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/core-graph/src/live-watcher.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:Module:packages/core-graph/src/live-watcher.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/core-graph/src/live-watcher.ts@1.0.0--implements-->urn:dss:project:PolicyRule:P01@1",
+        "source": "urn:dss:project:Module:packages/core-graph/src/live-watcher.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:PolicyRule:P01@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/core-graph/src/query-engine.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/core-graph@1.0.0",
         "source": "urn:dss:project:Module:packages/core-graph/src/query-engine.ts@1.0.0",
         "relation": "depends_on",
@@ -11138,6 +11849,34 @@
         "source": "urn:dss:project:Module:packages/core-graph/src/query-engine.ts@1.0.0",
         "relation": "implements",
         "target": "urn:dss:project:DesignDecision:Q56@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/core-graph/src/rust-bridge.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/core-graph@1.0.0",
+        "source": "urn:dss:project:Module:packages/core-graph/src/rust-bridge.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/core-graph@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/core-graph/src/rust-bridge.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q08@1",
+        "source": "urn:dss:project:Module:packages/core-graph/src/rust-bridge.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q08@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/core-graph/src/rust-bridge.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:Module:packages/core-graph/src/rust-bridge.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/core-graph/src/rust-bridge.ts@1.0.0--implements-->urn:dss:project:PolicyRule:P01@1",
+        "source": "urn:dss:project:Module:packages/core-graph/src/rust-bridge.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:PolicyRule:P01@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -11484,6 +12223,34 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/reference-ingester.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "source": "urn:dss:project:Module:packages/design-intelligence/src/reference-ingester.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/reference-ingester.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q13@1",
+        "source": "urn:dss:project:Module:packages/design-intelligence/src/reference-ingester.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q13@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/reference-ingester.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q14@1",
+        "source": "urn:dss:project:Module:packages/design-intelligence/src/reference-ingester.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q14@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/reference-ingester.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q37@1",
+        "source": "urn:dss:project:Module:packages/design-intelligence/src/reference-ingester.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q37@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/design-intelligence/src/type-and-style.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
         "source": "urn:dss:project:Module:packages/design-intelligence/src/type-and-style.ts@1.0.0",
         "relation": "depends_on",
@@ -11757,6 +12524,13 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/server.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q09@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/server.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q09@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/mcp-server/src/state.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/mcp-server@1.0.0",
         "source": "urn:dss:project:Module:packages/mcp-server/src/state.ts@1.0.0",
         "relation": "depends_on",
@@ -11785,6 +12559,34 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q09@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q09@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q12@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q12@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q13@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q13@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q14@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q14@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q16@1",
         "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
         "relation": "implements",
@@ -11806,10 +12608,45 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q25@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q25@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q26@1",
         "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
         "relation": "implements",
         "target": "urn:dss:project:DesignDecision:Q26@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q28@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q28@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q32@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q32@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q45@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q45@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -11820,6 +12657,13 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q59@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q59@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q60@1",
         "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
         "relation": "implements",
@@ -11827,10 +12671,38 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q61@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q61@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q62@1",
         "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
         "relation": "implements",
         "target": "urn:dss:project:DesignDecision:Q62@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q63@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q63@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q64@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q64@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q66@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q66@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -11990,6 +12862,27 @@
       {
         "id": "urn:dss:project:Module:packages/self-improvement/src/cohort-metrics.ts@1.0.0--implements-->urn:dss:project:PolicyRule:P02@1",
         "source": "urn:dss:project:Module:packages/self-improvement/src/cohort-metrics.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:PolicyRule:P02@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/cohort-runner.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/self-improvement@1.0.0",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/cohort-runner.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/self-improvement@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/cohort-runner.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q66@1",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/cohort-runner.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q66@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/cohort-runner.ts@1.0.0--implements-->urn:dss:project:PolicyRule:P02@1",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/cohort-runner.ts@1.0.0",
         "relation": "implements",
         "target": "urn:dss:project:PolicyRule:P02@1",
         "createdAt": "2026-12-06"
@@ -12156,6 +13049,69 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/runtime-audit.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/self-improvement@1.0.0",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/runtime-audit.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/self-improvement@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/runtime-audit.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q47@1",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/runtime-audit.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q47@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/runtime-audit.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q64@1",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/runtime-audit.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q64@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/runtime-audit.ts@1.0.0--implements-->urn:dss:project:PolicyRule:P04@1",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/runtime-audit.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:PolicyRule:P04@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/runtime-audit.ts@1.0.0--implements-->urn:dss:project:PolicyRule:P05@1",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/runtime-audit.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:PolicyRule:P05@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/runtime-audit.ts@1.0.0--implements-->urn:dss:project:PolicyRule:P06@1",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/runtime-audit.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:PolicyRule:P06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/scheduler.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/self-improvement@1.0.0",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/scheduler.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/self-improvement@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/scheduler.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q63@1",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/scheduler.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q63@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/scheduler.ts@1.0.0--implements-->urn:dss:project:PolicyRule:P02@1",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/scheduler.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:PolicyRule:P02@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/self-improvement/src/telemetry.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/self-improvement@1.0.0",
         "source": "urn:dss:project:Module:packages/self-improvement/src/telemetry.ts@1.0.0",
         "relation": "depends_on",
@@ -12172,6 +13128,27 @@
       {
         "id": "urn:dss:project:Module:packages/self-improvement/src/telemetry.ts@1.0.0--implements-->urn:dss:project:PolicyRule:P02@1",
         "source": "urn:dss:project:Module:packages/self-improvement/src/telemetry.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:PolicyRule:P02@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/worktree-runner.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/self-improvement@1.0.0",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/worktree-runner.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/self-improvement@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/worktree-runner.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q59@1",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/worktree-runner.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q59@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/worktree-runner.ts@1.0.0--implements-->urn:dss:project:PolicyRule:P02@1",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/worktree-runner.ts@1.0.0",
         "relation": "implements",
         "target": "urn:dss:project:PolicyRule:P02@1",
         "createdAt": "2026-12-06"
@@ -12261,10 +13238,38 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q05@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q05@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q08@1",
         "source": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0",
         "relation": "implements",
         "target": "urn:dss:project:DesignDecision:Q08@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q12@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q12@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q13@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q13@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q14@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q14@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -12303,10 +13308,38 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q37@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q37@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q45@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q45@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q60@1",
         "source": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0",
         "relation": "implements",
         "target": "urn:dss:project:DesignDecision:Q60@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q61@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/server.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q61@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -12345,6 +13378,27 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/studio-app/src/state-store.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q25@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/state-store.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q25@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/studio-app/src/state-store.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q28@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/state-store.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q28@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/studio-app/src/state-store.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q32@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/state-store.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q32@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/studio-app/src/types.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/studio-app@1.0.0",
         "source": "urn:dss:project:Module:packages/studio-app/src/types.ts@1.0.0",
         "relation": "depends_on",
@@ -12373,10 +13427,24 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/studio-app/src/ui-client.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q38@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/ui-client.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q38@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/studio-app/src/ui-html.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/studio-app@1.0.0",
         "source": "urn:dss:project:Module:packages/studio-app/src/ui-html.ts@1.0.0",
         "relation": "depends_on",
         "target": "urn:dss:project:Module:packages/studio-app@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/studio-app/src/ui-html.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q03@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/ui-html.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q03@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -12401,10 +13469,24 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/studio-app/src/ui-html.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q38@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/ui-html.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q38@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/studio-app/src/ui-html.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q56@1",
         "source": "urn:dss:project:Module:packages/studio-app/src/ui-html.ts@1.0.0",
         "relation": "implements",
         "target": "urn:dss:project:DesignDecision:Q56@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/studio-app/src/ui-html.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q61@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/ui-html.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q61@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -12447,6 +13529,104 @@
         "source": "urn:dss:project:Module:scripts/sync-project-graph.mjs@1.0.0",
         "relation": "implements",
         "target": "urn:dss:project:PolicyRule:P03@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-governance-evidence.mjs@1.0.0--implements-->urn:dss:project:DesignDecision:Q47@1",
+        "source": "urn:dss:project:Module:scripts/verify-governance-evidence.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q47@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-governance-evidence.mjs@1.0.0--implements-->urn:dss:project:DesignDecision:Q64@1",
+        "source": "urn:dss:project:Module:scripts/verify-governance-evidence.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q64@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-governance-evidence.mjs@1.0.0--implements-->urn:dss:project:PolicyRule:P04@1",
+        "source": "urn:dss:project:Module:scripts/verify-governance-evidence.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:PolicyRule:P04@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-governance-evidence.mjs@1.0.0--implements-->urn:dss:project:PolicyRule:P05@1",
+        "source": "urn:dss:project:Module:scripts/verify-governance-evidence.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:PolicyRule:P05@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-governance-evidence.mjs@1.0.0--implements-->urn:dss:project:PolicyRule:P06@1",
+        "source": "urn:dss:project:Module:scripts/verify-governance-evidence.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:PolicyRule:P06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0--implements-->urn:dss:project:DesignDecision:Q06@1",
+        "source": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0--implements-->urn:dss:project:DesignDecision:Q10@1",
+        "source": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q10@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0--implements-->urn:dss:project:DesignDecision:Q29@1",
+        "source": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q29@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0--implements-->urn:dss:project:DesignDecision:Q35@1",
+        "source": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q35@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0--implements-->urn:dss:project:DesignDecision:Q36@1",
+        "source": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q36@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0--implements-->urn:dss:project:DesignDecision:Q38@1",
+        "source": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q38@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0--implements-->urn:dss:project:DesignDecision:Q41@1",
+        "source": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q41@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0--implements-->urn:dss:project:DesignDecision:Q48@1",
+        "source": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q48@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0--implements-->urn:dss:project:DesignDecision:Q49@1",
+        "source": "urn:dss:project:Module:scripts/verify-render-eval.mjs@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q49@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -13155,6 +14335,34 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Specification:knowledge/v1.0.0/runtime-benchmarks.json@1.0.0--derives_from-->urn:dss:project:Module:packages/benchmark-pipeline@1.0.0",
+        "source": "urn:dss:project:Specification:knowledge/v1.0.0/runtime-benchmarks.json@1.0.0",
+        "relation": "derives_from",
+        "target": "urn:dss:project:Module:packages/benchmark-pipeline@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Specification:knowledge/v1.0.0/runtime-benchmarks.json@1.0.0--references-->urn:dss:project:DesignDecision:Q06@1",
+        "source": "urn:dss:project:Specification:knowledge/v1.0.0/runtime-benchmarks.json@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Specification:knowledge/v1.0.0/runtime-benchmarks.json@1.0.0--references-->urn:dss:project:DesignDecision:Q10@1",
+        "source": "urn:dss:project:Specification:knowledge/v1.0.0/runtime-benchmarks.json@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q10@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Specification:knowledge/v1.0.0/runtime-benchmarks.json@1.0.0--references-->urn:dss:project:DesignDecision:Q41@1",
+        "source": "urn:dss:project:Specification:knowledge/v1.0.0/runtime-benchmarks.json@1.0.0",
+        "relation": "references",
+        "target": "urn:dss:project:DesignDecision:Q41@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/benchmark-pipeline/tests/analyzer-and-cross-compare.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q06@1",
         "source": "urn:dss:project:TestCase:packages/benchmark-pipeline/tests/analyzer-and-cross-compare.test.ts@1.0.0",
         "relation": "tests",
@@ -13255,6 +14463,27 @@
       {
         "id": "urn:dss:project:TestCase:packages/benchmark-pipeline/tests/publisher-privacy-and-updates.test.ts@1.0.0--tests-->urn:dss:project:Module:packages/benchmark-pipeline@1.0.0",
         "source": "urn:dss:project:TestCase:packages/benchmark-pipeline/tests/publisher-privacy-and-updates.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:Module:packages/benchmark-pipeline@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/benchmark-pipeline/tests/runtime-benchmark.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q06@1",
+        "source": "urn:dss:project:TestCase:packages/benchmark-pipeline/tests/runtime-benchmark.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/benchmark-pipeline/tests/runtime-benchmark.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q41@1",
+        "source": "urn:dss:project:TestCase:packages/benchmark-pipeline/tests/runtime-benchmark.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q41@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/benchmark-pipeline/tests/runtime-benchmark.test.ts@1.0.0--tests-->urn:dss:project:Module:packages/benchmark-pipeline@1.0.0",
+        "source": "urn:dss:project:TestCase:packages/benchmark-pipeline/tests/runtime-benchmark.test.ts@1.0.0",
         "relation": "tests",
         "target": "urn:dss:project:Module:packages/benchmark-pipeline@1.0.0",
         "createdAt": "2026-12-06"
@@ -13397,6 +14626,55 @@
         "source": "urn:dss:project:TestCase:packages/core-graph/tests/interview-sync.test.ts@1.0.0",
         "relation": "tests",
         "target": "urn:dss:project:PolicyRule:P06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/core-graph/tests/live-watcher.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:TestCase:packages/core-graph/tests/live-watcher.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/core-graph/tests/live-watcher.test.ts@1.0.0--tests-->urn:dss:project:Module:packages/core-graph@1.0.0",
+        "source": "urn:dss:project:TestCase:packages/core-graph/tests/live-watcher.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:Module:packages/core-graph@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/core-graph/tests/live-watcher.test.ts@1.0.0--tests-->urn:dss:project:PolicyRule:P01@1",
+        "source": "urn:dss:project:TestCase:packages/core-graph/tests/live-watcher.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:PolicyRule:P01@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/core-graph/tests/rust-bridge.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q08@1",
+        "source": "urn:dss:project:TestCase:packages/core-graph/tests/rust-bridge.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q08@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/core-graph/tests/rust-bridge.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:TestCase:packages/core-graph/tests/rust-bridge.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/core-graph/tests/rust-bridge.test.ts@1.0.0--tests-->urn:dss:project:Module:packages/core-graph@1.0.0",
+        "source": "urn:dss:project:TestCase:packages/core-graph/tests/rust-bridge.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:Module:packages/core-graph@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/core-graph/tests/rust-bridge.test.ts@1.0.0--tests-->urn:dss:project:PolicyRule:P01@1",
+        "source": "urn:dss:project:TestCase:packages/core-graph/tests/rust-bridge.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:PolicyRule:P01@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -13743,6 +15021,48 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:TestCase:packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q13@1",
+        "source": "urn:dss:project:TestCase:packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q13@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q14@1",
+        "source": "urn:dss:project:TestCase:packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q14@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q29@1",
+        "source": "urn:dss:project:TestCase:packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q29@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q37@1",
+        "source": "urn:dss:project:TestCase:packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q37@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q48@1",
+        "source": "urn:dss:project:TestCase:packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q48@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts@1.0.0--tests-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "source": "urn:dss:project:TestCase:packages/design-intelligence/tests/reference-provider-and-browser-loop.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/integrations/tests/ai-consumer.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q02@1",
         "source": "urn:dss:project:TestCase:packages/integrations/tests/ai-consumer.test.ts@1.0.0",
         "relation": "tests",
@@ -13890,6 +15210,20 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/mcp-stdio.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q09@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/mcp-stdio.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q09@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/mcp-stdio.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q12@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/mcp-stdio.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q12@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/mcp-server/tests/mcp-stdio.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q16@1",
         "source": "urn:dss:project:TestCase:packages/mcp-server/tests/mcp-stdio.test.ts@1.0.0",
         "relation": "tests",
@@ -13925,6 +15259,13 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/mcp-stdio.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q61@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/mcp-stdio.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q61@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/mcp-server/tests/mcp-stdio.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q62@1",
         "source": "urn:dss:project:TestCase:packages/mcp-server/tests/mcp-stdio.test.ts@1.0.0",
         "relation": "tests",
@@ -13953,10 +15294,80 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q13@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q13@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q14@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q14@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q18@1",
         "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
         "relation": "tests",
         "target": "urn:dss:project:DesignDecision:Q18@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q28@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q28@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q32@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q32@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q45@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q45@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q59@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q59@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q63@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q63@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q64@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q64@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q66@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q66@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14177,6 +15588,76 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q47@1",
+        "source": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q47@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q59@1",
+        "source": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q59@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q63@1",
+        "source": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q63@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q64@1",
+        "source": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q64@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q66@1",
+        "source": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q66@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0--tests-->urn:dss:project:Module:packages/self-improvement@1.0.0",
+        "source": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:Module:packages/self-improvement@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0--tests-->urn:dss:project:PolicyRule:P02@1",
+        "source": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:PolicyRule:P02@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0--tests-->urn:dss:project:PolicyRule:P04@1",
+        "source": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:PolicyRule:P04@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0--tests-->urn:dss:project:PolicyRule:P05@1",
+        "source": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:PolicyRule:P05@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0--tests-->urn:dss:project:PolicyRule:P06@1",
+        "source": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:PolicyRule:P06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q01@1",
         "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
         "relation": "tests",
@@ -14191,6 +15672,13 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q03@1",
+        "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q03@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q04@1",
         "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
         "relation": "tests",
@@ -14198,10 +15686,38 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q05@1",
+        "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q05@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q08@1",
         "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
         "relation": "tests",
         "target": "urn:dss:project:DesignDecision:Q08@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q12@1",
+        "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q12@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q13@1",
+        "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q13@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q14@1",
+        "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q14@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14254,10 +15770,59 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q25@1",
+        "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q25@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q26@1",
         "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
         "relation": "tests",
         "target": "urn:dss:project:DesignDecision:Q26@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q28@1",
+        "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q28@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q32@1",
+        "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q32@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q37@1",
+        "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q37@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q38@1",
+        "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q38@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q45@1",
+        "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q45@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14272,6 +15837,13 @@
         "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
         "relation": "tests",
         "target": "urn:dss:project:DesignDecision:Q60@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q61@1",
+        "source": "urn:dss:project:TestCase:packages/studio-app/tests/studio-app.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q61@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14366,6 +15938,13 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m1-core-graph-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:VerificationEvidence:m1-core-graph-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m1-core-graph-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q54@1",
         "source": "urn:dss:project:VerificationEvidence:m1-core-graph-suite@1.0.0",
         "relation": "verifies",
@@ -14408,10 +15987,52 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m1-core-graph-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P04@1",
+        "source": "urn:dss:project:VerificationEvidence:m1-core-graph-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:PolicyRule:P04@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m1-core-graph-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P05@1",
+        "source": "urn:dss:project:VerificationEvidence:m1-core-graph-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:PolicyRule:P05@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m1-core-graph-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P06@1",
+        "source": "urn:dss:project:VerificationEvidence:m1-core-graph-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:PolicyRule:P06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m2-benchmark-pipeline-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q06@1",
+        "source": "urn:dss:project:VerificationEvidence:m2-benchmark-pipeline-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m2-benchmark-pipeline-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q14@1",
+        "source": "urn:dss:project:VerificationEvidence:m2-benchmark-pipeline-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q14@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m2-benchmark-pipeline-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q40@1",
         "source": "urn:dss:project:VerificationEvidence:m2-benchmark-pipeline-suite@1.0.0",
         "relation": "verifies",
         "target": "urn:dss:project:DesignDecision:Q40@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m2-benchmark-pipeline-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q41@1",
+        "source": "urn:dss:project:VerificationEvidence:m2-benchmark-pipeline-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q41@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14503,6 +16124,20 @@
         "source": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0",
         "relation": "verifies",
         "target": "urn:dss:project:DesignDecision:Q12@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q13@1",
+        "source": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q13@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q14@1",
+        "source": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q14@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14618,10 +16253,52 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q35@1",
+        "source": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q35@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q36@1",
+        "source": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q36@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q37@1",
+        "source": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q37@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q38@1",
+        "source": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q38@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q39@1",
         "source": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0",
         "relation": "verifies",
         "target": "urn:dss:project:DesignDecision:Q39@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q47@1",
+        "source": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q47@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q48@1",
+        "source": "urn:dss:project:VerificationEvidence:m3-design-intelligence-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q48@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14688,10 +16365,24 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q47@1",
+        "source": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q47@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q50@1",
         "source": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0",
         "relation": "verifies",
         "target": "urn:dss:project:DesignDecision:Q50@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14716,6 +16407,13 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q59@1",
+        "source": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q59@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q60@1",
         "source": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0",
         "relation": "verifies",
@@ -14734,6 +16432,20 @@
         "source": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0",
         "relation": "verifies",
         "target": "urn:dss:project:DesignDecision:Q62@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q63@1",
+        "source": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q63@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q64@1",
+        "source": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q64@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14758,6 +16470,34 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P02@1",
+        "source": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:PolicyRule:P02@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P04@1",
+        "source": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:PolicyRule:P04@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P05@1",
+        "source": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:PolicyRule:P05@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P06@1",
+        "source": "urn:dss:project:VerificationEvidence:m4-integrations-self-improvement-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:PolicyRule:P06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q01@1",
         "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
         "relation": "verifies",
@@ -14765,10 +16505,45 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q03@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q03@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q05@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q05@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q08@1",
         "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
         "relation": "verifies",
         "target": "urn:dss:project:DesignDecision:Q08@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q12@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q12@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q13@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q13@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q14@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q14@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14821,10 +16596,80 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q25@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q25@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q26@1",
         "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
         "relation": "verifies",
         "target": "urn:dss:project:DesignDecision:Q26@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q28@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q28@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q29@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q29@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q32@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q32@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q36@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q36@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q37@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q37@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q38@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q38@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q45@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q45@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q48@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q48@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14842,6 +16687,13 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q61@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q61@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q62@1",
         "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
         "relation": "verifies",
@@ -14856,6 +16708,13 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P02@1",
+        "source": "urn:dss:project:VerificationEvidence:m5-studio-app-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:PolicyRule:P02@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q01@1",
         "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
         "relation": "verifies",
@@ -14863,10 +16722,52 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q03@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q03@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q05@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q05@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q08@1",
         "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
         "relation": "verifies",
         "target": "urn:dss:project:DesignDecision:Q08@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q09@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q09@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q12@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q12@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q13@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q13@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q14@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q14@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14898,10 +16799,45 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q25@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q25@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q26@1",
         "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
         "relation": "verifies",
         "target": "urn:dss:project:DesignDecision:Q26@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q28@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q28@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q32@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q32@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q45@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q45@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14912,10 +16848,24 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q59@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q59@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q60@1",
         "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
         "relation": "verifies",
         "target": "urn:dss:project:DesignDecision:Q60@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q61@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q61@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14926,10 +16876,31 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q63@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q63@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q64@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q64@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P01@1",
         "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
         "relation": "verifies",
         "target": "urn:dss:project:PolicyRule:P01@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P02@1",
+        "source": "urn:dss:project:VerificationEvidence:m6-mcp-cli-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:PolicyRule:P02@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14940,10 +16911,38 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q06@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q08@1",
         "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
         "relation": "verifies",
         "target": "urn:dss:project:DesignDecision:Q08@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q09@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q09@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q13@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q13@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q14@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q14@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14982,10 +16981,87 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q29@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q29@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q35@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q35@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q36@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q36@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q37@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q37@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q38@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q38@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q41@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q41@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q47@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q47@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q48@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q48@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q52@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q52@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q53@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q56@1",
         "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
         "relation": "verifies",
         "target": "urn:dss:project:DesignDecision:Q56@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q59@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q59@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -14996,10 +17072,52 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q63@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q63@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:DesignDecision:Q64@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:DesignDecision:Q64@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P01@1",
         "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
         "relation": "verifies",
         "target": "urn:dss:project:PolicyRule:P01@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P02@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:PolicyRule:P02@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P04@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:PolicyRule:P04@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P05@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:PolicyRule:P05@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0--verifies-->urn:dss:project:PolicyRule:P06@1",
+        "source": "urn:dss:project:VerificationEvidence:m7-packaging-e2e-suite@1.0.0",
+        "relation": "verifies",
+        "target": "urn:dss:project:PolicyRule:P06@1",
         "createdAt": "2026-12-06"
       }
     ]

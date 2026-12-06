@@ -368,7 +368,7 @@ async function run() {
       assert(initRes.serverInfo?.name === 'design-system-studio', 'Unexpected MCP serverInfo.name');
 
       const toolsRes = await claudeMcp.request('tools/list');
-      assert(toolsRes.tools.length === 35, `Expected 35 MCP tools, got ${toolsRes.tools.length}`);
+      assert(toolsRes.tools.length === 42, `Expected 42 MCP tools, got ${toolsRes.tools.length}`);
 
       const resourcesRes = await claudeMcp.request('resources/list');
       assert(resourcesRes.resources.length === 3, `Expected 3 MCP resources, got ${resourcesRes.resources.length}`);
@@ -376,7 +376,7 @@ async function run() {
       const licRes = await claudeMcp.request('resources/read', { uri: 'dss://knowledge/v1.0.0/licenses' });
       const licData = JSON.parse(licRes.contents[0].text);
       assert(licData.length === 9, `Expected 9 benchmark licenses in resource, got ${licData.length}`);
-      report.sectionB_standaloneNodeBundle.claude.mcpChecks.push(`initialize + tools/list (35) + resources/list (3) + resources/read (9 licenses)`);
+      report.sectionB_standaloneNodeBundle.claude.mcpChecks.push(`initialize + tools/list (42) + resources/list (3) + resources/read (9 licenses)`);
 
       // Directions -> Remix -> Feedback -> Generate System
       const dirsRes = await claudeMcp.callTool('dss_propose_directions', {
@@ -574,8 +574,8 @@ async function run() {
       const initRes = await codexMcpClient.request('initialize', { protocolVersion: '2024-11-05', clientInfo: { name: 'codex-verify', version: '1.0.0' } });
       assert(initRes.serverInfo?.name === 'design-system-studio', 'Unexpected Codex MCP server name');
       const toolsRes = await codexMcpClient.request('tools/list');
-      assert(toolsRes.tools.length === 35, 'Expected 35 tools from Codex MCP server');
-      report.sectionB_standaloneNodeBundle.codex.mcpChecks.push('initialize + tools/list (35 tools)');
+      assert(toolsRes.tools.length === 42, `Expected 42 tools from Codex MCP server, got ${toolsRes.tools.length}`);
+      report.sectionB_standaloneNodeBundle.codex.mcpChecks.push('initialize + tools/list (42 tools)');
 
       const studioStart = await codexMcpClient.callTool('dss_studio_start', { host: '127.0.0.1', port: 0, projectDir: codexProjDir });
       assert(!studioStart.isError && studioStart.structuredContent.status === 'running', 'Expected Codex extracted Studio running');

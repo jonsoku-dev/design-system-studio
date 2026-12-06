@@ -751,4 +751,64 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(assetRes.data.result.uriOrData.startsWith('data:image/png;base64,')).toBe(true);
     expect(assetRes.data.result.svgMarkup).toContain('<svg');
   });
+
+  it('wires in-process LiveChangeWatcher via /api/watch/status, /api/watch/scan, and SSE drift events', async () => {
+    const projectDir = createTempProjectDir('dss-studio-watch-');
+    const server = await startTrackedServer(projectDir);
+    const sse = openSseCollector(`${server.url}/api/events`);
+
+    try {
+      await sse.waitForType('connected');
+
+      const initialStatus = await requestJson<{
+        status: { running: boolean; osServiceInstalled: boolean; totalScans: number; totalEvents: number };
+        lastEvent: unknown;
+      }>(server.url, '/api/watch/status');
+      expect(initialStatus.status).toBe(200);
+      expect(initialStatus.data.status.running).toBe(true);
+      expect(initialStatus.data.status.osServiceInstalled).toBe(false);
+      expect(initialStatus.data.lastEvent).toBeNull();
+
+      // Mutate a file inside the watched project directory
+      writeFileSync(
+        path.join(projectDir, 'tokens-drift.css'),
+        ':root { --dss-color-brand-primary: #1D4ED8; }\n',
+        'utf8',
+      );
+
+      const driftEventPromise = sse.waitForType('watch-drift-detected');
+      const scanRes = await requestJson<{
+        detected: boolean;
+        status: { running: boolean; osServiceInstalled: boolean; totalScans: number; totalEvents: number };
+        changeEvents: Array<{ sourcePath?: string; kind: string }>;
+        affectedUrns: string[];
+        impactReport: { summary: string } | null;
+      }>(server.url, '/api/watch/scan', {
+        method: 'POST',
+        body: {},
+      });
+
+      expect(scanRes.status).toBe(200);
+      expect(scanRes.data.detected).toBe(true);
+      expect(scanRes.data.status.osServiceInstalled).toBe(false);
+      expect(scanRes.data.changeEvents.some((e) => e.sourcePath === 'tokens-drift.css')).toBe(true);
+      expect(scanRes.data.impactReport).not.toBeNull();
+
+      const sseDrift = await driftEventPromise;
+      expect(sseDrift.type).toBe('watch-drift-detected');
+      expect(Number(sseDrift.payload['eventCount'])).toBeGreaterThanOrEqual(1);
+
+      const afterStatus = await requestJson<{
+        status: { osServiceInstalled: boolean; totalScans: number; totalEvents: number };
+        changeEvents: Array<{ sourcePath?: string }>;
+      }>(server.url, '/api/watch/status');
+      expect(afterStatus.status).toBe(200);
+      expect(afterStatus.data.status.osServiceInstalled).toBe(false);
+      expect(afterStatus.data.status.totalScans).toBeGreaterThanOrEqual(1);
+      expect(afterStatus.data.status.totalEvents).toBeGreaterThanOrEqual(1);
+      expect(afterStatus.data.changeEvents.some((e) => e.sourcePath === 'tokens-drift.css')).toBe(true);
+    } finally {
+      sse.close();
+    }
+  });
 });

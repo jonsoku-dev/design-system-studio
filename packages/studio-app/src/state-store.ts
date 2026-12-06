@@ -12,6 +12,7 @@ import path from 'node:path';
 import {
   ChangeDetector,
   FailureStore,
+  LiveChangeWatcher,
   TripleGraphStore,
   analyzeImpact,
   checkConsistency,
@@ -22,11 +23,14 @@ import {
   isGraphUrn,
   queryNaturalLanguage,
   resolveMergeConflict,
+  type ChannelChangeInput,
   type ComponentSpec,
   type DecisionRationale,
   type DesignSystemSpec,
   type GraphNodeDetails,
   type GraphUrn,
+  type LiveWatchEvent,
+  type LiveWatcherStatus,
   type MergeConflict,
   type NaturalLanguageQueryResult,
   type PropertyEditProposal,
@@ -645,6 +649,9 @@ export class StudioStateStore {
   private lastWrittenHash = '';
   private watcher: FSWatcher | null = null;
   private watchTimer: NodeJS.Timeout | null = null;
+  private liveWatcher: LiveChangeWatcher;
+  private unsubscribeLiveWatcher: (() => void) | null = null;
+  private lastWatchEvent: LiveWatchEvent | null = null;
 
   constructor(options: {
     workspaceRoot: string;
@@ -673,7 +680,36 @@ export class StudioStateStore {
     this.hydrateExtensions();
     this.hydrateDualScope();
     this.graphStore = this.buildHydratedGraphStore();
+    this.liveWatcher = this.createLiveWatcher();
     this.startWatchingExternalChanges();
+  }
+
+  private createLiveWatcher(): LiveChangeWatcher {
+    const liveWatcher = new LiveChangeWatcher({
+      rootDir: this.stateDir,
+      graphStore: this.graphStore,
+      watchPaths: ['.'],
+      useFsWatch: false,
+      includeGitDiff: true,
+      changeDetector: this.changeDetector,
+      actor: 'studio-live-watcher',
+    });
+    this.unsubscribeLiveWatcher = liveWatcher.onEvent((watchEvent) => {
+      this.lastWatchEvent = watchEvent;
+      this.emit({
+        type: 'watch-drift-detected',
+        timestamp: watchEvent.detectedAt,
+        payload: {
+          scanKind: watchEvent.scanKind,
+          eventCount: watchEvent.events.length,
+          changeEvents: watchEvent.events,
+          affectedUrns: watchEvent.affectedUrns,
+          impactReport: watchEvent.impactReport,
+        },
+      });
+    });
+    liveWatcher.start();
+    return liveWatcher;
   }
 
   private createDefaultState(): PersistedStudioState {
@@ -843,6 +879,12 @@ export class StudioStateStore {
       };
       this.hydrateDualScope();
       this.graphStore = this.buildHydratedGraphStore();
+      if (this.unsubscribeLiveWatcher) {
+        this.unsubscribeLiveWatcher();
+        this.unsubscribeLiveWatcher = null;
+      }
+      this.liveWatcher.stop();
+      this.liveWatcher = this.createLiveWatcher();
       this.emit({
         type: 'ssot-reloaded',
         timestamp: new Date().toISOString(),
@@ -867,6 +909,11 @@ export class StudioStateStore {
       this.watcher.close();
       this.watcher = null;
     }
+    if (this.unsubscribeLiveWatcher) {
+      this.unsubscribeLiveWatcher();
+      this.unsubscribeLiveWatcher = null;
+    }
+    this.liveWatcher.stop();
     this.listeners.clear();
   }
 
@@ -2429,6 +2476,46 @@ export class StudioStateStore {
       availableProviders: registry.list(),
       request,
       result: generated.result,
+    };
+  }
+
+  // --- Workflow 6: Q53 In-Process LiveChangeWatcher Status & Drift Scan ---
+  getWatchStatus(): {
+    status: LiveWatcherStatus;
+    lastEvent: LiveWatchEvent | null;
+    changeEvents: LiveWatchEvent['events'];
+    affectedUrns: LiveWatchEvent['affectedUrns'];
+    impactReport: LiveWatchEvent['impactReport'] | null;
+  } {
+    const status = this.liveWatcher.getStatus();
+    return {
+      status,
+      lastEvent: this.lastWatchEvent,
+      changeEvents: this.lastWatchEvent?.events ?? [],
+      affectedUrns: this.lastWatchEvent?.affectedUrns ?? [],
+      impactReport: this.lastWatchEvent?.impactReport ?? null,
+    };
+  }
+
+  scanWatchChanges(input?: { channelChange?: ChannelChangeInput }): {
+    detected: boolean;
+    status: LiveWatcherStatus;
+    event: LiveWatchEvent | null;
+    changeEvents: LiveWatchEvent['events'];
+    affectedUrns: LiveWatchEvent['affectedUrns'];
+    impactReport: LiveWatchEvent['impactReport'] | null;
+  } {
+    const event = input?.channelChange
+      ? this.liveWatcher.ingestChannelChange(input.channelChange)
+      : this.liveWatcher.scanOnce('manual-scan');
+    const status = this.liveWatcher.getStatus();
+    return {
+      detected: event !== null,
+      status,
+      event,
+      changeEvents: event?.events ?? [],
+      affectedUrns: event?.affectedUrns ?? [],
+      impactReport: event?.impactReport ?? null,
     };
   }
 }
