@@ -1,0 +1,926 @@
+import type {
+  BenchmarkSourceSummary,
+  KnowledgeCatalog,
+  KnowledgePatternEntry,
+  KnowledgeVisibility,
+} from '@dss/core-graph';
+import type { DomainKind, LocaleCode, ProjectBrief } from './types.js';
+import { slugify } from './types.js';
+
+export type InputSpecificityLevel = 1 | 2 | 3 | 4 | 5;
+export type InputSpecificityCategory =
+  | 'abstract'
+  | 'service'
+  | 'reference'
+  | 'concrete'
+  | 'existing-assets';
+
+export type InterviewMode = 'quick' | 'guided' | 'deep' | 'autonomous';
+
+export const REFERENCE_TYPES = [
+  'url',
+  'github-repo',
+  'npm-package',
+  'figma-url',
+  'screenshot',
+  'mobile-screen',
+  'logo-image',
+  'brand-pdf',
+  'token-file',
+  'codebase',
+  'docs-site',
+  'natural-language',
+] as const;
+export type ReferenceType = (typeof REFERENCE_TYPES)[number];
+
+export const REFERENCE_ASPECTS = [
+  'typography',
+  'interaction',
+  'layout',
+  'color',
+  'motion',
+  'writing',
+  'all',
+] as const;
+export type ReferenceAspect = (typeof REFERENCE_ASPECTS)[number];
+
+export interface ExtractedInputSignals {
+  domain?: DomainKind;
+  locale?: LocaleCode;
+  audience?: string;
+  constraints: string[];
+  references: string[];
+  platforms: string[];
+  accessibilityTargets: string[];
+  existingAssets: string[];
+  moodKeywords: string[];
+  requestedAutonomous: boolean;
+}
+
+export interface InputSpecificityClassification {
+  level: InputSpecificityLevel;
+  category: InputSpecificityCategory;
+  confidence: number;
+  signals: ExtractedInputSignals;
+  recommendedMode: InterviewMode;
+  canStartAutonomously: boolean;
+  reasons: string[];
+}
+
+export interface InterviewQuestion {
+  id: string;
+  round: number;
+  topic:
+    | 'domain'
+    | 'audience'
+    | 'visual-direction'
+    | 'platform'
+    | 'accessibility'
+    | 'distribution'
+    | 'brand'
+    | 'motion'
+    | 'operations';
+  prompt: string;
+  rationale: string;
+  suggestedOptions: string[];
+  required: boolean;
+  dependsOn?: string[];
+  answer?: string;
+}
+
+export interface InterviewSession {
+  id: string;
+  input: string;
+  classification: InputSpecificityClassification;
+  mode: InterviewMode;
+  recommendedMode: InterviewMode;
+  questions: InterviewQuestion[];
+  answers: Record<string, string>;
+  readyToGenerate: boolean;
+  skipInterviewReason?: string;
+  autonomousPlan?: string[];
+  createdAt: string;
+}
+
+export interface RawReferenceInput {
+  type?: ReferenceType;
+  source: string;
+  aspects?: ReferenceAspect[];
+  excludeAspects?: Exclude<ReferenceAspect, 'all'>[];
+  notes?: string;
+  label?: string;
+}
+
+export interface ParsedReference {
+  id: string;
+  type: ReferenceType;
+  source: string;
+  label: string;
+  aspects: ReferenceAspect[];
+  excludeAspects: Exclude<ReferenceAspect, 'all'>[];
+  notes?: string;
+  inferredType: boolean;
+  inferredAspects: boolean;
+}
+
+export interface ResearchDomainOptions {
+  offline?: boolean;
+  allowedVisibilities?: KnowledgeVisibility[];
+  maxPatterns?: number;
+}
+
+export interface CompetitorInsight {
+  name: string;
+  market: LocaleCode;
+  designPatterns: string[];
+  strengths: string[];
+  differentiationOpportunity: string;
+}
+
+export interface RecommendedUiLibrary {
+  name: string;
+  role: string;
+  license: string;
+  reason: string;
+}
+
+export interface DomainResearchReport {
+  domain: DomainKind;
+  locale: LocaleCode;
+  mode: 'offline-local-only' | 'hybrid-with-catalog';
+  externalNetworkUsed: boolean;
+  externalResearchNote: string;
+  marketSummary: string;
+  targetUserTraits: string[];
+  competitors: CompetitorInsight[];
+  recommendedLibraries: RecommendedUiLibrary[];
+  catalogMatches: {
+    sources: BenchmarkSourceSummary[];
+    patterns: KnowledgePatternEntry[];
+    antiPatterns: KnowledgePatternEntry[];
+  };
+  differentiationDirections: string[];
+}
+
+const DOMAIN_DETECTORS: ReadonlyArray<{ domain: DomainKind; pattern: RegExp }> = [
+  {
+    domain: 'beauty-commerce',
+    pattern: /뷰티|화장품|코스메틱|beauty|cosmetic|skincare|makeup|コスメ|美容/i,
+  },
+  {
+    domain: 'fintech',
+    pattern: /금융|핀테크|주식|투자|송금|뱅킹|결제|은행|fintech|banking|trading|stock|wallet|金融|投資|決済/i,
+  },
+  {
+    domain: 'game',
+    pattern: /게임|rpg|퀘스트|인벤토리|game|gaming|esports|hud|ゲーム|クエスト/i,
+  },
+  {
+    domain: 'hospitality',
+    pattern: /숙박|호텔|예약|여행|료칸|hotel|hospitality|booking|travel|stay|宿泊|ホテル|旅館/i,
+  },
+  {
+    domain: 'b2b-saas',
+    pattern: /b2b|saas|대시보드|어드민|관리자|엔터프라이즈|dashboard|analytics|admin|crm|erp/i,
+  },
+  {
+    domain: 'commerce',
+    pattern: /커머스|쇼핑|중고거래|마켓|스토어|ecommerce|commerce|marketplace|shop|retail|フリマ|通販/i,
+  },
+  {
+    domain: 'healthcare',
+    pattern: /의료|헬스케어|병원|건강|health|medical|clinic|patient|医療/i,
+  },
+  {
+    domain: 'developer-tools',
+    pattern: /개발자|cli|ide|api\s*docs|developer|devtools|sdk/i,
+  },
+];
+
+const LOCALE_DETECTORS: ReadonlyArray<{ locale: LocaleCode; pattern: RegExp }> = [
+  { locale: 'ja-JP', pattern: /일본|일본어|일본인|japan|japanese|tokyo|ja-jp|日本|日本語/i },
+  { locale: 'ko-KR', pattern: /한국|한글|국내|korea|korean|seoul|ko-kr|[가-힣]/ },
+  { locale: 'en-US', pattern: /미국|영어권|글로벌|english|us market|global|en-us/i },
+];
+
+const KNOWN_REFERENCE_BRANDS =
+  /toss|토스|무신사|musinsa|shadcn|radix|mui|material|apple|hig|linear|stripe|airbnb|seed|당근|네이버|라인|line|mercari|rakuten|zozo|figma/i;
+
+function detectDomain(text: string): DomainKind | undefined {
+  for (const detector of DOMAIN_DETECTORS) {
+    if (detector.pattern.test(text)) {
+      return detector.domain;
+    }
+  }
+  return undefined;
+}
+
+function detectLocale(text: string): LocaleCode | undefined {
+  // Prioritize explicit Japanese or English market mention before fallback script detection
+  if (/일본|일본어|일본인|japan|japanese|ja-jp|日本|日本語/i.test(text)) {
+    return 'ja-JP';
+  }
+  if (/미국|영어권|글로벌|us market|english-speaking|en-us/i.test(text)) {
+    return 'en-US';
+  }
+  if (/한국|국내|korea|korean|ko-kr/i.test(text)) {
+    return 'ko-KR';
+  }
+  for (const detector of LOCALE_DETECTORS) {
+    if (detector.pattern.test(text)) {
+      return detector.locale;
+    }
+  }
+  return 'en-US';
+}
+
+function extractAudience(text: string): string | undefined {
+  const koMatch = text.match(/([0-9]{2}대\s*[남녀여성]*|[가-힣A-Za-z0-9\s]{2,20}(?:대상|사용자|고객|유저|타깃))/);
+  if (koMatch?.[1]) return koMatch[1].trim();
+  const enMatch = text.match(/(?:for|targeting)\s+([A-Za-z0-9\s,'-]{3,40}?)(?:\.|,|with|that|who|$)/i);
+  if (enMatch?.[1]) return enMatch[1].trim();
+  return undefined;
+}
+
+function extractSignals(input: string): ExtractedInputSignals {
+  const domain = detectDomain(input);
+  const locale = detectLocale(input);
+  const audience = extractAudience(input);
+
+  const constraints: string[] = [];
+  if (/데이터\s*밀도|high\s*density|dense|compact/i.test(input)) constraints.push('high-data-density');
+  if (/여백|airy|spacious|넉넉/i.test(input)) constraints.push('generous-whitespace');
+  if (/다크\s*모드|dark\s*mode/i.test(input)) constraints.push('dark-mode');
+  if (/react/i.test(input)) constraints.push('framework:react');
+  if (/vue/i.test(input)) constraints.push('framework:vue');
+  if (/tailwind/i.test(input)) constraints.push('styling:tailwind');
+  if (/headless/i.test(input)) constraints.push('style:headless');
+  if (/모션|애니메이션|motion|animation/i.test(input)) constraints.push('motion-emphasis');
+
+  const accessibilityTargets: string[] = [];
+  if (/wcag\s*aaa/i.test(input)) accessibilityTargets.push('WCAG-AAA');
+  else if (/wcag\s*aa|접근성|a11y|accessibility/i.test(input)) accessibilityTargets.push('WCAG-AA');
+
+  const platforms: string[] = [];
+  if (/모바일|mobile|ios|android|앱|app/i.test(input)) platforms.push('mobile');
+  if (/웹|web|react|브라우저|사이트|site/i.test(input)) platforms.push('web');
+  if (/데스크톱|desktop|b2b|saas|대시보드/i.test(input)) platforms.push('desktop');
+  if (/멀티플랫폼|multi-?platform/i.test(input)) platforms.push('multi-platform');
+
+  const existingAssets: string[] = [];
+  if (/figma\s*(파일|file|url|디자인)|https?:\/\/(?:www\.)?figma\.com/i.test(input)) {
+    existingAssets.push('figma-file');
+  }
+  if (/기존\s*(프로젝트\s*)?코드|기존\s*소스|existing\s*code|codebase|리포지토리|repo/i.test(input)) {
+    existingAssets.push('existing-codebase');
+  }
+  if (/기존\s*토큰|token\s*file|tokens\.json|brand\s*pdf|가이드라인\s*pdf/i.test(input)) {
+    existingAssets.push('existing-tokens-or-pdf');
+  }
+  if (/운영\s*중인\s*디자인\s*시스템|기존\s*디자인\s*시스템|existing\s*design\s*system/i.test(input)) {
+    existingAssets.push('existing-design-system');
+  }
+
+  const references: string[] = [];
+  const urlMatches = input.match(/https?:\/\/[^\s,)]+/gi);
+  if (urlMatches) references.push(...urlMatches);
+  const brandMatches = input.match(new RegExp(KNOWN_REFERENCE_BRANDS.source, 'gi'));
+  if (brandMatches) {
+    for (const m of brandMatches) {
+      if (!references.some((r) => r.toLowerCase() === m.toLowerCase())) {
+        references.push(m);
+      }
+    }
+  }
+
+  const moodKeywords: string[] = [];
+  const moodList = [
+    '예쁜', '고급', '친근', '미니멀', '모던', '따뜻', '귀엽', '세련', '신뢰', '감성',
+    'luxury', 'friendly', 'minimal', 'modern', 'playful', 'editorial', 'clean', 'bold', 'warm',
+  ];
+  const lower = input.toLowerCase();
+  for (const kw of moodList) {
+    if (lower.includes(kw)) moodKeywords.push(kw);
+  }
+
+  const requestedAutonomous =
+    /알아서|자율|자동으로|바로\s*(만들|생성)|autonomous|just\s*build|decide\s*for\s*me/i.test(input);
+
+  return {
+    domain,
+    locale,
+    audience,
+    constraints: [...new Set(constraints)],
+    references: [...new Set(references)],
+    platforms: [...new Set(platforms)],
+    accessibilityTargets: [...new Set(accessibilityTargets)],
+    existingAssets: [...new Set(existingAssets)],
+    moodKeywords: [...new Set(moodKeywords)],
+    requestedAutonomous,
+  };
+}
+
+export function classifyInputSpecificity(input: string): InputSpecificityClassification {
+  const trimmed = input.trim();
+  if (!trimmed) {
+    throw new Error('Input prompt must be a non-empty string.');
+  }
+
+  const signals = extractSignals(trimmed);
+  const reasons: string[] = [];
+
+  // Level 5: Existing assets
+  if (signals.existingAssets.length > 0) {
+    reasons.push(`Detected existing assets: ${signals.existingAssets.join(', ')}`);
+    return {
+      level: 5,
+      category: 'existing-assets',
+      confidence: 0.94,
+      signals,
+      recommendedMode: signals.requestedAutonomous ? 'autonomous' : 'quick',
+      canStartAutonomously: true,
+      reasons,
+    };
+  }
+
+  // Level 4: Concrete technical / accessibility / density requirements
+  const concreteScore =
+    (signals.constraints.length >= 2 ? 2 : signals.constraints.length) +
+    (signals.accessibilityTargets.length > 0 ? 2 : 0) +
+    (signals.domain ? 1 : 0) +
+    (signals.platforms.length > 0 ? 1 : 0);
+
+  if (concreteScore >= 4) {
+    reasons.push('Prompt specifies concrete technical, platform, or accessibility constraints.');
+    return {
+      level: 4,
+      category: 'concrete',
+      confidence: 0.9,
+      signals,
+      recommendedMode: signals.requestedAutonomous ? 'autonomous' : 'quick',
+      canStartAutonomously: true,
+      reasons,
+    };
+  }
+
+  // Level 3: Reference-based request
+  if (signals.references.length > 0) {
+    reasons.push(`Prompt provides explicit references: ${signals.references.join(', ')}`);
+    return {
+      level: 3,
+      category: 'reference',
+      confidence: 0.88,
+      signals,
+      recommendedMode: signals.requestedAutonomous ? 'autonomous' : 'guided',
+      canStartAutonomously: signals.requestedAutonomous,
+      reasons,
+    };
+  }
+
+  // Level 2: Service/domain-based request
+  if (signals.domain || signals.audience) {
+    reasons.push(
+      `Prompt identifies service domain (${signals.domain ?? 'unspecified'}) or target audience (${signals.audience ?? 'unspecified'}).`,
+    );
+    return {
+      level: 2,
+      category: 'service',
+      confidence: 0.85,
+      signals,
+      recommendedMode: signals.requestedAutonomous ? 'autonomous' : 'guided',
+      canStartAutonomously: signals.requestedAutonomous,
+      reasons,
+    };
+  }
+
+  // Level 1: Abstract request
+  reasons.push('Prompt is high-level/abstract without domain, references, or concrete constraints.');
+  return {
+    level: 1,
+    category: 'abstract',
+    confidence: 0.82,
+    signals,
+    recommendedMode: signals.requestedAutonomous ? 'autonomous' : 'guided',
+    canStartAutonomously: signals.requestedAutonomous,
+    reasons,
+  };
+}
+
+function buildTargetedQuestions(
+  classification: InputSpecificityClassification,
+  mode: InterviewMode,
+): InterviewQuestion[] {
+  if (mode === 'autonomous') return [];
+
+  const { signals } = classification;
+  const pool: InterviewQuestion[] = [];
+
+  if (!signals.domain) {
+    pool.push({
+      id: 'q-domain',
+      round: 1,
+      topic: 'domain',
+      prompt: '어떤 서비스나 제품 영역을 위한 디자인 시스템인가요?',
+      rationale: '도메인별 컴포넌트와 정보 밀도, UX Writing 원칙을 결정합니다.',
+      suggestedOptions: ['커머스/뷰티', '핀테크/금융', 'B2B SaaS', '범용 UI 라이브러리', '게임/엔터테인먼트'],
+      required: true,
+    });
+  }
+
+  if (!signals.audience) {
+    pool.push({
+      id: 'q-audience',
+      round: 1,
+      topic: 'audience',
+      prompt: '주요 타깃 사용자와 핵심 서비스 시장(언어/문화권)은 어디인가요?',
+      rationale: '언어별 타이포그래피, 줄바꿈, 통화 표기, 신뢰 요소를 맞춤 설계합니다.',
+      suggestedOptions: ['한국 모바일 사용자 (ko-KR)', '일본 소비자 시장 (ja-JP)', '글로벌/영어권 (en-US)'],
+      required: true,
+    });
+  }
+
+  pool.push({
+    id: 'q-visual-direction',
+    round: 1,
+    topic: 'visual-direction',
+    prompt: '원하는 시각적 분위기와 정보 밀도 방향을 선택해 주세요.',
+    rationale: '3개 시각 방향 후보 생성의 출발축과 레이아웃 문법을 정합니다.',
+    suggestedOptions: ['Editorial Luxury (여유로운 여백)', 'Soft Minimal (균형 밀도)', 'High-Density Precision (컴팩트)'],
+    required: true,
+  });
+
+  if (signals.platforms.length === 0) {
+    pool.push({
+      id: 'q-platform',
+      round: 1,
+      topic: 'platform',
+      prompt: '주력 배포 플랫폼과 화면 환경은 무엇인가요?',
+      rationale: '터치 타깃 크기, 반응형 브레이크포인트, 내비게이션 패턴을 결정합니다.',
+      suggestedOptions: ['모바일 웹/앱 중심', '데스크톱 웹 중심', '멀티플랫폼 (웹+모바일)'],
+      required: false,
+    });
+  }
+
+  pool.push({
+    id: 'q-distribution',
+    round: 2,
+    topic: 'distribution',
+    prompt: '컴포넌트 배포 방식과 스타일 구조를 어떻게 가져갈까요?',
+    rationale: '패키지형, 소스 복사형(레지스트리), Headless 조합을 결정합니다.',
+    suggestedOptions: ['Styled 패키지형', 'Source-copy / Registry형', 'Headless + Custom 스타일'],
+    required: false,
+  });
+
+  if (signals.accessibilityTargets.length === 0) {
+    pool.push({
+      id: 'q-accessibility',
+      round: 2,
+      topic: 'accessibility',
+      prompt: '목표 접근성 수준과 다크 모드 지원 여부를 알려주세요.',
+      rationale: '최소 대비 기준과 토큰 모드 구성을 확정합니다.',
+      suggestedOptions: ['WCAG AA + 라이트/다크 모드', 'WCAG AAA + 고대비 지원', 'WCAG AA + 라이트 우선'],
+      required: false,
+    });
+  }
+
+  pool.push({
+    id: 'q-brand',
+    round: 2,
+    topic: 'brand',
+    prompt: '기존 브랜드 자산(로고/컬러/톤)이 있나요, 아니면 시스템 고유 브랜드를 함께 생성할까요?',
+    rationale: '기존 브랜드 우선 적용 또는 신규 브랜드 아이덴티티 생성을 결정합니다.',
+    suggestedOptions: ['고유 브랜드 함께 생성', '기존 브랜드 자산 유지', 'Headless(브랜드 장식 생략)'],
+    required: false,
+  });
+
+  if (mode === 'deep') {
+    pool.push(
+      {
+        id: 'q-motion',
+        round: 3,
+        topic: 'motion',
+        prompt: '모션과 인터랙션의 존재감을 어느 수준으로 설정할까요?',
+        rationale: 'Duration/Spring 물리 파라미터와 프레임 예산 정책을 결정합니다.',
+        suggestedOptions: ['절제된 기능 중심', '자연스러운 피드백', '적극적인 시그니처 모션'],
+        required: false,
+        dependsOn: ['q-visual-direction'],
+      },
+      {
+        id: 'q-operations',
+        round: 3,
+        topic: 'operations',
+        prompt: '생성 이후 운영 정책(버전 상속, Figma 연동, AI 에이전트 소비 규칙)을 포함할까요?',
+        rationale: 'AI 매니페스트, 감사 규칙, 마이그레이션 정책 범위를 결정합니다.',
+        suggestedOptions: ['전체 운영 기능 활성화', '문서 사이트 + AI 매니페스트 중심', '경량 프로토타입 중심'],
+        required: false,
+        dependsOn: ['q-distribution'],
+      },
+    );
+    return pool;
+  }
+
+  if (mode === 'quick') {
+    return pool.slice(0, 2);
+  }
+
+  // Guided mode: guaranteed 3 to 7 targeted questions
+  if (pool.length < 3) {
+    pool.push({
+      id: 'q-motion-guided',
+      round: 2,
+      topic: 'motion',
+      prompt: '인터랙션과 모션 감도는 어떤 방향을 선호하시나요?',
+      rationale: '버튼·시트·전환의 반응성과 모션 토큰 세트를 결정합니다.',
+      suggestedOptions: ['절제된 전환', '자연스러운 반응', '탄력 있는 시그니처 모션'],
+      required: false,
+    });
+  }
+  return pool.slice(0, 7);
+}
+
+export function createInterviewSession(
+  input: string,
+  mode?: InterviewMode,
+): InterviewSession {
+  const classification = classifyInputSpecificity(input);
+  const chosenMode: InterviewMode = mode ?? 'guided';
+  const createdAt = new Date().toISOString();
+
+  // If user chose autonomous OR input is already concrete/existing-assets and mode was not explicitly deep
+  const immediateAutonomous =
+    chosenMode === 'autonomous' ||
+    (mode === undefined && classification.canStartAutonomously && classification.level >= 4);
+
+  if (immediateAutonomous) {
+    return {
+      id: `session-${slugify(input.slice(0, 24))}`,
+      input,
+      classification,
+      mode: chosenMode === 'autonomous' ? 'autonomous' : 'quick',
+      recommendedMode: classification.recommendedMode,
+      questions: [],
+      answers: {},
+      readyToGenerate: true,
+      skipInterviewReason:
+        chosenMode === 'autonomous'
+          ? 'Autonomous mode selected: proceeding directly to research, 3-direction prototyping, and verification.'
+          : `Input classified as Level ${classification.level} (${classification.category}): sufficient concrete detail to start design immediately.`,
+      autonomousPlan: [
+        'Run domain and cultural research against local knowledge catalog',
+        'Derive 6-layer component architecture and brand identity',
+        'Generate 3 structurally distinct desktop/mobile interactive prototypes',
+        'Evaluate across 12 quality dimensions with bounded self-critique loop',
+      ],
+      createdAt,
+    };
+  }
+
+  const questions = buildTargetedQuestions(classification, chosenMode);
+  return {
+    id: `session-${slugify(input.slice(0, 24))}`,
+    input,
+    classification,
+    mode: chosenMode,
+    recommendedMode: classification.recommendedMode,
+    questions,
+    answers: {},
+    readyToGenerate: questions.length === 0,
+    createdAt,
+  };
+}
+
+export function answerInterviewQuestion(
+  session: InterviewSession,
+  questionId: string,
+  answer: string,
+): InterviewSession {
+  const target = session.questions.find((q) => q.id === questionId);
+  if (!target) {
+    throw new Error(`Unknown interview question id: "${questionId}"`);
+  }
+  const answers = { ...session.answers, [questionId]: answer.trim() };
+  const questions = session.questions.map((q) =>
+    q.id === questionId ? { ...q, answer: answer.trim() } : q,
+  );
+  const requiredComplete = questions
+    .filter((q) => q.required)
+    .every((q) => Boolean(answers[q.id]));
+
+  return {
+    ...session,
+    questions,
+    answers,
+    readyToGenerate: requiredComplete,
+  };
+}
+
+export function finalizeInterviewToBrief(
+  session: InterviewSession,
+  projectId?: string,
+): ProjectBrief {
+  const { signals } = session.classification;
+  const combined = `${session.input} ${Object.values(session.answers).join(' ')}`;
+  const domain = signals.domain ?? detectDomain(combined) ?? 'universal';
+  const locale = signals.locale ?? detectLocale(combined) ?? 'en-US';
+  const platforms = signals.platforms.length > 0 ? signals.platforms : ['web', 'mobile'];
+
+  return {
+    projectId: projectId ?? `proj-${slugify(domain)}-${slugify(locale)}`,
+    prompt: session.input,
+    domain,
+    locale,
+    targetAudience: signals.audience ?? session.answers['q-audience'],
+    platforms,
+    accessibilityTarget: signals.accessibilityTargets[0] ?? 'WCAG-AA',
+    constraints: signals.constraints,
+  };
+}
+
+function inferReferenceType(source: string): ReferenceType {
+  const s = source.trim();
+  const lower = s.toLowerCase();
+  if (/figma\.com\/(file|design|proto)/i.test(s)) return 'figma-url';
+  if (/github\.com\/[^/\s]+\/[^/\s]+/i.test(s) || /^gh:/i.test(s)) return 'github-repo';
+  if (/^npm:/i.test(s) || /npmjs\.com\/package\//i.test(s) || /^@[a-z0-9-]+\/[a-z0-9-]+$/i.test(s)) {
+    return 'npm-package';
+  }
+  if (/\.pdf$/i.test(lower) || /brand.*guide|가이드라인.*pdf/i.test(lower)) return 'brand-pdf';
+  if (/tokens?\.(json|dtcg\.json|css|yaml)$/i.test(lower) || /design-tokens/i.test(lower)) {
+    return 'token-file';
+  }
+  if (/logo.*\.(svg|png|webp|jpg)$/i.test(lower) || /로고/i.test(lower)) return 'logo-image';
+  if (/mobile.*screen|ios.*screen|android.*screen|모바일\s*화면/i.test(lower)) return 'mobile-screen';
+  if (/\.(png|jpg|jpeg|webp|gif)$/i.test(lower) || /screenshot|스크린샷/i.test(lower)) {
+    return 'screenshot';
+  }
+  if (/docs\.|\/docs(\/|$)|storybook|문서\s*사이트/i.test(lower)) return 'docs-site';
+  if (/^(\.\/|\/|src\/|packages\/)/i.test(s) || /codebase|소스코드/i.test(lower)) {
+    return 'codebase';
+  }
+  if (/^https?:\/\//i.test(s)) return 'url';
+  return 'natural-language';
+}
+
+function inferAspectsFromText(text: string): {
+  aspects: ReferenceAspect[];
+  excludeAspects: Exclude<ReferenceAspect, 'all'>[];
+} {
+  const lower = text.toLowerCase();
+  const aspects = new Set<ReferenceAspect>();
+  const exclude = new Set<Exclude<ReferenceAspect, 'all'>>();
+
+  const rules: ReadonlyArray<{ aspect: Exclude<ReferenceAspect, 'all'>; pattern: RegExp }> = [
+    { aspect: 'typography', pattern: /typography|타이포|서체|폰트|font/i },
+    { aspect: 'interaction', pattern: /interaction|인터랙션|상호작용|조작/i },
+    { aspect: 'layout', pattern: /layout|레이아웃|배치|그리드|정보\s*전달/i },
+    { aspect: 'color', pattern: /color|컬러|색상|팔레트|palette/i },
+    { aspect: 'motion', pattern: /motion|모션|애니메이션|animation|transition/i },
+    { aspect: 'writing', pattern: /writing|문체|카피|톤|copy|ux\s*writing/i },
+  ];
+
+  const clauses = lower.split(/[.,;\n]+|하고|이며|하지만|그런데|\band\b|\bbut\b|\bwhile\b/i);
+
+  for (const clause of clauses) {
+    const isExcludeClause = /(?:제외|유지|빼고|안\s*씀|except|exclude|without|keep our)/i.test(clause);
+    for (const rule of rules) {
+      if (rule.pattern.test(clause)) {
+        if (isExcludeClause) {
+          exclude.add(rule.aspect);
+        } else {
+          aspects.add(rule.aspect);
+        }
+      }
+    }
+  }
+
+  if (aspects.size === 0) {
+    aspects.add('all');
+  }
+  return {
+    aspects: [...aspects],
+    excludeAspects: [...exclude],
+  };
+}
+
+export function parseReferences(
+  refs: ReadonlyArray<string | RawReferenceInput>,
+): ParsedReference[] {
+  return refs.map((item, idx) => {
+    const raw: RawReferenceInput =
+      typeof item === 'string' ? { source: item } : item;
+
+    if (!raw.source || raw.source.trim().length === 0) {
+      throw new Error(`Reference at index ${idx} must have a non-empty source.`);
+    }
+
+    const inferredType = !raw.type;
+    const type: ReferenceType = raw.type ?? inferReferenceType(raw.source);
+
+    const hintText = `${raw.source} ${raw.notes ?? ''} ${raw.label ?? ''}`;
+    const inferred = inferAspectsFromText(hintText);
+    const inferredAspects = !raw.aspects || raw.aspects.length === 0;
+    const aspects: ReferenceAspect[] = inferredAspects ? inferred.aspects : [...new Set(raw.aspects)];
+    const excludeAspects: Exclude<ReferenceAspect, 'all'>[] = raw.excludeAspects
+      ? [...new Set(raw.excludeAspects)]
+      : inferred.excludeAspects;
+
+    return {
+      id: `ref-${idx + 1}-${slugify(raw.label ?? type)}`,
+      type,
+      source: raw.source.trim(),
+      label: raw.label?.trim() || `${type}:${raw.source.trim().slice(0, 48)}`,
+      aspects,
+      excludeAspects,
+      notes: raw.notes?.trim(),
+      inferredType,
+      inferredAspects,
+    };
+  });
+}
+
+const LOCAL_MARKET_KNOWLEDGE: Record<
+  string,
+  {
+    marketSummary: string;
+    targetUserTraits: string[];
+    competitors: CompetitorInsight[];
+    libraries: RecommendedUiLibrary[];
+    differentiators: string[];
+  }
+> = {
+  'beauty-commerce:ja-JP': {
+    marketSummary:
+      'Japanese beauty commerce balances rich editorial product imagery with meticulous shade/ingredient details, transparent tax-included pricing, and mobile-first review credibility.',
+    targetUserTraits: [
+      'Scans shade swatches and skin-tone reviews before adding to bag',
+      'Expects tax-included (税込) pricing, shipping clarity, and polite reassuring microcopy',
+      'Values refined editorial presentation without cluttered aggressive popups',
+    ],
+    competitors: [
+      {
+        name: '@cosme Shopping',
+        market: 'ja-JP',
+        designPatterns: ['Ranking badges', 'Detailed review breakdowns by skin type', 'Ingredient tags'],
+        strengths: ['High social proof density', 'Structured shade filtering'],
+        differentiationOpportunity: 'Elevate typography and editorial calm while preserving transparent review utility.',
+      },
+      {
+        name: 'ZOZOCOSME',
+        market: 'ja-JP',
+        designPatterns: ['Clean monochrome gallery chrome', 'Fast mobile swatch comparison'],
+        strengths: ['Image-forward product grids', 'Minimal chrome distraction'],
+        differentiationOpportunity: 'Introduce warmer tactile brand storytelling and signature shade-matching flows.',
+      },
+    ],
+    libraries: [
+      { name: 'Radix Primitives', role: 'Accessible dialogs, popovers, and tabs', license: 'MIT', reason: 'Strong focus/keyboard management without imposing generic styles.' },
+      { name: 'CSS Custom Properties + Fluid Clamp', role: 'Token runtime and typography', license: 'Standard', reason: 'Zero-runtime overhead with reliable CJK fallback control.' },
+    ],
+    differentiators: [
+      'Editorial gallery framing paired with structured shade/skin-type micro-cards',
+      'Warm porcelain neutrals instead of default SaaS purple gradients',
+      'Refined micro-transitions with strict prefers-reduced-motion compliance',
+    ],
+  },
+  'fintech:ko-KR': {
+    marketSummary:
+      'Korean mobile fintech prioritizes immediate glanceable balance hierarchy, single-task transfer clarity, tabular numeral precision, and effortless thumb-zone confirmation flows.',
+    targetUserTraits: [
+      'Performs frequent one-handed mobile checks and quick transfers',
+      'High sensitivity to fee transparency, security reassurance, and error recovery',
+      'Reads tabular currency amounts rapidly in Korean 원 format',
+    ],
+    competitors: [
+      {
+        name: 'Toss',
+        market: 'ko-KR',
+        designPatterns: ['Progressive disclosure per step', 'Clear bottom CTA', 'Conversational Korean UX writing'],
+        strengths: ['Low cognitive friction', 'High perceived speed'],
+        differentiationOpportunity: 'Differentiate through bespoke typography, calmer chromatic restraint, and clearer multi-account comparison.',
+      },
+      {
+        name: 'KakaoBank',
+        market: 'ko-KR',
+        designPatterns: ['Card-based account overview', 'High-contrast status badges'],
+        strengths: ['Friendly visual warmth', 'Predictable confirmation dialogs'],
+        differentiationOpportunity: 'Reduce repetitive card borders and introduce sharper typographic rhythm.',
+      },
+    ],
+    libraries: [
+      { name: 'Radix Primitives', role: 'Accessible sheets, alerts, and numeric inputs', license: 'MIT', reason: 'Guaranteed ARIA semantics for critical financial actions.' },
+      { name: 'TanStack Table', role: 'Transaction history & portfolio grids', license: 'MIT', reason: 'Headless high-performance tabular control.' },
+    ],
+    differentiators: [
+      'Hairline ledger aesthetic with tabular numeral emphasis instead of heavy card wrappers',
+      'Reversible confirmation states and crystal-clear security notices',
+      'Calm, authoritative Korean copy without gimmicky exclamation marks',
+    ],
+  },
+  'b2b-saas:en-US': {
+    marketSummary:
+      'Modern B2B SaaS prioritizes keyboard-first efficiency, dense scannable tables, crisp semantic status systems, and low-glare surfaces suitable for extended daily sessions.',
+    targetUserTraits: [
+      'Power users navigating with keyboard shortcuts and command palettes',
+      'Compares dense metrics, filter criteria, and audit histories simultaneously',
+      'Requires strict WCAG AA contrast across light and dark themes',
+    ],
+    competitors: [
+      {
+        name: 'Linear',
+        market: 'en-US',
+        designPatterns: ['Command palette', 'Subtle hairline dividers', 'Fast optimistic updates'],
+        strengths: ['Precision spacing', 'Low visual noise'],
+        differentiationOpportunity: 'Provide richer domain workflow templates and clearer onboarding guidance for non-technical operators.',
+      },
+      {
+        name: 'Stripe Dashboard',
+        market: 'en-US',
+        designPatterns: ['Structured metric cards', 'Tabular numeric alignment', 'Clear empty & error states'],
+        strengths: ['Information clarity', 'Trustworthy semantic color system'],
+        differentiationOpportunity: 'Create a distinct brand voice and modular density controls.',
+      },
+    ],
+    libraries: [
+      { name: 'Radix Primitives', role: 'Menus, dialogs, tooltips, comboboxes', license: 'MIT', reason: 'Battle-tested WAI-ARIA keyboard handling.' },
+      { name: 'React Aria', role: 'Complex data grid & date range interactions', license: 'Apache-2.0', reason: 'Enterprise internationalization and accessibility rigor.' },
+    ],
+    differentiators: [
+      'Configurable comfortable/compact density tokens without breaking grid rhythm',
+      'Signature ink/neutral palette avoiding default blue-violet SaaS clichés',
+      'First-class auditability and keyboard affordances',
+    ],
+  },
+};
+
+export function researchDomain(
+  brief: ProjectBrief,
+  catalog: KnowledgeCatalog,
+  options: ResearchDomainOptions = {},
+): DomainResearchReport {
+  const offline = options.offline ?? false;
+  const allowedVisibilities = new Set<KnowledgeVisibility>(
+    options.allowedVisibilities ?? ['public', 'personal'],
+  );
+  const maxPatterns = options.maxPatterns ?? 10;
+
+  const key = `${brief.domain}:${brief.locale}`;
+  const fallbackKey =
+    Object.keys(LOCAL_MARKET_KNOWLEDGE).find((k) => k.startsWith(`${brief.domain}:`)) ??
+    'b2b-saas:en-US';
+  const localKnowledge = LOCAL_MARKET_KNOWLEDGE[key] ?? LOCAL_MARKET_KNOWLEDGE[fallbackKey]!;
+
+  const domainTokens = new Set(
+    `${brief.domain} ${brief.locale} ${brief.prompt} ${(brief.styleIds ?? []).join(' ')}`
+      .toLowerCase()
+      .split(/[^a-z0-9가-힣ぁ-んァ-ン一-龯-]+/)
+      .filter((t) => t.length >= 2),
+  );
+
+  const scorePattern = (entry: KnowledgePatternEntry): number => {
+    const haystack = `${entry.title} ${entry.summary} ${entry.guidance} ${entry.tags.join(' ')}`.toLowerCase();
+    let hits = 0;
+    for (const token of domainTokens) {
+      if (haystack.includes(token)) hits += 1;
+    }
+    return hits + (entry.verified ? 0.5 : 0);
+  };
+
+  const sources = catalog.sources.filter((s) => allowedVisibilities.has(s.visibility));
+  const patterns = catalog.patterns
+    .filter((p) => allowedVisibilities.has(p.visibility))
+    .map((p) => ({ entry: p, score: scorePattern(p) }))
+    .sort((a, b) => b.score - a.score || a.entry.id.localeCompare(b.entry.id))
+    .slice(0, maxPatterns)
+    .map((item) => item.entry);
+
+  const antiPatterns = catalog.antiPatterns
+    .filter((p) => allowedVisibilities.has(p.visibility))
+    .map((p) => ({ entry: p, score: scorePattern(p) }))
+    .sort((a, b) => b.score - a.score || a.entry.id.localeCompare(b.entry.id))
+    .slice(0, maxPatterns)
+    .map((item) => item.entry);
+
+  return {
+    domain: brief.domain,
+    locale: brief.locale,
+    mode: offline ? 'offline-local-only' : 'hybrid-with-catalog',
+    externalNetworkUsed: false,
+    externalResearchNote: offline
+      ? 'Offline mode active: restricted strictly to local domain profiles and provided KnowledgeCatalog.'
+      : 'Synthesized from local domain intelligence and provided KnowledgeCatalog (no unrequested network calls performed).',
+    marketSummary: localKnowledge.marketSummary,
+    targetUserTraits: [...localKnowledge.targetUserTraits],
+    competitors: localKnowledge.competitors.map((c) => ({
+      ...c,
+      designPatterns: [...c.designPatterns],
+      strengths: [...c.strengths],
+    })),
+    recommendedLibraries: localKnowledge.libraries.map((lib) => ({ ...lib })),
+    catalogMatches: {
+      sources,
+      patterns,
+      antiPatterns,
+    },
+    differentiationDirections: [...localKnowledge.differentiators],
+  };
+}
