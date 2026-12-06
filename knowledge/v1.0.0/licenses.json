@@ -1,0 +1,238 @@
+[
+  {
+    "sourceId": "radix-primitives",
+    "slug": "radix-primitives",
+    "name": "Radix UI Primitives",
+    "repoOrUrl": "https://github.com/radix-ui/primitives.git",
+    "spdxId": "MIT",
+    "licenseName": "MIT License",
+    "classification": "redistributable-knowledge-only",
+    "redistributionAllowed": true,
+    "licenseFilesFound": [
+      "LICENSE"
+    ],
+    "packageLicenseField": "MIT",
+    "copyrightNotice": "Copyright (c) 2022 WorkOS",
+    "guardRules": {
+      "allowSourceCodeCopy": false,
+      "allowAssetRedistribution": false,
+      "allowAbstractKnowledgePublication": true,
+      "allowPublicCatalogEntry": true,
+      "requiredAttribution": true,
+      "notes": [
+        "Permissive OSS license verified; publish abstracted architectural knowledge, patterns, and comparison metadata only.",
+        "Never copy raw upstream source files or binary assets into published knowledge or plugin artifacts (Q44)."
+      ]
+    },
+    "inspectedAt": "2026-12-06T11:42:09.492Z"
+  },
+  {
+    "sourceId": "headlessui",
+    "slug": "headlessui",
+    "name": "Headless UI",
+    "repoOrUrl": "https://github.com/tailwindlabs/headlessui.git",
+    "spdxId": "MIT",
+    "licenseName": "MIT License",
+    "classification": "redistributable-knowledge-only",
+    "redistributionAllowed": true,
+    "licenseFilesFound": [
+      "LICENSE"
+    ],
+    "packageLicenseField": "MIT",
+    "copyrightNotice": "Copyright (c) 2020 Tailwind Labs",
+    "guardRules": {
+      "allowSourceCodeCopy": false,
+      "allowAssetRedistribution": false,
+      "allowAbstractKnowledgePublication": true,
+      "allowPublicCatalogEntry": true,
+      "requiredAttribution": true,
+      "notes": [
+        "Permissive OSS license verified; publish abstracted architectural knowledge, patterns, and comparison metadata only.",
+        "Never copy raw upstream source files or binary assets into published knowledge or plugin artifacts (Q44)."
+      ]
+    },
+    "inspectedAt": "2026-12-06T11:42:09.525Z"
+  },
+  {
+    "sourceId": "shadcn-ui",
+    "slug": "shadcn-ui",
+    "name": "shadcn/ui",
+    "repoOrUrl": "https://github.com/shadcn-ui/ui.git",
+    "spdxId": "MIT",
+    "licenseName": "MIT License",
+    "classification": "redistributable-knowledge-only",
+    "redistributionAllowed": true,
+    "licenseFilesFound": [
+      "LICENSE.md"
+    ],
+    "packageLicenseField": "MIT",
+    "copyrightNotice": "Copyright (c) 2023 shadcn",
+    "guardRules": {
+      "allowSourceCodeCopy": false,
+      "allowAssetRedistribution": false,
+      "allowAbstractKnowledgePublication": true,
+      "allowPublicCatalogEntry": true,
+      "requiredAttribution": true,
+      "notes": [
+        "Permissive OSS license verified; publish abstracted architectural knowledge, patterns, and comparison metadata only.",
+        "Never copy raw upstream source files or binary assets into published knowledge or plugin artifacts (Q44)."
+      ]
+    },
+    "inspectedAt": "2026-12-06T11:42:09.551Z"
+  },
+  {
+    "sourceId": "material-ui",
+    "slug": "material-ui",
+    "name": "MUI Material UI",
+    "repoOrUrl": "https://github.com/mui/material-ui.git",
+    "spdxId": "MIT",
+    "licenseName": "MIT License",
+    "classification": "redistributable-knowledge-only",
+    "redistributionAllowed": true,
+    "licenseFilesFound": [
+      "LICENSE"
+    ],
+    "packageLicenseField": "MIT",
+    "copyrightNotice": "Copyright (c) 2014 Call-Em-All",
+    "guardRules": {
+      "allowSourceCodeCopy": false,
+      "allowAssetRedistribution": false,
+      "allowAbstractKnowledgePublication": true,
+      "allowPublicCatalogEntry": true,
+      "requiredAttribution": true,
+      "notes": [
+        "Permissive OSS license verified; publish abstracted architectural knowledge, patterns, and comparison metadata only.",
+        "Never copy raw upstream source files or binary assets into published knowledge or plugin artifacts (Q44)."
+      ]
+    },
+    "inspectedAt": "2026-12-06T11:42:09.607Z"
+  },
+  {
+    "sourceId": "magicui",
+    "slug": "magicui",
+    "name": "Magic UI",
+    "repoOrUrl": "https://github.com/magicuidesign/magicui.git",
+    "spdxId": "MIT",
+    "licenseName": "MIT License",
+    "classification": "redistributable-knowledge-only",
+    "redistributionAllowed": true,
+    "licenseFilesFound": [
+      "LICENSE.md"
+    ],
+    "copyrightNotice": "Copyright (c) Magic UI",
+    "guardRules": {
+      "allowSourceCodeCopy": false,
+      "allowAssetRedistribution": false,
+      "allowAbstractKnowledgePublication": true,
+      "allowPublicCatalogEntry": true,
+      "requiredAttribution": true,
+      "notes": [
+        "Permissive OSS license verified; publish abstracted architectural knowledge, patterns, and comparison metadata only.",
+        "Never copy raw upstream source files or binary assets into published knowledge or plugin artifacts (Q44)."
+      ]
+    },
+    "inspectedAt": "2026-12-06T11:42:09.676Z"
+  },
+  {
+    "sourceId": "seed-design",
+    "slug": "seed-design",
+    "name": "SEED Design (Karrot / Daangn)",
+    "repoOrUrl": "https://github.com/daangn/seed-design.git",
+    "spdxId": "Apache-2.0",
+    "licenseName": "Apache License 2.0",
+    "classification": "redistributable-knowledge-only",
+    "redistributionAllowed": true,
+    "licenseFilesFound": [
+      "LICENSE"
+    ],
+    "packageLicenseField": "Apache-2.0",
+    "copyrightNotice": "Copyright 2025 주식회사 당근마켓",
+    "guardRules": {
+      "allowSourceCodeCopy": false,
+      "allowAssetRedistribution": false,
+      "allowAbstractKnowledgePublication": true,
+      "allowPublicCatalogEntry": true,
+      "requiredAttribution": true,
+      "notes": [
+        "Permissive OSS license verified; publish abstracted architectural knowledge, patterns, and comparison metadata only.",
+        "Never copy raw upstream source files or binary assets into published knowledge or plugin artifacts (Q44)."
+      ]
+    },
+    "inspectedAt": "2026-12-06T11:42:09.682Z"
+  },
+  {
+    "sourceId": "astryx",
+    "slug": "astryx",
+    "name": "Astryx",
+    "repoOrUrl": "https://github.com/meta/astryx.git",
+    "spdxId": "MIT",
+    "licenseName": "MIT License",
+    "classification": "redistributable-knowledge-only",
+    "redistributionAllowed": true,
+    "licenseFilesFound": [
+      "LICENSE"
+    ],
+    "packageLicenseField": "MIT",
+    "copyrightNotice": "Copyright (c) 2026 Meta Platforms, Inc.",
+    "guardRules": {
+      "allowSourceCodeCopy": false,
+      "allowAssetRedistribution": false,
+      "allowAbstractKnowledgePublication": true,
+      "allowPublicCatalogEntry": true,
+      "requiredAttribution": true,
+      "notes": [
+        "Permissive OSS license verified; publish abstracted architectural knowledge, patterns, and comparison metadata only.",
+        "Never copy raw upstream source files or binary assets into published knowledge or plugin artifacts (Q44)."
+      ]
+    },
+    "inspectedAt": "2026-12-06T11:42:09.751Z"
+  },
+  {
+    "sourceId": "toss-tds",
+    "slug": "toss-tds",
+    "name": "Toss TDS (Apps in Toss)",
+    "repoOrUrl": "https://developers-apps-in-toss.toss.im/landing-page/landing-page-en/design/components",
+    "spdxId": "PROPRIETARY",
+    "licenseName": "Proprietary / Apps in Toss Terms of Use (Non-Redistributable)",
+    "classification": "restricted-reference-only",
+    "redistributionAllowed": false,
+    "licenseFilesFound": [],
+    "guardRules": {
+      "allowSourceCodeCopy": false,
+      "allowAssetRedistribution": false,
+      "allowAbstractKnowledgePublication": false,
+      "allowPublicCatalogEntry": true,
+      "requiredAttribution": true,
+      "notes": [
+        "Restricted or non-permissive source; record metadata reference pointer and license boundary only.",
+        "Strictly prohibit copying source code, design tokens, icons, illustrations, or proprietary documentation text (Q6, Q44).",
+        "Official Toss Design System assets and components are restricted to Apps in Toss services. Do not copy code, tokens, icons, or visual assets into Design System Studio knowledge or generated outputs; record metadata pointer only."
+      ]
+    },
+    "inspectedAt": "2026-12-06T11:42:09.851Z"
+  },
+  {
+    "sourceId": "line-design-system",
+    "slug": "line-design-system",
+    "name": "LINE Design System",
+    "repoOrUrl": "https://designsystem.line.me/",
+    "spdxId": "PROPRIETARY",
+    "licenseName": "Proprietary / LINE Corporation Terms of Use (Non-Redistributable)",
+    "classification": "restricted-reference-only",
+    "redistributionAllowed": false,
+    "licenseFilesFound": [],
+    "guardRules": {
+      "allowSourceCodeCopy": false,
+      "allowAssetRedistribution": false,
+      "allowAbstractKnowledgePublication": false,
+      "allowPublicCatalogEntry": true,
+      "requiredAttribution": true,
+      "notes": [
+        "Restricted or non-permissive source; record metadata reference pointer and license boundary only.",
+        "Strictly prohibit copying source code, design tokens, icons, illustrations, or proprietary documentation text (Q6, Q44).",
+        "LINE Design System documentation, guidelines, and brand/component assets are proprietary to LINE Corporation. Do not mirror, scrape, or redistribute code or visual assets; record metadata pointer only."
+      ]
+    },
+    "inspectedAt": "2026-12-06T11:42:09.851Z"
+  }
+]

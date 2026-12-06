@@ -1,0 +1,2873 @@
+{
+  "scope": "knowledge",
+  "version": "1.0.0",
+  "generatedAt": "2026-12-06T11:42:09.851Z",
+  "nodes": [
+    {
+      "id": "urn:dss:knowledge:AntiPattern:astryx-anti-pattern-copy-without-abstraction@1.0.0",
+      "scope": "knowledge",
+      "kind": "AntiPattern",
+      "slug": "astryx-anti-pattern-copy-without-abstraction",
+      "version": "1.0.0",
+      "title": "Avoid Blindly Copying Astryx Internals Without Boundary Abstraction",
+      "summary": "Directly cloning Astryx implementation details or coupling brand tokens to upstream internals creates brittle upgrades and breaks Q7 originality / Q44 clean-room boundaries.",
+      "status": "verified",
+      "tags": [
+        "anti-pattern",
+        "astryx",
+        "governance"
+      ],
+      "metadata": {
+        "category": "anti-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "astryx"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:AntiPattern:headlessui-anti-pattern-copy-without-abstraction@1.0.0",
+      "scope": "knowledge",
+      "kind": "AntiPattern",
+      "slug": "headlessui-anti-pattern-copy-without-abstraction",
+      "version": "1.0.0",
+      "title": "Avoid Blindly Copying Headless UI Internals Without Boundary Abstraction",
+      "summary": "Directly cloning Headless UI implementation details or coupling brand tokens to upstream internals creates brittle upgrades and breaks Q7 originality / Q44 clean-room boundaries.",
+      "status": "verified",
+      "tags": [
+        "anti-pattern",
+        "governance",
+        "headlessui"
+      ],
+      "metadata": {
+        "category": "anti-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "headlessui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:AntiPattern:magicui-anti-pattern-copy-without-abstraction@1.0.0",
+      "scope": "knowledge",
+      "kind": "AntiPattern",
+      "slug": "magicui-anti-pattern-copy-without-abstraction",
+      "version": "1.0.0",
+      "title": "Avoid Blindly Copying Magic UI Internals Without Boundary Abstraction",
+      "summary": "Directly cloning Magic UI implementation details or coupling brand tokens to upstream internals creates brittle upgrades and breaks Q7 originality / Q44 clean-room boundaries.",
+      "status": "verified",
+      "tags": [
+        "anti-pattern",
+        "governance",
+        "magicui"
+      ],
+      "metadata": {
+        "category": "anti-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "magicui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:AntiPattern:material-ui-anti-pattern-copy-without-abstraction@1.0.0",
+      "scope": "knowledge",
+      "kind": "AntiPattern",
+      "slug": "material-ui-anti-pattern-copy-without-abstraction",
+      "version": "1.0.0",
+      "title": "Avoid Blindly Copying MUI Material UI Internals Without Boundary Abstraction",
+      "summary": "Directly cloning MUI Material UI implementation details or coupling brand tokens to upstream internals creates brittle upgrades and breaks Q7 originality / Q44 clean-room boundaries.",
+      "status": "verified",
+      "tags": [
+        "anti-pattern",
+        "governance",
+        "material-ui"
+      ],
+      "metadata": {
+        "category": "anti-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "material-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:AntiPattern:radix-primitives-anti-pattern-copy-without-abstraction@1.0.0",
+      "scope": "knowledge",
+      "kind": "AntiPattern",
+      "slug": "radix-primitives-anti-pattern-copy-without-abstraction",
+      "version": "1.0.0",
+      "title": "Avoid Blindly Copying Radix UI Primitives Internals Without Boundary Abstraction",
+      "summary": "Directly cloning Radix UI Primitives implementation details or coupling brand tokens to upstream internals creates brittle upgrades and breaks Q7 originality / Q44 clean-room boundaries.",
+      "status": "verified",
+      "tags": [
+        "anti-pattern",
+        "governance",
+        "radix-primitives"
+      ],
+      "metadata": {
+        "category": "anti-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "radix-primitives"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:AntiPattern:seed-design-anti-pattern-copy-without-abstraction@1.0.0",
+      "scope": "knowledge",
+      "kind": "AntiPattern",
+      "slug": "seed-design-anti-pattern-copy-without-abstraction",
+      "version": "1.0.0",
+      "title": "Avoid Blindly Copying SEED Design (Karrot / Daangn) Internals Without Boundary Abstraction",
+      "summary": "Directly cloning SEED Design (Karrot / Daangn) implementation details or coupling brand tokens to upstream internals creates brittle upgrades and breaks Q7 originality / Q44 clean-room boundaries.",
+      "status": "verified",
+      "tags": [
+        "anti-pattern",
+        "governance",
+        "seed-design"
+      ],
+      "metadata": {
+        "category": "anti-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "seed-design"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:AntiPattern:shadcn-ui-anti-pattern-copy-without-abstraction@1.0.0",
+      "scope": "knowledge",
+      "kind": "AntiPattern",
+      "slug": "shadcn-ui-anti-pattern-copy-without-abstraction",
+      "version": "1.0.0",
+      "title": "Avoid Blindly Copying shadcn/ui Internals Without Boundary Abstraction",
+      "summary": "Directly cloning shadcn/ui implementation details or coupling brand tokens to upstream internals creates brittle upgrades and breaks Q7 originality / Q44 clean-room boundaries.",
+      "status": "verified",
+      "tags": [
+        "anti-pattern",
+        "governance",
+        "shadcn-ui"
+      ],
+      "metadata": {
+        "category": "anti-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "shadcn-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "scope": "knowledge",
+      "kind": "BenchmarkSource",
+      "slug": "astryx",
+      "version": "1.0.0",
+      "title": "Astryx",
+      "summary": "Meta open-source UI library benchmark inspected directly from upstream git source for architecture, component patterns, and engineering tradeoffs.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/astryx.md",
+      "sha256": "2b832310790b92462b39da4217e3602f1e9b00dd5c9aece4b7c66b9d469c4421",
+      "tags": [
+        "MIT",
+        "component",
+        "redistributable"
+      ],
+      "metadata": {
+        "sourceId": "astryx",
+        "repoOrUrl": "https://github.com/meta/astryx.git",
+        "commitSha": "74e274b4a394c3e71eb54a1921f358dc1c488183",
+        "branch": "main",
+        "license": "MIT",
+        "licenseClassification": "redistributable-knowledge-only",
+        "redistributable": true,
+        "visibility": "public",
+        "componentsAnalyzed": [
+          "Button",
+          "Dialog",
+          "Input",
+          "Select",
+          "Tabs",
+          "Sheet",
+          "Toast",
+          "Card",
+          "Table",
+          "Badge"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.751Z",
+      "updatedAt": "2026-12-06T11:42:09.751Z"
+    },
+    {
+      "id": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "scope": "knowledge",
+      "kind": "BenchmarkSource",
+      "slug": "headlessui",
+      "version": "1.0.0",
+      "title": "Headless UI",
+      "summary": "Completely unstyled, fully accessible UI primitives designed by Tailwind Labs for seamless Tailwind CSS integration.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/headlessui.md",
+      "sha256": "42fb98c20c81eedf5f89cbfce12a5c999817dec9419b66005e5f247793910a32",
+      "tags": [
+        "MIT",
+        "headless",
+        "redistributable"
+      ],
+      "metadata": {
+        "sourceId": "headlessui",
+        "repoOrUrl": "https://github.com/tailwindlabs/headlessui.git",
+        "commitSha": "eea57cf46fd6767ed1059012f7073b88eb159fba",
+        "branch": "main",
+        "license": "MIT",
+        "licenseClassification": "redistributable-knowledge-only",
+        "redistributable": true,
+        "visibility": "public",
+        "componentsAnalyzed": [
+          "Button",
+          "Dialog",
+          "Input",
+          "Select",
+          "Tabs"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.526Z",
+      "updatedAt": "2026-12-06T11:42:09.526Z"
+    },
+    {
+      "id": "urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0",
+      "scope": "knowledge",
+      "kind": "BenchmarkSource",
+      "slug": "line-design-system",
+      "version": "1.0.0",
+      "title": "LINE Design System",
+      "summary": "Non-redistributable product design system reference pointer (LINE Design System terms). Recorded strictly as metadata with usage boundary guardrails.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/line-design-system.md",
+      "sha256": "370bcb6469dd620b178d5f012240d2c28d01f2fcd554e6f23dfd1b70b8c6fc86",
+      "tags": [
+        "PROPRIETARY",
+        "product",
+        "restricted"
+      ],
+      "metadata": {
+        "sourceId": "line-design-system",
+        "repoOrUrl": "https://designsystem.line.me/",
+        "commitSha": "reference-only",
+        "license": "PROPRIETARY",
+        "licenseClassification": "restricted-reference-only",
+        "redistributable": false,
+        "visibility": "public",
+        "componentsAnalyzed": []
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "scope": "knowledge",
+      "kind": "BenchmarkSource",
+      "slug": "magicui",
+      "version": "1.0.0",
+      "title": "Magic UI",
+      "summary": "Creative, motion-rich UI components and landing-page effects distributed as source snippets built with React, Tailwind CSS, and Motion.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/magicui.md",
+      "sha256": "128fa034d6b5bd369172be61978f676d7b393177f5c7f3db6be3f4fb76408a5c",
+      "tags": [
+        "MIT",
+        "creative",
+        "redistributable"
+      ],
+      "metadata": {
+        "sourceId": "magicui",
+        "repoOrUrl": "https://github.com/magicuidesign/magicui.git",
+        "commitSha": "2ef6969696aa8ddea19dbaf9a77536285e318694",
+        "branch": "main",
+        "license": "MIT",
+        "licenseClassification": "redistributable-knowledge-only",
+        "redistributable": true,
+        "visibility": "public",
+        "componentsAnalyzed": [
+          "Button",
+          "Card"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.676Z",
+      "updatedAt": "2026-12-06T11:42:09.676Z"
+    },
+    {
+      "id": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "scope": "knowledge",
+      "kind": "BenchmarkSource",
+      "slug": "material-ui",
+      "version": "1.0.0",
+      "title": "MUI Material UI",
+      "summary": "Comprehensive React component suite implementing Material Design with theme tokens, slot customization, and enterprise-scale API coverage.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/material-ui.md",
+      "sha256": "eb736d93382612913968c21525a81ca98462c1eea48b48ce6df6cd114bf357ae",
+      "tags": [
+        "MIT",
+        "component",
+        "redistributable"
+      ],
+      "metadata": {
+        "sourceId": "material-ui",
+        "repoOrUrl": "https://github.com/mui/material-ui.git",
+        "commitSha": "eb5ec306519d879f57f56d2ee104a8ec395fc1b5",
+        "branch": "master",
+        "license": "MIT",
+        "licenseClassification": "redistributable-knowledge-only",
+        "redistributable": true,
+        "visibility": "public",
+        "componentsAnalyzed": [
+          "Button",
+          "Dialog",
+          "Input",
+          "Select",
+          "Tabs",
+          "Sheet",
+          "Toast",
+          "Card",
+          "Table",
+          "Badge"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.607Z",
+      "updatedAt": "2026-12-06T11:42:09.607Z"
+    },
+    {
+      "id": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "scope": "knowledge",
+      "kind": "BenchmarkSource",
+      "slug": "radix-primitives",
+      "version": "1.0.0",
+      "title": "Radix UI Primitives",
+      "summary": "Unstyled, accessible React primitives emphasizing compound composition, asChild slot delegation, and WAI-ARIA compliance.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/radix-primitives.md",
+      "sha256": "f0a24a90db25e3cb7138083e0b05d456307656d72bdef1e2a6435f56b0f365a5",
+      "tags": [
+        "MIT",
+        "headless",
+        "redistributable"
+      ],
+      "metadata": {
+        "sourceId": "radix-primitives",
+        "repoOrUrl": "https://github.com/radix-ui/primitives.git",
+        "commitSha": "25b1c1f207a7b19afb78864ede88ca09a54b8552",
+        "branch": "main",
+        "license": "MIT",
+        "licenseClassification": "redistributable-knowledge-only",
+        "redistributable": true,
+        "visibility": "public",
+        "componentsAnalyzed": [
+          "Dialog",
+          "Select",
+          "Tabs",
+          "Toast"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.492Z",
+      "updatedAt": "2026-12-06T11:42:09.492Z"
+    },
+    {
+      "id": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "scope": "knowledge",
+      "kind": "BenchmarkSource",
+      "slug": "seed-design",
+      "version": "1.0.0",
+      "title": "SEED Design (Karrot / Daangn)",
+      "summary": "Open-source Korean product design system from Daangn (Karrot) featuring semantic tokens, recipes, mobile-first ergonomics, and multi-platform specs.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/seed-design.md",
+      "sha256": "686daf7cd1b2fe2f9227fffd1dfdfbbf00e3d68e9c626a6c0357fd6d5876bff4",
+      "tags": [
+        "Apache-2.0",
+        "product",
+        "redistributable"
+      ],
+      "metadata": {
+        "sourceId": "seed-design",
+        "repoOrUrl": "https://github.com/daangn/seed-design.git",
+        "commitSha": "cfadc7d794762ae6b24305832a867e2324429f50",
+        "branch": "dev",
+        "license": "Apache-2.0",
+        "licenseClassification": "redistributable-knowledge-only",
+        "redistributable": true,
+        "visibility": "public",
+        "componentsAnalyzed": [
+          "Button",
+          "Dialog",
+          "Input",
+          "Select",
+          "Tabs",
+          "Sheet",
+          "Toast",
+          "Badge"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.683Z",
+      "updatedAt": "2026-12-06T11:42:09.683Z"
+    },
+    {
+      "id": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "scope": "knowledge",
+      "kind": "BenchmarkSource",
+      "slug": "shadcn-ui",
+      "version": "1.0.0",
+      "title": "shadcn/ui",
+      "summary": "Source-distributed component registry combining accessible primitives with Tailwind CSS, CVA variants, and direct code ownership.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/shadcn-ui.md",
+      "sha256": "7f3b6dc5ae44d9702382bea17c8256942911bd947175a49d868c575c62713103",
+      "tags": [
+        "MIT",
+        "redistributable",
+        "source-distribution"
+      ],
+      "metadata": {
+        "sourceId": "shadcn-ui",
+        "repoOrUrl": "https://github.com/shadcn-ui/ui.git",
+        "commitSha": "e4734c7c1a09272e5fad0713cee2b35979eedad4",
+        "branch": "main",
+        "license": "MIT",
+        "licenseClassification": "redistributable-knowledge-only",
+        "redistributable": true,
+        "visibility": "public",
+        "componentsAnalyzed": [
+          "Button",
+          "Dialog",
+          "Input",
+          "Select",
+          "Tabs",
+          "Sheet",
+          "Toast",
+          "Card",
+          "Table",
+          "Badge"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.551Z",
+      "updatedAt": "2026-12-06T11:42:09.551Z"
+    },
+    {
+      "id": "urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0",
+      "scope": "knowledge",
+      "kind": "BenchmarkSource",
+      "slug": "toss-tds",
+      "version": "1.0.0",
+      "title": "Toss TDS (Apps in Toss)",
+      "summary": "Non-redistributable product design system reference pointer (Apps in Toss terms). Recorded strictly as metadata with usage boundary guardrails.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/toss-tds.md",
+      "sha256": "9c36395f3119b6b938e3dbad67c6b9fda2932f87a43ebc8e344555d9305e9b6f",
+      "tags": [
+        "PROPRIETARY",
+        "product",
+        "restricted"
+      ],
+      "metadata": {
+        "sourceId": "toss-tds",
+        "repoOrUrl": "https://developers-apps-in-toss.toss.im/landing-page/landing-page-en/design/components",
+        "commitSha": "reference-only",
+        "license": "PROPRIETARY",
+        "licenseClassification": "restricted-reference-only",
+        "redistributable": false,
+        "visibility": "public",
+        "componentsAnalyzed": []
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-astryx@1.0.0",
+      "scope": "knowledge",
+      "kind": "DesignDecision",
+      "slug": "dec-benchmark-astryx",
+      "version": "1.0.0",
+      "title": "Benchmark Adoption Strategy for Astryx",
+      "summary": "Determine how Design System Studio extracts architectural lessons from Astryx (component) while honoring Q41-Q44 boundaries.",
+      "status": "verified",
+      "tags": [
+        "benchmark-decision"
+      ],
+      "metadata": {
+        "chosen": "Use Astryx@74e274b4a394 as a redistributable knowledge reference for component patterns (Button, Dialog, Input, Select, Tabs, Sheet, Toast, Card, Table, Badge).",
+        "sources": [
+          "https://github.com/meta/astryx.git",
+          "astryx@74e274b4a394:docs/templates/knowledge/architecture.md",
+          "astryx@74e274b4a394:package.json",
+          "astryx@74e274b4a394:packages/charts/package.json"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.751Z",
+      "updatedAt": "2026-12-06T11:42:09.751Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-headlessui@1.0.0",
+      "scope": "knowledge",
+      "kind": "DesignDecision",
+      "slug": "dec-benchmark-headlessui",
+      "version": "1.0.0",
+      "title": "Benchmark Adoption Strategy for Headless UI",
+      "summary": "Determine how Design System Studio extracts architectural lessons from Headless UI (headless) while honoring Q41-Q44 boundaries.",
+      "status": "verified",
+      "tags": [
+        "benchmark-decision"
+      ],
+      "metadata": {
+        "chosen": "Use Headless UI@eea57cf46fd6 as a redistributable knowledge reference for headless patterns (Button, Dialog, Input, Select, Tabs).",
+        "sources": [
+          "https://github.com/tailwindlabs/headlessui.git",
+          "headlessui@eea57cf46fd6:package.json",
+          "headlessui@eea57cf46fd6:packages/@headlessui-react/package.json",
+          "headlessui@eea57cf46fd6:packages/@headlessui-tailwindcss/package.json"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.526Z",
+      "updatedAt": "2026-12-06T11:42:09.526Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-magicui@1.0.0",
+      "scope": "knowledge",
+      "kind": "DesignDecision",
+      "slug": "dec-benchmark-magicui",
+      "version": "1.0.0",
+      "title": "Benchmark Adoption Strategy for Magic UI",
+      "summary": "Determine how Design System Studio extracts architectural lessons from Magic UI (creative) while honoring Q41-Q44 boundaries.",
+      "status": "verified",
+      "tags": [
+        "benchmark-decision"
+      ],
+      "metadata": {
+        "chosen": "Use Magic UI@2ef6969696aa as a redistributable knowledge reference for creative patterns (Button, Card).",
+        "sources": [
+          "https://github.com/magicuidesign/magicui.git",
+          "magicui@2ef6969696aa:package.json"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.676Z",
+      "updatedAt": "2026-12-06T11:42:09.676Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-material-ui@1.0.0",
+      "scope": "knowledge",
+      "kind": "DesignDecision",
+      "slug": "dec-benchmark-material-ui",
+      "version": "1.0.0",
+      "title": "Benchmark Adoption Strategy for MUI Material UI",
+      "summary": "Determine how Design System Studio extracts architectural lessons from MUI Material UI (component) while honoring Q41-Q44 boundaries.",
+      "status": "verified",
+      "tags": [
+        "benchmark-decision"
+      ],
+      "metadata": {
+        "chosen": "Use MUI Material UI@eb5ec306519d as a redistributable knowledge reference for component patterns (Button, Dialog, Input, Select, Tabs, Sheet, Toast, Card, Table, Badge).",
+        "sources": [
+          "https://github.com/mui/material-ui.git",
+          "material-ui@eb5ec306519d:package.json",
+          "material-ui@eb5ec306519d:packages/mui-icons-material/package.json",
+          "material-ui@eb5ec306519d:packages/mui-lab/package.json"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.607Z",
+      "updatedAt": "2026-12-06T11:42:09.607Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-radix-primitives@1.0.0",
+      "scope": "knowledge",
+      "kind": "DesignDecision",
+      "slug": "dec-benchmark-radix-primitives",
+      "version": "1.0.0",
+      "title": "Benchmark Adoption Strategy for Radix UI Primitives",
+      "summary": "Determine how Design System Studio extracts architectural lessons from Radix UI Primitives (headless) while honoring Q41-Q44 boundaries.",
+      "status": "verified",
+      "tags": [
+        "benchmark-decision"
+      ],
+      "metadata": {
+        "chosen": "Use Radix UI Primitives@25b1c1f207a7 as a redistributable knowledge reference for headless patterns (Dialog, Select, Tabs, Toast).",
+        "sources": [
+          "https://github.com/radix-ui/primitives.git",
+          "radix-primitives@25b1c1f207a7:philosophy.md",
+          "radix-primitives@25b1c1f207a7:package.json",
+          "radix-primitives@25b1c1f207a7:packages/core/env-check/package.json"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.492Z",
+      "updatedAt": "2026-12-06T11:42:09.492Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-seed-design@1.0.0",
+      "scope": "knowledge",
+      "kind": "DesignDecision",
+      "slug": "dec-benchmark-seed-design",
+      "version": "1.0.0",
+      "title": "Benchmark Adoption Strategy for SEED Design (Karrot / Daangn)",
+      "summary": "Determine how Design System Studio extracts architectural lessons from SEED Design (Karrot / Daangn) (product) while honoring Q41-Q44 boundaries.",
+      "status": "verified",
+      "tags": [
+        "benchmark-decision"
+      ],
+      "metadata": {
+        "chosen": "Use SEED Design (Karrot / Daangn)@cfadc7d79476 as a redistributable knowledge reference for product patterns (Button, Dialog, Input, Select, Tabs, Sheet, Toast, Badge).",
+        "sources": [
+          "https://github.com/daangn/seed-design.git",
+          "seed-design@cfadc7d79476:ARCHITECTURE.md",
+          "seed-design@cfadc7d79476:TECH.md",
+          "seed-design@cfadc7d79476:packages/cli/TECH.md"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.683Z",
+      "updatedAt": "2026-12-06T11:42:09.683Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-shadcn-ui@1.0.0",
+      "scope": "knowledge",
+      "kind": "DesignDecision",
+      "slug": "dec-benchmark-shadcn-ui",
+      "version": "1.0.0",
+      "title": "Benchmark Adoption Strategy for shadcn/ui",
+      "summary": "Determine how Design System Studio extracts architectural lessons from shadcn/ui (source-distribution) while honoring Q41-Q44 boundaries.",
+      "status": "verified",
+      "tags": [
+        "benchmark-decision"
+      ],
+      "metadata": {
+        "chosen": "Use shadcn/ui@e4734c7c1a09 as a redistributable knowledge reference for source-distribution patterns (Button, Dialog, Input, Select, Tabs, Sheet, Toast, Card, Table, Badge).",
+        "sources": [
+          "https://github.com/shadcn-ui/ui.git",
+          "shadcn-ui@e4734c7c1a09:package.json",
+          "shadcn-ui@e4734c7c1a09:packages/helpers/package.json",
+          "shadcn-ui@e4734c7c1a09:packages/react/package.json"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.551Z",
+      "updatedAt": "2026-12-06T11:42:09.551Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-boundary-line-design-system@1.0.0",
+      "scope": "knowledge",
+      "kind": "DesignDecision",
+      "slug": "dec-boundary-line-design-system",
+      "version": "1.0.0",
+      "title": "Non-Redistribution Boundary for LINE Design System",
+      "summary": "Document why LINE Design System is recorded strictly as a non-redistributable metadata reference under Q6 and Q44.",
+      "status": "verified",
+      "tags": [
+        "benchmark-decision"
+      ],
+      "metadata": {
+        "chosen": "Record LINE Design System with redistributable: false and exclude all source code, tokens, icons, and proprietary documentation text from Design System Studio knowledge.",
+        "sources": [
+          "https://designsystem.line.me/"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-boundary-toss-tds@1.0.0",
+      "scope": "knowledge",
+      "kind": "DesignDecision",
+      "slug": "dec-boundary-toss-tds",
+      "version": "1.0.0",
+      "title": "Non-Redistribution Boundary for Toss TDS (Apps in Toss)",
+      "summary": "Document why Toss TDS (Apps in Toss) is recorded strictly as a non-redistributable metadata reference under Q6 and Q44.",
+      "status": "verified",
+      "tags": [
+        "benchmark-decision"
+      ],
+      "metadata": {
+        "chosen": "Record Toss TDS (Apps in Toss) with redistributable: false and exclude all source code, tokens, icons, and proprietary documentation text from Design System Studio knowledge.",
+        "sources": [
+          "https://developers-apps-in-toss.toss.im/landing-page/landing-page-en/design/components"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-astryx@1.0.0",
+      "scope": "knowledge",
+      "kind": "Documentation",
+      "slug": "benchmark-doc-astryx",
+      "version": "1.0.0",
+      "title": "Astryx Benchmark Analysis",
+      "summary": "12-dimension Q41 benchmark analysis for Astryx.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/astryx.md",
+      "tags": [
+        "astryx",
+        "benchmark-doc"
+      ],
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-headlessui@1.0.0",
+      "scope": "knowledge",
+      "kind": "Documentation",
+      "slug": "benchmark-doc-headlessui",
+      "version": "1.0.0",
+      "title": "Headless UI Benchmark Analysis",
+      "summary": "12-dimension Q41 benchmark analysis for Headless UI.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/headlessui.md",
+      "tags": [
+        "benchmark-doc",
+        "headlessui"
+      ],
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-line-design-system@1.0.0",
+      "scope": "knowledge",
+      "kind": "Documentation",
+      "slug": "benchmark-doc-line-design-system",
+      "version": "1.0.0",
+      "title": "LINE Design System Benchmark Analysis",
+      "summary": "12-dimension Q41 benchmark analysis for LINE Design System.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/line-design-system.md",
+      "tags": [
+        "benchmark-doc",
+        "line-design-system"
+      ],
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-magicui@1.0.0",
+      "scope": "knowledge",
+      "kind": "Documentation",
+      "slug": "benchmark-doc-magicui",
+      "version": "1.0.0",
+      "title": "Magic UI Benchmark Analysis",
+      "summary": "12-dimension Q41 benchmark analysis for Magic UI.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/magicui.md",
+      "tags": [
+        "benchmark-doc",
+        "magicui"
+      ],
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-material-ui@1.0.0",
+      "scope": "knowledge",
+      "kind": "Documentation",
+      "slug": "benchmark-doc-material-ui",
+      "version": "1.0.0",
+      "title": "MUI Material UI Benchmark Analysis",
+      "summary": "12-dimension Q41 benchmark analysis for MUI Material UI.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/material-ui.md",
+      "tags": [
+        "benchmark-doc",
+        "material-ui"
+      ],
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-radix-primitives@1.0.0",
+      "scope": "knowledge",
+      "kind": "Documentation",
+      "slug": "benchmark-doc-radix-primitives",
+      "version": "1.0.0",
+      "title": "Radix UI Primitives Benchmark Analysis",
+      "summary": "12-dimension Q41 benchmark analysis for Radix UI Primitives.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/radix-primitives.md",
+      "tags": [
+        "benchmark-doc",
+        "radix-primitives"
+      ],
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-seed-design@1.0.0",
+      "scope": "knowledge",
+      "kind": "Documentation",
+      "slug": "benchmark-doc-seed-design",
+      "version": "1.0.0",
+      "title": "SEED Design (Karrot / Daangn) Benchmark Analysis",
+      "summary": "12-dimension Q41 benchmark analysis for SEED Design (Karrot / Daangn).",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/seed-design.md",
+      "tags": [
+        "benchmark-doc",
+        "seed-design"
+      ],
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-shadcn-ui@1.0.0",
+      "scope": "knowledge",
+      "kind": "Documentation",
+      "slug": "benchmark-doc-shadcn-ui",
+      "version": "1.0.0",
+      "title": "shadcn/ui Benchmark Analysis",
+      "summary": "12-dimension Q41 benchmark analysis for shadcn/ui.",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/shadcn-ui.md",
+      "tags": [
+        "benchmark-doc",
+        "shadcn-ui"
+      ],
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-toss-tds@1.0.0",
+      "scope": "knowledge",
+      "kind": "Documentation",
+      "slug": "benchmark-doc-toss-tds",
+      "version": "1.0.0",
+      "title": "Toss TDS (Apps in Toss) Benchmark Analysis",
+      "summary": "12-dimension Q41 benchmark analysis for Toss TDS (Apps in Toss).",
+      "status": "verified",
+      "sourcePath": "docs/benchmarks/libraries/toss-tds.md",
+      "tags": [
+        "benchmark-doc",
+        "toss-tds"
+      ],
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-a11y-interaction-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "astryx-a11y-interaction-pattern",
+      "version": "1.0.0",
+      "title": "Astryx: Accessibility & Interaction Discipline",
+      "summary": "Detected 25 WAI-ARIA attributes/roles and 3 explicit keyboard interaction keys across analyzed components.",
+      "status": "verified",
+      "tags": [
+        "accessibility",
+        "astryx",
+        "global",
+        "interaction"
+      ],
+      "metadata": {
+        "category": "interaction-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "astryx"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-architecture-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "astryx-architecture-pattern",
+      "version": "1.0.0",
+      "title": "Astryx: component Architecture & Composition",
+      "summary": "Structured as a multi-package workspace (45 package.json manifests) in the \"component\" category with 6200 source files and TypeScript-first implementation.",
+      "status": "verified",
+      "tags": [
+        "architecture",
+        "astryx",
+        "badge",
+        "button",
+        "card",
+        "component",
+        "dialog",
+        "input",
+        "select",
+        "sheet",
+        "table",
+        "tabs",
+        "toast"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "astryx"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-button-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "astryx-button-pattern",
+      "version": "1.0.0",
+      "title": "Astryx: Button Component Pattern",
+      "summary": "Button exposes 12 detected API props (as, className, color, disabled, elevation, isLoading) with 10 ARIA signals and 1 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "astryx",
+        "button",
+        "component"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "astryx"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-dialog-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "astryx-dialog-pattern",
+      "version": "1.0.0",
+      "title": "Astryx: Dialog Component Pattern",
+      "summary": "Dialog exposes 12 detected API props (className, color, dir, isLoading, modal, onOpenChange) with 7 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "astryx",
+        "component",
+        "dialog"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "astryx"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-select-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "astryx-select-pattern",
+      "version": "1.0.0",
+      "title": "Astryx: Select Component Pattern",
+      "summary": "Select exposes 14 detected API props (color, disabled, invalid, isLoading, onChange, onOpenChange) with 12 ARIA signals and 1 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "astryx",
+        "component",
+        "select"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "astryx"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-sheet-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "astryx-sheet-pattern",
+      "version": "1.0.0",
+      "title": "Astryx: Sheet Component Pattern",
+      "summary": "Sheet exposes 10 detected API props (className, color, duration, modal, onOpenChange, open) with 5 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "astryx",
+        "component",
+        "sheet"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "astryx"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-styling-token-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "astryx-styling-token-pattern",
+      "version": "1.0.0",
+      "title": "Astryx: Styling & Token Extensibility",
+      "summary": "Styling mechanisms detected: css-variables, stylex (40 CSS/SCSS files; CSS variables: true; Tailwind: true).",
+      "status": "verified",
+      "tags": [
+        "astryx",
+        "styling",
+        "tokens"
+      ],
+      "metadata": {
+        "category": "visual-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "astryx"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-tabs-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "astryx-tabs-pattern",
+      "version": "1.0.0",
+      "title": "Astryx: Tabs Component Pattern",
+      "summary": "Tabs exposes 7 detected API props (as, className, color, disabled, onChange, size) with 8 ARIA signals and 1 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "astryx",
+        "component",
+        "tabs"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "astryx"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:headlessui-a11y-interaction-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "headlessui-a11y-interaction-pattern",
+      "version": "1.0.0",
+      "title": "Headless UI: Accessibility & Interaction Discipline",
+      "summary": "Detected 24 WAI-ARIA attributes/roles and 12 explicit keyboard interaction keys across analyzed components, backed by dedicated focus-scope/focus-trap primitives.",
+      "status": "verified",
+      "tags": [
+        "accessibility",
+        "global",
+        "headlessui",
+        "interaction"
+      ],
+      "metadata": {
+        "category": "interaction-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "headlessui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:headlessui-architecture-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "headlessui-architecture-pattern",
+      "version": "1.0.0",
+      "title": "Headless UI: headless Architecture & Composition",
+      "summary": "Structured as a multi-package workspace (6 package.json manifests) in the \"headless\" category with 327 source files and TypeScript-first implementation.",
+      "status": "verified",
+      "tags": [
+        "architecture",
+        "button",
+        "dialog",
+        "headless",
+        "headlessui",
+        "input",
+        "select",
+        "tabs"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "headlessui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:headlessui-button-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "headlessui-button-pattern",
+      "version": "1.0.0",
+      "title": "Headless UI: Button Component Pattern",
+      "summary": "Button exposes 1 detected API props (disabled) with 0 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "button",
+        "headless",
+        "headlessui"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "headlessui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:headlessui-dialog-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "headlessui-dialog-pattern",
+      "version": "1.0.0",
+      "title": "Headless UI: Dialog Component Pattern",
+      "summary": "Dialog exposes 4 detected API props (as, open, slots, value) with 5 ARIA signals and 1 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "dialog",
+        "headless",
+        "headlessui"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "headlessui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:headlessui-select-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "headlessui-select-pattern",
+      "version": "1.0.0",
+      "title": "Headless UI: Select Component Pattern",
+      "summary": "Select exposes 12 detected API props (as, defaultValue, disabled, invalid, modal, onChange) with 18 ARIA signals and 12 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "headless",
+        "headlessui",
+        "select"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "headlessui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:headlessui-styling-token-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "headlessui-styling-token-pattern",
+      "version": "1.0.0",
+      "title": "Headless UI: Styling & Token Extensibility",
+      "summary": "Styling mechanisms detected: data-attributes (2 CSS/SCSS files; CSS variables: true; Tailwind: true).",
+      "status": "verified",
+      "tags": [
+        "headlessui",
+        "styling",
+        "tokens"
+      ],
+      "metadata": {
+        "category": "visual-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "headlessui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:headlessui-tabs-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "headlessui-tabs-pattern",
+      "version": "1.0.0",
+      "title": "Headless UI: Tabs Component Pattern",
+      "summary": "Tabs exposes 6 detected API props (as, disabled, onChange, orientation, slots, value) with 8 ARIA signals and 11 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "headless",
+        "headlessui",
+        "tabs"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "headlessui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:magicui-a11y-interaction-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "magicui-a11y-interaction-pattern",
+      "version": "1.0.0",
+      "title": "Magic UI: Accessibility & Interaction Discipline",
+      "summary": "Detected 2 WAI-ARIA attributes/roles and 0 explicit keyboard interaction keys across analyzed components.",
+      "status": "verified",
+      "tags": [
+        "accessibility",
+        "global",
+        "interaction",
+        "magicui"
+      ],
+      "metadata": {
+        "category": "interaction-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "magicui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:magicui-architecture-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "magicui-architecture-pattern",
+      "version": "1.0.0",
+      "title": "Magic UI: creative Architecture & Composition",
+      "summary": "Structured as a multi-package workspace (2 package.json manifests) in the \"creative\" category with 367 source files and TypeScript-first implementation.",
+      "status": "verified",
+      "tags": [
+        "architecture",
+        "button",
+        "card",
+        "creative",
+        "magicui"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "magicui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:magicui-button-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "magicui-button-pattern",
+      "version": "1.0.0",
+      "title": "Magic UI: Button Component Pattern",
+      "summary": "Button exposes 8 detected API props (asChild, className, disabled, duration, invalid, radius) with 2 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "button",
+        "creative",
+        "magicui"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "magicui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:magicui-styling-token-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "magicui-styling-token-pattern",
+      "version": "1.0.0",
+      "title": "Magic UI: Styling & Token Extensibility",
+      "summary": "Styling mechanisms detected: css-variables, cva, data-attributes, motion, tailwind-utilities (1 CSS/SCSS files; CSS variables: true; Tailwind: true).",
+      "status": "verified",
+      "tags": [
+        "magicui",
+        "styling",
+        "tokens"
+      ],
+      "metadata": {
+        "category": "visual-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "magicui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-a11y-interaction-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "material-ui-a11y-interaction-pattern",
+      "version": "1.0.0",
+      "title": "MUI Material UI: Accessibility & Interaction Discipline",
+      "summary": "Detected 14 WAI-ARIA attributes/roles and 1 explicit keyboard interaction keys across analyzed components.",
+      "status": "verified",
+      "tags": [
+        "accessibility",
+        "global",
+        "interaction",
+        "material-ui"
+      ],
+      "metadata": {
+        "category": "interaction-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "material-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-architecture-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "material-ui-architecture-pattern",
+      "version": "1.0.0",
+      "title": "MUI Material UI: component Architecture & Composition",
+      "summary": "Structured as a multi-package workspace (35 package.json manifests) in the \"component\" category with 4600 source files and TypeScript-first implementation.",
+      "status": "verified",
+      "tags": [
+        "architecture",
+        "badge",
+        "button",
+        "card",
+        "component",
+        "dialog",
+        "input",
+        "material-ui",
+        "select",
+        "sheet",
+        "table",
+        "tabs",
+        "toast"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "material-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-button-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "material-ui-button-pattern",
+      "version": "1.0.0",
+      "title": "MUI Material UI: Button Component Pattern",
+      "summary": "Button exposes 13 detected API props (as, className, color, disabled, duration, endIcon) with 3 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "button",
+        "component",
+        "material-ui"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "material-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-dialog-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "material-ui-dialog-pattern",
+      "version": "1.0.0",
+      "title": "MUI Material UI: Dialog Component Pattern",
+      "summary": "Dialog exposes 9 detected API props (as, className, elevation, fullWidth, open, slotProps) with 5 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "component",
+        "dialog",
+        "material-ui"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "material-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-select-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "material-ui-select-pattern",
+      "version": "1.0.0",
+      "title": "MUI Material UI: Select Component Pattern",
+      "summary": "Select exposes 10 detected API props (className, defaultOpen, defaultValue, onChange, open, size) with 0 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "component",
+        "material-ui",
+        "select"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "material-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-sheet-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "material-ui-sheet-pattern",
+      "version": "1.0.0",
+      "title": "MUI Material UI: Sheet Component Pattern",
+      "summary": "Sheet exposes 8 detected API props (className, elevation, modal, open, slotProps, slots) with 2 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "component",
+        "material-ui",
+        "sheet"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "material-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-styling-token-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "material-ui-styling-token-pattern",
+      "version": "1.0.0",
+      "title": "MUI Material UI: Styling & Token Extensibility",
+      "summary": "Styling mechanisms detected: css-variables, styled-engine, sx-prop (3 CSS/SCSS files; CSS variables: true; Tailwind: false).",
+      "status": "verified",
+      "tags": [
+        "material-ui",
+        "styling",
+        "tokens"
+      ],
+      "metadata": {
+        "category": "visual-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "material-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-tabs-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "material-ui-tabs-pattern",
+      "version": "1.0.0",
+      "title": "MUI Material UI: Tabs Component Pattern",
+      "summary": "Tabs exposes 13 detected API props (className, color, disabled, duration, fullWidth, onChange) with 6 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "component",
+        "material-ui",
+        "tabs"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "material-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-a11y-interaction-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "radix-primitives-a11y-interaction-pattern",
+      "version": "1.0.0",
+      "title": "Radix UI Primitives: Accessibility & Interaction Discipline",
+      "summary": "Detected 27 WAI-ARIA attributes/roles and 7 explicit keyboard interaction keys across analyzed components, backed by dedicated focus-scope/focus-trap primitives.",
+      "status": "verified",
+      "tags": [
+        "accessibility",
+        "global",
+        "interaction",
+        "radix-primitives"
+      ],
+      "metadata": {
+        "category": "interaction-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "radix-primitives"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-architecture-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "radix-primitives-architecture-pattern",
+      "version": "1.0.0",
+      "title": "Radix UI Primitives: headless Architecture & Composition",
+      "summary": "Structured as a multi-package workspace (70 package.json manifests) in the \"headless\" category with 278 source files and TypeScript-first implementation.",
+      "status": "verified",
+      "tags": [
+        "architecture",
+        "dialog",
+        "headless",
+        "radix-primitives",
+        "select",
+        "tabs",
+        "toast"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "radix-primitives"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-dialog-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "radix-primitives-dialog-pattern",
+      "version": "1.0.0",
+      "title": "Radix UI Primitives: Dialog Component Pattern",
+      "summary": "Dialog exposes 8 detected API props (as, defaultOpen, modal, onChange, onOpenChange, open) with 9 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "dialog",
+        "headless",
+        "radix-primitives"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "radix-primitives"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-select-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "radix-primitives-select-pattern",
+      "version": "1.0.0",
+      "title": "Radix UI Primitives: Select Component Pattern",
+      "summary": "Select exposes 15 detected API props (as, asChild, className, defaultOpen, defaultValue, dir) with 15 ARIA signals and 6 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "headless",
+        "radix-primitives",
+        "select"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "radix-primitives"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-styling-token-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "radix-primitives-styling-token-pattern",
+      "version": "1.0.0",
+      "title": "Radix UI Primitives: Styling & Token Extensibility",
+      "summary": "Styling mechanisms detected: css-variables, data-attributes (34 CSS/SCSS files; CSS variables: true; Tailwind: false).",
+      "status": "verified",
+      "tags": [
+        "radix-primitives",
+        "styling",
+        "tokens"
+      ],
+      "metadata": {
+        "category": "visual-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "radix-primitives"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-tabs-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "radix-primitives-tabs-pattern",
+      "version": "1.0.0",
+      "title": "Radix UI Primitives: Tabs Component Pattern",
+      "summary": "Tabs exposes 7 detected API props (defaultValue, dir, disabled, onChange, onValueChange, orientation) with 7 ARIA signals and 1 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "headless",
+        "radix-primitives",
+        "tabs"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "radix-primitives"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-a11y-interaction-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "seed-design-a11y-interaction-pattern",
+      "version": "1.0.0",
+      "title": "SEED Design (Karrot / Daangn): Accessibility & Interaction Discipline",
+      "summary": "Detected 11 WAI-ARIA attributes/roles and 0 explicit keyboard interaction keys across analyzed components, backed by dedicated focus-scope/focus-trap primitives.",
+      "status": "verified",
+      "tags": [
+        "accessibility",
+        "global",
+        "interaction",
+        "seed-design"
+      ],
+      "metadata": {
+        "category": "interaction-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "seed-design"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-architecture-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "seed-design-architecture-pattern",
+      "version": "1.0.0",
+      "title": "SEED Design (Karrot / Daangn): product Architecture & Composition",
+      "summary": "Structured as a multi-package workspace (132 package.json manifests) in the \"product\" category with 6286 source files and TypeScript-first implementation.",
+      "status": "verified",
+      "tags": [
+        "architecture",
+        "badge",
+        "button",
+        "dialog",
+        "input",
+        "product",
+        "seed-design",
+        "select",
+        "sheet",
+        "tabs",
+        "toast"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "seed-design"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-button-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "seed-design-button-pattern",
+      "version": "1.0.0",
+      "title": "SEED Design (Karrot / Daangn): Button Component Pattern",
+      "summary": "Button exposes 9 detected API props (className, color, disabled, loading, size, slots) with 2 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "button",
+        "product",
+        "seed-design"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "seed-design"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-dialog-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "seed-design-dialog-pattern",
+      "version": "1.0.0",
+      "title": "SEED Design (Karrot / Daangn): Dialog Component Pattern",
+      "summary": "Dialog exposes 6 detected API props (className, defaultOpen, modal, onOpenChange, open, value) with 4 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "dialog",
+        "product",
+        "seed-design"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "seed-design"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-select-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "seed-design-select-pattern",
+      "version": "1.0.0",
+      "title": "SEED Design (Karrot / Daangn): Select Component Pattern",
+      "summary": "Select exposes 15 detected API props (className, defaultOpen, defaultValue, disabled, invalid, modal) with 6 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "product",
+        "seed-design",
+        "select"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "seed-design"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-sheet-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "seed-design-sheet-pattern",
+      "version": "1.0.0",
+      "title": "SEED Design (Karrot / Daangn): Sheet Component Pattern",
+      "summary": "Sheet exposes 9 detected API props (className, dir, disabled, modal, onOpenChange, open) with 6 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "product",
+        "seed-design",
+        "sheet"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "seed-design"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-styling-token-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "seed-design-styling-token-pattern",
+      "version": "1.0.0",
+      "title": "SEED Design (Karrot / Daangn): Styling & Token Extensibility",
+      "summary": "Styling mechanisms detected: css-variables, data-attributes (332 CSS/SCSS files; CSS variables: true; Tailwind: true).",
+      "status": "verified",
+      "tags": [
+        "seed-design",
+        "styling",
+        "tokens"
+      ],
+      "metadata": {
+        "category": "visual-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "seed-design"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-tabs-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "seed-design-tabs-pattern",
+      "version": "1.0.0",
+      "title": "SEED Design (Karrot / Daangn): Tabs Component Pattern",
+      "summary": "Tabs exposes 6 detected API props (className, defaultValue, disabled, onValueChange, orientation, value) with 0 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "product",
+        "seed-design",
+        "tabs"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "seed-design"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-a11y-interaction-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "shadcn-ui-a11y-interaction-pattern",
+      "version": "1.0.0",
+      "title": "shadcn/ui: Accessibility & Interaction Discipline",
+      "summary": "Detected 7 WAI-ARIA attributes/roles and 1 explicit keyboard interaction keys across analyzed components.",
+      "status": "verified",
+      "tags": [
+        "accessibility",
+        "global",
+        "interaction",
+        "shadcn-ui"
+      ],
+      "metadata": {
+        "category": "interaction-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "shadcn-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-architecture-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "shadcn-ui-architecture-pattern",
+      "version": "1.0.0",
+      "title": "shadcn/ui: source-distribution Architecture & Composition",
+      "summary": "Structured as a multi-package workspace (80 package.json manifests) in the \"source-distribution\" category with 4396 source files and TypeScript-first implementation.",
+      "status": "verified",
+      "tags": [
+        "architecture",
+        "badge",
+        "button",
+        "card",
+        "dialog",
+        "input",
+        "select",
+        "shadcn-ui",
+        "sheet",
+        "source-distribution",
+        "table",
+        "tabs",
+        "toast"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "shadcn-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-button-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "shadcn-ui-button-pattern",
+      "version": "1.0.0",
+      "title": "shadcn/ui: Button Component Pattern",
+      "summary": "Button exposes 6 detected API props (asChild, className, disabled, invalid, size, variant) with 2 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "button",
+        "shadcn-ui",
+        "source-distribution"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "shadcn-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-dialog-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "shadcn-ui-dialog-pattern",
+      "version": "1.0.0",
+      "title": "shadcn/ui: Dialog Component Pattern",
+      "summary": "Dialog exposes 4 detected API props (className, disabled, size, variant) with 2 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "dialog",
+        "shadcn-ui",
+        "source-distribution"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "shadcn-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-select-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "shadcn-ui-select-pattern",
+      "version": "1.0.0",
+      "title": "shadcn/ui: Select Component Pattern",
+      "summary": "Select exposes 10 detected API props (className, color, disabled, invalid, open, placeholder) with 4 ARIA signals and 1 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "select",
+        "shadcn-ui",
+        "source-distribution"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "shadcn-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-sheet-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "shadcn-ui-sheet-pattern",
+      "version": "1.0.0",
+      "title": "shadcn/ui: Sheet Component Pattern",
+      "summary": "Sheet exposes 8 detected API props (className, disabled, modal, open, side, size) with 2 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "shadcn-ui",
+        "sheet",
+        "source-distribution"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "shadcn-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-styling-token-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "shadcn-ui-styling-token-pattern",
+      "version": "1.0.0",
+      "title": "shadcn/ui: Styling & Token Extensibility",
+      "summary": "Styling mechanisms detected: css-variables, cva, data-attributes, tailwind-utilities (70 CSS/SCSS files; CSS variables: true; Tailwind: true).",
+      "status": "verified",
+      "tags": [
+        "shadcn-ui",
+        "styling",
+        "tokens"
+      ],
+      "metadata": {
+        "category": "visual-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "shadcn-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-tabs-pattern@1.0.0",
+      "scope": "knowledge",
+      "kind": "KnowledgePattern",
+      "slug": "shadcn-ui-tabs-pattern",
+      "version": "1.0.0",
+      "title": "shadcn/ui: Tabs Component Pattern",
+      "summary": "Tabs exposes 4 detected API props (className, disabled, orientation, variant) with 2 ARIA signals and 0 keyboard hooks.",
+      "status": "verified",
+      "tags": [
+        "shadcn-ui",
+        "source-distribution",
+        "tabs"
+      ],
+      "metadata": {
+        "category": "component-pattern",
+        "visibility": "public",
+        "sourceIds": [
+          "shadcn-ui"
+        ]
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-astryx@1.0.0",
+      "scope": "knowledge",
+      "kind": "VerificationEvidence",
+      "slug": "evidence-astryx",
+      "version": "1.0.0",
+      "title": "License & Q41 Verification for Astryx",
+      "summary": "License=MIT (redistributable-knowledge-only), commit=74e274b4a394c3e71eb54a1921f358dc1c488183.",
+      "status": "verified",
+      "tags": [
+        "astryx",
+        "license-audit",
+        "q41-analysis"
+      ],
+      "metadata": {
+        "commitSha": "74e274b4a394c3e71eb54a1921f358dc1c488183",
+        "spdxId": "MIT",
+        "redistributable": true
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-headlessui@1.0.0",
+      "scope": "knowledge",
+      "kind": "VerificationEvidence",
+      "slug": "evidence-headlessui",
+      "version": "1.0.0",
+      "title": "License & Q41 Verification for Headless UI",
+      "summary": "License=MIT (redistributable-knowledge-only), commit=eea57cf46fd6767ed1059012f7073b88eb159fba.",
+      "status": "verified",
+      "tags": [
+        "headlessui",
+        "license-audit",
+        "q41-analysis"
+      ],
+      "metadata": {
+        "commitSha": "eea57cf46fd6767ed1059012f7073b88eb159fba",
+        "spdxId": "MIT",
+        "redistributable": true
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-line-design-system@1.0.0",
+      "scope": "knowledge",
+      "kind": "VerificationEvidence",
+      "slug": "evidence-line-design-system",
+      "version": "1.0.0",
+      "title": "License & Q41 Verification for LINE Design System",
+      "summary": "License=PROPRIETARY (restricted-reference-only), commit=reference-only.",
+      "status": "verified",
+      "tags": [
+        "license-audit",
+        "line-design-system",
+        "q41-analysis"
+      ],
+      "metadata": {
+        "commitSha": "reference-only",
+        "spdxId": "PROPRIETARY",
+        "redistributable": false
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-magicui@1.0.0",
+      "scope": "knowledge",
+      "kind": "VerificationEvidence",
+      "slug": "evidence-magicui",
+      "version": "1.0.0",
+      "title": "License & Q41 Verification for Magic UI",
+      "summary": "License=MIT (redistributable-knowledge-only), commit=2ef6969696aa8ddea19dbaf9a77536285e318694.",
+      "status": "verified",
+      "tags": [
+        "license-audit",
+        "magicui",
+        "q41-analysis"
+      ],
+      "metadata": {
+        "commitSha": "2ef6969696aa8ddea19dbaf9a77536285e318694",
+        "spdxId": "MIT",
+        "redistributable": true
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-material-ui@1.0.0",
+      "scope": "knowledge",
+      "kind": "VerificationEvidence",
+      "slug": "evidence-material-ui",
+      "version": "1.0.0",
+      "title": "License & Q41 Verification for MUI Material UI",
+      "summary": "License=MIT (redistributable-knowledge-only), commit=eb5ec306519d879f57f56d2ee104a8ec395fc1b5.",
+      "status": "verified",
+      "tags": [
+        "license-audit",
+        "material-ui",
+        "q41-analysis"
+      ],
+      "metadata": {
+        "commitSha": "eb5ec306519d879f57f56d2ee104a8ec395fc1b5",
+        "spdxId": "MIT",
+        "redistributable": true
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-radix-primitives@1.0.0",
+      "scope": "knowledge",
+      "kind": "VerificationEvidence",
+      "slug": "evidence-radix-primitives",
+      "version": "1.0.0",
+      "title": "License & Q41 Verification for Radix UI Primitives",
+      "summary": "License=MIT (redistributable-knowledge-only), commit=25b1c1f207a7b19afb78864ede88ca09a54b8552.",
+      "status": "verified",
+      "tags": [
+        "license-audit",
+        "q41-analysis",
+        "radix-primitives"
+      ],
+      "metadata": {
+        "commitSha": "25b1c1f207a7b19afb78864ede88ca09a54b8552",
+        "spdxId": "MIT",
+        "redistributable": true
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-seed-design@1.0.0",
+      "scope": "knowledge",
+      "kind": "VerificationEvidence",
+      "slug": "evidence-seed-design",
+      "version": "1.0.0",
+      "title": "License & Q41 Verification for SEED Design (Karrot / Daangn)",
+      "summary": "License=Apache-2.0 (redistributable-knowledge-only), commit=cfadc7d794762ae6b24305832a867e2324429f50.",
+      "status": "verified",
+      "tags": [
+        "license-audit",
+        "q41-analysis",
+        "seed-design"
+      ],
+      "metadata": {
+        "commitSha": "cfadc7d794762ae6b24305832a867e2324429f50",
+        "spdxId": "Apache-2.0",
+        "redistributable": true
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-shadcn-ui@1.0.0",
+      "scope": "knowledge",
+      "kind": "VerificationEvidence",
+      "slug": "evidence-shadcn-ui",
+      "version": "1.0.0",
+      "title": "License & Q41 Verification for shadcn/ui",
+      "summary": "License=MIT (redistributable-knowledge-only), commit=e4734c7c1a09272e5fad0713cee2b35979eedad4.",
+      "status": "verified",
+      "tags": [
+        "license-audit",
+        "q41-analysis",
+        "shadcn-ui"
+      ],
+      "metadata": {
+        "commitSha": "e4734c7c1a09272e5fad0713cee2b35979eedad4",
+        "spdxId": "MIT",
+        "redistributable": true
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-toss-tds@1.0.0",
+      "scope": "knowledge",
+      "kind": "VerificationEvidence",
+      "slug": "evidence-toss-tds",
+      "version": "1.0.0",
+      "title": "License & Q41 Verification for Toss TDS (Apps in Toss)",
+      "summary": "License=PROPRIETARY (restricted-reference-only), commit=reference-only.",
+      "status": "verified",
+      "tags": [
+        "license-audit",
+        "q41-analysis",
+        "toss-tds"
+      ],
+      "metadata": {
+        "commitSha": "reference-only",
+        "spdxId": "PROPRIETARY",
+        "redistributable": false
+      },
+      "createdAt": "2026-12-06T11:42:09.851Z",
+      "updatedAt": "2026-12-06T11:42:09.851Z"
+    }
+  ],
+  "edges": [
+    {
+      "id": "urn:dss:knowledge:AntiPattern:astryx-anti-pattern-copy-without-abstraction@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "source": "urn:dss:knowledge:AntiPattern:astryx-anti-pattern-copy-without-abstraction@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:AntiPattern:headlessui-anti-pattern-copy-without-abstraction@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "source": "urn:dss:knowledge:AntiPattern:headlessui-anti-pattern-copy-without-abstraction@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:AntiPattern:magicui-anti-pattern-copy-without-abstraction@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "source": "urn:dss:knowledge:AntiPattern:magicui-anti-pattern-copy-without-abstraction@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:AntiPattern:material-ui-anti-pattern-copy-without-abstraction@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "source": "urn:dss:knowledge:AntiPattern:material-ui-anti-pattern-copy-without-abstraction@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:AntiPattern:radix-primitives-anti-pattern-copy-without-abstraction@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "source": "urn:dss:knowledge:AntiPattern:radix-primitives-anti-pattern-copy-without-abstraction@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:AntiPattern:seed-design-anti-pattern-copy-without-abstraction@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "source": "urn:dss:knowledge:AntiPattern:seed-design-anti-pattern-copy-without-abstraction@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:AntiPattern:shadcn-ui-anti-pattern-copy-without-abstraction@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "source": "urn:dss:knowledge:AntiPattern:shadcn-ui-anti-pattern-copy-without-abstraction@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-astryx@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "source": "urn:dss:knowledge:DesignDecision:dec-benchmark-astryx@1.0.0",
+      "relation": "references",
+      "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-headlessui@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "source": "urn:dss:knowledge:DesignDecision:dec-benchmark-headlessui@1.0.0",
+      "relation": "references",
+      "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-magicui@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "source": "urn:dss:knowledge:DesignDecision:dec-benchmark-magicui@1.0.0",
+      "relation": "references",
+      "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-material-ui@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "source": "urn:dss:knowledge:DesignDecision:dec-benchmark-material-ui@1.0.0",
+      "relation": "references",
+      "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-radix-primitives@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "source": "urn:dss:knowledge:DesignDecision:dec-benchmark-radix-primitives@1.0.0",
+      "relation": "references",
+      "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-seed-design@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "source": "urn:dss:knowledge:DesignDecision:dec-benchmark-seed-design@1.0.0",
+      "relation": "references",
+      "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-shadcn-ui@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "source": "urn:dss:knowledge:DesignDecision:dec-benchmark-shadcn-ui@1.0.0",
+      "relation": "references",
+      "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-boundary-line-design-system@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0",
+      "source": "urn:dss:knowledge:DesignDecision:dec-boundary-line-design-system@1.0.0",
+      "relation": "references",
+      "target": "urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:DesignDecision:dec-boundary-toss-tds@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0",
+      "source": "urn:dss:knowledge:DesignDecision:dec-boundary-toss-tds@1.0.0",
+      "relation": "references",
+      "target": "urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-astryx@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "source": "urn:dss:knowledge:Documentation:benchmark-doc-astryx@1.0.0",
+      "relation": "documents",
+      "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-headlessui@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "source": "urn:dss:knowledge:Documentation:benchmark-doc-headlessui@1.0.0",
+      "relation": "documents",
+      "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-line-design-system@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0",
+      "source": "urn:dss:knowledge:Documentation:benchmark-doc-line-design-system@1.0.0",
+      "relation": "documents",
+      "target": "urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-magicui@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "source": "urn:dss:knowledge:Documentation:benchmark-doc-magicui@1.0.0",
+      "relation": "documents",
+      "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-material-ui@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "source": "urn:dss:knowledge:Documentation:benchmark-doc-material-ui@1.0.0",
+      "relation": "documents",
+      "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-radix-primitives@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "source": "urn:dss:knowledge:Documentation:benchmark-doc-radix-primitives@1.0.0",
+      "relation": "documents",
+      "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-seed-design@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "source": "urn:dss:knowledge:Documentation:benchmark-doc-seed-design@1.0.0",
+      "relation": "documents",
+      "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-shadcn-ui@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "source": "urn:dss:knowledge:Documentation:benchmark-doc-shadcn-ui@1.0.0",
+      "relation": "documents",
+      "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:Documentation:benchmark-doc-toss-tds@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0",
+      "source": "urn:dss:knowledge:Documentation:benchmark-doc-toss-tds@1.0.0",
+      "relation": "documents",
+      "target": "urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-a11y-interaction-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:astryx-a11y-interaction-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-architecture-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:astryx-architecture-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-button-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:astryx-button-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-dialog-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:astryx-dialog-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-select-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:astryx-select-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-sheet-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:astryx-sheet-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-styling-token-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:astryx-styling-token-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:astryx-tabs-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:astryx-tabs-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:headlessui-a11y-interaction-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:headlessui-a11y-interaction-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:headlessui-architecture-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:headlessui-architecture-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:headlessui-button-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:headlessui-button-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:headlessui-dialog-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:headlessui-dialog-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:headlessui-select-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:headlessui-select-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:headlessui-styling-token-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:headlessui-styling-token-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:headlessui-tabs-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:headlessui-tabs-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:magicui-a11y-interaction-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:magicui-a11y-interaction-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:magicui-architecture-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:magicui-architecture-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:magicui-button-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:magicui-button-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:magicui-styling-token-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:magicui-styling-token-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-a11y-interaction-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:material-ui-a11y-interaction-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-architecture-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:material-ui-architecture-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-button-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:material-ui-button-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-dialog-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:material-ui-dialog-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-select-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:material-ui-select-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-sheet-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:material-ui-sheet-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-styling-token-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:material-ui-styling-token-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:material-ui-tabs-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:material-ui-tabs-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-a11y-interaction-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:radix-primitives-a11y-interaction-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-architecture-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:radix-primitives-architecture-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-dialog-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:radix-primitives-dialog-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-select-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:radix-primitives-select-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-styling-token-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:radix-primitives-styling-token-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-tabs-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:radix-primitives-tabs-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-a11y-interaction-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:seed-design-a11y-interaction-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-architecture-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:seed-design-architecture-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-button-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:seed-design-button-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-dialog-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:seed-design-dialog-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-select-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:seed-design-select-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-sheet-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:seed-design-sheet-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-styling-token-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:seed-design-styling-token-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:seed-design-tabs-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:seed-design-tabs-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-a11y-interaction-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-a11y-interaction-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-architecture-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-architecture-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-button-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-button-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-dialog-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-dialog-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-select-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-select-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-sheet-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-sheet-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-styling-token-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-styling-token-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-tabs-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-tabs-pattern@1.0.0",
+      "relation": "derives_from",
+      "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-astryx@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "source": "urn:dss:knowledge:VerificationEvidence:evidence-astryx@1.0.0",
+      "relation": "verifies",
+      "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-headlessui@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "source": "urn:dss:knowledge:VerificationEvidence:evidence-headlessui@1.0.0",
+      "relation": "verifies",
+      "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-line-design-system@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0",
+      "source": "urn:dss:knowledge:VerificationEvidence:evidence-line-design-system@1.0.0",
+      "relation": "verifies",
+      "target": "urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-magicui@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "source": "urn:dss:knowledge:VerificationEvidence:evidence-magicui@1.0.0",
+      "relation": "verifies",
+      "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-material-ui@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "source": "urn:dss:knowledge:VerificationEvidence:evidence-material-ui@1.0.0",
+      "relation": "verifies",
+      "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-radix-primitives@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "source": "urn:dss:knowledge:VerificationEvidence:evidence-radix-primitives@1.0.0",
+      "relation": "verifies",
+      "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-seed-design@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "source": "urn:dss:knowledge:VerificationEvidence:evidence-seed-design@1.0.0",
+      "relation": "verifies",
+      "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-shadcn-ui@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "source": "urn:dss:knowledge:VerificationEvidence:evidence-shadcn-ui@1.0.0",
+      "relation": "verifies",
+      "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    },
+    {
+      "id": "urn:dss:knowledge:VerificationEvidence:evidence-toss-tds@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0",
+      "source": "urn:dss:knowledge:VerificationEvidence:evidence-toss-tds@1.0.0",
+      "relation": "verifies",
+      "target": "urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0",
+      "createdAt": "2026-12-06T11:42:09.851Z"
+    }
+  ]
+}

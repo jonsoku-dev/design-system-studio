@@ -1,0 +1,2035 @@
+{
+  "version": "1.0.0",
+  "generatedAt": "2026-12-06T11:42:09.851Z",
+  "sources": [
+    {
+      "id": "astryx",
+      "name": "Astryx",
+      "kind": "ui-library",
+      "repoOrUrl": "https://github.com/meta/astryx.git",
+      "version": "74e274b4a394",
+      "license": "MIT",
+      "redistributable": true,
+      "visibility": "public",
+      "analyzedAt": "2026-12-06T11:42:09.751Z",
+      "componentsAnalyzed": [
+        "Button",
+        "Dialog",
+        "Input",
+        "Select",
+        "Tabs",
+        "Sheet",
+        "Toast",
+        "Card",
+        "Table",
+        "Badge"
+      ],
+      "summary": "Meta open-source UI library benchmark inspected directly from upstream git source for architecture, component patterns, and engineering tradeoffs.",
+      "urn": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0"
+    },
+    {
+      "id": "headlessui",
+      "name": "Headless UI",
+      "kind": "ui-library",
+      "repoOrUrl": "https://github.com/tailwindlabs/headlessui.git",
+      "version": "eea57cf46fd6",
+      "license": "MIT",
+      "redistributable": true,
+      "visibility": "public",
+      "analyzedAt": "2026-12-06T11:42:09.526Z",
+      "componentsAnalyzed": [
+        "Button",
+        "Dialog",
+        "Input",
+        "Select",
+        "Tabs"
+      ],
+      "summary": "Completely unstyled, fully accessible UI primitives designed by Tailwind Labs for seamless Tailwind CSS integration.",
+      "urn": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0"
+    },
+    {
+      "id": "line-design-system",
+      "name": "LINE Design System",
+      "kind": "product-system",
+      "repoOrUrl": "https://designsystem.line.me/",
+      "version": "reference-only",
+      "license": "PROPRIETARY",
+      "redistributable": false,
+      "visibility": "public",
+      "analyzedAt": "2026-12-06T11:42:09.851Z",
+      "componentsAnalyzed": [],
+      "summary": "Non-redistributable product design system reference pointer (LINE Design System terms). Recorded strictly as metadata with usage boundary guardrails.",
+      "urn": "urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0"
+    },
+    {
+      "id": "magicui",
+      "name": "Magic UI",
+      "kind": "ui-library",
+      "repoOrUrl": "https://github.com/magicuidesign/magicui.git",
+      "version": "2ef6969696aa",
+      "license": "MIT",
+      "redistributable": true,
+      "visibility": "public",
+      "analyzedAt": "2026-12-06T11:42:09.676Z",
+      "componentsAnalyzed": [
+        "Button",
+        "Card"
+      ],
+      "summary": "Creative, motion-rich UI components and landing-page effects distributed as source snippets built with React, Tailwind CSS, and Motion.",
+      "urn": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0"
+    },
+    {
+      "id": "material-ui",
+      "name": "MUI Material UI",
+      "kind": "ui-library",
+      "repoOrUrl": "https://github.com/mui/material-ui.git",
+      "version": "eb5ec306519d",
+      "license": "MIT",
+      "redistributable": true,
+      "visibility": "public",
+      "analyzedAt": "2026-12-06T11:42:09.607Z",
+      "componentsAnalyzed": [
+        "Button",
+        "Dialog",
+        "Input",
+        "Select",
+        "Tabs",
+        "Sheet",
+        "Toast",
+        "Card",
+        "Table",
+        "Badge"
+      ],
+      "summary": "Comprehensive React component suite implementing Material Design with theme tokens, slot customization, and enterprise-scale API coverage.",
+      "urn": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0"
+    },
+    {
+      "id": "radix-primitives",
+      "name": "Radix UI Primitives",
+      "kind": "ui-library",
+      "repoOrUrl": "https://github.com/radix-ui/primitives.git",
+      "version": "25b1c1f207a7",
+      "license": "MIT",
+      "redistributable": true,
+      "visibility": "public",
+      "analyzedAt": "2026-12-06T11:42:09.492Z",
+      "componentsAnalyzed": [
+        "Dialog",
+        "Select",
+        "Tabs",
+        "Toast"
+      ],
+      "summary": "Unstyled, accessible React primitives emphasizing compound composition, asChild slot delegation, and WAI-ARIA compliance.",
+      "urn": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0"
+    },
+    {
+      "id": "seed-design",
+      "name": "SEED Design (Karrot / Daangn)",
+      "kind": "product-system",
+      "repoOrUrl": "https://github.com/daangn/seed-design.git",
+      "version": "cfadc7d79476",
+      "license": "Apache-2.0",
+      "redistributable": true,
+      "visibility": "public",
+      "analyzedAt": "2026-12-06T11:42:09.683Z",
+      "componentsAnalyzed": [
+        "Button",
+        "Dialog",
+        "Input",
+        "Select",
+        "Tabs",
+        "Sheet",
+        "Toast",
+        "Badge"
+      ],
+      "summary": "Open-source Korean product design system from Daangn (Karrot) featuring semantic tokens, recipes, mobile-first ergonomics, and multi-platform specs.",
+      "urn": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0"
+    },
+    {
+      "id": "shadcn-ui",
+      "name": "shadcn/ui",
+      "kind": "ui-library",
+      "repoOrUrl": "https://github.com/shadcn-ui/ui.git",
+      "version": "e4734c7c1a09",
+      "license": "MIT",
+      "redistributable": true,
+      "visibility": "public",
+      "analyzedAt": "2026-12-06T11:42:09.551Z",
+      "componentsAnalyzed": [
+        "Button",
+        "Dialog",
+        "Input",
+        "Select",
+        "Tabs",
+        "Sheet",
+        "Toast",
+        "Card",
+        "Table",
+        "Badge"
+      ],
+      "summary": "Source-distributed component registry combining accessible primitives with Tailwind CSS, CVA variants, and direct code ownership.",
+      "urn": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0"
+    },
+    {
+      "id": "toss-tds",
+      "name": "Toss TDS (Apps in Toss)",
+      "kind": "product-system",
+      "repoOrUrl": "https://developers-apps-in-toss.toss.im/landing-page/landing-page-en/design/components",
+      "version": "reference-only",
+      "license": "PROPRIETARY",
+      "redistributable": false,
+      "visibility": "public",
+      "analyzedAt": "2026-12-06T11:42:09.851Z",
+      "componentsAnalyzed": [],
+      "summary": "Non-redistributable product design system reference pointer (Apps in Toss terms). Recorded strictly as metadata with usage boundary guardrails.",
+      "urn": "urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0"
+    }
+  ],
+  "patterns": [
+    {
+      "id": "astryx-a11y-interaction-pattern",
+      "title": "Astryx: Accessibility & Interaction Discipline",
+      "category": "interaction-pattern",
+      "summary": "Detected 25 WAI-ARIA attributes/roles and 3 explicit keyboard interaction keys across analyzed components.",
+      "guidance": "Interaction layer combines component-level event handlers, portal layering, keyboard triggers (ArrowDown, Enter, Tab). Evidence: astryx@74e274b4a394:apps/sandbox/src/app/(raw)/pages/mobile-keyboard-fields/page.tsx, astryx@74e274b4a394:apps/storybook/stories/useKeyboardHint.stories.tsx, astryx@74e274b4a394:internal/eslint-plugin-astryx/focus-outline-keyboard-only.js.",
+      "tradeoffs": {
+        "pros": [
+          "Grounded WAI-ARIA roles/attributes and keyboard interaction model."
+        ],
+        "cons": [
+          "Requires preserving semantic props and focus guards when wrapping components."
+        ]
+      },
+      "sourceIds": [
+        "astryx"
+      ],
+      "visibility": "public",
+      "tags": [
+        "accessibility",
+        "interaction",
+        "astryx",
+        "global"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:astryx-a11y-interaction-pattern@1.0.0"
+    },
+    {
+      "id": "astryx-architecture-pattern",
+      "title": "Astryx: component Architecture & Composition",
+      "category": "component-pattern",
+      "summary": "Structured as a multi-package workspace (45 package.json manifests) in the \"component\" category with 6200 source files and TypeScript-first implementation.",
+      "guidance": "Analyzed 10 core component families exposing 24 recurring API props (as, className, color, dir, disabled, duration, elevation, invalid). Supports slot/slotProps customization. Evidence: astryx@74e274b4a394:packages/core/src/Button/Button.tsx, astryx@74e274b4a394:packages/core/src/Button/index.ts, astryx@74e274b4a394:packages/native/src/components/Button.ts.",
+      "tradeoffs": {
+        "pros": [
+          "Analyzed 10 core component families exposing 24 recurring API props (as, className, color, dir, disabled, duration, elevation, invalid). Supports slot/slotProps customization.",
+          "Performance posture: fine-grained per-package tree-shaking; zero-runtime CSS/Tailwind/unstyled overhead; dedicated Playwright perf suite present."
+        ],
+        "cons": [
+          "Provides comprehensive component coverage (slot/slotProps extensibility) and ready-to-ship visual consistency, with structured theme/token conventions to manage."
+        ]
+      },
+      "sourceIds": [
+        "astryx"
+      ],
+      "visibility": "public",
+      "tags": [
+        "architecture",
+        "component",
+        "astryx",
+        "button",
+        "dialog",
+        "input",
+        "select",
+        "tabs",
+        "sheet",
+        "toast",
+        "card",
+        "table",
+        "badge"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:astryx-architecture-pattern@1.0.0"
+    },
+    {
+      "id": "astryx-button-pattern",
+      "title": "Astryx: Button Component Pattern",
+      "category": "component-pattern",
+      "summary": "Button exposes 12 detected API props (as, className, color, disabled, elevation, isLoading) with 10 ARIA signals and 1 keyboard hooks.",
+      "guidance": "Reference astryx@74e274b4a394:packages/core/src/Button/Button.tsx, astryx@74e274b4a394:packages/core/src/Button/index.ts, astryx@74e274b4a394:packages/native/src/components/Button.ts for Button composition, state (useState, useTransition), and styling (css-variables, stylex).",
+      "tradeoffs": {
+        "pros": [
+          "Explicit predictable component API.",
+          "Explicit ARIA coverage (aria-busy, aria-describedby, aria-disabled, aria-expanded)."
+        ],
+        "cons": [
+          "Requires consistent loading state token contract."
+        ]
+      },
+      "sourceIds": [
+        "astryx"
+      ],
+      "visibility": "public",
+      "tags": [
+        "button",
+        "component",
+        "astryx"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:astryx-button-pattern@1.0.0"
+    },
+    {
+      "id": "astryx-dialog-pattern",
+      "title": "Astryx: Dialog Component Pattern",
+      "category": "component-pattern",
+      "summary": "Dialog exposes 12 detected API props (className, color, dir, isLoading, modal, onOpenChange) with 7 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference astryx@74e274b4a394:packages/core/src/AlertDialog/AlertDialog.tsx, astryx@74e274b4a394:packages/core/src/Dialog/Dialog.tsx, astryx@74e274b4a394:packages/core/src/AlertDialog/index.ts for Dialog composition, state (useId, useState), and styling (css-variables, stylex).",
+      "tradeoffs": {
+        "pros": [
+          "Explicit predictable component API.",
+          "Explicit ARIA coverage (aria-describedby, aria-hidden, aria-label, aria-labelledby)."
+        ],
+        "cons": [
+          "Requires consistent loading state token contract."
+        ]
+      },
+      "sourceIds": [
+        "astryx"
+      ],
+      "visibility": "public",
+      "tags": [
+        "dialog",
+        "component",
+        "astryx"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:astryx-dialog-pattern@1.0.0"
+    },
+    {
+      "id": "astryx-select-pattern",
+      "title": "Astryx: Select Component Pattern",
+      "category": "component-pattern",
+      "summary": "Select exposes 14 detected API props (color, disabled, invalid, isLoading, onChange, onOpenChange) with 12 ARIA signals and 1 keyboard hooks.",
+      "guidance": "Reference astryx@74e274b4a394:packages/core/src/ComplexSelector/ComplexSelector.tsx, astryx@74e274b4a394:packages/core/src/ComplexSelector/index.ts for Select composition, state (useId, useTransition), and styling (css-variables, stylex).",
+      "tradeoffs": {
+        "pros": [
+          "Explicit predictable component API.",
+          "Explicit ARIA coverage (aria-busy, aria-controls, aria-describedby, aria-disabled)."
+        ],
+        "cons": [
+          "Requires consistent loading state token contract."
+        ]
+      },
+      "sourceIds": [
+        "astryx"
+      ],
+      "visibility": "public",
+      "tags": [
+        "select",
+        "component",
+        "astryx"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:astryx-select-pattern@1.0.0"
+    },
+    {
+      "id": "astryx-sheet-pattern",
+      "title": "Astryx: Sheet Component Pattern",
+      "category": "component-pattern",
+      "summary": "Sheet exposes 10 detected API props (className, color, duration, modal, onOpenChange, open) with 5 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference astryx@74e274b4a394:packages/core/src/BottomSheet/BottomSheet.tsx, astryx@74e274b4a394:packages/core/src/Drawer/Drawer.tsx, astryx@74e274b4a394:packages/core/src/motion/uikit/sheet.ts for Sheet composition, state (useState), and styling (css-variables, stylex).",
+      "tradeoffs": {
+        "pros": [
+          "Explicit predictable component API.",
+          "Explicit ARIA coverage (aria-hidden, aria-label, aria-labelledby, aria-modal)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "astryx"
+      ],
+      "visibility": "public",
+      "tags": [
+        "sheet",
+        "component",
+        "astryx"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:astryx-sheet-pattern@1.0.0"
+    },
+    {
+      "id": "astryx-styling-token-pattern",
+      "title": "Astryx: Styling & Token Extensibility",
+      "category": "visual-pattern",
+      "summary": "Styling mechanisms detected: css-variables, stylex (40 CSS/SCSS files; CSS variables: true; Tailwind: true).",
+      "guidance": "Adopt matching styling contract (css-variables, stylex, css-custom-properties) aligned with project distribution goals. Evidence: astryx@74e274b4a394:apps/example-nextjs-stylex/README.md, astryx@74e274b4a394:apps/example-nextjs-tailwind/README.md, astryx@74e274b4a394:docs/architecture/theme-application.md.",
+      "tradeoffs": {
+        "pros": [
+          "Styling mechanisms detected: css-variables, stylex (40 CSS/SCSS files; CSS variables: true; Tailwind: true)."
+        ],
+        "cons": [
+          "Provides comprehensive component coverage (slot/slotProps extensibility) and ready-to-ship visual consistency, with structured theme/token conventions to manage."
+        ]
+      },
+      "sourceIds": [
+        "astryx"
+      ],
+      "visibility": "public",
+      "tags": [
+        "styling",
+        "tokens",
+        "astryx"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:astryx-styling-token-pattern@1.0.0"
+    },
+    {
+      "id": "astryx-tabs-pattern",
+      "title": "Astryx: Tabs Component Pattern",
+      "category": "component-pattern",
+      "summary": "Tabs exposes 7 detected API props (as, className, color, disabled, onChange, size) with 8 ARIA signals and 1 keyboard hooks.",
+      "guidance": "Reference astryx@74e274b4a394:packages/core/src/TabList/Tab.tsx for Tabs composition, state (React state), and styling (css-variables, stylex).",
+      "tradeoffs": {
+        "pros": [
+          "Explicit predictable component API.",
+          "Explicit ARIA coverage (aria-controls, aria-current, aria-disabled, aria-hidden)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "astryx"
+      ],
+      "visibility": "public",
+      "tags": [
+        "tabs",
+        "component",
+        "astryx"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:astryx-tabs-pattern@1.0.0"
+    },
+    {
+      "id": "headlessui-a11y-interaction-pattern",
+      "title": "Headless UI: Accessibility & Interaction Discipline",
+      "category": "interaction-pattern",
+      "summary": "Detected 24 WAI-ARIA attributes/roles and 12 explicit keyboard interaction keys across analyzed components, backed by dedicated focus-scope/focus-trap primitives.",
+      "guidance": "Interaction layer combines component-level event handlers, portal layering, keyboard triggers (ArrowDown, ArrowLeft, ArrowRight, ArrowUp, End, Enter). Evidence: headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/focus-trap-features/focus-trap-features.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/focus-trap/focus-trap.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/keyboard.ts.",
+      "tradeoffs": {
+        "pros": [
+          "Grounded WAI-ARIA roles/attributes and keyboard interaction model."
+        ],
+        "cons": [
+          "Requires preserving semantic props and focus guards when wrapping components."
+        ]
+      },
+      "sourceIds": [
+        "headlessui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "accessibility",
+        "interaction",
+        "headlessui",
+        "global"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:headlessui-a11y-interaction-pattern@1.0.0"
+    },
+    {
+      "id": "headlessui-architecture-pattern",
+      "title": "Headless UI: headless Architecture & Composition",
+      "category": "component-pattern",
+      "summary": "Structured as a multi-package workspace (6 package.json manifests) in the \"headless\" category with 327 source files and TypeScript-first implementation.",
+      "guidance": "Analyzed 5 core component families exposing 12 recurring API props (as, defaultValue, disabled, invalid, modal, onChange, open, orientation). Supports slot/slotProps customization. Evidence: headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/button/button.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/close-button/close-button.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/dialog/dialog.tsx.",
+      "tradeoffs": {
+        "pros": [
+          "Analyzed 5 core component families exposing 12 recurring API props (as, defaultValue, disabled, invalid, modal, onChange, open, orientation). Supports slot/slotProps customization.",
+          "Performance posture: fine-grained per-package tree-shaking; zero-runtime CSS/Tailwind/unstyled overhead."
+        ],
+        "cons": [
+          "Excels at accessibility, keyboard behavior, and zero style lock-in, but requires teams to build their own token, styling, and visual craft layer."
+        ]
+      },
+      "sourceIds": [
+        "headlessui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "architecture",
+        "headless",
+        "headlessui",
+        "button",
+        "dialog",
+        "input",
+        "select",
+        "tabs"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:headlessui-architecture-pattern@1.0.0"
+    },
+    {
+      "id": "headlessui-button-pattern",
+      "title": "Headless UI: Button Component Pattern",
+      "category": "component-pattern",
+      "summary": "Button exposes 1 detected API props (disabled) with 0 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/button/button.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/close-button/close-button.tsx for Button composition, state (React state), and styling (unstyled).",
+      "tradeoffs": {
+        "pros": [
+          "Supports polymorphic / slot composition.",
+          "Lightweight semantic HTML wrapper."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "headlessui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "button",
+        "headless",
+        "headlessui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:headlessui-button-pattern@1.0.0"
+    },
+    {
+      "id": "headlessui-dialog-pattern",
+      "title": "Headless UI: Dialog Component Pattern",
+      "category": "component-pattern",
+      "summary": "Dialog exposes 4 detected API props (as, open, slots, value) with 5 ARIA signals and 1 keyboard hooks.",
+      "guidance": "Reference headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/dialog/dialog.tsx, headlessui@eea57cf46fd6:packages/@headlessui-vue/src/components/dialog/dialog.ts for Dialog composition, state (FocusTrap, Portal, createContext, useContext), and styling (unstyled).",
+      "tradeoffs": {
+        "pros": [
+          "Supports polymorphic / slot composition.",
+          "Explicit ARIA coverage (aria-describedby, aria-hidden, aria-labelledby, aria-modal)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "headlessui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "dialog",
+        "headless",
+        "headlessui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:headlessui-dialog-pattern@1.0.0"
+    },
+    {
+      "id": "headlessui-select-pattern",
+      "title": "Headless UI: Select Component Pattern",
+      "category": "component-pattern",
+      "summary": "Select exposes 12 detected API props (as, defaultValue, disabled, invalid, modal, onChange) with 18 ARIA signals and 12 keyboard hooks.",
+      "guidance": "Reference headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/combobox/combobox.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/listbox/listbox.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/select/select.tsx for Select composition, state (Portal, createContext, useContext, useEvent), and styling (data-attributes).",
+      "tradeoffs": {
+        "pros": [
+          "Supports polymorphic / slot composition.",
+          "Explicit ARIA coverage (aria-activedescendant, aria-autocomplete, aria-checked, aria-controls)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "headlessui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "select",
+        "headless",
+        "headlessui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:headlessui-select-pattern@1.0.0"
+    },
+    {
+      "id": "headlessui-styling-token-pattern",
+      "title": "Headless UI: Styling & Token Extensibility",
+      "category": "visual-pattern",
+      "summary": "Styling mechanisms detected: data-attributes (2 CSS/SCSS files; CSS variables: true; Tailwind: true).",
+      "guidance": "Adopt matching styling contract (data-attributes, css-custom-properties, data-state-styling-hooks) aligned with project distribution goals. Evidence: headlessui@eea57cf46fd6:packages/@headlessui-tailwindcss/CHANGELOG.md, headlessui@eea57cf46fd6:packages/@headlessui-tailwindcss/README.md, headlessui@eea57cf46fd6:packages/@headlessui-tailwindcss/jest.config.cjs.",
+      "tradeoffs": {
+        "pros": [
+          "Styling mechanisms detected: data-attributes (2 CSS/SCSS files; CSS variables: true; Tailwind: true)."
+        ],
+        "cons": [
+          "Excels at accessibility, keyboard behavior, and zero style lock-in, but requires teams to build their own token, styling, and visual craft layer."
+        ]
+      },
+      "sourceIds": [
+        "headlessui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "styling",
+        "tokens",
+        "headlessui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:headlessui-styling-token-pattern@1.0.0"
+    },
+    {
+      "id": "headlessui-tabs-pattern",
+      "title": "Headless UI: Tabs Component Pattern",
+      "category": "component-pattern",
+      "summary": "Tabs exposes 6 detected API props (as, disabled, onChange, orientation, slots, value) with 8 ARIA signals and 11 keyboard hooks.",
+      "guidance": "Reference headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/tab/tab.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/tabs/tabs.tsx, headlessui@eea57cf46fd6:packages/@headlessui-vue/src/components/tabs/tabs.ts for Tabs composition, state (createContext, useContext, useEvent, useId), and styling (unstyled).",
+      "tradeoffs": {
+        "pros": [
+          "Supports polymorphic / slot composition.",
+          "Explicit ARIA coverage (aria-controls, aria-hidden, aria-labelledby, aria-orientation)."
+        ],
+        "cons": [
+          "Requires consistent loading state token contract."
+        ]
+      },
+      "sourceIds": [
+        "headlessui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "tabs",
+        "headless",
+        "headlessui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:headlessui-tabs-pattern@1.0.0"
+    },
+    {
+      "id": "magicui-a11y-interaction-pattern",
+      "title": "Magic UI: Accessibility & Interaction Discipline",
+      "category": "interaction-pattern",
+      "summary": "Detected 2 WAI-ARIA attributes/roles and 0 explicit keyboard interaction keys across analyzed components.",
+      "guidance": "Interaction layer combines component-level event handlers, and motion/animation primitives. Evidence: magicui@2ef6969696aa:apps/www/registry/magicui/animated-subscribe-button.tsx, magicui@2ef6969696aa:apps/www/registry/magicui/interactive-hover-button.tsx, magicui@2ef6969696aa:apps/www/registry/magicui/pulsating-button.tsx.",
+      "tradeoffs": {
+        "pros": [
+          "Grounded WAI-ARIA roles/attributes and keyboard interaction model."
+        ],
+        "cons": [
+          "Requires preserving semantic props and focus guards when wrapping components."
+        ]
+      },
+      "sourceIds": [
+        "magicui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "accessibility",
+        "interaction",
+        "magicui",
+        "global"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:magicui-a11y-interaction-pattern@1.0.0"
+    },
+    {
+      "id": "magicui-architecture-pattern",
+      "title": "Magic UI: creative Architecture & Composition",
+      "category": "component-pattern",
+      "summary": "Structured as a multi-package workspace (2 package.json manifests) in the \"creative\" category with 367 source files and TypeScript-first implementation.",
+      "guidance": "Analyzed 2 core component families exposing 9 recurring API props (as, asChild, className, disabled, duration, invalid, radius, size). Supports Slot/asChild delegation. Evidence: magicui@2ef6969696aa:apps/www/registry/magicui/animated-subscribe-button.tsx, magicui@2ef6969696aa:apps/www/registry/magicui/interactive-hover-button.tsx, magicui@2ef6969696aa:apps/www/registry/magicui/pulsating-button.tsx.",
+      "tradeoffs": {
+        "pros": [
+          "Analyzed 2 core component families exposing 9 recurring API props (as, asChild, className, disabled, duration, invalid, radius, size). Supports Slot/asChild delegation.",
+          "Performance posture: modular component imports; zero-runtime CSS/Tailwind/unstyled overhead."
+        ],
+        "cons": [
+          "Delivers high visual craft and motion-rich hero/marketing components (367 source files), but requires strict reduced-motion and accessibility verification before core product adoption."
+        ]
+      },
+      "sourceIds": [
+        "magicui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "architecture",
+        "creative",
+        "magicui",
+        "button",
+        "card"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:magicui-architecture-pattern@1.0.0"
+    },
+    {
+      "id": "magicui-button-pattern",
+      "title": "Magic UI: Button Component Pattern",
+      "category": "component-pattern",
+      "summary": "Button exposes 8 detected API props (asChild, className, disabled, duration, invalid, radius) with 2 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference magicui@2ef6969696aa:apps/www/registry/magicui/animated-subscribe-button.tsx, magicui@2ef6969696aa:apps/www/registry/magicui/interactive-hover-button.tsx, magicui@2ef6969696aa:apps/www/registry/magicui/pulsating-button.tsx for Button composition, state (Slot, forwardRef, useState), and styling (css-variables, cva, data-attributes, motion, tailwind-utilities).",
+      "tradeoffs": {
+        "pros": [
+          "Supports polymorphic / slot composition.",
+          "Explicit ARIA coverage (aria-hidden, aria-invalid)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "magicui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "button",
+        "creative",
+        "magicui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:magicui-button-pattern@1.0.0"
+    },
+    {
+      "id": "magicui-styling-token-pattern",
+      "title": "Magic UI: Styling & Token Extensibility",
+      "category": "visual-pattern",
+      "summary": "Styling mechanisms detected: css-variables, cva, data-attributes, motion, tailwind-utilities (1 CSS/SCSS files; CSS variables: true; Tailwind: true).",
+      "guidance": "Adopt matching styling contract (css-variables, cva, data-attributes, motion, tailwind-utilities) aligned with project distribution goals. Evidence: magicui@2ef6969696aa:apps/www/content/blog/install-tailwind-css.mdx, magicui@2ef6969696aa:apps/www/content/blog/install-tailwind-react.mdx, magicui@2ef6969696aa:apps/www/content/blog/installing-tailwind-css.mdx.",
+      "tradeoffs": {
+        "pros": [
+          "Styling mechanisms detected: css-variables, cva, data-attributes, motion, tailwind-utilities (1 CSS/SCSS files; CSS variables: true; Tailwind: true)."
+        ],
+        "cons": [
+          "Delivers high visual craft and motion-rich hero/marketing components (367 source files), but requires strict reduced-motion and accessibility verification before core product adoption."
+        ]
+      },
+      "sourceIds": [
+        "magicui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "styling",
+        "tokens",
+        "magicui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:magicui-styling-token-pattern@1.0.0"
+    },
+    {
+      "id": "material-ui-a11y-interaction-pattern",
+      "title": "MUI Material UI: Accessibility & Interaction Discipline",
+      "category": "interaction-pattern",
+      "summary": "Detected 14 WAI-ARIA attributes/roles and 1 explicit keyboard interaction keys across analyzed components.",
+      "guidance": "Interaction layer combines dismissable-layer / outside-click handling, portal layering, keyboard triggers (Backspace). Evidence: material-ui@eb5ec306519d:packages-internal/core-docs/src/codeVariant/codeVariant.tsx, material-ui@eb5ec306519d:packages-internal/core-docs/src/codeVariant/index.ts, material-ui@eb5ec306519d:packages/mui-icons-material/lib/Accessible.js.",
+      "tradeoffs": {
+        "pros": [
+          "Grounded WAI-ARIA roles/attributes and keyboard interaction model."
+        ],
+        "cons": [
+          "Requires preserving semantic props and focus guards when wrapping components."
+        ]
+      },
+      "sourceIds": [
+        "material-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "accessibility",
+        "interaction",
+        "material-ui",
+        "global"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:material-ui-a11y-interaction-pattern@1.0.0"
+    },
+    {
+      "id": "material-ui-architecture-pattern",
+      "title": "MUI Material UI: component Architecture & Composition",
+      "category": "component-pattern",
+      "summary": "Structured as a multi-package workspace (35 package.json manifests) in the \"component\" category with 4600 source files and TypeScript-first implementation.",
+      "guidance": "Analyzed 10 core component families exposing 26 recurring API props (as, className, color, defaultOpen, defaultValue, disabled, duration, elevation). Supports slot/slotProps customization. Evidence: material-ui@eb5ec306519d:packages/mui-material/src/Button/Button.js, material-ui@eb5ec306519d:packages/mui-material/src/ButtonBase/ButtonBase.js, material-ui@eb5ec306519d:packages/mui-material/src/Button/index.js.",
+      "tradeoffs": {
+        "pros": [
+          "Analyzed 10 core component families exposing 26 recurring API props (as, className, color, defaultOpen, defaultValue, disabled, duration, elevation). Supports slot/slotProps customization.",
+          "Performance posture: fine-grained per-package tree-shaking; runtime CSS-in-JS (with zero-runtime Pigment option if present)."
+        ],
+        "cons": [
+          "Provides comprehensive component coverage (slot/slotProps extensibility) and ready-to-ship visual consistency, with higher theming abstraction and runtime style overhead to manage."
+        ]
+      },
+      "sourceIds": [
+        "material-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "architecture",
+        "component",
+        "material-ui",
+        "button",
+        "dialog",
+        "input",
+        "select",
+        "tabs",
+        "sheet",
+        "toast",
+        "card",
+        "table",
+        "badge"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:material-ui-architecture-pattern@1.0.0"
+    },
+    {
+      "id": "material-ui-button-pattern",
+      "title": "MUI Material UI: Button Component Pattern",
+      "category": "component-pattern",
+      "summary": "Button exposes 13 detected API props (as, className, color, disabled, duration, endIcon) with 3 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Button/Button.js, material-ui@eb5ec306519d:packages/mui-material/src/ButtonBase/ButtonBase.js, material-ui@eb5ec306519d:packages/mui-material/src/Button/index.js for Button composition, state (forwardRef, useContext, useId, useState), and styling (css-variables, styled-engine, sx-prop).",
+      "tradeoffs": {
+        "pros": [
+          "Explicit predictable component API.",
+          "Explicit ARIA coverage (aria-disabled, aria-labelledby, role=progressbar)."
+        ],
+        "cons": [
+          "Requires consistent loading state token contract."
+        ]
+      },
+      "sourceIds": [
+        "material-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "button",
+        "component",
+        "material-ui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:material-ui-button-pattern@1.0.0"
+    },
+    {
+      "id": "material-ui-dialog-pattern",
+      "title": "MUI Material UI: Dialog Component Pattern",
+      "category": "component-pattern",
+      "summary": "Dialog exposes 9 detected API props (as, className, elevation, fullWidth, open, slotProps) with 5 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Dialog/Dialog.js, material-ui@eb5ec306519d:packages/mui-material/src/Dialog/index.js for Dialog composition, state (forwardRef, useId), and styling (css-variables, styled-engine, sx-prop).",
+      "tradeoffs": {
+        "pros": [
+          "Explicit predictable component API.",
+          "Explicit ARIA coverage (aria-describedby, aria-labelledby, aria-modal, role=dialog)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "material-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "dialog",
+        "component",
+        "material-ui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:material-ui-dialog-pattern@1.0.0"
+    },
+    {
+      "id": "material-ui-select-pattern",
+      "title": "MUI Material UI: Select Component Pattern",
+      "category": "component-pattern",
+      "summary": "Select exposes 10 detected API props (className, defaultOpen, defaultValue, onChange, open, size) with 0 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/NativeSelect/NativeSelect.js, material-ui@eb5ec306519d:packages/mui-material/src/Select/Select.js, material-ui@eb5ec306519d:packages/mui-material/src/NativeSelect/index.js for Select composition, state (forwardRef), and styling (styled-engine, sx-prop).",
+      "tradeoffs": {
+        "pros": [
+          "Explicit predictable component API.",
+          "Lightweight semantic HTML wrapper."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "material-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "select",
+        "component",
+        "material-ui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:material-ui-select-pattern@1.0.0"
+    },
+    {
+      "id": "material-ui-sheet-pattern",
+      "title": "MUI Material UI: Sheet Component Pattern",
+      "category": "component-pattern",
+      "summary": "Sheet exposes 8 detected API props (className, elevation, modal, open, slotProps, slots) with 2 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Drawer/Drawer.js, material-ui@eb5ec306519d:packages/mui-material/src/Drawer/index.js for Sheet composition, state (forwardRef), and styling (styled-engine, sx-prop).",
+      "tradeoffs": {
+        "pros": [
+          "Explicit predictable component API.",
+          "Explicit ARIA coverage (aria-modal, role=dialog)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "material-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "sheet",
+        "component",
+        "material-ui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:material-ui-sheet-pattern@1.0.0"
+    },
+    {
+      "id": "material-ui-styling-token-pattern",
+      "title": "MUI Material UI: Styling & Token Extensibility",
+      "category": "visual-pattern",
+      "summary": "Styling mechanisms detected: css-variables, styled-engine, sx-prop (3 CSS/SCSS files; CSS variables: true; Tailwind: false).",
+      "guidance": "Adopt matching styling contract (css-variables, styled-engine, sx-prop, css-custom-properties) aligned with project distribution goals. Evidence: material-ui@eb5ec306519d:packages/mui-styled-engine-sc/README.md, material-ui@eb5ec306519d:packages/mui-styled-engine/README.md, material-ui@eb5ec306519d:skills/material-ui-tailwind/AGENTS.md.",
+      "tradeoffs": {
+        "pros": [
+          "Styling mechanisms detected: css-variables, styled-engine, sx-prop (3 CSS/SCSS files; CSS variables: true; Tailwind: false)."
+        ],
+        "cons": [
+          "Provides comprehensive component coverage (slot/slotProps extensibility) and ready-to-ship visual consistency, with higher theming abstraction and runtime style overhead to manage."
+        ]
+      },
+      "sourceIds": [
+        "material-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "styling",
+        "tokens",
+        "material-ui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:material-ui-styling-token-pattern@1.0.0"
+    },
+    {
+      "id": "material-ui-tabs-pattern",
+      "title": "MUI Material UI: Tabs Component Pattern",
+      "category": "component-pattern",
+      "summary": "Tabs exposes 13 detected API props (className, color, disabled, duration, fullWidth, onChange) with 6 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Tab/Tab.js, material-ui@eb5ec306519d:packages/mui-material/src/Tabs/Tabs.js, material-ui@eb5ec306519d:packages/mui-material/src/Tab/index.js for Tabs composition, state (forwardRef, useState), and styling (styled-engine, sx-prop).",
+      "tradeoffs": {
+        "pros": [
+          "Explicit predictable component API.",
+          "Explicit ARIA coverage (aria-label, aria-labelledby, aria-orientation, aria-selected)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "material-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "tabs",
+        "component",
+        "material-ui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:material-ui-tabs-pattern@1.0.0"
+    },
+    {
+      "id": "radix-primitives-a11y-interaction-pattern",
+      "title": "Radix UI Primitives: Accessibility & Interaction Discipline",
+      "category": "interaction-pattern",
+      "summary": "Detected 27 WAI-ARIA attributes/roles and 7 explicit keyboard interaction keys across analyzed components, backed by dedicated focus-scope/focus-trap primitives.",
+      "guidance": "Interaction layer combines dismissable-layer / outside-click handling, portal layering, keyboard triggers (ArrowDown, ArrowUp, End, Enter, Escape, Home). Evidence: radix-primitives@25b1c1f207a7:apps/ssr-testing/app/accessible-icon/page.tsx, radix-primitives@25b1c1f207a7:apps/storybook/stories/accessible-icon.stories.tsx, radix-primitives@25b1c1f207a7:apps/storybook/stories/focus-scope.stories.tsx.",
+      "tradeoffs": {
+        "pros": [
+          "Grounded WAI-ARIA roles/attributes and keyboard interaction model."
+        ],
+        "cons": [
+          "Requires preserving semantic props and focus guards when wrapping components."
+        ]
+      },
+      "sourceIds": [
+        "radix-primitives"
+      ],
+      "visibility": "public",
+      "tags": [
+        "accessibility",
+        "interaction",
+        "radix-primitives",
+        "global"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:radix-primitives-a11y-interaction-pattern@1.0.0"
+    },
+    {
+      "id": "radix-primitives-architecture-pattern",
+      "title": "Radix UI Primitives: headless Architecture & Composition",
+      "category": "component-pattern",
+      "summary": "Structured as a multi-package workspace (70 package.json manifests) in the \"headless\" category with 278 source files and TypeScript-first implementation.",
+      "guidance": "Analyzed 4 core component families exposing 19 recurring API props (as, asChild, className, defaultOpen, defaultValue, dir, disabled, duration). Supports Slot/asChild delegation. Evidence: radix-primitives@25b1c1f207a7:packages/react/alert-dialog/src/alert-dialog.tsx, radix-primitives@25b1c1f207a7:packages/react/dialog/src/dialog.tsx, radix-primitives@25b1c1f207a7:packages/react/radix-ui/src/alert-dialog.ts.",
+      "tradeoffs": {
+        "pros": [
+          "Analyzed 4 core component families exposing 19 recurring API props (as, asChild, className, defaultOpen, defaultValue, dir, disabled, duration). Supports Slot/asChild delegation.",
+          "Performance posture: fine-grained per-package tree-shaking; zero-runtime CSS/Tailwind/unstyled overhead."
+        ],
+        "cons": [
+          "Excels at accessibility, keyboard behavior, and asChild slot composition, but requires teams to build their own token, styling, and visual craft layer."
+        ]
+      },
+      "sourceIds": [
+        "radix-primitives"
+      ],
+      "visibility": "public",
+      "tags": [
+        "architecture",
+        "headless",
+        "radix-primitives",
+        "dialog",
+        "select",
+        "tabs",
+        "toast"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:radix-primitives-architecture-pattern@1.0.0"
+    },
+    {
+      "id": "radix-primitives-dialog-pattern",
+      "title": "Radix UI Primitives: Dialog Component Pattern",
+      "category": "component-pattern",
+      "summary": "Dialog exposes 8 detected API props (as, defaultOpen, modal, onChange, onOpenChange, open) with 9 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference radix-primitives@25b1c1f207a7:packages/react/alert-dialog/src/alert-dialog.tsx, radix-primitives@25b1c1f207a7:packages/react/dialog/src/dialog.tsx, radix-primitives@25b1c1f207a7:packages/react/radix-ui/src/alert-dialog.ts for Dialog composition, state (DismissableLayer, FocusScope, Portal, Presence), and styling (data-attributes).",
+      "tradeoffs": {
+        "pros": [
+          "Supports polymorphic / slot composition.",
+          "Explicit ARIA coverage (aria-controls, aria-describedby, aria-expanded, aria-haspopup)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "radix-primitives"
+      ],
+      "visibility": "public",
+      "tags": [
+        "dialog",
+        "headless",
+        "radix-primitives"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:radix-primitives-dialog-pattern@1.0.0"
+    },
+    {
+      "id": "radix-primitives-select-pattern",
+      "title": "Radix UI Primitives: Select Component Pattern",
+      "category": "component-pattern",
+      "summary": "Select exposes 15 detected API props (as, asChild, className, defaultOpen, defaultValue, dir) with 15 ARIA signals and 6 keyboard hooks.",
+      "guidance": "Reference radix-primitives@25b1c1f207a7:packages/react/select/src/select.tsx, radix-primitives@25b1c1f207a7:packages/react/radix-ui/src/select.ts for Select composition, state (DismissableLayer, FocusScope, Portal, Presence), and styling (css-variables, data-attributes).",
+      "tradeoffs": {
+        "pros": [
+          "Supports polymorphic / slot composition.",
+          "Explicit ARIA coverage (aria-autocomplete, aria-controls, aria-disabled, aria-expanded)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "radix-primitives"
+      ],
+      "visibility": "public",
+      "tags": [
+        "select",
+        "headless",
+        "radix-primitives"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:radix-primitives-select-pattern@1.0.0"
+    },
+    {
+      "id": "radix-primitives-styling-token-pattern",
+      "title": "Radix UI Primitives: Styling & Token Extensibility",
+      "category": "visual-pattern",
+      "summary": "Styling mechanisms detected: css-variables, data-attributes (34 CSS/SCSS files; CSS variables: true; Tailwind: false).",
+      "guidance": "Adopt matching styling contract (css-variables, data-attributes, css-custom-properties, data-state-styling-hooks) aligned with project distribution goals. Evidence: radix-primitives@25b1c1f207a7.",
+      "tradeoffs": {
+        "pros": [
+          "Styling mechanisms detected: css-variables, data-attributes (34 CSS/SCSS files; CSS variables: true; Tailwind: false)."
+        ],
+        "cons": [
+          "Excels at accessibility, keyboard behavior, and asChild slot composition, but requires teams to build their own token, styling, and visual craft layer."
+        ]
+      },
+      "sourceIds": [
+        "radix-primitives"
+      ],
+      "visibility": "public",
+      "tags": [
+        "styling",
+        "tokens",
+        "radix-primitives"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:radix-primitives-styling-token-pattern@1.0.0"
+    },
+    {
+      "id": "radix-primitives-tabs-pattern",
+      "title": "Radix UI Primitives: Tabs Component Pattern",
+      "category": "component-pattern",
+      "summary": "Tabs exposes 7 detected API props (defaultValue, dir, disabled, onChange, onValueChange, orientation) with 7 ARIA signals and 1 keyboard hooks.",
+      "guidance": "Reference radix-primitives@25b1c1f207a7:packages/react/tabs/src/tabs.tsx, radix-primitives@25b1c1f207a7:packages/react/radix-ui/src/tabs.ts for Tabs composition, state (Presence, forwardRef, useControllableState, useId), and styling (data-attributes).",
+      "tradeoffs": {
+        "pros": [
+          "Supports polymorphic / slot composition.",
+          "Explicit ARIA coverage (aria-controls, aria-labelledby, aria-orientation, aria-selected)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "radix-primitives"
+      ],
+      "visibility": "public",
+      "tags": [
+        "tabs",
+        "headless",
+        "radix-primitives"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:radix-primitives-tabs-pattern@1.0.0"
+    },
+    {
+      "id": "seed-design-a11y-interaction-pattern",
+      "title": "SEED Design (Karrot / Daangn): Accessibility & Interaction Discipline",
+      "category": "interaction-pattern",
+      "summary": "Detected 11 WAI-ARIA attributes/roles and 0 explicit keyboard interaction keys across analyzed components, backed by dedicated focus-scope/focus-trap primitives.",
+      "guidance": "Interaction layer combines dismissable-layer / outside-click handling, portal layering. Evidence: seed-design@cfadc7d79476:packages/lynx-react-headless/keyboard-avoiding-scroll-view/vitest.config.ts, seed-design@cfadc7d79476:docs/components/component-variant-table.tsx, seed-design@cfadc7d79476:docs/examples/react/chip-tabs/variant-neutral-outline.tsx.",
+      "tradeoffs": {
+        "pros": [
+          "Grounded WAI-ARIA roles/attributes and keyboard interaction model."
+        ],
+        "cons": [
+          "Requires preserving semantic props and focus guards when wrapping components."
+        ]
+      },
+      "sourceIds": [
+        "seed-design"
+      ],
+      "visibility": "public",
+      "tags": [
+        "accessibility",
+        "interaction",
+        "seed-design",
+        "global"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:seed-design-a11y-interaction-pattern@1.0.0"
+    },
+    {
+      "id": "seed-design-architecture-pattern",
+      "title": "SEED Design (Karrot / Daangn): product Architecture & Composition",
+      "category": "component-pattern",
+      "summary": "Structured as a multi-package workspace (132 package.json manifests) in the \"product\" category with 6286 source files and TypeScript-first implementation.",
+      "guidance": "Analyzed 8 core component families exposing 22 recurring API props (className, color, defaultOpen, defaultValue, dir, disabled, duration, invalid). Supports slot/slotProps customization. Evidence: seed-design@cfadc7d79476:packages/react/src/components/ActionButton/ActionButton.tsx, seed-design@cfadc7d79476:packages/react/src/components/ActionButton/index.ts, seed-design@cfadc7d79476:packages/lynx-examples/src/help-bubble/close-button.tsx.",
+      "tradeoffs": {
+        "pros": [
+          "Analyzed 8 core component families exposing 22 recurring API props (className, color, defaultOpen, defaultValue, dir, disabled, duration, invalid). Supports slot/slotProps customization.",
+          "Performance posture: fine-grained per-package tree-shaking; zero-runtime CSS/Tailwind/unstyled overhead."
+        ],
+        "cons": [
+          "Encodes real-world product ergonomics, semantic tokens, and mobile/Korean UX patterns out of the box, trading off some brand neutrality for opinionated defaults."
+        ]
+      },
+      "sourceIds": [
+        "seed-design"
+      ],
+      "visibility": "public",
+      "tags": [
+        "architecture",
+        "product",
+        "seed-design",
+        "button",
+        "dialog",
+        "input",
+        "select",
+        "tabs",
+        "sheet",
+        "toast",
+        "badge"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:seed-design-architecture-pattern@1.0.0"
+    },
+    {
+      "id": "seed-design-button-pattern",
+      "title": "SEED Design (Karrot / Daangn): Button Component Pattern",
+      "category": "component-pattern",
+      "summary": "Button exposes 9 detected API props (className, color, disabled, loading, size, slots) with 2 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference seed-design@cfadc7d79476:packages/react/src/components/ActionButton/ActionButton.tsx, seed-design@cfadc7d79476:packages/react/src/components/ActionButton/index.ts, seed-design@cfadc7d79476:packages/lynx-examples/src/help-bubble/close-button.tsx for Button composition, state (forwardRef, useComposedRefs), and styling (css-variables).",
+      "tradeoffs": {
+        "pros": [
+          "Explicit predictable component API.",
+          "Explicit ARIA coverage (aria-label, aria-labelledby)."
+        ],
+        "cons": [
+          "Requires consistent loading state token contract."
+        ]
+      },
+      "sourceIds": [
+        "seed-design"
+      ],
+      "visibility": "public",
+      "tags": [
+        "button",
+        "product",
+        "seed-design"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:seed-design-button-pattern@1.0.0"
+    },
+    {
+      "id": "seed-design-dialog-pattern",
+      "title": "SEED Design (Karrot / Daangn): Dialog Component Pattern",
+      "category": "component-pattern",
+      "summary": "Dialog exposes 6 detected API props (className, defaultOpen, modal, onOpenChange, open, value) with 4 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference seed-design@cfadc7d79476:packages/react/src/components/AlertDialog/AlertDialog.tsx, seed-design@cfadc7d79476:packages/react/src/components/Dialog/Dialog.tsx, seed-design@cfadc7d79476:packages/react/src/components/AlertDialog/index.ts for Dialog composition, state (DismissibleLayer, FocusScope, Presence, Slot), and styling (unstyled).",
+      "tradeoffs": {
+        "pros": [
+          "Supports polymorphic / slot composition.",
+          "Explicit ARIA coverage (aria-hidden, aria-hide, aria-modal, role=alertdialog)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "seed-design"
+      ],
+      "visibility": "public",
+      "tags": [
+        "dialog",
+        "product",
+        "seed-design"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:seed-design-dialog-pattern@1.0.0"
+    },
+    {
+      "id": "seed-design-select-pattern",
+      "title": "SEED Design (Karrot / Daangn): Select Component Pattern",
+      "category": "component-pattern",
+      "summary": "Select exposes 15 detected API props (className, defaultOpen, defaultValue, disabled, invalid, modal) with 6 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference seed-design@cfadc7d79476:packages/react/src/components/Select/Select.tsx, seed-design@cfadc7d79476:packages/react/src/components/Select/index.ts, seed-design@cfadc7d79476:packages/react/src/components/SelectBox/index.ts for Select composition, state (DismissibleLayer, FocusScope, Slot, createContext), and styling (data-attributes).",
+      "tradeoffs": {
+        "pros": [
+          "Supports polymorphic / slot composition.",
+          "Explicit ARIA coverage (aria-activedescendant, aria-describedby, aria-disabled, aria-invalid)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "seed-design"
+      ],
+      "visibility": "public",
+      "tags": [
+        "select",
+        "product",
+        "seed-design"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:seed-design-select-pattern@1.0.0"
+    },
+    {
+      "id": "seed-design-sheet-pattern",
+      "title": "SEED Design (Karrot / Daangn): Sheet Component Pattern",
+      "category": "component-pattern",
+      "summary": "Sheet exposes 9 detected API props (className, dir, disabled, modal, onOpenChange, open) with 6 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference seed-design@cfadc7d79476:packages/react/src/components/BottomSheet/BottomSheet.tsx, seed-design@cfadc7d79476:packages/react/src/components/BottomSheet/index.ts, seed-design@cfadc7d79476:packages/react-headless/drawer/src/Drawer.tsx for Sheet composition, state (DismissibleLayer, FocusScope, Presence, Slot), and styling (data-attributes).",
+      "tradeoffs": {
+        "pros": [
+          "Supports polymorphic / slot composition.",
+          "Explicit ARIA coverage (aria-describedby, aria-hidden, aria-hide, aria-labelledby)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "seed-design"
+      ],
+      "visibility": "public",
+      "tags": [
+        "sheet",
+        "product",
+        "seed-design"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:seed-design-sheet-pattern@1.0.0"
+    },
+    {
+      "id": "seed-design-styling-token-pattern",
+      "title": "SEED Design (Karrot / Daangn): Styling & Token Extensibility",
+      "category": "visual-pattern",
+      "summary": "Styling mechanisms detected: css-variables, data-attributes (332 CSS/SCSS files; CSS variables: true; Tailwind: true).",
+      "guidance": "Adopt matching styling contract (css-variables, data-attributes, css-custom-properties, data-state-styling-hooks) aligned with project distribution goals. Evidence: seed-design@cfadc7d79476:docs/content/foundations/design-token/index.mdx, seed-design@cfadc7d79476:docs/content/foundations/design-token/reference.mdx, seed-design@cfadc7d79476:docs/content/lynx/getting-started/styling/tailwind-css-3.mdx.",
+      "tradeoffs": {
+        "pros": [
+          "Styling mechanisms detected: css-variables, data-attributes (332 CSS/SCSS files; CSS variables: true; Tailwind: true)."
+        ],
+        "cons": [
+          "Encodes real-world product ergonomics, semantic tokens, and mobile/Korean UX patterns out of the box, trading off some brand neutrality for opinionated defaults."
+        ]
+      },
+      "sourceIds": [
+        "seed-design"
+      ],
+      "visibility": "public",
+      "tags": [
+        "styling",
+        "tokens",
+        "seed-design"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:seed-design-styling-token-pattern@1.0.0"
+    },
+    {
+      "id": "seed-design-tabs-pattern",
+      "title": "SEED Design (Karrot / Daangn): Tabs Component Pattern",
+      "category": "component-pattern",
+      "summary": "Tabs exposes 6 detected API props (className, defaultValue, disabled, onValueChange, orientation, value) with 0 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference seed-design@cfadc7d79476:packages/react/src/components/ChipTabs/ChipTabs.tsx, seed-design@cfadc7d79476:packages/react/src/components/Tabs/Tabs.tsx, seed-design@cfadc7d79476:packages/react/src/components/ChipTabs/index.ts for Tabs composition, state (forwardRef), and styling (unstyled).",
+      "tradeoffs": {
+        "pros": [
+          "Explicit predictable component API.",
+          "Lightweight semantic HTML wrapper."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "seed-design"
+      ],
+      "visibility": "public",
+      "tags": [
+        "tabs",
+        "product",
+        "seed-design"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:seed-design-tabs-pattern@1.0.0"
+    },
+    {
+      "id": "shadcn-ui-a11y-interaction-pattern",
+      "title": "shadcn/ui: Accessibility & Interaction Discipline",
+      "category": "interaction-pattern",
+      "summary": "Detected 7 WAI-ARIA attributes/roles and 1 explicit keyboard interaction keys across analyzed components.",
+      "guidance": "Interaction layer combines component-level event handlers, portal layering, keyboard triggers (Backspace), and motion/animation primitives. Evidence: shadcn-ui@e4734c7c1a09:apps/v4/app/(view)/preview/font-variables.tsx, shadcn-ui@e4734c7c1a09:apps/v4/examples/__components__/aria.tsx, shadcn-ui@e4734c7c1a09:apps/v4/examples/aria/accordion-basic.tsx.",
+      "tradeoffs": {
+        "pros": [
+          "Grounded WAI-ARIA roles/attributes and keyboard interaction model."
+        ],
+        "cons": [
+          "Requires preserving semantic props and focus guards when wrapping components."
+        ]
+      },
+      "sourceIds": [
+        "shadcn-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "accessibility",
+        "interaction",
+        "shadcn-ui",
+        "global"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-a11y-interaction-pattern@1.0.0"
+    },
+    {
+      "id": "shadcn-ui-architecture-pattern",
+      "title": "shadcn/ui: source-distribution Architecture & Composition",
+      "category": "component-pattern",
+      "summary": "Structured as a multi-package workspace (80 package.json manifests) in the \"source-distribution\" category with 4396 source files and TypeScript-first implementation.",
+      "guidance": "Analyzed 10 core component families exposing 16 recurring API props (asChild, className, color, defaultValue, disabled, invalid, loading, modal). Supports Slot/asChild delegation. Evidence: shadcn-ui@e4734c7c1a09:apps/v4/registry/new-york-v4/ui/button.tsx, shadcn-ui@e4734c7c1a09:apps/v4/registry/bases/aria/ui/button.tsx, shadcn-ui@e4734c7c1a09:apps/v4/registry/bases/base/ui/button.tsx.",
+      "tradeoffs": {
+        "pros": [
+          "Analyzed 10 core component families exposing 16 recurring API props (asChild, className, color, defaultValue, disabled, invalid, loading, modal). Supports Slot/asChild delegation.",
+          "Performance posture: fine-grained per-package tree-shaking; zero-runtime CSS/Tailwind/unstyled overhead."
+        ],
+        "cons": [
+          "Provides immediate full source ownership and Tailwind+CVA ergonomics with zero opaque wrapper lock-in, trading away automated semver upgrades in favor of local maintenance."
+        ]
+      },
+      "sourceIds": [
+        "shadcn-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "architecture",
+        "source-distribution",
+        "shadcn-ui",
+        "button",
+        "dialog",
+        "input",
+        "select",
+        "tabs",
+        "sheet",
+        "toast",
+        "card",
+        "table",
+        "badge"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-architecture-pattern@1.0.0"
+    },
+    {
+      "id": "shadcn-ui-button-pattern",
+      "title": "shadcn/ui: Button Component Pattern",
+      "category": "component-pattern",
+      "summary": "Button exposes 6 detected API props (asChild, className, disabled, invalid, size, variant) with 2 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference shadcn-ui@e4734c7c1a09:apps/v4/registry/new-york-v4/ui/button.tsx, shadcn-ui@e4734c7c1a09:apps/v4/registry/bases/aria/ui/button.tsx, shadcn-ui@e4734c7c1a09:apps/v4/registry/bases/base/ui/button.tsx for Button composition, state (Slot), and styling (cva, data-attributes, tailwind-utilities).",
+      "tradeoffs": {
+        "pros": [
+          "Supports polymorphic / slot composition.",
+          "Explicit ARIA coverage (aria-components, aria-invalid)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "shadcn-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "button",
+        "source-distribution",
+        "shadcn-ui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-button-pattern@1.0.0"
+    },
+    {
+      "id": "shadcn-ui-dialog-pattern",
+      "title": "shadcn/ui: Dialog Component Pattern",
+      "category": "component-pattern",
+      "summary": "Dialog exposes 4 detected API props (className, disabled, size, variant) with 2 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference shadcn-ui@e4734c7c1a09:apps/v4/registry/new-york-v4/ui/alert-dialog.tsx, shadcn-ui@e4734c7c1a09:apps/v4/registry/new-york-v4/ui/dialog.tsx, shadcn-ui@e4734c7c1a09:apps/v4/registry/bases/aria/ui/alert-dialog.tsx for Dialog composition, state (Portal), and styling (data-attributes, tailwind-utilities).",
+      "tradeoffs": {
+        "pros": [
+          "Supports polymorphic / slot composition.",
+          "Explicit ARIA coverage (aria-components, role=alertdialog)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "shadcn-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "dialog",
+        "source-distribution",
+        "shadcn-ui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-dialog-pattern@1.0.0"
+    },
+    {
+      "id": "shadcn-ui-select-pattern",
+      "title": "shadcn/ui: Select Component Pattern",
+      "category": "component-pattern",
+      "summary": "Select exposes 10 detected API props (className, color, disabled, invalid, open, placeholder) with 4 ARIA signals and 1 keyboard hooks.",
+      "guidance": "Reference shadcn-ui@e4734c7c1a09:apps/v4/registry/new-york-v4/ui/combobox.tsx, shadcn-ui@e4734c7c1a09:apps/v4/registry/new-york-v4/ui/native-select.tsx, shadcn-ui@e4734c7c1a09:apps/v4/registry/new-york-v4/ui/select.tsx for Select composition, state (Portal, useContext), and styling (css-variables, data-attributes, tailwind-utilities).",
+      "tradeoffs": {
+        "pros": [
+          "Supports polymorphic / slot composition.",
+          "Explicit ARIA coverage (aria-components, aria-hidden, aria-invalid, aria-label)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "shadcn-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "select",
+        "source-distribution",
+        "shadcn-ui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-select-pattern@1.0.0"
+    },
+    {
+      "id": "shadcn-ui-sheet-pattern",
+      "title": "shadcn/ui: Sheet Component Pattern",
+      "category": "component-pattern",
+      "summary": "Sheet exposes 8 detected API props (className, disabled, modal, open, side, size) with 2 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference shadcn-ui@e4734c7c1a09:apps/v4/registry/new-york-v4/ui/drawer.tsx, shadcn-ui@e4734c7c1a09:apps/v4/registry/new-york-v4/ui/sheet.tsx, shadcn-ui@e4734c7c1a09:apps/v4/registry/bases/aria/ui/drawer.tsx for Sheet composition, state (Portal, createContext, useContext), and styling (css-variables, data-attributes, tailwind-utilities).",
+      "tradeoffs": {
+        "pros": [
+          "Explicit predictable component API.",
+          "Explicit ARIA coverage (aria-components, aria-hidden)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "shadcn-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "sheet",
+        "source-distribution",
+        "shadcn-ui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-sheet-pattern@1.0.0"
+    },
+    {
+      "id": "shadcn-ui-styling-token-pattern",
+      "title": "shadcn/ui: Styling & Token Extensibility",
+      "category": "visual-pattern",
+      "summary": "Styling mechanisms detected: css-variables, cva, data-attributes, tailwind-utilities (70 CSS/SCSS files; CSS variables: true; Tailwind: true).",
+      "guidance": "Adopt matching styling contract (css-variables, cva, data-attributes, tailwind-utilities, css-custom-properties) aligned with project distribution goals. Evidence: shadcn-ui@e4734c7c1a09:apps/v4/content/docs/(root)/tailwind-v4.mdx, shadcn-ui@e4734c7c1a09:apps/v4/content/docs/changelog/2025-02-tailwind-v4.mdx, shadcn-ui@e4734c7c1a09:packages/registry/test/fixtures/vite-with-tailwind/README.md.",
+      "tradeoffs": {
+        "pros": [
+          "Styling mechanisms detected: css-variables, cva, data-attributes, tailwind-utilities (70 CSS/SCSS files; CSS variables: true; Tailwind: true)."
+        ],
+        "cons": [
+          "Provides immediate full source ownership and Tailwind+CVA ergonomics with zero opaque wrapper lock-in, trading away automated semver upgrades in favor of local maintenance."
+        ]
+      },
+      "sourceIds": [
+        "shadcn-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "styling",
+        "tokens",
+        "shadcn-ui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-styling-token-pattern@1.0.0"
+    },
+    {
+      "id": "shadcn-ui-tabs-pattern",
+      "title": "shadcn/ui: Tabs Component Pattern",
+      "category": "component-pattern",
+      "summary": "Tabs exposes 4 detected API props (className, disabled, orientation, variant) with 2 ARIA signals and 0 keyboard hooks.",
+      "guidance": "Reference shadcn-ui@e4734c7c1a09:apps/v4/registry/new-york-v4/ui/tabs.tsx, shadcn-ui@e4734c7c1a09:apps/v4/registry/bases/aria/ui/tabs.tsx, shadcn-ui@e4734c7c1a09:apps/v4/registry/bases/base/ui/tabs.tsx for Tabs composition, state (React state), and styling (cva, data-attributes, tailwind-utilities).",
+      "tradeoffs": {
+        "pros": [
+          "Explicit predictable component API.",
+          "Explicit ARIA coverage (aria-components, aria-disabled)."
+        ],
+        "cons": [
+          "Loading state feedback must be layered explicitly by design system."
+        ]
+      },
+      "sourceIds": [
+        "shadcn-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "tabs",
+        "source-distribution",
+        "shadcn-ui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-tabs-pattern@1.0.0"
+    }
+  ],
+  "antiPatterns": [
+    {
+      "id": "astryx-anti-pattern-copy-without-abstraction",
+      "title": "Avoid Blindly Copying Astryx Internals Without Boundary Abstraction",
+      "category": "anti-pattern",
+      "summary": "Directly cloning Astryx implementation details or coupling brand tokens to upstream internals creates brittle upgrades and breaks Q7 originality / Q44 clean-room boundaries.",
+      "guidance": "Extract behavioral contracts (accessibility, state, keyboard, edge cases) from astryx@74e274b4a394 into Design System Studio specs instead of copying raw upstream files.",
+      "tradeoffs": {
+        "pros": [
+          "Preserves brand originality and legal/license cleanliness."
+        ],
+        "cons": [
+          "Requires explicit spec authoring for generated components."
+        ]
+      },
+      "sourceIds": [
+        "astryx"
+      ],
+      "visibility": "public",
+      "tags": [
+        "anti-pattern",
+        "governance",
+        "astryx"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:AntiPattern:astryx-anti-pattern-copy-without-abstraction@1.0.0"
+    },
+    {
+      "id": "headlessui-anti-pattern-copy-without-abstraction",
+      "title": "Avoid Blindly Copying Headless UI Internals Without Boundary Abstraction",
+      "category": "anti-pattern",
+      "summary": "Directly cloning Headless UI implementation details or coupling brand tokens to upstream internals creates brittle upgrades and breaks Q7 originality / Q44 clean-room boundaries.",
+      "guidance": "Extract behavioral contracts (accessibility, state, keyboard, edge cases) from headlessui@eea57cf46fd6 into Design System Studio specs instead of copying raw upstream files.",
+      "tradeoffs": {
+        "pros": [
+          "Preserves brand originality and legal/license cleanliness."
+        ],
+        "cons": [
+          "Requires explicit spec authoring for generated components."
+        ]
+      },
+      "sourceIds": [
+        "headlessui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "anti-pattern",
+        "governance",
+        "headlessui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:AntiPattern:headlessui-anti-pattern-copy-without-abstraction@1.0.0"
+    },
+    {
+      "id": "magicui-anti-pattern-copy-without-abstraction",
+      "title": "Avoid Blindly Copying Magic UI Internals Without Boundary Abstraction",
+      "category": "anti-pattern",
+      "summary": "Directly cloning Magic UI implementation details or coupling brand tokens to upstream internals creates brittle upgrades and breaks Q7 originality / Q44 clean-room boundaries.",
+      "guidance": "Extract behavioral contracts (accessibility, state, keyboard, edge cases) from magicui@2ef6969696aa into Design System Studio specs instead of copying raw upstream files.",
+      "tradeoffs": {
+        "pros": [
+          "Preserves brand originality and legal/license cleanliness."
+        ],
+        "cons": [
+          "Requires explicit spec authoring for generated components."
+        ]
+      },
+      "sourceIds": [
+        "magicui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "anti-pattern",
+        "governance",
+        "magicui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:AntiPattern:magicui-anti-pattern-copy-without-abstraction@1.0.0"
+    },
+    {
+      "id": "material-ui-anti-pattern-copy-without-abstraction",
+      "title": "Avoid Blindly Copying MUI Material UI Internals Without Boundary Abstraction",
+      "category": "anti-pattern",
+      "summary": "Directly cloning MUI Material UI implementation details or coupling brand tokens to upstream internals creates brittle upgrades and breaks Q7 originality / Q44 clean-room boundaries.",
+      "guidance": "Extract behavioral contracts (accessibility, state, keyboard, edge cases) from material-ui@eb5ec306519d into Design System Studio specs instead of copying raw upstream files.",
+      "tradeoffs": {
+        "pros": [
+          "Preserves brand originality and legal/license cleanliness."
+        ],
+        "cons": [
+          "Requires explicit spec authoring for generated components."
+        ]
+      },
+      "sourceIds": [
+        "material-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "anti-pattern",
+        "governance",
+        "material-ui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:AntiPattern:material-ui-anti-pattern-copy-without-abstraction@1.0.0"
+    },
+    {
+      "id": "radix-primitives-anti-pattern-copy-without-abstraction",
+      "title": "Avoid Blindly Copying Radix UI Primitives Internals Without Boundary Abstraction",
+      "category": "anti-pattern",
+      "summary": "Directly cloning Radix UI Primitives implementation details or coupling brand tokens to upstream internals creates brittle upgrades and breaks Q7 originality / Q44 clean-room boundaries.",
+      "guidance": "Extract behavioral contracts (accessibility, state, keyboard, edge cases) from radix-primitives@25b1c1f207a7 into Design System Studio specs instead of copying raw upstream files.",
+      "tradeoffs": {
+        "pros": [
+          "Preserves brand originality and legal/license cleanliness."
+        ],
+        "cons": [
+          "Requires explicit spec authoring for generated components."
+        ]
+      },
+      "sourceIds": [
+        "radix-primitives"
+      ],
+      "visibility": "public",
+      "tags": [
+        "anti-pattern",
+        "governance",
+        "radix-primitives"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:AntiPattern:radix-primitives-anti-pattern-copy-without-abstraction@1.0.0"
+    },
+    {
+      "id": "seed-design-anti-pattern-copy-without-abstraction",
+      "title": "Avoid Blindly Copying SEED Design (Karrot / Daangn) Internals Without Boundary Abstraction",
+      "category": "anti-pattern",
+      "summary": "Directly cloning SEED Design (Karrot / Daangn) implementation details or coupling brand tokens to upstream internals creates brittle upgrades and breaks Q7 originality / Q44 clean-room boundaries.",
+      "guidance": "Extract behavioral contracts (accessibility, state, keyboard, edge cases) from seed-design@cfadc7d79476 into Design System Studio specs instead of copying raw upstream files.",
+      "tradeoffs": {
+        "pros": [
+          "Preserves brand originality and legal/license cleanliness."
+        ],
+        "cons": [
+          "Requires explicit spec authoring for generated components."
+        ]
+      },
+      "sourceIds": [
+        "seed-design"
+      ],
+      "visibility": "public",
+      "tags": [
+        "anti-pattern",
+        "governance",
+        "seed-design"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:AntiPattern:seed-design-anti-pattern-copy-without-abstraction@1.0.0"
+    },
+    {
+      "id": "shadcn-ui-anti-pattern-copy-without-abstraction",
+      "title": "Avoid Blindly Copying shadcn/ui Internals Without Boundary Abstraction",
+      "category": "anti-pattern",
+      "summary": "Directly cloning shadcn/ui implementation details or coupling brand tokens to upstream internals creates brittle upgrades and breaks Q7 originality / Q44 clean-room boundaries.",
+      "guidance": "Extract behavioral contracts (accessibility, state, keyboard, edge cases) from shadcn-ui@e4734c7c1a09 into Design System Studio specs instead of copying raw upstream files.",
+      "tradeoffs": {
+        "pros": [
+          "Preserves brand originality and legal/license cleanliness."
+        ],
+        "cons": [
+          "Requires explicit spec authoring for generated components."
+        ]
+      },
+      "sourceIds": [
+        "shadcn-ui"
+      ],
+      "visibility": "public",
+      "tags": [
+        "anti-pattern",
+        "governance",
+        "shadcn-ui"
+      ],
+      "verified": true,
+      "urn": "urn:dss:knowledge:AntiPattern:shadcn-ui-anti-pattern-copy-without-abstraction@1.0.0"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "dec-benchmark-astryx",
+      "title": "Benchmark Adoption Strategy for Astryx",
+      "purpose": "Determine how Design System Studio extracts architectural lessons from Astryx (component) while honoring Q41-Q44 boundaries.",
+      "chosen": "Use Astryx@74e274b4a394 as a redistributable knowledge reference for component patterns (Button, Dialog, Input, Select, Tabs, Sheet, Toast, Card, Table, Badge).",
+      "alternatives": [
+        {
+          "option": "Bundle raw Astryx source files directly into generated plugin artifacts",
+          "pros": [
+            "Immediate copy-paste fidelity"
+          ],
+          "cons": [
+            "Violates Q44 source separation",
+            "Bloats plugin distribution",
+            "Couples downstream design systems to upstream internals"
+          ],
+          "rejectedReason": "Q44 mandates separating raw benchmark clones in .benchmark-workspace/ from published versioned knowledge."
+        }
+      ],
+      "impact": [
+        "Informs component design system generation",
+        "Provides verified Q41 12-dimension evidence from commit 74e274b4a394"
+      ],
+      "verificationStatus": "verified",
+      "sources": [
+        "https://github.com/meta/astryx.git",
+        "astryx@74e274b4a394:docs/templates/knowledge/architecture.md",
+        "astryx@74e274b4a394:package.json",
+        "astryx@74e274b4a394:packages/charts/package.json"
+      ],
+      "decidedAt": "2026-12-06T11:42:09.751Z",
+      "author": "dss-benchmark-pipeline",
+      "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-benchmark-astryx@1.0.0"
+    },
+    {
+      "id": "dec-benchmark-headlessui",
+      "title": "Benchmark Adoption Strategy for Headless UI",
+      "purpose": "Determine how Design System Studio extracts architectural lessons from Headless UI (headless) while honoring Q41-Q44 boundaries.",
+      "chosen": "Use Headless UI@eea57cf46fd6 as a redistributable knowledge reference for headless patterns (Button, Dialog, Input, Select, Tabs).",
+      "alternatives": [
+        {
+          "option": "Bundle raw Headless UI source files directly into generated plugin artifacts",
+          "pros": [
+            "Immediate copy-paste fidelity"
+          ],
+          "cons": [
+            "Violates Q44 source separation",
+            "Bloats plugin distribution",
+            "Couples downstream design systems to upstream internals"
+          ],
+          "rejectedReason": "Q44 mandates separating raw benchmark clones in .benchmark-workspace/ from published versioned knowledge."
+        }
+      ],
+      "impact": [
+        "Informs headless design system generation",
+        "Provides verified Q41 12-dimension evidence from commit eea57cf46fd6"
+      ],
+      "verificationStatus": "verified",
+      "sources": [
+        "https://github.com/tailwindlabs/headlessui.git",
+        "headlessui@eea57cf46fd6:package.json",
+        "headlessui@eea57cf46fd6:packages/@headlessui-react/package.json",
+        "headlessui@eea57cf46fd6:packages/@headlessui-tailwindcss/package.json"
+      ],
+      "decidedAt": "2026-12-06T11:42:09.526Z",
+      "author": "dss-benchmark-pipeline",
+      "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-benchmark-headlessui@1.0.0"
+    },
+    {
+      "id": "dec-benchmark-magicui",
+      "title": "Benchmark Adoption Strategy for Magic UI",
+      "purpose": "Determine how Design System Studio extracts architectural lessons from Magic UI (creative) while honoring Q41-Q44 boundaries.",
+      "chosen": "Use Magic UI@2ef6969696aa as a redistributable knowledge reference for creative patterns (Button, Card).",
+      "alternatives": [
+        {
+          "option": "Bundle raw Magic UI source files directly into generated plugin artifacts",
+          "pros": [
+            "Immediate copy-paste fidelity"
+          ],
+          "cons": [
+            "Violates Q44 source separation",
+            "Bloats plugin distribution",
+            "Couples downstream design systems to upstream internals"
+          ],
+          "rejectedReason": "Q44 mandates separating raw benchmark clones in .benchmark-workspace/ from published versioned knowledge."
+        }
+      ],
+      "impact": [
+        "Informs creative design system generation",
+        "Provides verified Q41 12-dimension evidence from commit 2ef6969696aa"
+      ],
+      "verificationStatus": "verified",
+      "sources": [
+        "https://github.com/magicuidesign/magicui.git",
+        "magicui@2ef6969696aa:package.json"
+      ],
+      "decidedAt": "2026-12-06T11:42:09.676Z",
+      "author": "dss-benchmark-pipeline",
+      "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-benchmark-magicui@1.0.0"
+    },
+    {
+      "id": "dec-benchmark-material-ui",
+      "title": "Benchmark Adoption Strategy for MUI Material UI",
+      "purpose": "Determine how Design System Studio extracts architectural lessons from MUI Material UI (component) while honoring Q41-Q44 boundaries.",
+      "chosen": "Use MUI Material UI@eb5ec306519d as a redistributable knowledge reference for component patterns (Button, Dialog, Input, Select, Tabs, Sheet, Toast, Card, Table, Badge).",
+      "alternatives": [
+        {
+          "option": "Bundle raw MUI Material UI source files directly into generated plugin artifacts",
+          "pros": [
+            "Immediate copy-paste fidelity"
+          ],
+          "cons": [
+            "Violates Q44 source separation",
+            "Bloats plugin distribution",
+            "Couples downstream design systems to upstream internals"
+          ],
+          "rejectedReason": "Q44 mandates separating raw benchmark clones in .benchmark-workspace/ from published versioned knowledge."
+        }
+      ],
+      "impact": [
+        "Informs component design system generation",
+        "Provides verified Q41 12-dimension evidence from commit eb5ec306519d"
+      ],
+      "verificationStatus": "verified",
+      "sources": [
+        "https://github.com/mui/material-ui.git",
+        "material-ui@eb5ec306519d:package.json",
+        "material-ui@eb5ec306519d:packages/mui-icons-material/package.json",
+        "material-ui@eb5ec306519d:packages/mui-lab/package.json"
+      ],
+      "decidedAt": "2026-12-06T11:42:09.607Z",
+      "author": "dss-benchmark-pipeline",
+      "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-benchmark-material-ui@1.0.0"
+    },
+    {
+      "id": "dec-benchmark-radix-primitives",
+      "title": "Benchmark Adoption Strategy for Radix UI Primitives",
+      "purpose": "Determine how Design System Studio extracts architectural lessons from Radix UI Primitives (headless) while honoring Q41-Q44 boundaries.",
+      "chosen": "Use Radix UI Primitives@25b1c1f207a7 as a redistributable knowledge reference for headless patterns (Dialog, Select, Tabs, Toast).",
+      "alternatives": [
+        {
+          "option": "Bundle raw Radix UI Primitives source files directly into generated plugin artifacts",
+          "pros": [
+            "Immediate copy-paste fidelity"
+          ],
+          "cons": [
+            "Violates Q44 source separation",
+            "Bloats plugin distribution",
+            "Couples downstream design systems to upstream internals"
+          ],
+          "rejectedReason": "Q44 mandates separating raw benchmark clones in .benchmark-workspace/ from published versioned knowledge."
+        }
+      ],
+      "impact": [
+        "Informs headless design system generation",
+        "Provides verified Q41 12-dimension evidence from commit 25b1c1f207a7"
+      ],
+      "verificationStatus": "verified",
+      "sources": [
+        "https://github.com/radix-ui/primitives.git",
+        "radix-primitives@25b1c1f207a7:philosophy.md",
+        "radix-primitives@25b1c1f207a7:package.json",
+        "radix-primitives@25b1c1f207a7:packages/core/env-check/package.json"
+      ],
+      "decidedAt": "2026-12-06T11:42:09.492Z",
+      "author": "dss-benchmark-pipeline",
+      "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-benchmark-radix-primitives@1.0.0"
+    },
+    {
+      "id": "dec-benchmark-seed-design",
+      "title": "Benchmark Adoption Strategy for SEED Design (Karrot / Daangn)",
+      "purpose": "Determine how Design System Studio extracts architectural lessons from SEED Design (Karrot / Daangn) (product) while honoring Q41-Q44 boundaries.",
+      "chosen": "Use SEED Design (Karrot / Daangn)@cfadc7d79476 as a redistributable knowledge reference for product patterns (Button, Dialog, Input, Select, Tabs, Sheet, Toast, Badge).",
+      "alternatives": [
+        {
+          "option": "Bundle raw SEED Design (Karrot / Daangn) source files directly into generated plugin artifacts",
+          "pros": [
+            "Immediate copy-paste fidelity"
+          ],
+          "cons": [
+            "Violates Q44 source separation",
+            "Bloats plugin distribution",
+            "Couples downstream design systems to upstream internals"
+          ],
+          "rejectedReason": "Q44 mandates separating raw benchmark clones in .benchmark-workspace/ from published versioned knowledge."
+        }
+      ],
+      "impact": [
+        "Informs product design system generation",
+        "Provides verified Q41 12-dimension evidence from commit cfadc7d79476"
+      ],
+      "verificationStatus": "verified",
+      "sources": [
+        "https://github.com/daangn/seed-design.git",
+        "seed-design@cfadc7d79476:ARCHITECTURE.md",
+        "seed-design@cfadc7d79476:TECH.md",
+        "seed-design@cfadc7d79476:packages/cli/TECH.md"
+      ],
+      "decidedAt": "2026-12-06T11:42:09.683Z",
+      "author": "dss-benchmark-pipeline",
+      "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-benchmark-seed-design@1.0.0"
+    },
+    {
+      "id": "dec-benchmark-shadcn-ui",
+      "title": "Benchmark Adoption Strategy for shadcn/ui",
+      "purpose": "Determine how Design System Studio extracts architectural lessons from shadcn/ui (source-distribution) while honoring Q41-Q44 boundaries.",
+      "chosen": "Use shadcn/ui@e4734c7c1a09 as a redistributable knowledge reference for source-distribution patterns (Button, Dialog, Input, Select, Tabs, Sheet, Toast, Card, Table, Badge).",
+      "alternatives": [
+        {
+          "option": "Bundle raw shadcn/ui source files directly into generated plugin artifacts",
+          "pros": [
+            "Immediate copy-paste fidelity"
+          ],
+          "cons": [
+            "Violates Q44 source separation",
+            "Bloats plugin distribution",
+            "Couples downstream design systems to upstream internals"
+          ],
+          "rejectedReason": "Q44 mandates separating raw benchmark clones in .benchmark-workspace/ from published versioned knowledge."
+        }
+      ],
+      "impact": [
+        "Informs source-distribution design system generation",
+        "Provides verified Q41 12-dimension evidence from commit e4734c7c1a09"
+      ],
+      "verificationStatus": "verified",
+      "sources": [
+        "https://github.com/shadcn-ui/ui.git",
+        "shadcn-ui@e4734c7c1a09:package.json",
+        "shadcn-ui@e4734c7c1a09:packages/helpers/package.json",
+        "shadcn-ui@e4734c7c1a09:packages/react/package.json"
+      ],
+      "decidedAt": "2026-12-06T11:42:09.551Z",
+      "author": "dss-benchmark-pipeline",
+      "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-benchmark-shadcn-ui@1.0.0"
+    },
+    {
+      "id": "dec-boundary-line-design-system",
+      "title": "Non-Redistribution Boundary for LINE Design System",
+      "purpose": "Document why LINE Design System is recorded strictly as a non-redistributable metadata reference under Q6 and Q44.",
+      "chosen": "Record LINE Design System with redistributable: false and exclude all source code, tokens, icons, and proprietary documentation text from Design System Studio knowledge.",
+      "alternatives": [
+        {
+          "option": "Scrape or extract component code and assets from LINE Design System",
+          "pros": [
+            "Direct component parity"
+          ],
+          "cons": [
+            "Violates upstream terms of use and Q6/Q44 license hygiene"
+          ],
+          "rejectedReason": "LINE Design System documentation, guidelines, and brand/component assets are proprietary to LINE Corporation. Do not mirror, scrape, or redistribute code or visual assets; record metadata pointer only."
+        }
+      ],
+      "impact": [
+        "Guarantees zero proprietary code/asset leakage from LINE Design System",
+        "Documents external reference URL and usage boundaries for human reviewers"
+      ],
+      "verificationStatus": "verified",
+      "sources": [
+        "https://designsystem.line.me/"
+      ],
+      "decidedAt": "2026-12-06T11:42:09.851Z",
+      "author": "dss-benchmark-pipeline",
+      "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-boundary-line-design-system@1.0.0"
+    },
+    {
+      "id": "dec-boundary-toss-tds",
+      "title": "Non-Redistribution Boundary for Toss TDS (Apps in Toss)",
+      "purpose": "Document why Toss TDS (Apps in Toss) is recorded strictly as a non-redistributable metadata reference under Q6 and Q44.",
+      "chosen": "Record Toss TDS (Apps in Toss) with redistributable: false and exclude all source code, tokens, icons, and proprietary documentation text from Design System Studio knowledge.",
+      "alternatives": [
+        {
+          "option": "Scrape or extract component code and assets from Toss TDS (Apps in Toss)",
+          "pros": [
+            "Direct component parity"
+          ],
+          "cons": [
+            "Violates upstream terms of use and Q6/Q44 license hygiene"
+          ],
+          "rejectedReason": "Official Toss Design System assets and components are restricted to Apps in Toss services. Do not copy code, tokens, icons, or visual assets into Design System Studio knowledge or generated outputs; record metadata pointer only."
+        }
+      ],
+      "impact": [
+        "Guarantees zero proprietary code/asset leakage from Toss TDS (Apps in Toss)",
+        "Documents external reference URL and usage boundaries for human reviewers"
+      ],
+      "verificationStatus": "verified",
+      "sources": [
+        "https://developers-apps-in-toss.toss.im/landing-page/landing-page-en/design/components"
+      ],
+      "decidedAt": "2026-12-06T11:42:09.851Z",
+      "author": "dss-benchmark-pipeline",
+      "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-boundary-toss-tds@1.0.0"
+    }
+  ]
+}
