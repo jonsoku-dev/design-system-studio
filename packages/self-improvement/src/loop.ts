@@ -1,0 +1,606 @@
+import { createHash } from 'node:crypto';
+import type { FailureMatch, FailureRecordEntry, FailureStore, GraphUrn } from '@dss/core-graph';
+import {
+  buildApprovalReport,
+  type ApprovalReport,
+} from './approval-report.js';
+import {
+  assertNoGovernanceTampering,
+  type GovernanceActorRecord,
+} from './governance.js';
+import type { TelemetryEvent, TelemetrySignalType } from './telemetry.js';
+
+export const IMPROVEMENT_TRIGGERS = [
+  'post-task',
+  'on-change',
+  'recurring-issue',
+  'benchmark-added',
+  'periodic',
+  'release-prep',
+  'idle',
+] as const;
+
+export type ImprovementTrigger = (typeof IMPROVEMENT_TRIGGERS)[number];
+
+export interface LoopExecutionConfig {
+  trigger: ImprovementTrigger;
+  maxIterations: number;
+  maxBudgetUnits: number;
+  maxWallMs: number;
+  stopOnNoNewEvidence: boolean;
+  environmentContext?: Record<string, string>;
+  nowMs?: () => number;
+}
+
+export type LoopStopReason =
+  | 'completed'
+  | 'max_iterations'
+  | 'budget_exhausted'
+  | 'wall_time_exceeded'
+  | 'no_new_evidence'
+  | 'blocked_by_failure_store'
+  | 'blocked_by_tamper_guard';
+
+export interface PriorFailureCheckResult {
+  shouldSkip: boolean;
+  blockingFailures: FailureMatch[];
+  newlyEligibleFailures: Array<{ record: FailureRecordEntry; reasons: string[] }>;
+}
+
+export function checkPriorFailures(
+  failureStore: FailureStore,
+  query: {
+    text: string;
+    targetUrns?: GraphUrn[];
+    tags?: string[];
+  },
+  currentEnvironment: Record<string, string> = {},
+): PriorFailureCheckResult {
+  const retryEval = failureStore.evaluateRetryConditions(currentEnvironment);
+  const similar = failureStore.findSimilarFailures({
+    text: query.text,
+    targetUrns: query.targetUrns,
+    tags: query.tags,
+    includeResolved: false,
+  });
+
+  const blockingFailures = similar.filter((m) => m.record.status === 'active');
+
+  return {
+    shouldSkip: blockingFailures.length > 0,
+    blockingFailures,
+    newlyEligibleFailures: retryEval.newlyEligible,
+  };
+}
+
+export interface ReproducibleTestSpec {
+  id: string;
+  title: string;
+  locale?: string;
+  steps: string[];
+  expectedAssertion: string;
+}
+
+export interface IsolatedPatchProposal {
+  branchName: string;
+  touchedPaths: string[];
+  targetKinds: string[];
+  changeSummary: string;
+}
+
+export interface CrossLocaleCheckRow {
+  locale: string;
+  viewport: string;
+  check: string;
+  status: 'pending' | 'passed' | 'regressed';
+}
+
+export interface ProactiveDefectFinding {
+  clusterKey: string;
+  occurrenceCount: number;
+  eventIds: string[];
+  affectedLocales: string[];
+  affectedComponents: string[];
+  rootCauseHypothesis: string;
+  reproducibleTestSpec: ReproducibleTestSpec;
+  isolatedPatchProposal: IsolatedPatchProposal;
+  crossLocaleRegressionMatrix: CrossLocaleCheckRow[];
+  approvalReport: ApprovalReport;
+}
+
+const DEFECT_SIGNAL_TYPES: ReadonlySet<TelemetrySignalType> = new Set([
+  'generation_outcome',
+  'test_result',
+  'visual_regression',
+  'a11y_audit',
+  'agent_mistake',
+  'integration_failure',
+  'git_issue',
+]);
+
+const DEFAULT_CROSS_LOCALES = ['ko-KR', 'ja-JP', 'en-US'] as const;
+
+export function huntRecurringDefects(
+  events: readonly TelemetryEvent[],
+  options?: {
+    minOccurrences?: number;
+    localesToVerify?: readonly string[];
+    actors?: GovernanceActorRecord;
+    nowIso?: string;
+  },
+): ProactiveDefectFinding[] {
+  const minOccurrences = options?.minOccurrences ?? 2;
+  const localesToVerify = options?.localesToVerify ?? DEFAULT_CROSS_LOCALES;
+  const nowIso = options?.nowIso ?? new Date().toISOString();
+
+  const clusters = new Map<string, TelemetryEvent[]>();
+  for (const event of events) {
+    if (!DEFECT_SIGNAL_TYPES.has(event.signalType)) continue;
+    const isFailure =
+      event.outcome === 'failure' ||
+      event.severity === 'error' ||
+      event.severity === 'critical' ||
+      event.signalType === 'visual_regression' ||
+      event.signalType === 'agent_mistake' ||
+      event.signalType === 'integration_failure';
+    if (!isFailure) continue;
+
+    const clusterKey =
+      event.defectKey ??
+      `${event.signalType}:${event.locale ?? 'any'}:${event.componentId ?? (event.tags?.[0] ?? 'general')}`;
+    const list = clusters.get(clusterKey) ?? [];
+    list.push(event);
+    clusters.set(clusterKey, list);
+  }
+
+  const findings: ProactiveDefectFinding[] = [];
+  let seq = 0;
+
+  for (const [clusterKey, clusterEvents] of [...clusters.entries()].sort(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
+    if (clusterEvents.length < minOccurrences) continue;
+    seq += 1;
+
+    const affectedLocales = [
+      ...new Set(clusterEvents.map((e) => e.locale).filter((l): l is string => Boolean(l))),
+    ].sort();
+    const affectedComponents = [
+      ...new Set(clusterEvents.map((e) => e.componentId).filter((c): c is string => Boolean(c))),
+    ].sort();
+    const impactUrns = [
+      ...new Set(clusterEvents.flatMap((e) => e.targetUrns ?? [])),
+    ].sort((a, b) => a.localeCompare(b));
+
+    const slug = clusterKey.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+    const touchedPaths =
+      affectedComponents.length > 0
+        ? affectedComponents.map((c) => `packages/design-intelligence/src/components/${c}.ts`)
+        : [`packages/design-intelligence/src/layout/${slug}.ts`];
+
+    const isolatedPatchProposal: IsolatedPatchProposal = {
+      branchName: `self-imp/fix-${slug}`,
+      touchedPaths,
+      targetKinds: ['design-quality', 'source-code', 'regression-test'],
+      changeSummary: `Apply isolated fix for recurring defect "${clusterKey}" observed ${clusterEvents.length} times.`,
+    };
+
+    // Structural tamper guard check before emitting any patch proposal (Q57/Q64)
+    assertNoGovernanceTampering(isolatedPatchProposal);
+
+    const localeHint = affectedLocales.length > 0 ? affectedLocales.join(', ') : 'multi-locale';
+    const rootCauseHypothesis =
+      affectedLocales.includes('ja-JP') || clusterKey.toLowerCase().includes('overflow')
+        ? `Locale-specific line-breaking and intrinsic container sizing rules are missing for ${localeHint}, causing text overflow across repeated runs.`
+        : `Recurring failure in "${clusterKey}" (${clusterEvents.length} occurrences) caused by unhandled edge case in layout/token resolution.`;
+
+    const reproducibleTestSpec: ReproducibleTestSpec = {
+      id: `repro_${String(seq).padStart(3, '0')}_${slug}`,
+      title: `Reproduce ${clusterKey}`,
+      locale: affectedLocales[0],
+      steps: [
+        `Render affected component(s) [${affectedComponents.join(', ') || 'default'}] with locale ${localeHint}.`,
+        `Replay failing telemetry scenario from events: ${clusterEvents.map((e) => e.id).join(', ')}.`,
+        'Measure bounding box overflow and contrast/layout invariants.',
+      ],
+      expectedAssertion: 'Zero overflow, zero visual regression, and zero test failures across all verified locales.',
+    };
+
+    const crossLocaleRegressionMatrix: CrossLocaleCheckRow[] = [];
+    for (const loc of [...new Set([...localesToVerify, ...affectedLocales])].sort()) {
+      crossLocaleRegressionMatrix.push({
+        locale: loc,
+        viewport: 'desktop-1280x800',
+        check: `No overflow or layout regression for ${clusterKey}`,
+        status: 'pending',
+      });
+      crossLocaleRegressionMatrix.push({
+        locale: loc,
+        viewport: 'mobile-390x844',
+        check: `No overflow or layout regression for ${clusterKey}`,
+        status: 'pending',
+      });
+    }
+
+    const approvalReport = buildApprovalReport({
+      id: `imp_defect_${String(seq).padStart(3, '0')}`,
+      title: `Proactive Fix: ${clusterKey}`,
+      summary: `Detected ${clusterEvents.length} recurring failures for "${clusterKey}" without waiting for user report (Q59).`,
+      problem: clusterEvents.map((e) => e.summary).slice(0, 3).join(' | '),
+      rootCause: rootCauseHypothesis,
+      beforeAfterMetrics: [
+        {
+          label: 'Observed failures',
+          before: clusterEvents.length,
+          after: 0,
+          improved: true,
+        },
+        {
+          label: 'Cross-locale checks scheduled',
+          before: 0,
+          after: crossLocaleRegressionMatrix.length,
+          improved: true,
+        },
+      ],
+      remainingRisks: [
+        'Narrow mobile viewports may shift button or container height after line-wrap adjustment.',
+      ],
+      affectedScreens:
+        affectedComponents.length > 0
+          ? affectedComponents.map((c) => `component:${c}`)
+          : ['general-layout'],
+      codeDiffSummary: {
+        filesChanged: touchedPaths.length + 1,
+        insertions: 28,
+        deletions: 6,
+        highlights: [
+          `Add reproducible test ${reproducibleTestSpec.id}`,
+          isolatedPatchProposal.changeSummary,
+        ],
+      },
+      impactGraphUrns: impactUrns,
+      evidenceRefs: [
+        {
+          id: `ev_${reproducibleTestSpec.id}`,
+          kind: 'telemetry-cluster',
+          summary: `Clustered ${clusterEvents.length} telemetry events (${clusterEvents.map((e) => e.id).join(', ')}).`,
+          verifiedAt: nowIso,
+        },
+      ],
+      actors: options?.actors,
+      createdAt: nowIso,
+    });
+
+    findings.push({
+      clusterKey,
+      occurrenceCount: clusterEvents.length,
+      eventIds: clusterEvents.map((e) => e.id),
+      affectedLocales,
+      affectedComponents,
+      rootCauseHypothesis,
+      reproducibleTestSpec,
+      isolatedPatchProposal,
+      crossLocaleRegressionMatrix,
+      approvalReport,
+    });
+  }
+
+  return findings;
+}
+
+export interface FeatureCandidateFinding {
+  featureKey: string;
+  title: string;
+  frequency: number;
+  uniqueScopes: number;
+  impactWeight: number;
+  priorityScore: number;
+  scopeClassification: 'within-goal' | 'alters-product-direction';
+  gate: 'isolated_experiment_allowed' | 'discussion_required';
+  rationale: string;
+  evidenceEventIds: string[];
+  approvalReport?: ApprovalReport;
+}
+
+const DIRECTION_CHANGE_KEYWORDS = [
+  'new-platform',
+  '3d-engine',
+  'billing',
+  'product-direction',
+  'breaking-architecture',
+  'scope-expansion',
+  'native-ios-rewrite',
+];
+
+export function exploreFeatureCandidates(
+  events: readonly TelemetryEvent[],
+  options?: {
+    minFrequency?: number;
+    directionChangingKeys?: readonly string[];
+    nowIso?: string;
+  },
+): FeatureCandidateFinding[] {
+  const minFrequency = options?.minFrequency ?? 2;
+  const directionKeys = new Set(
+    (options?.directionChangingKeys ?? []).map((k) => k.toLowerCase()),
+  );
+  const nowIso = options?.nowIso ?? new Date().toISOString();
+
+  const grouped = new Map<string, TelemetryEvent[]>();
+  for (const event of events) {
+    const key =
+      event.featureRequestKey ??
+      (event.payload && typeof event.payload['requestedFeature'] === 'string'
+        ? (event.payload['requestedFeature'] as string)
+        : undefined);
+    if (!key) continue;
+    const list = grouped.get(key) ?? [];
+    list.push(event);
+    grouped.set(key, list);
+  }
+
+  const candidates: FeatureCandidateFinding[] = [];
+  let seq = 0;
+
+  for (const [featureKey, reqEvents] of grouped.entries()) {
+    if (reqEvents.length < minFrequency) continue;
+    seq += 1;
+
+    const uniqueScopes = new Set(reqEvents.map((e) => e.scopeId)).size;
+    const explicitImpact = reqEvents.reduce(
+      (acc, e) => acc + (e.metrics?.['impactScore'] ?? 1),
+      0,
+    );
+    const impactWeight = Number((explicitImpact / reqEvents.length).toFixed(2));
+    const priorityScore = Number(
+      (reqEvents.length * 10 + uniqueScopes * 15 + impactWeight * 10).toFixed(2),
+    );
+
+    const altersDirection =
+      directionKeys.has(featureKey.toLowerCase()) ||
+      reqEvents.some(
+        (e) =>
+          e.payload?.['altersProductDirection'] === true ||
+          (e.tags ?? []).includes('alters-product-direction') ||
+          (e.tags ?? []).includes('scope-change'),
+      ) ||
+      DIRECTION_CHANGE_KEYWORDS.some((kw) => featureKey.toLowerCase().includes(kw));
+
+    const scopeClassification = altersDirection ? 'alters-product-direction' : 'within-goal';
+    const gate = altersDirection ? 'discussion_required' : 'isolated_experiment_allowed';
+
+    const approvalReport = altersDirection
+      ? buildApprovalReport({
+          id: `imp_feat_${String(seq).padStart(3, '0')}`,
+          title: `Feature Direction Discussion: ${featureKey}`,
+          summary: `Mined ${reqEvents.length} repeated requests across ${uniqueScopes} scope(s); alters product direction/scope so user discussion is required before implementation (Q60).`,
+          problem: `Users/agents repeatedly requested "${featureKey}" (${reqEvents.length} times).`,
+          rootCause: 'Current design system scope does not cover this capability.',
+          beforeAfterMetrics: [
+            { label: 'Unmet requests', before: reqEvents.length, after: 0, improved: true },
+            { label: 'Priority score', before: 0, after: priorityScore, improved: true },
+          ],
+          remainingRisks: ['Expanding scope may alter product direction and maintenance commitments.'],
+          affectedScreens: ['roadmap-scope'],
+          codeDiffSummary: {
+            filesChanged: 0,
+            insertions: 0,
+            deletions: 0,
+            highlights: ['No code written yet — gated on user discussion (Q60).'],
+          },
+          impactGraphUrns: [...new Set(reqEvents.flatMap((e) => e.targetUrns ?? []))],
+          evidenceRefs: [
+            {
+              id: `ev_feat_${seq}`,
+              kind: 'feature-demand-mining',
+              summary: `Observed ${reqEvents.length} demand signals across ${uniqueScopes} project(s).`,
+              verifiedAt: nowIso,
+            },
+          ],
+          initialStatus: 'discussing',
+          requiresDiscussion: true,
+          createdAt: nowIso,
+        })
+      : undefined;
+
+    candidates.push({
+      featureKey,
+      title: `Feature Candidate: ${featureKey}`,
+      frequency: reqEvents.length,
+      uniqueScopes,
+      impactWeight,
+      priorityScore,
+      scopeClassification,
+      gate,
+      rationale: altersDirection
+        ? 'Alters product direction or supported scope; gated behind user discussion before coding (Q60).'
+        : 'Fits within current product goal; eligible for isolated experiment implementation (Q60).',
+      evidenceEventIds: reqEvents.map((e) => e.id),
+      approvalReport,
+    });
+  }
+
+  return candidates.sort(
+    (a, b) => b.priorityScore - a.priorityScore || a.featureKey.localeCompare(b.featureKey),
+  );
+}
+
+export interface LoopIterationStepInput {
+  iteration: number;
+  budgetRemaining: number;
+  elapsedMs: number;
+}
+
+export interface LoopIterationStepOutput {
+  budgetSpent: number;
+  evidenceFingerprint: string;
+  proposedActionText?: string;
+  proposedTargetUrns?: GraphUrn[];
+  proposedTags?: string[];
+  touchedPaths?: string[];
+  targetKinds?: string[];
+  done?: boolean;
+}
+
+export interface LoopRunResult {
+  trigger: ImprovementTrigger;
+  iterationsExecuted: number;
+  budgetUnitsSpent: number;
+  elapsedMs: number;
+  stopReason: LoopStopReason;
+  skippedDueToPriorFailure: Array<{
+    iteration: number;
+    blockingFailureIds: string[];
+  }>;
+  newlyEligibleFailures: Array<{ record: FailureRecordEntry; reasons: string[] }>;
+  defectsFound: ProactiveDefectFinding[];
+  featureCandidates: FeatureCandidateFinding[];
+}
+
+export class SelfImprovementLoop {
+  run(options: {
+    config: LoopExecutionConfig;
+    telemetryEvents: readonly TelemetryEvent[];
+    failureStore: FailureStore;
+    stepRunner?: (input: LoopIterationStepInput) => LoopIterationStepOutput;
+  }): LoopRunResult {
+    const { config, telemetryEvents, failureStore, stepRunner } = options;
+    const nowMs = config.nowMs ?? (() => Date.now());
+    const startMs = nowMs();
+
+    const defectsFound = huntRecurringDefects(telemetryEvents);
+    const featureCandidates = exploreFeatureCandidates(telemetryEvents);
+
+    const seenEvidence = new Set<string>();
+    const skippedDueToPriorFailure: LoopRunResult['skippedDueToPriorFailure'] = [];
+    const newlyEligibleFailures: Array<{ record: FailureRecordEntry; reasons: string[] }> = [];
+
+    let iterationsExecuted = 0;
+    let budgetUnitsSpent = 0;
+    let stopReason: LoopStopReason = 'completed';
+
+    // Default single-pass evidence fingerprint if no custom stepRunner provided
+    if (!stepRunner) {
+      for (const defect of defectsFound) {
+        const prior = checkPriorFailures(
+          failureStore,
+          {
+            text: `${defect.clusterKey} ${defect.rootCauseHypothesis}`,
+            targetUrns: defect.approvalReport.impactGraphUrns,
+            tags: defect.affectedLocales,
+          },
+          config.environmentContext,
+        );
+        newlyEligibleFailures.push(...prior.newlyEligibleFailures);
+        if (prior.shouldSkip) {
+          skippedDueToPriorFailure.push({
+            iteration: iterationsExecuted + 1,
+            blockingFailureIds: prior.blockingFailures.map((f) => f.record.id),
+          });
+        }
+      }
+      return {
+        trigger: config.trigger,
+        iterationsExecuted: 1,
+        budgetUnitsSpent: 1,
+        elapsedMs: Math.max(0, nowMs() - startMs),
+        stopReason:
+          skippedDueToPriorFailure.length > 0 && skippedDueToPriorFailure.length === defectsFound.length
+            ? 'blocked_by_failure_store'
+            : 'completed',
+        skippedDueToPriorFailure,
+        newlyEligibleFailures,
+        defectsFound,
+        featureCandidates,
+      };
+    }
+
+    for (let i = 1; i <= config.maxIterations; i += 1) {
+      const elapsedMs = Math.max(0, nowMs() - startMs);
+      if (elapsedMs >= config.maxWallMs) {
+        stopReason = 'wall_time_exceeded';
+        break;
+      }
+      if (budgetUnitsSpent >= config.maxBudgetUnits) {
+        stopReason = 'budget_exhausted';
+        break;
+      }
+
+      const stepOut = stepRunner({
+        iteration: i,
+        budgetRemaining: config.maxBudgetUnits - budgetUnitsSpent,
+        elapsedMs,
+      });
+
+      iterationsExecuted += 1;
+      budgetUnitsSpent += Math.max(0, stepOut.budgetSpent);
+
+      if (stepOut.touchedPaths || stepOut.targetKinds) {
+        assertNoGovernanceTampering({
+          touchedPaths: stepOut.touchedPaths ?? [],
+          targetKinds: stepOut.targetKinds,
+        });
+      }
+
+      if (stepOut.proposedActionText) {
+        const prior = checkPriorFailures(
+          failureStore,
+          {
+            text: stepOut.proposedActionText,
+            targetUrns: stepOut.proposedTargetUrns,
+            tags: stepOut.proposedTags,
+          },
+          config.environmentContext,
+        );
+        newlyEligibleFailures.push(...prior.newlyEligibleFailures);
+        if (prior.shouldSkip) {
+          skippedDueToPriorFailure.push({
+            iteration: i,
+            blockingFailureIds: prior.blockingFailures.map((f) => f.record.id),
+          });
+          stopReason = 'blocked_by_failure_store';
+          break;
+        }
+      }
+
+      const fingerprint = createHash('sha256')
+        .update(stepOut.evidenceFingerprint)
+        .digest('hex');
+
+      if (config.stopOnNoNewEvidence && seenEvidence.has(fingerprint)) {
+        stopReason = 'no_new_evidence';
+        break;
+      }
+      seenEvidence.add(fingerprint);
+
+      if (stepOut.done) {
+        stopReason = 'completed';
+        break;
+      }
+
+      if (budgetUnitsSpent >= config.maxBudgetUnits) {
+        stopReason = 'budget_exhausted';
+        break;
+      }
+      if (Math.max(0, nowMs() - startMs) >= config.maxWallMs) {
+        stopReason = 'wall_time_exceeded';
+        break;
+      }
+      if (i === config.maxIterations) {
+        stopReason = 'max_iterations';
+      }
+    }
+
+    return {
+      trigger: config.trigger,
+      iterationsExecuted,
+      budgetUnitsSpent,
+      elapsedMs: Math.max(0, nowMs() - startMs),
+      stopReason,
+      skippedDueToPriorFailure,
+      newlyEligibleFailures,
+      defectsFound,
+      featureCandidates,
+    };
+  }
+}

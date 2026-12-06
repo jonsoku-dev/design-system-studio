@@ -1,0 +1,371 @@
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import type { GraphUrn } from '@dss/core-graph';
+
+export const TELEMETRY_SIGNAL_TYPES = [
+  'generation_outcome',
+  'direction_accepted',
+  'direction_rejected',
+  'edit_iteration',
+  'component_usage',
+  'agent_mistake',
+  'test_result',
+  'visual_regression',
+  'a11y_audit',
+  'blind_eval',
+  'benchmark_compare',
+  'cost_latency',
+  'upstream_change',
+  'git_issue',
+  'integration_failure',
+] as const;
+
+export type TelemetrySignalType = (typeof TELEMETRY_SIGNAL_TYPES)[number];
+
+export type TelemetryVisibility =
+  | 'local-only'
+  | 'project-private'
+  | 'company-private'
+  | 'shareable-aggregate';
+
+export type TelemetrySeverity = 'info' | 'warning' | 'error' | 'critical';
+
+export interface TelemetryEvent {
+  id: string;
+  signalType: TelemetrySignalType;
+  timestamp: string;
+  scopeId: string;
+  visibility: TelemetryVisibility;
+  severity?: TelemetrySeverity;
+  summary: string;
+  outcome?: 'success' | 'failure' | 'partial';
+  locale?: string;
+  componentId?: string;
+  defectKey?: string;
+  featureRequestKey?: string;
+  metrics?: Record<string, number>;
+  tags?: string[];
+  targetUrns?: GraphUrn[];
+  payload?: Record<string, unknown>;
+  containsRawChat?: boolean;
+  containsCompanyPrivate?: boolean;
+  containsCredentials?: boolean;
+}
+
+export interface PrivacyViolation {
+  path: string;
+  reason: 'RAW_CHAT_TRANSCRIPT' | 'COMPANY_PRIVATE_DATA' | 'CREDENTIAL_LEAK' | 'RESTRICTED_VISIBILITY';
+  detail: string;
+}
+
+export class PrivacyViolationError extends Error {
+  readonly violations: readonly PrivacyViolation[];
+
+  constructor(message: string, violations: readonly PrivacyViolation[]) {
+    super(message);
+    this.name = 'PrivacyViolationError';
+    this.violations = violations;
+  }
+}
+
+export interface ShareableTelemetryAggregate {
+  schema: 'dss-telemetry-aggregate-v1';
+  exportedAt: string;
+  totalEventsEvaluated: number;
+  includedEvents: number;
+  strippedEvents: number;
+  countsBySignalType: Partial<Record<TelemetrySignalType, number>>;
+  countsByTag: Record<string, number>;
+  numericAverages: Record<string, number>;
+}
+
+const SIGNAL_TYPE_SET: ReadonlySet<string> = new Set(TELEMETRY_SIGNAL_TYPES);
+
+const SENSITIVE_KEY_PATTERNS: Array<{
+  regex: RegExp;
+  reason: PrivacyViolation['reason'];
+}> = [
+  {
+    regex: /(raw[_-]?chat|chat[_-]?transcript|conversation[_-]?transcript|user[_-]?prompt[_-]?raw|raw[_-]?messages)/i,
+    reason: 'RAW_CHAT_TRANSCRIPT',
+  },
+  {
+    regex: /(company[_-]?private|internal[_-]?repo|private[_-]?file|confidential|proprietary[_-]?source)/i,
+    reason: 'COMPANY_PRIVATE_DATA',
+  },
+  {
+    regex: /(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|private[_-]?key|figma[_-]?token|bearer)/i,
+    reason: 'CREDENTIAL_LEAK',
+  },
+];
+
+const CREDENTIAL_VALUE_PATTERNS: RegExp[] = [
+  /Bearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
+  /\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}\b/,
+  /\bsk-[A-Za-z0-9]{16,}\b/,
+  /\bfigd_[A-Za-z0-9_-]{12,}\b/,
+  /-----BEGIN\s+(RSA|EC|OPENSSH|DSA|PGP)?\s*PRIVATE KEY-----/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+];
+
+export function isTelemetrySignalType(value: unknown): value is TelemetrySignalType {
+  return typeof value === 'string' && SIGNAL_TYPE_SET.has(value);
+}
+
+function scanForPrivacyViolations(
+  value: unknown,
+  currentPath: string,
+  violations: PrivacyViolation[],
+): void {
+  if (typeof value === 'string') {
+    for (const pattern of CREDENTIAL_VALUE_PATTERNS) {
+      if (pattern.test(value)) {
+        violations.push({
+          path: currentPath,
+          reason: 'CREDENTIAL_LEAK',
+          detail: 'String value matches a credential/secret token pattern.',
+        });
+        break;
+      }
+    }
+    return;
+  }
+
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      scanForPrivacyViolations(value[i], `${currentPath}[${i}]`, violations);
+    }
+    return;
+  }
+
+  if (typeof value === 'object' && value !== null) {
+    const record = value as Record<string, unknown>;
+
+    if (record['containsRawChat'] === true) {
+      violations.push({
+        path: `${currentPath}.containsRawChat`,
+        reason: 'RAW_CHAT_TRANSCRIPT',
+        detail: 'Record explicitly flagged as containing raw user chat transcripts.',
+      });
+    }
+    if (record['containsCompanyPrivate'] === true) {
+      violations.push({
+        path: `${currentPath}.containsCompanyPrivate`,
+        reason: 'COMPANY_PRIVATE_DATA',
+        detail: 'Record explicitly flagged as containing company-private data.',
+      });
+    }
+    if (record['containsCredentials'] === true) {
+      violations.push({
+        path: `${currentPath}.containsCredentials`,
+        reason: 'CREDENTIAL_LEAK',
+        detail: 'Record explicitly flagged as containing credentials.',
+      });
+    }
+    if (
+      record['visibility'] === 'local-only' ||
+      record['visibility'] === 'project-private' ||
+      record['visibility'] === 'company-private'
+    ) {
+      violations.push({
+        path: `${currentPath}.visibility`,
+        reason: 'RESTRICTED_VISIBILITY',
+        detail: `Visibility "${String(record['visibility'])}" cannot be exported to shared aggregation.`,
+      });
+    }
+
+    for (const [key, entry] of Object.entries(record)) {
+      const nextPath = `${currentPath}.${key}`;
+      for (const rule of SENSITIVE_KEY_PATTERNS) {
+        if (rule.regex.test(key)) {
+          violations.push({
+            path: nextPath,
+            reason: rule.reason,
+            detail: `Sensitive field "${key}" is prohibited in exportable payloads.`,
+          });
+          break;
+        }
+      }
+      scanForPrivacyViolations(entry, nextPath, violations);
+    }
+  }
+}
+
+export function assertPrivacySafeExport(payload: unknown): void {
+  const violations: PrivacyViolation[] = [];
+  scanForPrivacyViolations(payload, '$', violations);
+  if (violations.length > 0) {
+    throw new PrivacyViolationError(
+      `Export blocked due to ${violations.length} privacy violation(s): ${violations
+        .map((v) => `${v.path} (${v.reason})`)
+        .join('; ')}`,
+      violations,
+    );
+  }
+}
+
+function isEventShareable(event: TelemetryEvent): boolean {
+  if (event.visibility !== 'shareable-aggregate') return false;
+  if (event.containsRawChat || event.containsCompanyPrivate || event.containsCredentials) {
+    return false;
+  }
+  const probeViolations: PrivacyViolation[] = [];
+  scanForPrivacyViolations(
+    { summary: event.summary, payload: event.payload, tags: event.tags },
+    '$',
+    probeViolations,
+  );
+  return probeViolations.length === 0;
+}
+
+export function buildPrivacySafeAggregate(
+  events: readonly TelemetryEvent[],
+  exportedAt = new Date().toISOString(),
+): ShareableTelemetryAggregate {
+  const countsBySignalType: Partial<Record<TelemetrySignalType, number>> = {};
+  const countsByTag: Record<string, number> = {};
+  const metricSums: Record<string, { sum: number; count: number }> = {};
+
+  let includedEvents = 0;
+  let strippedEvents = 0;
+
+  for (const event of events) {
+    if (!isEventShareable(event)) {
+      strippedEvents += 1;
+      continue;
+    }
+    includedEvents += 1;
+    countsBySignalType[event.signalType] = (countsBySignalType[event.signalType] ?? 0) + 1;
+
+    for (const tag of event.tags ?? []) {
+      countsByTag[tag] = (countsByTag[tag] ?? 0) + 1;
+    }
+    for (const [metricKey, metricVal] of Object.entries(event.metrics ?? {})) {
+      if (typeof metricVal !== 'number' || !Number.isFinite(metricVal)) continue;
+      const bucket = metricSums[metricKey] ?? { sum: 0, count: 0 };
+      bucket.sum += metricVal;
+      bucket.count += 1;
+      metricSums[metricKey] = bucket;
+    }
+  }
+
+  const numericAverages: Record<string, number> = {};
+  for (const [key, bucket] of Object.entries(metricSums).sort(([a], [b]) => a.localeCompare(b))) {
+    numericAverages[key] = Number((bucket.sum / bucket.count).toFixed(4));
+  }
+
+  const aggregate: ShareableTelemetryAggregate = {
+    schema: 'dss-telemetry-aggregate-v1',
+    exportedAt,
+    totalEventsEvaluated: events.length,
+    includedEvents,
+    strippedEvents,
+    countsBySignalType,
+    countsByTag,
+    numericAverages,
+  };
+
+  assertPrivacySafeExport(aggregate);
+  return aggregate;
+}
+
+function atomicWriteFile(filePath: string, content: string): void {
+  const dir = path.dirname(filePath);
+  mkdirSync(dir, { recursive: true });
+  const tempPath = `${filePath}.tmp.${process.pid}.${Date.now()}`;
+  writeFileSync(tempPath, content, 'utf8');
+  renameSync(tempPath, filePath);
+}
+
+export class TelemetryStore {
+  private readonly events: TelemetryEvent[] = [];
+  private sequence = 0;
+
+  private nextId(): string {
+    this.sequence += 1;
+    return `tel_${String(this.sequence).padStart(5, '0')}`;
+  }
+
+  record(
+    input: Omit<TelemetryEvent, 'id' | 'timestamp' | 'visibility'> & {
+      id?: string;
+      timestamp?: string;
+      visibility?: TelemetryVisibility;
+    },
+  ): TelemetryEvent {
+    if (!isTelemetrySignalType(input.signalType)) {
+      throw new Error(`Unsupported telemetry signalType: "${String(input.signalType)}"`);
+    }
+    const event: TelemetryEvent = {
+      ...input,
+      id: input.id ?? this.nextId(),
+      timestamp: input.timestamp ?? new Date().toISOString(),
+      visibility: input.visibility ?? 'local-only',
+      tags: input.tags ? [...new Set(input.tags)].sort() : undefined,
+      targetUrns: input.targetUrns ? [...new Set(input.targetUrns)].sort() : undefined,
+      metrics: input.metrics ? { ...input.metrics } : undefined,
+      payload: input.payload ? { ...input.payload } : undefined,
+    };
+    this.events.push(event);
+    return event;
+  }
+
+  list(filter?: {
+    signalType?: TelemetrySignalType;
+    scopeId?: string;
+    visibility?: TelemetryVisibility;
+    outcome?: TelemetryEvent['outcome'];
+    tag?: string;
+    since?: string;
+  }): TelemetryEvent[] {
+    return this.events.filter((evt) => {
+      if (filter?.signalType && evt.signalType !== filter.signalType) return false;
+      if (filter?.scopeId && evt.scopeId !== filter.scopeId) return false;
+      if (filter?.visibility && evt.visibility !== filter.visibility) return false;
+      if (filter?.outcome && evt.outcome !== filter.outcome) return false;
+      if (filter?.tag && !(evt.tags ?? []).includes(filter.tag)) return false;
+      if (filter?.since && evt.timestamp < filter.since) return false;
+      return true;
+    });
+  }
+
+  exportShareableAggregate(exportedAt?: string): ShareableTelemetryAggregate {
+    return buildPrivacySafeAggregate(this.events, exportedAt);
+  }
+
+  saveJsonl(filePath: string): void {
+    const content =
+      this.events.map((e) => JSON.stringify(e)).join('\n') + (this.events.length > 0 ? '\n' : '');
+    atomicWriteFile(filePath, content);
+  }
+
+  saveJson(filePath: string): void {
+    atomicWriteFile(filePath, JSON.stringify(this.events, null, 2) + '\n');
+  }
+
+  static loadJsonl(filePath: string): TelemetryStore {
+    const store = new TelemetryStore();
+    if (!existsSync(filePath)) return store;
+    const raw = readFileSync(filePath, 'utf8');
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      const parsed = JSON.parse(trimmed) as TelemetryEvent;
+      store.record(parsed);
+    }
+    return store;
+  }
+
+  static loadJson(filePath: string): TelemetryStore {
+    const store = new TelemetryStore();
+    if (!existsSync(filePath)) return store;
+    const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as unknown;
+    if (!Array.isArray(parsed)) {
+      throw new Error('Telemetry JSON file must contain an array of TelemetryEvent.');
+    }
+    for (const item of parsed) {
+      store.record(item as TelemetryEvent);
+    }
+    return store;
+  }
+}
