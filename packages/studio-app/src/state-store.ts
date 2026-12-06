@@ -1,0 +1,2272 @@
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  watch,
+  writeFileSync,
+  type FSWatcher,
+} from 'node:fs';
+import path from 'node:path';
+import {
+  ChangeDetector,
+  FailureStore,
+  TripleGraphStore,
+  analyzeImpact,
+  checkConsistency,
+  filterNodesByStatus,
+  formatGraphUrn,
+  getExplorerSummary,
+  getNodeDetails,
+  isGraphUrn,
+  queryNaturalLanguage,
+  resolveMergeConflict,
+  type ComponentSpec,
+  type DecisionRationale,
+  type DesignSystemSpec,
+  type GraphNodeDetails,
+  type GraphUrn,
+  type MergeConflict,
+  type NaturalLanguageQueryResult,
+  type PropertyEditProposal,
+  type SsotMergeResult,
+  type TokenEntry,
+  type VerificationStatus,
+} from '@dss/core-graph';
+import type { CustomBenchmarkEntry } from '@dss/benchmark-pipeline';
+import {
+  PreferenceStore,
+  createInterviewSession,
+  finalizeInterviewToBrief,
+  generateDesignSystemBundle,
+  generateThreeDirections,
+  interpretEmotionalFeedback,
+  parseReferences,
+  remixDirections,
+  slugify,
+  validateDirectionDiversity,
+  type DirectionCandidate,
+  type DirectionDiversityReport,
+  type EmotionalFeedbackInterpretation,
+  type GeneratedBundleReport,
+  type ProjectBrief,
+  type RemixResult,
+} from '@dss/design-intelligence';
+import {
+  DEFAULT_RESTRICTIVE_FIGMA_POLICY,
+  ExtensionRegistry,
+  applyMergedPropertiesToSpec,
+  auditForViolations,
+  buildNativeEditPlan,
+  createCommonSpecEnvelope,
+  extractSpecPropertyMap,
+  ingestLiveChangeSync,
+  registerLineStarterWebAdapter,
+  type AiViolationAuditReport,
+  type FigmaOperation,
+  type FigmaPermissionPolicy,
+  type LiveChangeSyncBatch,
+} from '@dss/integrations';
+import {
+  CohortMetricsTracker,
+  DEFAULT_EXTERNAL_PROJECT_PERMISSIONS,
+  DualScopeManager,
+  SelfImprovementLoop,
+  applyApprovalDecision,
+  compareCohortMetrics,
+  type ApprovalReport,
+  type CohortComparisonReport,
+  type CohortMetricsSnapshot,
+  type ExternalProjectOptIn,
+  type LoopRunResult,
+  type TelemetryEvent,
+} from '@dss/self-improvement';
+import { StudioKnowledgeService } from './knowledge-loader.js';
+import type {
+  AiAuditRequestInput,
+  ExternalOptInUpdateInput,
+  FigmaResolveRequestInput,
+  FigmaSyncRequestInput,
+  GenerateDirectionsInput,
+  GenerateFeedbackInput,
+  GenerateRemixInput,
+  GenerateSystemInput,
+  LoadedKnowledgeBundle,
+  PersistedStudioState,
+  RegisterBenchmarkInput,
+  RegisterExtensionInput,
+  SelfImprovementDecideInput,
+  SsotEditInput,
+  StudioBootstrapPayload,
+  StudioExtensionRecord,
+  StudioGraphSummaryPayload,
+  StudioHistoryEntry,
+  StudioSseEvent,
+} from './types.js';
+
+const MAX_UNDO_DEPTH = 40;
+const MAX_HISTORY_ENTRIES = 120;
+const DEFAULT_FIGMA_FILE_KEY = 'figma-studio-default';
+const DEFAULT_FIGMA_PAGE_ID = '0:1';
+
+function sha256(content: string): string {
+  return createHash('sha256').update(content, 'utf8').digest('hex');
+}
+
+function deepClone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function createStarterDesignSystemSpec(nowIso: string): DesignSystemSpec {
+  return {
+    id: 'studio-starter-system',
+    name: 'Studio Starter System',
+    version: '1.0.0',
+    description:
+      'Live Design System SSOT managed in Design System Studio and shared across Claude, Codex, and Figma Flow.',
+    dimensions: {
+      purpose: 'product-system',
+      style: 'minimal-functional',
+      distribution: 'package-and-tokens',
+      expression: 'structured-editorial',
+      platforms: ['web', 'mobile'],
+    },
+    principles: [
+      'Clarity over ornament: every elevation, radius, and motion cue conveys state or hierarchy.',
+      'Accessibility first: maintain WCAG AA contrast and predictable keyboard focus at all times.',
+      'Single source of truth: direct Studio edits, natural language edits, and Figma sync merge through one spec.',
+    ],
+    tokens: [
+      {
+        id: 'color.brand.primary',
+        name: 'color.brand.primary',
+        category: 'color',
+        tier: 'semantic',
+        value: '#2563EB',
+        description: 'Primary interactive brand accent',
+      },
+      {
+        id: 'color.brand.accent',
+        name: 'color.brand.accent',
+        category: 'color',
+        tier: 'semantic',
+        value: '#0EA5E9',
+        description: 'Secondary highlight accent',
+      },
+      {
+        id: 'color.surface.base',
+        name: 'color.surface.base',
+        category: 'color',
+        tier: 'semantic',
+        value: '#FFFFFF',
+        description: 'Primary page surface',
+      },
+      {
+        id: 'color.surface.elevated',
+        name: 'color.surface.elevated',
+        category: 'color',
+        tier: 'semantic',
+        value: '#F8FAFC',
+        description: 'Elevated card and panel surface',
+      },
+      {
+        id: 'color.ink.primary',
+        name: 'color.ink.primary',
+        category: 'color',
+        tier: 'semantic',
+        value: '#0F172A',
+        description: 'Primary foreground text ink',
+      },
+      {
+        id: 'color.ink.muted',
+        name: 'color.ink.muted',
+        category: 'color',
+        tier: 'semantic',
+        value: '#475569',
+        description: 'Secondary supporting copy ink',
+      },
+      {
+        id: 'color.border.subtle',
+        name: 'color.border.subtle',
+        category: 'color',
+        tier: 'semantic',
+        value: '#CBD5E1',
+        description: 'Default structural hairline border',
+      },
+      {
+        id: 'radius.sm',
+        name: 'radius.sm',
+        category: 'radius',
+        tier: 'primitive',
+        value: '6px',
+        description: 'Compact control border radius',
+      },
+      {
+        id: 'radius.md',
+        name: 'radius.md',
+        category: 'radius',
+        tier: 'semantic',
+        value: '10px',
+        description: 'Default button and card border radius',
+      },
+      {
+        id: 'radius.lg',
+        name: 'radius.lg',
+        category: 'radius',
+        tier: 'semantic',
+        value: '16px',
+        description: 'Modal and dialog container border radius',
+      },
+      {
+        id: 'typography.font.display',
+        name: 'typography.font.display',
+        category: 'typography',
+        tier: 'semantic',
+        value: 'Pretendard Variable, Inter, system-ui, sans-serif',
+        description: 'Display heading font stack',
+      },
+      {
+        id: 'typography.font.body',
+        name: 'typography.font.body',
+        category: 'typography',
+        tier: 'semantic',
+        value: 'Pretendard Variable, Inter, system-ui, sans-serif',
+        description: 'Primary body copy font stack',
+      },
+      {
+        id: 'typography.lineHeight.body',
+        name: 'typography.lineHeight.body',
+        category: 'typography',
+        tier: 'semantic',
+        value: '1.58',
+        description: 'Readable multilingual body line-height',
+      },
+      {
+        id: 'space.unit',
+        name: 'space.unit',
+        category: 'spacing',
+        tier: 'primitive',
+        value: '4px',
+        description: 'Base spatial grid unit',
+      },
+      {
+        id: 'space.cardPadding',
+        name: 'space.cardPadding',
+        category: 'spacing',
+        tier: 'semantic',
+        value: '20px',
+        description: 'Internal padding for primary surfaces and cards',
+      },
+      {
+        id: 'space.sectionGap',
+        name: 'space.sectionGap',
+        category: 'spacing',
+        tier: 'semantic',
+        value: '32px',
+        description: 'Vertical rhythm between content sections',
+      },
+      {
+        id: 'motion.duration.fast',
+        name: 'motion.duration.fast',
+        category: 'motion',
+        tier: 'primitive',
+        value: '140ms',
+        description: 'Micro-interaction hover and press feedback duration',
+      },
+      {
+        id: 'motion.duration.normal',
+        name: 'motion.duration.normal',
+        category: 'motion',
+        tier: 'semantic',
+        value: '220ms',
+        description: 'Standard surface and component state transition duration',
+      },
+      {
+        id: 'motion.easing.standard',
+        name: 'motion.easing.standard',
+        category: 'motion',
+        tier: 'semantic',
+        value: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        description: 'Responsive deceleration easing curve',
+      },
+      {
+        id: 'motion.reducedMotion',
+        name: 'motion.reducedMotion',
+        category: 'motion',
+        tier: 'semantic',
+        value: 'respect-system',
+        description: 'Reduced motion accessibility behavior (respect-system | reduced | full)',
+      },
+    ],
+    components: [
+      {
+        id: 'Button',
+        name: 'Button',
+        category: 'component',
+        description: 'Primary interactive trigger with explicit loading, disabled, and focus-visible states.',
+        anatomy: ['root', 'iconStart', 'label', 'spinner', 'iconEnd'],
+        props: [
+          { name: 'label', type: 'string', required: true, defaultValue: 'Continue', description: 'Visible action text' },
+          { name: 'loading', type: 'boolean', required: false, defaultValue: false, description: 'Shows busy indicator and sets aria-busy' },
+          { name: 'disabled', type: 'boolean', required: false, defaultValue: false, description: 'Prevents pointer and keyboard activation' },
+          { name: 'fullWidth', type: 'boolean', required: false, defaultValue: false, description: 'Expands button across container width' },
+        ],
+        variants: [
+          { name: 'intent', values: ['primary', 'secondary', 'ghost', 'danger'], defaultValue: 'primary' },
+          { name: 'size', values: ['sm', 'md', 'lg'], defaultValue: 'md' },
+        ],
+        states: [
+          { name: 'default', description: 'Resting interactive appearance' },
+          { name: 'hover', description: 'Subtle elevation and contrast shift' },
+          { name: 'focus-visible', description: '2px high-contrast focus ring' },
+          { name: 'loading', description: 'Spinner replaces leading icon while preserving width' },
+          { name: 'disabled', description: 'Reduced opacity, non-interactive' },
+        ],
+        tokenRefs: ['color.brand.primary', 'radius.md', 'motion.duration.fast', 'typography.font.body'],
+        accessibility: {
+          role: 'button',
+          keyboard: ['Enter', 'Space'],
+          ariaAttributes: ['aria-busy', 'aria-disabled'],
+          contrastRequirement: 'WCAG-AA 4.5:1',
+        },
+      },
+      {
+        id: 'Card',
+        name: 'Card',
+        category: 'component',
+        description: 'Structured container surface grouping related content, metadata, and actions.',
+        anatomy: ['root', 'header', 'body', 'footer'],
+        props: [
+          { name: 'title', type: 'string', required: true, defaultValue: 'Design Token Audit', description: 'Card heading' },
+          { name: 'interactive', type: 'boolean', required: false, defaultValue: true, description: 'Enables hover elevation feedback' },
+        ],
+        variants: [
+          { name: 'elevation', values: ['flat', 'raised', 'outlined'], defaultValue: 'outlined' },
+          { name: 'density', values: ['airy', 'balanced', 'compact'], defaultValue: 'balanced' },
+        ],
+        states: [
+          { name: 'default', description: 'Standard surface presentation' },
+          { name: 'hover', description: 'Border highlight and subtle lift' },
+          { name: 'selected', description: 'Primary accent outline' },
+        ],
+        tokenRefs: ['color.surface.elevated', 'color.border.subtle', 'radius.md', 'space.cardPadding'],
+        accessibility: {
+          role: 'region',
+          ariaAttributes: ['aria-labelledby'],
+          contrastRequirement: 'WCAG-AA 4.5:1',
+        },
+      },
+      {
+        id: 'Input',
+        name: 'Input',
+        category: 'component',
+        description: 'Accessible text input supporting validation messaging, helper text, and token-driven focus states.',
+        anatomy: ['field', 'label', 'control', 'helperText', 'errorText'],
+        props: [
+          { name: 'placeholder', type: 'string', required: false, defaultValue: 'Enter value...', description: 'Placeholder hint' },
+          { name: 'invalid', type: 'boolean', required: false, defaultValue: false, description: 'Activates error state and aria-invalid' },
+          { name: 'disabled', type: 'boolean', required: false, defaultValue: false, description: 'Disables text entry' },
+        ],
+        variants: [
+          { name: 'size', values: ['sm', 'md', 'lg'], defaultValue: 'md' },
+          { name: 'appearance', values: ['outlined', 'filled'], defaultValue: 'outlined' },
+        ],
+        states: [
+          { name: 'default', description: 'Resting input state' },
+          { name: 'focus', description: 'Primary focus ring and border accent' },
+          { name: 'error', description: 'Semantic destructive border and inline hint' },
+          { name: 'disabled', description: 'Muted surface and cursor' },
+        ],
+        tokenRefs: ['color.surface.base', 'color.border.subtle', 'color.brand.primary', 'radius.sm'],
+        accessibility: {
+          role: 'textbox',
+          keyboard: ['Tab'],
+          ariaAttributes: ['aria-invalid', 'aria-describedby'],
+          contrastRequirement: 'WCAG-AA 4.5:1',
+        },
+      },
+      {
+        id: 'Dialog',
+        name: 'Dialog',
+        category: 'component',
+        description: 'Modal dialog with focus trapping, Escape dismissal, and motion-aware entrance transitions.',
+        anatomy: ['backdrop', 'panel', 'title', 'description', 'actions'],
+        props: [
+          { name: 'open', type: 'boolean', required: true, defaultValue: true, description: 'Controls modal visibility' },
+          { name: 'title', type: 'string', required: true, defaultValue: 'Confirm SSOT Update', description: 'Dialog heading' },
+        ],
+        variants: [
+          { name: 'size', values: ['sm', 'md', 'lg'], defaultValue: 'md' },
+        ],
+        states: [
+          { name: 'open', description: 'Visible with focus trapped inside panel' },
+          { name: 'closing', description: 'Exit transition respecting reduced-motion preference' },
+        ],
+        tokenRefs: ['color.surface.base', 'radius.lg', 'motion.duration.normal', 'motion.easing.standard'],
+        accessibility: {
+          role: 'dialog',
+          keyboard: ['Escape', 'Tab'],
+          ariaAttributes: ['aria-modal', 'aria-labelledby', 'aria-describedby'],
+          contrastRequirement: 'WCAG-AA 4.5:1',
+        },
+      },
+      {
+        id: 'SearchPattern',
+        name: 'SearchPattern',
+        category: 'pattern',
+        description: 'Composed search bar and filter chip pattern built from Input and Button primitives.',
+        props: [
+          { name: 'query', type: 'string', required: false, defaultValue: '', description: 'Active filter query' },
+        ],
+        variants: [
+          { name: 'layout', values: ['inline', 'toolbar'], defaultValue: 'toolbar' },
+        ],
+        states: [
+          { name: 'idle', description: 'Empty search input' },
+          { name: 'active', description: 'Live filtering results' },
+        ],
+        tokenRefs: ['color.surface.elevated', 'radius.md', 'space.unit'],
+      },
+      {
+        id: 'BalanceSummaryCard',
+        name: 'BalanceSummaryCard',
+        category: 'domain',
+        description: 'Domain-specific financial/commerce metric card with tabular numerals and privacy masking toggle.',
+        props: [
+          { name: 'amount', type: 'string', required: true, defaultValue: '₩1,240,000', description: 'Formatted currency amount' },
+          { name: 'masked', type: 'boolean', required: false, defaultValue: false, description: 'Masks sensitive balance digits' },
+        ],
+        variants: [
+          { name: 'emphasis', values: ['standard', 'highlighted'], defaultValue: 'highlighted' },
+        ],
+        states: [
+          { name: 'default', description: 'Visible tabular currency readout' },
+          { name: 'masked', description: 'Privacy-safe masked display' },
+        ],
+        tokenRefs: ['color.brand.primary', 'color.surface.elevated', 'radius.md', 'space.cardPadding'],
+      },
+      {
+        id: 'ServiceOverviewTemplate',
+        name: 'ServiceOverviewTemplate',
+        category: 'template',
+        description: 'Responsive service landing and operational summary template verifying layout grammar across viewports.',
+        props: [
+          { name: 'viewport', type: 'string', required: false, defaultValue: 'desktop', description: 'Target viewport layout' },
+        ],
+        variants: [
+          { name: 'viewport', values: ['desktop', 'mobile'], defaultValue: 'desktop' },
+        ],
+        states: [
+          { name: 'default', description: 'Standard rendered page template' },
+        ],
+        tokenRefs: ['color.surface.base', 'space.sectionGap', 'typography.font.display'],
+      },
+    ],
+    decisions: [
+      {
+        id: 'decision-starter-baseline',
+        title: 'Starter Studio SSOT Baseline',
+        purpose: 'Provide an immediately inspectable, WCAG AA-compliant starter design system SSOT in Studio.',
+        chosen: 'Structured 20-token semantic foundation + 7 cross-layer components with explicit motion tokens.',
+        alternatives: [
+          { option: 'Empty blank canvas', rejectedReason: 'Forces users to generate before exploring Studio direct editing or Graph SSOT.' },
+        ],
+        impact: ['tokens', 'components', 'graph'],
+        verificationStatus: 'verified',
+        decidedAt: nowIso,
+        author: 'studio-bootstrap',
+      },
+    ],
+  };
+}
+
+function createSeedTelemetryEvents(nowIso: string): TelemetryEvent[] {
+  return [
+    {
+      id: 'tel-ja-wrap-01',
+      signalType: 'visual_regression',
+      timestamp: nowIso,
+      scopeId: 'plugin-core',
+      visibility: 'local-only',
+      severity: 'error',
+      outcome: 'failure',
+      locale: 'ja-JP',
+      componentId: 'Button',
+      defectKey: 'ja-jp-line-break-overflow',
+      summary: 'Japanese compound button label wrapped awkwardly on 390px mobile viewport.',
+      tags: ['ja-JP', 'typography', 'line-break'],
+    },
+    {
+      id: 'tel-ja-wrap-02',
+      signalType: 'visual_regression',
+      timestamp: nowIso,
+      scopeId: 'plugin-core',
+      visibility: 'local-only',
+      severity: 'error',
+      outcome: 'failure',
+      locale: 'ja-JP',
+      componentId: 'Button',
+      defectKey: 'ja-jp-line-break-overflow',
+      summary: 'Repeated Japanese button label overflow detected during mobile preview render.',
+      tags: ['ja-JP', 'typography', 'line-break'],
+    },
+    {
+      id: 'tel-ja-wrap-03',
+      signalType: 'a11y_audit',
+      timestamp: nowIso,
+      scopeId: 'plugin-core',
+      visibility: 'local-only',
+      severity: 'warning',
+      outcome: 'failure',
+      locale: 'ja-JP',
+      componentId: 'Button',
+      defectKey: 'ja-jp-line-break-overflow',
+      summary: 'Tall wrapped CTA button triggered uneven vertical touch target height in ja-JP.',
+      tags: ['ja-JP', 'typography', 'a11y'],
+    },
+    {
+      id: 'tel-feature-chart-01',
+      signalType: 'edit_iteration',
+      timestamp: nowIso,
+      scopeId: 'plugin-core',
+      visibility: 'local-only',
+      severity: 'info',
+      outcome: 'partial',
+      locale: 'ko-KR',
+      featureRequestKey: 'domain-sparkline-chart',
+      summary: 'User requested compact financial sparkline chart component in fintech workspace.',
+      tags: ['feature-request', 'fintech', 'chart'],
+    },
+    {
+      id: 'tel-feature-chart-02',
+      signalType: 'edit_iteration',
+      timestamp: nowIso,
+      scopeId: 'plugin-core',
+      visibility: 'local-only',
+      severity: 'info',
+      outcome: 'partial',
+      locale: 'en-US',
+      featureRequestKey: 'domain-sparkline-chart',
+      summary: 'User requested reusable sparkline trend widget across B2B dashboard templates.',
+      tags: ['feature-request', 'b2b-saas', 'chart'],
+    },
+  ];
+}
+
+function createSeedCohortSnapshots(nowIso: string): CohortMetricsSnapshot[] {
+  return [
+    {
+      version: '1.0.0',
+      taskSetId: 'dss-core-benchmark-v1',
+      taskCount: 12,
+      recordedAt: '2026-12-01T00:00:00.000Z',
+      metrics: {
+        blindEvalScore: 81.5,
+        excessiveSimilarityRate: 0.22,
+        requirementSatisfactionRate: 0.88,
+        humanInterventions: 4.8,
+        regressionRate: 0.12,
+        firstPassApprovalRate: 0.64,
+        editsToCompletion: 5.2,
+        missingEvidenceRate: 0.15,
+        avgDurationMs: 4200,
+        avgCostUnits: 14.5,
+        docCodeMismatchCount: 4,
+        recurrenceRate: 0.24,
+      },
+      notes: 'Baseline release before self-improvement loop.',
+    },
+    {
+      version: '1.1.0',
+      taskSetId: 'dss-core-benchmark-v1',
+      taskCount: 12,
+      recordedAt: nowIso,
+      metrics: {
+        blindEvalScore: 87.2,
+        excessiveSimilarityRate: 0.11,
+        requirementSatisfactionRate: 0.94,
+        humanInterventions: 2.3,
+        regressionRate: 0.04,
+        firstPassApprovalRate: 0.82,
+        editsToCompletion: 2.9,
+        missingEvidenceRate: 0.03,
+        avgDurationMs: 3150,
+        avgCostUnits: 10.8,
+        docCodeMismatchCount: 1,
+        recurrenceRate: 0.08,
+      },
+      notes: 'Current Studio cohort snapshot with Q66 intervention-reduction check.',
+    },
+  ];
+}
+
+function componentKindToEntityKind(
+  category: ComponentSpec['category'],
+): 'Component' | 'Pattern' | 'DomainComponent' | 'Template' {
+  switch (category) {
+    case 'pattern':
+      return 'Pattern';
+    case 'domain':
+      return 'DomainComponent';
+    case 'template':
+      return 'Template';
+    default:
+      return 'Component';
+  }
+}
+
+export class StudioStateStore {
+  readonly workspaceRoot: string;
+  readonly stateDir: string;
+  readonly stateFilePath: string;
+  readonly knowledgeService: StudioKnowledgeService;
+
+  private state: PersistedStudioState;
+  private graphStore: TripleGraphStore;
+  private readonly changeDetector = new ChangeDetector();
+  private readonly extensionRegistry = new ExtensionRegistry();
+  private readonly failureStore = new FailureStore();
+  private readonly selfImprovementLoop = new SelfImprovementLoop();
+  private readonly dualScopeManager: DualScopeManager;
+  private readonly listeners = new Set<(event: StudioSseEvent) => void>();
+  private lastWrittenHash = '';
+  private watcher: FSWatcher | null = null;
+  private watchTimer: NodeJS.Timeout | null = null;
+
+  constructor(options: {
+    workspaceRoot: string;
+    projectDir?: string;
+    knowledgeDir?: string;
+  }) {
+    this.workspaceRoot = path.resolve(options.workspaceRoot);
+    this.stateDir = options.projectDir
+      ? path.resolve(options.projectDir)
+      : path.join(this.workspaceRoot, '.dss-studio');
+    this.stateFilePath = path.join(this.stateDir, 'studio-state.json');
+
+    mkdirSync(this.stateDir, { recursive: true });
+
+    this.knowledgeService = new StudioKnowledgeService({
+      workspaceRoot: this.workspaceRoot,
+      knowledgeDir: options.knowledgeDir,
+      customBenchmarksDir: path.join(this.stateDir, 'custom-benchmarks'),
+    });
+
+    this.dualScopeManager = new DualScopeManager({
+      pluginDataDir: path.join(this.stateDir, 'plugin-self-improvement'),
+    });
+
+    this.state = this.loadOrInitializeState();
+    this.hydrateExtensions();
+    this.hydrateDualScope();
+    this.graphStore = this.buildHydratedGraphStore();
+    this.startWatchingExternalChanges();
+  }
+
+  private createDefaultState(): PersistedStudioState {
+    const nowIso = new Date().toISOString();
+    const workspaceId = slugify(path.basename(this.stateDir) || 'studio-workspace');
+    const starterSpec = createStarterDesignSystemSpec(nowIso);
+    const defaultExternalDir = path.join(this.stateDir, 'external-projects', 'consumer-app');
+
+    return {
+      schemaVersion: '1.0.0',
+      workspaceId,
+      updatedAt: nowIso,
+      activeSpec: starterSpec,
+      history: [
+        {
+          id: `hist-${randomUUID().slice(0, 8)}`,
+          timestamp: nowIso,
+          actor: 'studio-bootstrap',
+          channel: 'system',
+          action: 'workspace-initialized',
+          summary: `Initialized Studio workspace with ${starterSpec.name} (${starterSpec.tokens.length} tokens, ${starterSpec.components.length} components).`,
+          changedPaths: ['activeSpec'],
+        },
+      ],
+      undoStack: [],
+      directions: [],
+      diversityReport: null,
+      lastRemix: null,
+      lastFeedback: null,
+      lastGeneratedBundle: null,
+      preferences: [
+        {
+          id: 'pref_personal_0001',
+          scope: 'personal',
+          ownerId: 'studio-user',
+          key: 'avoid-generic-purple-gradients',
+          value: true,
+          polarity: 'avoid',
+          category: 'visual',
+          confidential: false,
+          rationale: 'Prefer crisp intentional brand palettes over default AI gradients (Q18/Q31).',
+          tags: ['originality', 'color'],
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+        {
+          id: 'pref_project_0001',
+          scope: 'project',
+          ownerId: workspaceId,
+          key: 'accessibility-floor',
+          value: 'WCAG-AA',
+          polarity: 'rule',
+          category: 'general',
+          confidential: false,
+          rationale: 'Maintain mandatory WCAG AA contrast across all variants (Q30).',
+          tags: ['a11y'],
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+      ],
+      figmaPolicy: {
+        ...DEFAULT_RESTRICTIVE_FIGMA_POLICY,
+        allowedFileKeys: [...DEFAULT_RESTRICTIVE_FIGMA_POLICY.allowedFileKeys],
+        allowedOperations: [...DEFAULT_RESTRICTIVE_FIGMA_POLICY.allowedOperations],
+      },
+      figmaConflicts: [],
+      lastFigmaSync: null,
+      customExtensions: [],
+      lastAiAudit: null,
+      approvalReports: [],
+      telemetryEvents: createSeedTelemetryEvents(nowIso),
+      cohortSnapshots: createSeedCohortSnapshots(nowIso),
+      externalOptIn: {
+        projectId: 'consumer-app',
+        designSystemId: starterSpec.id,
+        enabled: false,
+        dataDir: defaultExternalDir,
+        permissions: { ...DEFAULT_EXTERNAL_PROJECT_PERMISSIONS },
+        allowedPaths: ['src/components', 'src/styles'],
+      },
+    };
+  }
+
+  private loadOrInitializeState(): PersistedStudioState {
+    if (existsSync(this.stateFilePath)) {
+      try {
+        const rawText = readFileSync(this.stateFilePath, 'utf8');
+        this.lastWrittenHash = sha256(rawText);
+        const parsed = JSON.parse(rawText) as Partial<PersistedStudioState>;
+        const defaults = this.createDefaultState();
+        return {
+          ...defaults,
+          ...parsed,
+          activeSpec: parsed.activeSpec ?? defaults.activeSpec,
+          history: Array.isArray(parsed.history) ? parsed.history : defaults.history,
+          undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : [],
+          directions: Array.isArray(parsed.directions) ? parsed.directions : [],
+          preferences: Array.isArray(parsed.preferences) ? parsed.preferences : defaults.preferences,
+          figmaPolicy: parsed.figmaPolicy ?? defaults.figmaPolicy,
+          figmaConflicts: Array.isArray(parsed.figmaConflicts) ? parsed.figmaConflicts : [],
+          customExtensions: Array.isArray(parsed.customExtensions) ? parsed.customExtensions : [],
+          approvalReports: Array.isArray(parsed.approvalReports) ? parsed.approvalReports : [],
+          telemetryEvents: Array.isArray(parsed.telemetryEvents)
+            ? parsed.telemetryEvents
+            : defaults.telemetryEvents,
+          cohortSnapshots: Array.isArray(parsed.cohortSnapshots)
+            ? parsed.cohortSnapshots
+            : defaults.cohortSnapshots,
+          externalOptIn: parsed.externalOptIn ?? defaults.externalOptIn,
+        };
+      } catch {
+        // Corrupted file fallback: recreate clean state
+      }
+    }
+    const fresh = this.createDefaultState();
+    this.writeStateAtomic(fresh);
+    return fresh;
+  }
+
+  private writeStateAtomic(nextState: PersistedStudioState): void {
+    mkdirSync(this.stateDir, { recursive: true });
+    const serialized = `${JSON.stringify(nextState, null, 2)}\n`;
+    this.lastWrittenHash = sha256(serialized);
+    const tmpPath = `${this.stateFilePath}.${process.pid}.${Date.now()}.tmp`;
+    writeFileSync(tmpPath, serialized, 'utf8');
+    renameSync(tmpPath, this.stateFilePath);
+  }
+
+  private persist(eventType: string, payload: Record<string, unknown> = {}): void {
+    this.state.updatedAt = new Date().toISOString();
+    this.writeStateAtomic(this.state);
+    this.emit({
+      type: eventType,
+      timestamp: this.state.updatedAt,
+      payload,
+    });
+  }
+
+  private startWatchingExternalChanges(): void {
+    try {
+      this.watcher = watch(this.stateDir, (_eventType, filename) => {
+        if (filename && filename !== path.basename(this.stateFilePath)) return;
+        if (this.watchTimer) clearTimeout(this.watchTimer);
+        this.watchTimer = setTimeout(() => {
+          this.reloadFromDiskIfChanged();
+        }, 60);
+      });
+    } catch {
+      // Watcher is best-effort on platforms with restricted FS watching
+      this.watcher = null;
+    }
+  }
+
+  reloadFromDiskIfChanged(): boolean {
+    if (!existsSync(this.stateFilePath)) return false;
+    try {
+      const rawText = readFileSync(this.stateFilePath, 'utf8');
+      const currentHash = sha256(rawText);
+      if (currentHash === this.lastWrittenHash) return false;
+      const parsed = JSON.parse(rawText) as Partial<PersistedStudioState>;
+      if (!parsed.activeSpec) return false;
+      this.lastWrittenHash = currentHash;
+      this.state = {
+        ...this.state,
+        ...parsed,
+        activeSpec: parsed.activeSpec,
+      };
+      this.hydrateDualScope();
+      this.graphStore = this.buildHydratedGraphStore();
+      this.emit({
+        type: 'ssot-reloaded',
+        timestamp: new Date().toISOString(),
+        payload: {
+          systemId: this.state.activeSpec.id,
+          version: this.state.activeSpec.version,
+          updatedAt: this.state.updatedAt,
+        },
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  close(): void {
+    if (this.watchTimer) {
+      clearTimeout(this.watchTimer);
+      this.watchTimer = null;
+    }
+    if (this.watcher) {
+      this.watcher.close();
+      this.watcher = null;
+    }
+    this.listeners.clear();
+  }
+
+  subscribe(listener: (event: StudioSseEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private emit(event: StudioSseEvent): void {
+    for (const listener of this.listeners) {
+      try {
+        listener(event);
+      } catch {
+        // Ignore broken listener
+      }
+    }
+  }
+
+  private hydrateExtensions(): void {
+    registerLineStarterWebAdapter(this.extensionRegistry);
+    for (const ext of this.state.customExtensions) {
+      try {
+        this.registerExtensionInRegistry(ext);
+      } catch {
+        // Ignore duplicates on rehydrate
+      }
+    }
+  }
+
+  private registerExtensionInRegistry(record: StudioExtensionRecord): void {
+    const base = {
+      id: record.id,
+      name: record.name,
+      version: record.version,
+      namespace: record.namespace,
+      description: record.description,
+    };
+    switch (record.kind) {
+      case 'type':
+        this.extensionRegistry.registerType({
+          ...base,
+          category: 'component',
+          schemaHints: { registeredFrom: 'studio' },
+        });
+        break;
+      case 'style':
+        this.extensionRegistry.registerStyle({
+          ...base,
+          styleFamily: String(record.details['styleFamily'] ?? 'custom'),
+          defaultTokens: { 'radius.md': '10px' },
+        });
+        break;
+      case 'validator':
+        this.extensionRegistry.registerValidator({
+          ...base,
+          validate: () => [],
+        });
+        break;
+      case 'exporter':
+        this.extensionRegistry.registerExporter({
+          ...base,
+          targetFormat: String(record.details['targetFormat'] ?? 'json-tokens'),
+          exportSpec: (envelope) => [
+            {
+              path: `${envelope.spec.id}.tokens.json`,
+              content: JSON.stringify(envelope.spec.tokens, null, 2),
+              mimeType: 'application/json',
+            },
+          ],
+        });
+        break;
+      case 'consumer':
+        this.extensionRegistry.registerConsumer({
+          ...base,
+          supportedPlatforms: Array.isArray(record.details['supportedPlatforms'])
+            ? (record.details['supportedPlatforms'] as string[])
+            : ['web'],
+          validateConsumption: (envelope) => ({
+            consumerId: record.id,
+            specId: envelope.spec.id,
+            specVersion: envelope.spec.version,
+            compatible: true,
+            issues: [],
+          }),
+        });
+        break;
+    }
+  }
+
+  private hydrateDualScope(): void {
+    const optIn = this.state.externalOptIn;
+    if (optIn && optIn.projectId && optIn.dataDir) {
+      try {
+        this.dualScopeManager.optInExternalProject(optIn);
+      } catch {
+        // Keep safe fallback if persisted dir overlaps
+      }
+    }
+  }
+
+  private buildHydratedGraphStore(): TripleGraphStore {
+    let store = new TripleGraphStore({ version: '1.0.0' });
+    const projectGraphPath = path.join(this.workspaceRoot, 'graph', 'project-graph.json');
+    if (existsSync(projectGraphPath)) {
+      try {
+        store = TripleGraphStore.loadFromFile(projectGraphPath);
+      } catch {
+        store = new TripleGraphStore({ version: '1.0.0' });
+      }
+    }
+
+    const knowledge = this.knowledgeService.load();
+    if (knowledge.knowledgeGraph) {
+      store.upsertNodes(knowledge.knowledgeGraph.nodes);
+      store.addEdges(knowledge.knowledgeGraph.edges);
+    }
+
+    this.projectActiveSpecIntoGraph(store, this.state.activeSpec);
+    return store;
+  }
+
+  private projectActiveSpecIntoGraph(store: TripleGraphStore, spec: DesignSystemSpec): void {
+    // Clear previous design-system scope nodes before projecting live spec
+    for (const node of store.listNodes({ scope: 'design-system' })) {
+      store.removeNode(node.id);
+    }
+
+    const version = spec.version || '1.0.0';
+    const sysSlug = slugify(spec.id || spec.name || 'active-system');
+    const rootUrn = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Specification',
+      slug: sysSlug,
+      version,
+    });
+
+    store.upsertNode({
+      id: rootUrn,
+      scope: 'design-system',
+      kind: 'Specification',
+      slug: sysSlug,
+      version,
+      title: `${spec.name} SSOT`,
+      summary: spec.description ?? `Active design system specification for ${spec.name}.`,
+      status: 'verified',
+      tags: ['design-system', 'ssot', 'studio'],
+      createdAt: this.state.updatedAt,
+      updatedAt: this.state.updatedAt,
+    });
+
+    // Cross-link to interview Q23/Q24/Q28 if present in project scope
+    for (const decisionSlug of ['Q23', 'Q24', 'Q28']) {
+      const qUrn = formatGraphUrn({
+        scope: 'project',
+        kind: 'DesignDecision',
+        slug: decisionSlug,
+        version: '1',
+      });
+      if (store.hasNode(qUrn)) {
+        store.addEdge({ source: rootUrn, relation: 'derives_from', target: qUrn });
+      }
+    }
+
+    const tokenUrnByName = new Map<string, GraphUrn>();
+    for (const token of spec.tokens) {
+      const tSlug = `${sysSlug}.${slugify(token.name.replace(/\./g, '-'))}`;
+      const tUrn = formatGraphUrn({
+        scope: 'design-system',
+        kind: 'DesignToken',
+        slug: tSlug,
+        version,
+      });
+      tokenUrnByName.set(token.name, tUrn);
+      tokenUrnByName.set(token.id, tUrn);
+      store.upsertNode({
+        id: tUrn,
+        scope: 'design-system',
+        kind: 'DesignToken',
+        slug: token.name,
+        version,
+        title: `${token.name} = ${String(token.value)}`,
+        summary: token.description ?? `${token.category} (${token.tier}) token`,
+        status: 'verified',
+        tags: ['token', token.category, token.tier],
+        metadata: { value: token.value, category: token.category, tier: token.tier },
+        updatedAt: this.state.updatedAt,
+      });
+      store.addEdge({ source: tUrn, relation: 'derives_from', target: rootUrn });
+    }
+
+    for (const comp of spec.components) {
+      const entityKind = componentKindToEntityKind(comp.category);
+      const cSlug = `${sysSlug}.${slugify(comp.id || comp.name)}`;
+      const cUrn = formatGraphUrn({
+        scope: 'design-system',
+        kind: entityKind,
+        slug: cSlug,
+        version,
+      });
+      store.upsertNode({
+        id: cUrn,
+        scope: 'design-system',
+        kind: entityKind,
+        slug: comp.name,
+        version,
+        title: `${comp.name} (${comp.category})`,
+        summary: comp.description,
+        status: 'verified',
+        tags: ['component', comp.category, ...(comp.category === 'template' ? ['screen'] : [])],
+        metadata: {
+          variants: comp.variants.map((v) => v.name),
+          states: comp.states.map((s) => s.name),
+          propsCount: comp.props.length,
+        },
+        updatedAt: this.state.updatedAt,
+      });
+      store.addEdge({ source: cUrn, relation: 'implements', target: rootUrn });
+
+      for (const ref of comp.tokenRefs) {
+        const refUrn = tokenUrnByName.get(ref);
+        if (refUrn) {
+          store.addEdge({ source: cUrn, relation: 'depends_on', target: refUrn });
+        }
+      }
+    }
+
+    for (const decision of spec.decisions) {
+      const dSlug = `${sysSlug}.${slugify(decision.id)}`;
+      const dUrn = formatGraphUrn({
+        scope: 'design-system',
+        kind: 'DesignDecision',
+        slug: dSlug,
+        version,
+      });
+      store.upsertNode({
+        id: dUrn,
+        scope: 'design-system',
+        kind: 'DesignDecision',
+        slug: decision.id,
+        version,
+        title: decision.title,
+        summary: `${decision.purpose} Chosen: ${decision.chosen}`,
+        status: decision.verificationStatus,
+        tags: ['decision', 'rationale'],
+        createdAt: decision.decidedAt,
+        updatedAt: decision.updatedAt ?? decision.decidedAt,
+      });
+      store.addEdge({ source: dUrn, relation: 'derives_from', target: rootUrn });
+    }
+
+    const evidenceUrn = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'VerificationEvidence',
+      slug: `${sysSlug}.studio-ssot-check`,
+      version,
+    });
+    store.upsertNode({
+      id: evidenceUrn,
+      scope: 'design-system',
+      kind: 'VerificationEvidence',
+      slug: `${sysSlug}.studio-ssot-check`,
+      version,
+      title: `Studio SSOT Verification (${spec.tokens.length} tokens, ${spec.components.length} components)`,
+      summary: 'Active SSOT schema and token bindings verified by Studio workspace.',
+      status: this.state.figmaConflicts.some((c) => c.status === 'unresolved')
+        ? 'stale'
+        : 'verified',
+      tags: ['verification', 'studio'],
+      updatedAt: this.state.updatedAt,
+    });
+    store.addEdge({ source: evidenceUrn, relation: 'verifies', target: rootUrn });
+  }
+
+  private pushHistory(entry: Omit<StudioHistoryEntry, 'id' | 'timestamp'>): StudioHistoryEntry {
+    const record: StudioHistoryEntry = {
+      id: `hist-${randomUUID().slice(0, 8)}`,
+      timestamp: new Date().toISOString(),
+      ...entry,
+    };
+    this.state.history.unshift(record);
+    if (this.state.history.length > MAX_HISTORY_ENTRIES) {
+      this.state.history.length = MAX_HISTORY_ENTRIES;
+    }
+    return record;
+  }
+
+  private pushUndoSnapshot(label: string): void {
+    this.state.undoStack.push({
+      id: `undo-${randomUUID().slice(0, 8)}`,
+      timestamp: new Date().toISOString(),
+      label,
+      spec: deepClone(this.state.activeSpec),
+    });
+    if (this.state.undoStack.length > MAX_UNDO_DEPTH) {
+      this.state.undoStack.shift();
+    }
+  }
+
+  private buildGraphSummary(): StudioGraphSummaryPayload {
+    const explorer = getExplorerSummary(this.graphStore);
+    const consistency = checkConsistency(this.graphStore);
+    const allNodes = this.graphStore.listNodes();
+    const allEdges = this.graphStore.listEdges();
+
+    return {
+      totalNodes: allNodes.length,
+      totalEdges: allEdges.length,
+      statusCounts: explorer.statusCounts,
+      counts: explorer.counts,
+      consistency: {
+        releaseReady: consistency.verdict === 'pass',
+        issueCount: consistency.issues.length,
+        summary: `${consistency.verdict.toUpperCase()}: ${consistency.summary.totalIssues} issue(s) (${consistency.summary.blockingCount} blocking, ${consistency.summary.warningCount} warning).`,
+      },
+      nodes: allNodes.map((n) => ({
+        id: n.id,
+        scope: n.scope,
+        kind: n.kind,
+        slug: n.slug,
+        version: n.version,
+        title: n.title,
+        summary: n.summary,
+        status: n.status,
+        tags: n.tags,
+      })),
+      edges: allEdges,
+    };
+  }
+
+  private listAllExtensions(): StudioExtensionRecord[] {
+    const builtIn: StudioExtensionRecord[] = [
+      {
+        id: 'line-starter-web-adapter:exporter',
+        name: 'Line Starter Web Adapter Exporter',
+        version: '1.0.0',
+        kind: 'exporter',
+        namespace: 'line-starter-web-adapter.export',
+        description: 'Built-in external web adapter exporting CSS variables and component manifests.',
+        builtIn: true,
+        details: { targetFormat: 'web-css-manifest', adapter: 'LineStarterWebAdapter' },
+        registeredAt: '2026-12-06T00:00:00.000Z',
+      },
+      {
+        id: 'line-starter-web-adapter:consumer',
+        name: 'Line Starter Web Adapter Consumer',
+        version: '1.0.0',
+        kind: 'consumer',
+        namespace: 'line-starter-web-adapter.consume',
+        description: 'Built-in external web adapter validating CommonSpec consumption on web targets.',
+        builtIn: true,
+        details: { supportedPlatforms: ['web'], adapter: 'LineStarterWebAdapter' },
+        registeredAt: '2026-12-06T00:00:00.000Z',
+      },
+    ];
+    return [...builtIn, ...this.state.customExtensions];
+  }
+
+  private computeCohortComparison(): CohortComparisonReport | null {
+    const tracker = new CohortMetricsTracker();
+    for (const snap of this.state.cohortSnapshots) {
+      tracker.recordSnapshot(snap);
+    }
+    const ordered = tracker.listSnapshots();
+    if (ordered.length < 2) return null;
+    const baseline = ordered[0]!;
+    const latest = ordered[ordered.length - 1]!;
+    if (baseline.taskSetId !== latest.taskSetId) return null;
+    return compareCohortMetrics(baseline, latest);
+  }
+
+  getBootstrapState(): StudioBootstrapPayload {
+    const knowledge = this.knowledgeService.load();
+    const redistributableCount = knowledge.catalog.sources.filter((s) => s.redistributable).length;
+    const restrictedCount = knowledge.catalog.sources.length - redistributableCount;
+
+    return {
+      workspaceId: this.state.workspaceId,
+      stateFilePath: this.stateFilePath,
+      updatedAt: this.state.updatedAt,
+      activeSpec: this.state.activeSpec,
+      history: this.state.history,
+      undoDepth: this.state.undoStack.length,
+      directions: this.state.directions,
+      diversityReport: this.state.diversityReport,
+      lastRemix: this.state.lastRemix,
+      lastFeedback: this.state.lastFeedback,
+      lastGeneratedBundle: this.state.lastGeneratedBundle,
+      preferences: this.state.preferences,
+      graph: this.buildGraphSummary(),
+      knowledge: {
+        knowledgeDir: knowledge.knowledgeDir,
+        loadedFromDisk: knowledge.loadedFromDisk,
+        version: knowledge.catalog.version,
+        sourceCount: knowledge.catalog.sources.length,
+        redistributableCount,
+        restrictedCount,
+        patternCount: knowledge.catalog.patterns.length,
+        antiPatternCount: knowledge.catalog.antiPatterns.length,
+        sources: knowledge.catalog.sources,
+        customBenchmarks: knowledge.customBenchmarks,
+        coreComponents: knowledge.comparisons?.coreComponents ?? [
+          'Button',
+          'Dialog',
+          'Input',
+          'Select',
+          'Tabs',
+          'Sheet',
+          'Toast',
+          'Card',
+          'Table',
+          'Badge',
+        ],
+      },
+      figma: {
+        policy: this.state.figmaPolicy,
+        conflicts: this.state.figmaConflicts,
+        lastSync: this.state.lastFigmaSync,
+      },
+      extensions: this.listAllExtensions(),
+      lastAiAudit: this.state.lastAiAudit,
+      approvals: {
+        reports: this.state.approvalReports,
+        cohortSnapshots: this.state.cohortSnapshots,
+        cohortComparison: this.computeCohortComparison(),
+        externalOptIn: this.state.externalOptIn,
+      },
+    };
+  }
+
+  getStateSummary(): Record<string, unknown> {
+    const knowledge = this.knowledgeService.load();
+    return {
+      workspaceId: this.state.workspaceId,
+      stateFilePath: this.stateFilePath,
+      activeSystemId: this.state.activeSpec.id,
+      activeSystemName: this.state.activeSpec.name,
+      activeSystemVersion: this.state.activeSpec.version,
+      tokenCount: this.state.activeSpec.tokens.length,
+      componentCount: this.state.activeSpec.components.length,
+      directionCount: this.state.directions.length,
+      undoDepth: this.state.undoStack.length,
+      historyCount: this.state.history.length,
+      graphNodes: this.graphStore.listNodes().length,
+      graphEdges: this.graphStore.listEdges().length,
+      knowledgeSources: knowledge.catalog.sources.length,
+      approvalReports: this.state.approvalReports.length,
+      figmaReadEnabled: this.state.figmaPolicy.readEnabled,
+      figmaWriteEnabled: this.state.figmaPolicy.writeEnabled,
+      figmaLiveSyncEnabled: this.state.figmaPolicy.liveSyncEnabled,
+      externalOptInEnabled: this.state.externalOptIn.enabled,
+      updatedAt: this.state.updatedAt,
+    };
+  }
+
+  // --- Workflow 1: Generate 3 Directions / Remix / Emotional Feedback / Full System ---
+
+  generateDirections(input: GenerateDirectionsInput): {
+    session: ReturnType<typeof createInterviewSession>;
+    brief: ProjectBrief;
+    references: ReturnType<typeof parseReferences>;
+    directions: DirectionCandidate[];
+    diversity: DirectionDiversityReport;
+  } {
+    const prompt = input.prompt.trim();
+    if (!prompt) {
+      throw new Error('Prompt must be a non-empty string.');
+    }
+
+    const session = createInterviewSession(prompt, input.mode ?? 'guided');
+    const baseBrief = finalizeInterviewToBrief(session, `proj-${this.state.workspaceId}`);
+    const brief: ProjectBrief = {
+      ...baseBrief,
+      domain: input.domain ?? baseBrief.domain,
+      locale: input.locale ?? baseBrief.locale,
+      name: input.brandName?.trim() || baseBrief.name,
+    };
+    const references = parseReferences(input.references ?? []);
+    const directions = generateThreeDirections({ brief });
+    const diversity = validateDirectionDiversity(directions);
+
+    this.state.directions = directions;
+    this.state.diversityReport = diversity;
+    this.state.lastRemix = null;
+
+    this.pushHistory({
+      actor: 'studio-user',
+      channel: 'studio',
+      action: 'generate-directions',
+      summary: `Generated ${directions.length} directions (${brief.domain} / ${brief.locale}); diversity valid=${diversity.valid}.`,
+      changedPaths: ['directions'],
+    });
+    this.persist('directions-generated', {
+      count: directions.length,
+      domain: brief.domain,
+      locale: brief.locale,
+      diversityValid: diversity.valid,
+    });
+
+    return { session, brief, references, directions, diversity };
+  }
+
+  remix(input: GenerateRemixInput): RemixResult {
+    if (this.state.directions.length < 2) {
+      throw new Error('Generate 3 directions first before remixing candidates.');
+    }
+    const result = remixDirections(this.state.directions, input.selection);
+    this.state.lastRemix = result;
+    this.pushHistory({
+      actor: 'studio-user',
+      channel: 'studio',
+      action: 'remix-directions',
+      summary: `Remixed direction from ${input.selection.atmosphereFrom} (${result.conflictsDetected.length} conflict(s) reconciled).`,
+      changedPaths: ['lastRemix'],
+    });
+    this.persist('directions-remixed', {
+      remixedId: result.candidate.id,
+      conflictsReconciled: result.conflictsDetected.length,
+    });
+    return result;
+  }
+
+  applyEmotionalFeedback(input: GenerateFeedbackInput): EmotionalFeedbackInterpretation {
+    const feedback = input.feedback.trim();
+    if (!feedback) {
+      throw new Error('Feedback must be a non-empty string.');
+    }
+    this.pushUndoSnapshot(`Before emotional feedback: "${feedback.slice(0, 48)}"`);
+    const result = interpretEmotionalFeedback(feedback, this.state.activeSpec);
+    this.state.activeSpec = result.updatedSpec;
+    this.state.lastFeedback = result;
+    this.projectActiveSpecIntoGraph(this.graphStore, this.state.activeSpec);
+
+    const deltaProps = [
+      ...result.tokenDeltas,
+      ...result.layoutDeltas,
+      ...result.motionDeltas,
+      ...result.typographyDeltas,
+    ].map((d) => d.property);
+
+    this.pushHistory({
+      actor: 'studio-user',
+      channel: 'ai',
+      action: 'emotional-feedback',
+      summary: `Applied emotional feedback "${feedback}" (${deltaProps.length} delta(s): ${result.matchedCues.join(', ')}).`,
+      changedPaths: deltaProps,
+    });
+    this.persist('feedback-applied', {
+      feedback,
+      matchedCues: result.matchedCues,
+      deltaCount: deltaProps.length,
+    });
+    return result;
+  }
+
+  generateSystem(input: GenerateSystemInput): GeneratedBundleReport {
+    const chosenDirection =
+      (input.directionId
+        ? this.state.directions.find((d) => d.id === input.directionId)
+        : this.state.lastRemix?.candidate ?? this.state.directions[0]) ?? undefined;
+
+    const prompt =
+      input.prompt?.trim() ||
+      `Design system for ${input.domain ?? 'fintech'} in ${input.locale ?? 'ko-KR'}`;
+    const session = createInterviewSession(prompt, 'autonomous');
+    const derivedBrief = finalizeInterviewToBrief(session, `proj-${this.state.workspaceId}`);
+    const brief: ProjectBrief = {
+      ...derivedBrief,
+      domain: input.domain ?? derivedBrief.domain,
+      locale: input.locale ?? derivedBrief.locale,
+      name: input.brandName?.trim() || derivedBrief.name,
+    };
+
+    const knowledge = this.knowledgeService.load();
+    const safeSlug = slugify(brief.name || `${brief.domain}-${brief.locale}`);
+    const outputDir = path.join(this.stateDir, 'generated', safeSlug);
+
+    this.pushUndoSnapshot(`Before generating full system "${safeSlug}"`);
+
+    const report = generateDesignSystemBundle(
+      {
+        brief,
+        version: input.version ?? '1.0.0',
+        scale: input.scale ?? 'standard',
+        chosenDirection,
+        knowledgeCatalog: knowledge.catalog,
+      },
+      outputDir,
+    );
+
+    this.state.activeSpec = report.spec;
+    this.state.lastGeneratedBundle = {
+      outputDir: report.outputDir,
+      systemId: report.spec.id,
+      systemName: report.spec.name,
+      version: report.spec.version,
+      writtenFiles: report.writtenFiles,
+      generatedAt: new Date().toISOString(),
+    };
+    this.state.externalOptIn = {
+      ...this.state.externalOptIn,
+      designSystemId: report.spec.id,
+    };
+
+    this.projectActiveSpecIntoGraph(this.graphStore, this.state.activeSpec);
+
+    this.pushHistory({
+      actor: 'studio-generator',
+      channel: 'ai',
+      action: 'generate-system',
+      summary: `Generated full design system "${report.spec.name}" (${report.spec.tokens.length} tokens, ${report.spec.components.length} components, ${report.writtenFiles.length} files).`,
+      changedPaths: ['activeSpec', 'lastGeneratedBundle'],
+    });
+    this.persist('system-generated', {
+      systemId: report.spec.id,
+      systemName: report.spec.name,
+      outputDir: report.outputDir,
+      writtenFilesCount: report.writtenFiles.length,
+    });
+
+    return report;
+  }
+
+  // --- Workflow 2 & 3: Direct SSOT Edits & Undo (Q24) ---
+
+  editSsot(input: SsotEditInput): {
+    spec: DesignSystemSpec;
+    historyEntry: StudioHistoryEntry;
+    undoDepth: number;
+  } {
+    const hasTokens = Array.isArray(input.tokens) && input.tokens.length > 0;
+    const hasCompUpdate = Boolean(input.componentUpdate);
+    const hasAddComp = Boolean(input.addComponent);
+    if (!hasTokens && !hasCompUpdate && !hasAddComp) {
+      throw new Error('SSOT edit requires at least one token update, component update, or new component.');
+    }
+
+    const beforeMap: Record<string, unknown> = {};
+    const afterMap: Record<string, unknown> = {};
+    const changedPaths: string[] = [];
+
+    this.pushUndoSnapshot(input.reason ?? 'Direct Studio SSOT edit');
+
+    const nextTokens = this.state.activeSpec.tokens.map((t) => ({ ...t }));
+    if (hasTokens && input.tokens) {
+      for (const patch of input.tokens) {
+        if (!patch.name || !patch.name.trim()) {
+          throw new Error('Token edit requires a non-empty token name.');
+        }
+        const idx = nextTokens.findIndex((t) => t.name === patch.name || t.id === patch.name);
+        if (idx >= 0) {
+          const existing = nextTokens[idx]!;
+          beforeMap[`tokens.${existing.name}`] = existing.value;
+          afterMap[`tokens.${existing.name}`] = patch.value;
+          nextTokens[idx] = {
+            ...existing,
+            value: patch.value,
+            description: patch.description ?? existing.description,
+          };
+          changedPaths.push(`tokens.${existing.name}`);
+        } else {
+          const newToken: TokenEntry = {
+            id: patch.id ?? patch.name,
+            name: patch.name,
+            category: patch.category ?? 'custom',
+            tier: patch.tier ?? 'semantic',
+            value: patch.value,
+            description: patch.description,
+          };
+          beforeMap[`tokens.${newToken.name}`] = undefined;
+          afterMap[`tokens.${newToken.name}`] = newToken.value;
+          nextTokens.push(newToken);
+          changedPaths.push(`tokens.${newToken.name}`);
+        }
+      }
+    }
+
+    const nextComponents = this.state.activeSpec.components.map((c) => deepClone(c));
+    if (input.componentUpdate) {
+      const upd = input.componentUpdate;
+      const comp = nextComponents.find((c) => c.id === upd.id || c.name === upd.id);
+      if (!comp) {
+        throw new Error(`Component "${upd.id}" not found in active design system.`);
+      }
+      if (upd.description !== undefined) {
+        beforeMap[`components.${comp.id}.description`] = comp.description;
+        comp.description = upd.description;
+        afterMap[`components.${comp.id}.description`] = upd.description;
+        changedPaths.push(`components.${comp.id}.description`);
+      }
+      if (upd.addVariant) {
+        const existingVar = comp.variants.find((v) => v.name === upd.addVariant!.name);
+        beforeMap[`components.${comp.id}.variants.${upd.addVariant.name}`] = existingVar?.values;
+        if (existingVar) {
+          existingVar.values = [...new Set([...existingVar.values, ...upd.addVariant.values])];
+          if (upd.addVariant.defaultValue) existingVar.defaultValue = upd.addVariant.defaultValue;
+        } else {
+          comp.variants.push({
+            name: upd.addVariant.name,
+            values: [...upd.addVariant.values],
+            defaultValue: upd.addVariant.defaultValue ?? upd.addVariant.values[0],
+          });
+        }
+        afterMap[`components.${comp.id}.variants.${upd.addVariant.name}`] = upd.addVariant.values;
+        changedPaths.push(`components.${comp.id}.variants.${upd.addVariant.name}`);
+      }
+      if (upd.updateProp) {
+        const existingProp = comp.props.find((p) => p.name === upd.updateProp!.name);
+        beforeMap[`components.${comp.id}.props.${upd.updateProp.name}`] = existingProp?.defaultValue;
+        if (existingProp) {
+          if (upd.updateProp.type !== undefined) existingProp.type = upd.updateProp.type;
+          if (upd.updateProp.defaultValue !== undefined)
+            existingProp.defaultValue = upd.updateProp.defaultValue;
+          if (upd.updateProp.required !== undefined) existingProp.required = upd.updateProp.required;
+          if (upd.updateProp.description !== undefined)
+            existingProp.description = upd.updateProp.description;
+        } else {
+          comp.props.push({
+            name: upd.updateProp.name,
+            type: upd.updateProp.type ?? 'string',
+            defaultValue: upd.updateProp.defaultValue,
+            required: upd.updateProp.required ?? false,
+            description: upd.updateProp.description,
+          });
+        }
+        afterMap[`components.${comp.id}.props.${upd.updateProp.name}`] =
+          upd.updateProp.defaultValue;
+        changedPaths.push(`components.${comp.id}.props.${upd.updateProp.name}`);
+      }
+      if (upd.updateState) {
+        const existingState = comp.states.find((s) => s.name === upd.updateState!.name);
+        beforeMap[`components.${comp.id}.states.${upd.updateState.name}`] = existingState?.description;
+        if (existingState) {
+          if (upd.updateState.description !== undefined) {
+            existingState.description = upd.updateState.description;
+          }
+          if (upd.updateState.tokenOverrides) {
+            existingState.tokenOverrides = {
+              ...(existingState.tokenOverrides ?? {}),
+              ...upd.updateState.tokenOverrides,
+            };
+          }
+        } else {
+          comp.states.push({
+            name: upd.updateState.name,
+            description: upd.updateState.description,
+            tokenOverrides: upd.updateState.tokenOverrides,
+          });
+        }
+        afterMap[`components.${comp.id}.states.${upd.updateState.name}`] =
+          upd.updateState.description ?? 'updated';
+        changedPaths.push(`components.${comp.id}.states.${upd.updateState.name}`);
+      }
+    }
+
+    if (input.addComponent) {
+      const existsIdx = nextComponents.findIndex((c) => c.id === input.addComponent!.id);
+      if (existsIdx >= 0) {
+        nextComponents[existsIdx] = deepClone(input.addComponent);
+      } else {
+        nextComponents.push(deepClone(input.addComponent));
+      }
+      changedPaths.push(`components.${input.addComponent.id}`);
+      afterMap[`components.${input.addComponent.id}`] = input.addComponent.name;
+    }
+
+    const nowIso = new Date().toISOString();
+    const decision: DecisionRationale = {
+      id: `decision-studio-edit-${this.state.activeSpec.decisions.length + 1}`,
+      title: input.reason ?? `Studio direct edit (${changedPaths.slice(0, 3).join(', ')})`,
+      purpose: 'Apply direct authoring adjustment from Design System Studio into shared SSOT.',
+      chosen: JSON.stringify(afterMap),
+      alternatives: [{ option: 'Keep previous value', rejectedReason: 'Superseded by direct Studio edit.' }],
+      impact: changedPaths,
+      verificationStatus: 'verified',
+      decidedAt: nowIso,
+      author: input.actor ?? 'studio-user',
+    };
+
+    this.state.activeSpec = {
+      ...this.state.activeSpec,
+      tokens: nextTokens,
+      components: nextComponents,
+      decisions: [...this.state.activeSpec.decisions, decision],
+    };
+
+    this.projectActiveSpecIntoGraph(this.graphStore, this.state.activeSpec);
+
+    const historyEntry = this.pushHistory({
+      actor: input.actor ?? 'studio-user',
+      channel: input.channel ?? 'studio',
+      action: 'ssot-edit',
+      summary: input.reason ?? `Updated ${changedPaths.join(', ')}`,
+      changedPaths,
+      before: beforeMap,
+      after: afterMap,
+    });
+
+    this.persist('ssot-edited', {
+      changedPaths,
+      undoDepth: this.state.undoStack.length,
+    });
+
+    return {
+      spec: this.state.activeSpec,
+      historyEntry,
+      undoDepth: this.state.undoStack.length,
+    };
+  }
+
+  undoSsot(): {
+    spec: DesignSystemSpec;
+    restoredLabel: string;
+    undoDepth: number;
+  } {
+    const snapshot = this.state.undoStack.pop();
+    if (!snapshot) {
+      throw new Error('No undo snapshots available.');
+    }
+
+    this.state.activeSpec = snapshot.spec;
+    this.projectActiveSpecIntoGraph(this.graphStore, this.state.activeSpec);
+
+    this.pushHistory({
+      actor: 'studio-user',
+      channel: 'studio',
+      action: 'ssot-undo',
+      summary: `Reverted SSOT (${snapshot.label}).`,
+      changedPaths: ['activeSpec'],
+    });
+    this.persist('ssot-undone', {
+      restoredLabel: snapshot.label,
+      undoDepth: this.state.undoStack.length,
+    });
+
+    return {
+      spec: this.state.activeSpec,
+      restoredLabel: snapshot.label,
+      undoDepth: this.state.undoStack.length,
+    };
+  }
+
+  // --- Workflow 4: Graph SSOT Explorer & Natural Language Query (Q56) ---
+
+  queryGraph(input: {
+    query?: string;
+    status?: VerificationStatus | 'all';
+  }): {
+    summary: StudioGraphSummaryPayload;
+    filteredNodes: StudioGraphSummaryPayload['nodes'];
+    nlResult: NaturalLanguageQueryResult | null;
+  } {
+    const summary = this.buildGraphSummary();
+    const filteredNodes =
+      input.status && input.status !== 'all'
+        ? filterNodesByStatus(this.graphStore, input.status).map((n) => ({
+            id: n.id,
+            scope: n.scope,
+            kind: n.kind,
+            slug: n.slug,
+            version: n.version,
+            title: n.title,
+            summary: n.summary,
+            status: n.status,
+            tags: n.tags,
+          }))
+        : summary.nodes;
+
+    let nlResult: NaturalLanguageQueryResult | null = null;
+    if (input.query && input.query.trim()) {
+      nlResult = queryNaturalLanguage(this.graphStore, input.query.trim(), {
+        changeHistory: this.changeDetector.getHistory(),
+      });
+    }
+
+    return { summary, filteredNodes, nlResult };
+  }
+
+  getGraphNode(urnString: string): {
+    details: GraphNodeDetails;
+    impact: ReturnType<typeof analyzeImpact>;
+  } | null {
+    if (!isGraphUrn(urnString)) return null;
+    const details = getNodeDetails(this.graphStore, urnString, this.changeDetector.getHistory());
+    if (!details) return null;
+    return {
+      details,
+      impact: details.impact,
+    };
+  }
+
+  // --- Workflow 5: Benchmarks & Knowledge (Q40-Q45) ---
+
+  getBenchmarks(): LoadedKnowledgeBundle {
+    return this.knowledgeService.load();
+  }
+
+  registerBenchmark(input: RegisterBenchmarkInput): {
+    entry: CustomBenchmarkEntry;
+    customBenchmarks: CustomBenchmarkEntry[];
+  } {
+    const entry = this.knowledgeService.registerCustomBenchmark(input);
+    const customBenchmarks = this.knowledgeService.listCustomBenchmarks();
+    this.pushHistory({
+      actor: 'studio-user',
+      channel: 'studio',
+      action: 'benchmark-registered',
+      summary: `Registered custom benchmark "${entry.name}" (${entry.sourceKind}, visibility=${entry.visibility}).`,
+      changedPaths: [`benchmarks.${entry.id}`],
+    });
+    this.persist('benchmark-registered', {
+      id: entry.id,
+      visibility: entry.visibility,
+      redistributable: entry.redistributable,
+    });
+    return { entry, customBenchmarks };
+  }
+
+  // --- Workflow 6: Figma Flow, Extensions & AI Consumer Audit (Q9, Q26, Q28) ---
+
+  updateFigmaPermissions(patch: Partial<FigmaPermissionPolicy>): FigmaPermissionPolicy {
+    const readEnabled = patch.readEnabled ?? this.state.figmaPolicy.readEnabled;
+    const writeEnabled = patch.writeEnabled ?? this.state.figmaPolicy.writeEnabled;
+    const liveSyncEnabled = patch.liveSyncEnabled ?? this.state.figmaPolicy.liveSyncEnabled;
+
+    const allowedOps = new Set<FigmaOperation>(patch.allowedOperations ?? []);
+    if (!patch.allowedOperations) {
+      if (readEnabled) {
+        allowedOps.add('read');
+        allowedOps.add('inspect');
+      }
+      if (liveSyncEnabled) {
+        allowedOps.add('live-sync');
+      }
+      if (writeEnabled) {
+        allowedOps.add('build-plan');
+        allowedOps.add('write');
+        allowedOps.add('apply');
+      }
+    }
+
+    const allowedFileKeys =
+      patch.allowedFileKeys !== undefined
+        ? [...patch.allowedFileKeys]
+        : readEnabled || writeEnabled || liveSyncEnabled
+          ? this.state.figmaPolicy.allowedFileKeys.length > 0
+            ? [...this.state.figmaPolicy.allowedFileKeys]
+            : [DEFAULT_FIGMA_FILE_KEY]
+          : [];
+
+    this.state.figmaPolicy = {
+      readEnabled,
+      writeEnabled,
+      liveSyncEnabled,
+      allowedFileKeys,
+      allowedOperations: [...allowedOps],
+      includeTextOptIn: patch.includeTextOptIn ?? this.state.figmaPolicy.includeTextOptIn ?? false,
+    };
+
+    this.pushHistory({
+      actor: 'studio-user',
+      channel: 'figma',
+      action: 'figma-permissions-updated',
+      summary: `Updated Figma Flow permissions (read=${readEnabled}, write=${writeEnabled}, liveSync=${liveSyncEnabled}).`,
+      changedPaths: ['figmaPolicy'],
+    });
+    this.persist('figma-permissions-updated', {
+      readEnabled,
+      writeEnabled,
+      liveSyncEnabled,
+    });
+    return this.state.figmaPolicy;
+  }
+
+  syncFigma(input: FigmaSyncRequestInput): Record<string, unknown> {
+    const fileKey = input.fileKey?.trim() || this.state.figmaPolicy.allowedFileKeys[0] || DEFAULT_FIGMA_FILE_KEY;
+    const pageId = input.pageId?.trim() || DEFAULT_FIGMA_PAGE_ID;
+    const mode = input.mode ?? 'live-sync';
+    const nowIso = new Date().toISOString();
+
+    if (mode === 'write-plan') {
+      const plan = buildNativeEditPlan(this.state.activeSpec, {
+        policy: this.state.figmaPolicy,
+        fileKey,
+        pageId,
+        expectedRevision: `rev-${Date.now()}`,
+        generatedAt: nowIso,
+      });
+      this.state.lastFigmaSync = {
+        timestamp: nowIso,
+        fileKey,
+        pageId,
+        mode: 'write-plan',
+        reviewRequired: false,
+        reviewReasons: [],
+        autoMergedCount: 0,
+        conflictCount: 0,
+        witnessedPropertyPaths: [],
+        tokenUpdateCount: plan.token_updates.length,
+      };
+      this.pushHistory({
+        actor: 'figma-flow',
+        channel: 'figma',
+        action: 'figma-write-plan',
+        summary: `Generated Figma Flow native edit plan (${plan.token_updates.length} tokens) for ${fileKey}.`,
+        changedPaths: ['lastFigmaSync'],
+      });
+      this.persist('figma-synced', { mode: 'write-plan', tokenUpdates: plan.token_updates.length });
+      return { mode: 'write-plan', plan, lastSync: this.state.lastFigmaSync };
+    }
+
+    const propertyPath = input.propertyPath?.trim() || 'tokens.radius.md';
+    const figmaValue = input.figmaValue ?? '16px';
+    const nodeId = '12:34';
+    const fieldName = propertyPath.includes('color') ? 'fills' : 'cornerRadius';
+    const batch: LiveChangeSyncBatch = {
+      file_key: fileKey,
+      page_id: pageId,
+      cursor: `cursor-${Date.now()}`,
+      epoch: 'epoch-studio-1',
+      gap: false,
+      listener_status: 'active',
+      events: [
+        {
+          type: 'nodechange',
+          node_id: nodeId,
+          change_kind: 'PROPERTY_CHANGE',
+          properties: input.includeCharacters ? [fieldName, 'characters'] : [fieldName],
+          sequence: 1,
+          origin: 'user',
+          timestamp: nowIso,
+        },
+      ],
+      details: [
+        {
+          node_id: nodeId,
+          fields: {
+            [fieldName]: figmaValue,
+          },
+        },
+      ],
+      graph_preview: {
+        property_mapping: {
+          [`${nodeId}:${fieldName}`]: propertyPath,
+        },
+      },
+    };
+
+    const concurrentProposals: PropertyEditProposal[] = [];
+    if (input.simulateConflict || input.codeValue !== undefined) {
+      concurrentProposals.push({
+        propertyPath,
+        change: {
+          actor: 'code-developer',
+          channel: 'code',
+          value: input.codeValue ?? '8px',
+          rationale: 'Concurrent code PR adjusted border radius for compact density.',
+          timestamp: nowIso,
+        },
+      });
+    }
+
+    const result = ingestLiveChangeSync(batch, this.state.activeSpec, {
+      policy: this.state.figmaPolicy,
+      actor: 'figma-designer',
+      timestamp: nowIso,
+      concurrentProposals,
+      graphStore: this.graphStore,
+      changeDetector: this.changeDetector,
+    });
+
+    if (result.mergeResult.autoMerged.length > 0) {
+      this.pushUndoSnapshot(`Before Figma live-sync on ${propertyPath}`);
+      this.state.activeSpec = result.updatedSpec;
+      this.projectActiveSpecIntoGraph(this.graphStore, this.state.activeSpec);
+    }
+
+    if (result.mergeResult.conflicts.length > 0) {
+      const existingById = new Map(this.state.figmaConflicts.map((c) => [c.id, c]));
+      for (const conflict of result.mergeResult.conflicts) {
+        const uniqueConflict: MergeConflict = existingById.has(conflict.id)
+          ? { ...conflict, id: `${conflict.id}_${Date.now().toString(36)}` }
+          : conflict;
+        existingById.set(uniqueConflict.id, uniqueConflict);
+      }
+      this.state.figmaConflicts = [...existingById.values()];
+    }
+
+    this.state.lastFigmaSync = {
+      timestamp: nowIso,
+      fileKey,
+      pageId,
+      mode: 'live-sync',
+      reviewRequired: result.reviewRequired,
+      reviewReasons: result.reviewReasons,
+      autoMergedCount: result.mergeResult.autoMerged.length,
+      conflictCount: result.mergeResult.conflicts.length,
+      witnessedPropertyPaths: result.witnessedPropertyPaths,
+    };
+
+    this.pushHistory({
+      actor: 'figma-flow',
+      channel: 'figma',
+      action: 'figma-live-sync',
+      summary: `Figma live-sync on ${propertyPath}: ${result.mergeResult.autoMerged.length} auto-merged, ${result.mergeResult.conflicts.length} conflict(s).`,
+      changedPaths: [propertyPath],
+    });
+    this.persist('figma-synced', {
+      mode: 'live-sync',
+      autoMergedCount: result.mergeResult.autoMerged.length,
+      conflictCount: result.mergeResult.conflicts.length,
+    });
+
+    return {
+      mode: 'live-sync',
+      ingestResult: result,
+      conflicts: this.state.figmaConflicts,
+      lastSync: this.state.lastFigmaSync,
+      activeSpec: this.state.activeSpec,
+    };
+  }
+
+  resolveFigmaConflict(input: FigmaResolveRequestInput): {
+    conflicts: MergeConflict[];
+    activeSpec: DesignSystemSpec;
+  } {
+    const baseProperties = extractSpecPropertyMap(this.state.activeSpec);
+    const mergeSnapshot: SsotMergeResult = {
+      status: this.state.figmaConflicts.some((c) => c.status === 'unresolved')
+        ? 'conflicts'
+        : 'merged',
+      mergedProperties: baseProperties,
+      autoMerged: [],
+      conflicts: this.state.figmaConflicts,
+    };
+
+    const resolved = resolveMergeConflict(mergeSnapshot, input.conflictId, {
+      chosenValue: input.chosenValue,
+      chosenActor: input.chosenActor ?? 'studio-user',
+      rationale: input.rationale ?? 'Resolved via Design System Studio conflict inspector.',
+    });
+
+    this.pushUndoSnapshot(`Before resolving Figma conflict ${input.conflictId}`);
+    this.state.figmaConflicts = resolved.conflicts;
+    this.state.activeSpec = applyMergedPropertiesToSpec(
+      this.state.activeSpec,
+      resolved.mergedProperties,
+    );
+    this.projectActiveSpecIntoGraph(this.graphStore, this.state.activeSpec);
+
+    this.pushHistory({
+      actor: input.chosenActor ?? 'studio-user',
+      channel: 'figma',
+      action: 'figma-conflict-resolved',
+      summary: `Resolved Figma conflict ${input.conflictId} with value ${JSON.stringify(input.chosenValue)}.`,
+      changedPaths: [input.conflictId],
+    });
+    this.persist('figma-conflict-resolved', {
+      conflictId: input.conflictId,
+      chosenValue: input.chosenValue,
+    });
+
+    return {
+      conflicts: this.state.figmaConflicts,
+      activeSpec: this.state.activeSpec,
+    };
+  }
+
+  registerExtension(input: RegisterExtensionInput): {
+    extension: StudioExtensionRecord;
+    extensions: StudioExtensionRecord[];
+  } {
+    if (!input.id?.trim() || !input.name?.trim()) {
+      throw new Error('Extension id and name are required.');
+    }
+    const record: StudioExtensionRecord = {
+      id: input.id.trim(),
+      name: input.name.trim(),
+      version: input.version?.trim() || '1.0.0',
+      kind: input.kind,
+      namespace: input.namespace?.trim() || undefined,
+      description: input.description?.trim() || `Custom ${input.kind} extension registered in Studio.`,
+      builtIn: false,
+      details: {
+        ...(input.styleFamily ? { styleFamily: input.styleFamily } : {}),
+        ...(input.targetFormat ? { targetFormat: input.targetFormat } : {}),
+        ...(input.supportedPlatforms ? { supportedPlatforms: input.supportedPlatforms } : {}),
+      },
+      registeredAt: new Date().toISOString(),
+    };
+
+    this.registerExtensionInRegistry(record);
+    this.state.customExtensions.push(record);
+
+    this.pushHistory({
+      actor: 'studio-user',
+      channel: 'studio',
+      action: 'extension-registered',
+      summary: `Registered ${record.kind} extension "${record.name}" (${record.id}@${record.version}).`,
+      changedPaths: [`extensions.${record.id}`],
+    });
+    this.persist('extension-registered', {
+      id: record.id,
+      kind: record.kind,
+    });
+
+    return { extension: record, extensions: this.listAllExtensions() };
+  }
+
+  runAiAudit(input: AiAuditRequestInput): {
+    report: AiViolationAuditReport;
+    envelopeChecksum: string;
+  } {
+    const envelope = createCommonSpecEnvelope(this.state.activeSpec);
+    const hasExplicitUsage =
+      input.usedComponentIds !== undefined ||
+      input.usedTokenRefs !== undefined ||
+      input.inlineRawStyles !== undefined ||
+      input.proposedNewComponents !== undefined;
+
+    const usage = hasExplicitUsage
+      ? {
+          usedComponentIds: input.usedComponentIds ?? [],
+          usedTokenRefs: input.usedTokenRefs ?? [],
+          inlineRawStyles: input.inlineRawStyles ?? {},
+          proposedNewComponents: input.proposedNewComponents ?? [],
+        }
+      : {
+          usedComponentIds: [this.state.activeSpec.components[0]?.id ?? 'Button', 'LegacyCustomCard'],
+          usedTokenRefs: [this.state.activeSpec.tokens[0]?.name ?? 'color.brand.primary', 'color.legacy.purple'],
+          inlineRawStyles: {
+            backgroundColor: '#7c3aed',
+            borderRadius: '24px',
+          },
+          proposedNewComponents: [
+            { name: 'PrimaryActionBtn', description: 'Clickable primary button trigger', props: ['label', 'disabled'] },
+          ],
+        };
+
+    const report = auditForViolations(this.state.activeSpec, usage);
+    this.state.lastAiAudit = report;
+
+    this.pushHistory({
+      actor: 'ai-consumer-auditor',
+      channel: 'ai',
+      action: 'ai-consumer-audit',
+      summary: `AI consumer audit completed: compliant=${report.compliant} (${report.violations.length} violation(s)).`,
+      changedPaths: ['lastAiAudit'],
+    });
+    this.persist('ai-audit-completed', {
+      compliant: report.compliant,
+      violationCount: report.violations.length,
+    });
+
+    return {
+      report,
+      envelopeChecksum: envelope.checksum,
+    };
+  }
+
+  // --- Workflow 7: Self-Improvement Scan, Approval Decisions & Dual-Scope Opt-In (Q59-Q67) ---
+
+  runSelfImprovementScan(input?: {
+    trigger?: 'post-task' | 'on-change' | 'recurring-issue' | 'periodic' | 'release-prep';
+    extraTelemetry?: TelemetryEvent[];
+  }): {
+    loopResult: LoopRunResult;
+    reports: ApprovalReport[];
+    cohortComparison: CohortComparisonReport | null;
+  } {
+    if (input?.extraTelemetry && input.extraTelemetry.length > 0) {
+      this.state.telemetryEvents.push(...input.extraTelemetry);
+    }
+
+    const loopResult = this.selfImprovementLoop.run({
+      config: {
+        trigger: input?.trigger ?? 'periodic',
+        maxIterations: 4,
+        maxBudgetUnits: 10,
+        maxWallMs: 5000,
+        stopOnNoNewEvidence: true,
+      },
+      telemetryEvents: this.state.telemetryEvents,
+      failureStore: this.failureStore,
+    });
+
+    const existingById = new Map(this.state.approvalReports.map((r) => [r.id, r]));
+    const incomingReports: ApprovalReport[] = [
+      ...loopResult.defectsFound.map((d) => d.approvalReport),
+      ...loopResult.featureCandidates
+        .map((f) => f.approvalReport)
+        .filter((r): r is ApprovalReport => r !== undefined),
+    ];
+
+    for (const report of incomingReports) {
+      if (!existingById.has(report.id)) {
+        existingById.set(report.id, report);
+      }
+    }
+
+    this.state.approvalReports = [...existingById.values()];
+
+    this.pushHistory({
+      actor: 'self-improvement-loop',
+      channel: 'system',
+      action: 'self-improvement-scan',
+      summary: `Scanned ${this.state.telemetryEvents.length} telemetry events: ${loopResult.defectsFound.length} defect(s), ${loopResult.featureCandidates.length} feature candidate(s).`,
+      changedPaths: ['approvalReports'],
+    });
+    this.persist('self-improvement-scanned', {
+      defectsFound: loopResult.defectsFound.length,
+      featureCandidates: loopResult.featureCandidates.length,
+      totalReports: this.state.approvalReports.length,
+    });
+
+    return {
+      loopResult,
+      reports: this.state.approvalReports,
+      cohortComparison: this.computeCohortComparison(),
+    };
+  }
+
+  decideApprovalReport(input: SelfImprovementDecideInput): {
+    report: ApprovalReport;
+    reports: ApprovalReport[];
+  } {
+    const idx = this.state.approvalReports.findIndex((r) => r.id === input.reportId);
+    if (idx < 0) {
+      throw new Error(`Approval report "${input.reportId}" not found.`);
+    }
+    const existing = this.state.approvalReports[idx]!;
+    const updated = applyApprovalDecision(existing, {
+      nextStatus: input.nextStatus,
+      decidedBy: input.decidedBy?.trim() || 'studio-operator',
+      note: input.note,
+    });
+
+    this.state.approvalReports[idx] = updated;
+
+    this.pushHistory({
+      actor: input.decidedBy?.trim() || 'studio-operator',
+      channel: 'studio',
+      action: 'approval-decided',
+      summary: `Approval report "${updated.title}" transitioned ${existing.status} -> ${updated.status}.`,
+      changedPaths: [`approvalReports.${updated.id}`],
+    });
+    this.persist('approval-decided', {
+      reportId: updated.id,
+      status: updated.status,
+    });
+
+    return {
+      report: updated,
+      reports: this.state.approvalReports,
+    };
+  }
+
+  updateExternalOptIn(input: ExternalOptInUpdateInput): ExternalProjectOptIn {
+    const projectId = input.projectId?.trim() || this.state.externalOptIn.projectId || 'consumer-app';
+    const designSystemId = input.designSystemId?.trim() || this.state.activeSpec.id;
+    const isolatedDir = path.join(this.stateDir, 'external-projects', slugify(projectId));
+
+    const manifest: ExternalProjectOptIn = {
+      projectId,
+      designSystemId,
+      enabled: Boolean(input.enabled),
+      optedInBy: input.optedInBy ?? 'studio-operator',
+      optedInAt: new Date().toISOString(),
+      dataDir: isolatedDir,
+      permissions: {
+        ...DEFAULT_EXTERNAL_PROJECT_PERMISSIONS,
+        ...(input.enabled
+          ? {
+              readTelemetry: true,
+              proposeComponentFixes: true,
+              proposeTokenUpdates: true,
+              detectUnusedOrDuplicateComponents: true,
+              runA11yAudits: true,
+              autoApplyLowRisk: false,
+            }
+          : {}),
+        ...(input.permissions ?? {}),
+      },
+      allowedPaths: input.allowedPaths ?? this.state.externalOptIn.allowedPaths,
+    };
+
+    const stored = this.dualScopeManager.optInExternalProject(manifest);
+    if (!input.enabled) {
+      this.dualScopeManager.optOutExternalProject(projectId);
+    }
+    const finalManifest = this.dualScopeManager.getExternalProjectManifest(projectId) ?? stored;
+    this.state.externalOptIn = finalManifest;
+
+    this.pushHistory({
+      actor: input.optedInBy ?? 'studio-operator',
+      channel: 'studio',
+      action: 'external-opt-in-updated',
+      summary: `Scope B external project "${projectId}" self-improvement ${finalManifest.enabled ? 'ENABLED' : 'DISABLED'} (isolated dataDir).`,
+      changedPaths: ['externalOptIn'],
+    });
+    this.persist('external-opt-in-updated', {
+      projectId,
+      enabled: finalManifest.enabled,
+      dataDir: finalManifest.dataDir,
+    });
+
+    return finalManifest;
+  }
+
+  // Helper for tests/tools to expose PreferenceStore compatibility
+  getPreferenceStore(): PreferenceStore {
+    return PreferenceStore.fromJSON({ entries: this.state.preferences });
+  }
+}

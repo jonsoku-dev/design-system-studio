@@ -1,0 +1,637 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  STUDIO_APP_PACKAGE,
+  STUDIO_CLIENT_JS,
+  startStudioServer,
+  type StudioBootstrapPayload,
+  type StudioServerHandle,
+} from '../src/index.js';
+
+const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
+const WORKSPACE_ROOT = path.resolve(THIS_DIR, '..', '..', '..');
+
+const tempDirs: string[] = [];
+const activeServers: StudioServerHandle[] = [];
+
+function createTempProjectDir(prefix = 'dss-studio-test-'): string {
+  const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+async function startTrackedServer(projectDir: string): Promise<StudioServerHandle> {
+  const handle = await startStudioServer({
+    port: 0,
+    workspaceRoot: WORKSPACE_ROOT,
+    projectDir,
+  });
+  activeServers.push(handle);
+  return handle;
+}
+
+async function requestJson<T = Record<string, unknown>>(
+  baseUrl: string,
+  pathname: string,
+  options?: { method?: string; body?: unknown },
+): Promise<{ status: number; data: T }> {
+  const res = await fetch(`${baseUrl}${pathname}`, {
+    method: options?.method ?? 'GET',
+    headers: options?.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+  const text = await res.text();
+  const data = (text ? JSON.parse(text) : {}) as T;
+  return { status: res.status, data };
+}
+
+function openSseCollector(url: string): {
+  events: Array<{ type: string; payload: Record<string, unknown> }>;
+  waitForType: (type: string, timeoutMs?: number) => Promise<{ type: string; payload: Record<string, unknown> }>;
+  close: () => void;
+} {
+  const events: Array<{ type: string; payload: Record<string, unknown> }> = [];
+  const waiters: Array<{
+    type: string;
+    resolve: (ev: { type: string; payload: Record<string, unknown> }) => void;
+  }> = [];
+
+  let buffer = '';
+  let closed = false;
+
+  const req = http.get(url, (res) => {
+    res.setEncoding('utf8');
+    res.on('data', (chunk: string) => {
+      buffer += chunk;
+      let idx = buffer.indexOf('\n\n');
+      while (idx !== -1) {
+        const frame = buffer.slice(0, idx);
+        buffer = buffer.slice(idx + 2);
+        const dataLine = frame
+          .split('\n')
+          .find((line) => line.startsWith('data: '));
+        if (dataLine) {
+          const parsed = JSON.parse(dataLine.slice('data: '.length)) as {
+            type: string;
+            payload: Record<string, unknown>;
+          };
+          events.push(parsed);
+          for (let i = waiters.length - 1; i >= 0; i -= 1) {
+            if (waiters[i]!.type === parsed.type) {
+              const waiter = waiters.splice(i, 1)[0]!;
+              waiter.resolve(parsed);
+            }
+          }
+        }
+        idx = buffer.indexOf('\n\n');
+      }
+    });
+  });
+
+  req.on('error', () => {
+    // Expected on teardown abort
+  });
+
+  return {
+    events,
+    waitForType: (type: string, timeoutMs = 4000) => {
+      const existing = events.find((e) => e.type === type);
+      if (existing) return Promise.resolve(existing);
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          reject(new Error(`Timed out waiting for SSE event "${type}". Received: ${events.map((e) => e.type).join(', ')}`));
+        }, timeoutMs);
+        waiters.push({
+          type,
+          resolve: (ev) => {
+            clearTimeout(timer);
+            resolve(ev);
+          },
+        });
+      });
+    },
+    close: () => {
+      if (closed) return;
+      closed = true;
+      req.destroy();
+    },
+  };
+}
+
+afterEach(async () => {
+  while (activeServers.length > 0) {
+    const srv = activeServers.pop();
+    if (srv) {
+      await srv.close();
+    }
+  }
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir && existsSync(dir)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+describe('@dss/studio-app local web Studio server & UI', () => {
+  it('serves self-contained 7-screen Studio HTML UI with valid client JS syntax and zero external CDN links', async () => {
+    expect(STUDIO_APP_PACKAGE).toBe('@dss/studio-app');
+    const tmpDir = createTempProjectDir();
+    const server = await startTrackedServer(tmpDir);
+
+    const res = await fetch(`${server.url}/`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/html');
+    const html = await res.text();
+
+    // Verify all 7 tab markers and required data-testid selectors
+    const requiredTestIds = [
+      'tab-generate',
+      'btn-generate-directions',
+      'input-feedback',
+      'btn-apply-feedback',
+      'btn-generate-system',
+      'tab-foundations',
+      'input-primary-color',
+      'input-radius',
+      'btn-save-token-edit',
+      'btn-undo-edit',
+      'tab-components',
+      'tab-graph',
+      'input-graph-query',
+      'btn-graph-query',
+      'tab-benchmarks',
+      'tab-integrations',
+      'btn-figma-sync',
+      'btn-ai-audit',
+      'tab-approvals',
+      'btn-improve-scan',
+    ];
+    for (const id of requiredTestIds) {
+      expect(html).toContain(`data-testid="${id}"`);
+    }
+
+    // Distinct from consumer documentation site (Q22 vs Q23 workbench chrome)
+    expect(html).toContain('data-studio-workbench="true"');
+    expect(html).toContain('Authoring Workbench');
+    expect(html).toContain("new EventSource('/api/events')");
+
+    // Zero external CDN dependencies
+    expect(html).not.toMatch(/https?:\/\/(cdn\.|unpkg\.com|cdn\.jsdelivr\.net|fonts\.googleapis\.com)/i);
+
+    // Parse & validate client JS syntax cleanly (both exported module and embedded <script>)
+    expect(() => new vm.Script(STUDIO_CLIENT_JS, { filename: 'studio-client.js' })).not.toThrow();
+    const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+    expect(scriptMatch).not.toBeNull();
+    expect(() => new vm.Script(scriptMatch![1]!, { filename: 'embedded-studio-client.js' })).not.toThrow();
+
+    const summary = server.getStateSummary();
+    expect(summary['activeSystemId']).toBe('studio-starter-system');
+    expect(Number(summary['graphNodes'])).toBeGreaterThan(20);
+  });
+
+  it('executes full generation flow: 3 directions, remix, emotional feedback, and full system generation loaded into SSOT + Graph', async () => {
+    const tmpDir = createTempProjectDir();
+    const server = await startTrackedServer(tmpDir);
+
+    // 1. Generate 3 directions
+    const dirRes = await requestJson<{
+      directions: Array<{ id: string; prototypeHtml: string }>;
+      diversity: { valid: boolean; isColorOnlyClone: boolean };
+    }>(server.url, '/api/generate/directions', {
+      method: 'POST',
+      body: {
+        prompt: '20대 여성을 위한 미니멀하고 고급스러운 뷰티 커머스 디자인 시스템',
+        mode: 'guided',
+        domain: 'beauty-commerce',
+        locale: 'ko-KR',
+        references: ['https://github.com/shadcn-ui/ui'],
+      },
+    });
+    expect(dirRes.status).toBe(200);
+    expect(dirRes.data.directions).toHaveLength(3);
+    expect(dirRes.data.diversity.valid).toBe(true);
+    expect(dirRes.data.diversity.isColorOnlyClone).toBe(false);
+    expect(dirRes.data.directions[0]!.prototypeHtml.toLowerCase()).toContain('<!doctype html>');
+
+    // 2. Partial remix
+    const remixRes = await requestJson<{
+      candidate: { id: string; prototypeHtml: string };
+      reconciliations: string[];
+    }>(server.url, '/api/generate/remix', {
+      method: 'POST',
+      body: {
+        selection: {
+          atmosphereFrom: dirRes.data.directions[0]!.id,
+          buttonsFrom: dirRes.data.directions[1]!.id,
+          cardsFrom: dirRes.data.directions[2]!.id,
+          motionAdjustment: 'more-restrained',
+        },
+      },
+    });
+    expect(remixRes.status).toBe(200);
+    expect(remixRes.data.candidate.prototypeHtml.toLowerCase()).toContain('<!doctype html>');
+
+    // 3. Emotional feedback
+    const fbRes = await requestJson<{
+      matchedCues: string[];
+      tokenDeltas: unknown[];
+      layoutDeltas: unknown[];
+      motionDeltas: unknown[];
+      typographyDeltas: unknown[];
+    }>(server.url, '/api/generate/feedback', {
+      method: 'POST',
+      body: { feedback: '뭔가 답답해. 좀 더 쫀득한 인터랙션으로' },
+    });
+    expect(fbRes.status).toBe(200);
+    expect(fbRes.data.matchedCues.length).toBeGreaterThan(0);
+    const totalDeltas =
+      fbRes.data.tokenDeltas.length +
+      fbRes.data.layoutDeltas.length +
+      fbRes.data.motionDeltas.length +
+      fbRes.data.typographyDeltas.length;
+    expect(totalDeltas).toBeGreaterThan(0);
+
+    // 4. Generate full system into tmpDir/generated and load into SSOT + Graph
+    const sysRes = await requestJson<{
+      outputDir: string;
+      spec: { id: string; name: string; components: unknown[] };
+      writtenFiles: string[];
+    }>(server.url, '/api/generate/system', {
+      method: 'POST',
+      body: {
+        prompt: '한국 모바일 핀테크 송금 디자인 시스템',
+        domain: 'fintech',
+        locale: 'ko-KR',
+        scale: 'standard',
+      },
+    });
+    expect(sysRes.status).toBe(200);
+    expect(sysRes.data.outputDir.startsWith(tmpDir)).toBe(true);
+    expect(sysRes.data.writtenFiles.length).toBeGreaterThan(5);
+    expect(existsSync(sysRes.data.writtenFiles[0]!)).toBe(true);
+
+    const stateRes = await requestJson<StudioBootstrapPayload>(server.url, '/api/state');
+    expect(stateRes.status).toBe(200);
+    expect(stateRes.data.activeSpec.id).toBe(sysRes.data.spec.id);
+    expect(stateRes.data.graph.nodes.some((n) => n.scope === 'design-system')).toBe(true);
+  });
+
+  it('persists direct SSOT token edits across server restart, supports undo rollback, and streams live SSE events', async () => {
+    const tmpDir = createTempProjectDir();
+    const server1 = await startTrackedServer(tmpDir);
+
+    const sse = openSseCollector(`${server1.url}/api/events`);
+    await sse.waitForType('connected');
+
+    // Direct token edit
+    const editRes = await requestJson<{
+      spec: { tokens: Array<{ name: string; value: unknown }> };
+      undoDepth: number;
+    }>(server1.url, '/api/ssot/edit', {
+      method: 'POST',
+      body: {
+        reason: 'Adjust primary color and radius from Studio Foundations',
+        tokens: [
+          { name: 'color.brand.primary', category: 'color', value: '#0D9488' },
+          { name: 'radius.md', category: 'radius', value: '14px' },
+        ],
+      },
+    });
+    expect(editRes.status).toBe(200);
+    expect(editRes.data.undoDepth).toBe(1);
+
+    // SSE streamed ssot-edited event
+    const editedEvent = await sse.waitForType('ssot-edited');
+    expect(editedEvent.payload['changedPaths']).toEqual([
+      'tokens.color.brand.primary',
+      'tokens.radius.md',
+    ]);
+
+    sse.close();
+
+    // Restart server against same projectDir and verify durable persistence
+    await server1.close();
+    activeServers.pop();
+
+    const server2 = await startTrackedServer(tmpDir);
+    const persistedState = await requestJson<StudioBootstrapPayload>(server2.url, '/api/state');
+    expect(persistedState.status).toBe(200);
+    const primaryAfterRestart = persistedState.data.activeSpec.tokens.find(
+      (t) => t.name === 'color.brand.primary',
+    );
+    const radiusAfterRestart = persistedState.data.activeSpec.tokens.find(
+      (t) => t.name === 'radius.md',
+    );
+    expect(primaryAfterRestart?.value).toBe('#0D9488');
+    expect(radiusAfterRestart?.value).toBe('14px');
+
+    // Undo rollback restores original starter token values
+    const undoRes = await requestJson<{
+      spec: { tokens: Array<{ name: string; value: unknown }> };
+      undoDepth: number;
+    }>(server2.url, '/api/ssot/undo', { method: 'POST', body: {} });
+    expect(undoRes.status).toBe(200);
+    expect(undoRes.data.undoDepth).toBe(0);
+    expect(
+      undoRes.data.spec.tokens.find((t) => t.name === 'color.brand.primary')?.value,
+    ).toBe('#2563EB');
+
+    // External SSOT file mutation triggers reload & SSE ssot-reloaded
+    const sse2 = openSseCollector(`${server2.url}/api/events`);
+    await sse2.waitForType('connected');
+    const statePath = path.join(tmpDir, 'studio-state.json');
+    const diskJson = JSON.parse(readFileSync(statePath, 'utf8')) as {
+      activeSpec: { name: string };
+    };
+    diskJson.activeSpec.name = 'Externally Synced System';
+    writeFileSync(statePath, `${JSON.stringify(diskJson, null, 2)}\n`, 'utf8');
+
+    const reloadedRes = await requestJson<StudioBootstrapPayload>(server2.url, '/api/state');
+    expect(reloadedRes.data.activeSpec.name).toBe('Externally Synced System');
+    await sse2.waitForType('ssot-reloaded');
+    sse2.close();
+  });
+
+  it('queries Graph SSOT with NL & node details, loads real knowledge/v1.0.0 benchmarks, and enforces custom visibility isolation', async () => {
+    const tmpDir = createTempProjectDir();
+    const server = await startTrackedServer(tmpDir);
+
+    // Graph NL query
+    const nlRes = await requestJson<{
+      nlResult: { intent: string; answer: string; matchedNodes: Array<{ id: string }> };
+      summary: { totalNodes: number };
+    }>(server.url, '/api/graph/query', {
+      method: 'POST',
+      body: { query: 'Why was Q23 decided?' },
+    });
+    expect(nlRes.status).toBe(200);
+    expect(nlRes.data.summary.totalNodes).toBeGreaterThan(50);
+    expect(nlRes.data.nlResult.intent).toBe('decision_rationale');
+    expect(nlRes.data.nlResult.matchedNodes.length).toBeGreaterThan(0);
+
+    // Graph node detail lookup
+    const targetUrn = nlRes.data.nlResult.matchedNodes[0]!.id;
+    const nodeRes = await requestJson<{
+      details: { node: { id: string }; dependencies: unknown[]; impact: { allImpactedUrns: string[] } };
+    }>(server.url, `/api/graph/node/${encodeURIComponent(targetUrn)}`);
+    expect(nodeRes.status).toBe(200);
+    expect(nodeRes.data.details.node.id).toBe(targetUrn);
+
+    // Real knowledge/v1.0.0 loading
+    const bmRes = await requestJson<{
+      loadedFromDisk: boolean;
+      catalog: { sources: Array<{ id: string; name: string; redistributable: boolean }> };
+      comparisons: { comparisons: Array<{ component: string; libraries: unknown[] }> };
+    }>(server.url, '/api/benchmarks');
+    expect(bmRes.status).toBe(200);
+    expect(bmRes.data.loadedFromDisk).toBe(true);
+    expect(bmRes.data.catalog.sources.length).toBeGreaterThanOrEqual(9);
+    const toss = bmRes.data.catalog.sources.find((s) => s.id === 'toss-tds');
+    const line = bmRes.data.catalog.sources.find((s) => s.id === 'line-design-system');
+    expect(toss?.redistributable).toBe(false);
+    expect(line?.redistributable).toBe(false);
+    expect(bmRes.data.comparisons.comparisons.some((c) => c.component === 'Button')).toBe(true);
+
+    // Custom benchmark registration (private allowed, public local-library blocked)
+    const regPrivate = await requestJson<{ entry: { id: string; visibility: string; redistributable: boolean } }>(
+      server.url,
+      '/api/benchmarks/register',
+      {
+        method: 'POST',
+        body: {
+          slug: 'acme-internal-ui',
+          name: 'Acme Internal UI',
+          sourceKind: 'local-library',
+          location: '/internal/acme-ui',
+          visibility: 'private',
+        },
+      },
+    );
+    expect(regPrivate.status).toBe(200);
+    expect(regPrivate.data.entry.visibility).toBe('private');
+    expect(regPrivate.data.entry.redistributable).toBe(false);
+
+    const regBadPublic = await requestJson(server.url, '/api/benchmarks/register', {
+      method: 'POST',
+      body: {
+        slug: 'bad-public-local',
+        name: 'Bad Public Local',
+        sourceKind: 'local-library',
+        location: '/internal/secret',
+        visibility: 'public',
+      },
+    });
+    expect(regBadPublic.status).toBe(400);
+  });
+
+  it('enforces Figma Flow permission refusal, resolves authorized merge conflicts, registers extensions, runs AI audit, and runs self-improvement approvals & Q67 opt-in', async () => {
+    const tmpDir = createTempProjectDir();
+    const server = await startTrackedServer(tmpDir);
+
+    // 1. Figma sync refused by default (all permissions false)
+    const deniedRes = await requestJson<{ code: string; error: string }>(
+      server.url,
+      '/api/integrations/figma/sync',
+      {
+        method: 'POST',
+        body: { mode: 'live-sync', propertyPath: 'tokens.radius.md', figmaValue: '16px' },
+      },
+    );
+    expect(deniedRes.status).toBe(403);
+    expect(deniedRes.data.code).toBe('FILE_KEY_NOT_ALLOWED');
+
+    // 2. Enable permissions -> authorized sync with concurrent code conflict -> resolve
+    const permRes = await requestJson<{ policy: { readEnabled: boolean; liveSyncEnabled: boolean } }>(
+      server.url,
+      '/api/integrations/figma/permissions',
+      {
+        method: 'POST',
+        body: { readEnabled: true, writeEnabled: true, liveSyncEnabled: true },
+      },
+    );
+    expect(permRes.status).toBe(200);
+    expect(permRes.data.policy.liveSyncEnabled).toBe(true);
+
+    const syncRes = await requestJson<{
+      conflicts: Array<{ id: string; status: string; propertyPath: string }>;
+    }>(server.url, '/api/integrations/figma/sync', {
+      method: 'POST',
+      body: {
+        mode: 'live-sync',
+        propertyPath: 'tokens.radius.md',
+        figmaValue: '16px',
+        simulateConflict: true,
+        codeValue: '8px',
+      },
+    });
+    expect(syncRes.status).toBe(200);
+    expect(syncRes.data.conflicts.length).toBe(1);
+    expect(syncRes.data.conflicts[0]!.status).toBe('unresolved');
+
+    const resolveRes = await requestJson<{
+      conflicts: Array<{ id: string; status: string }>;
+      activeSpec: { tokens: Array<{ name: string; value: unknown }> };
+    }>(server.url, '/api/integrations/figma/resolve', {
+      method: 'POST',
+      body: {
+        conflictId: syncRes.data.conflicts[0]!.id,
+        chosenValue: '16px',
+        rationale: 'Adopt Figma designer radius after review',
+      },
+    });
+    expect(resolveRes.status).toBe(200);
+    expect(resolveRes.data.conflicts[0]!.status).toBe('resolved');
+    expect(
+      resolveRes.data.activeSpec.tokens.find((t) => t.name === 'radius.md')?.value,
+    ).toBe('16px');
+
+    // 3. Extension registration alongside built-in LineStarterWebAdapter
+    const extRes = await requestJson<{
+      extensions: Array<{ id: string; builtIn: boolean }>;
+    }>(server.url, '/api/integrations/extensions/register', {
+      method: 'POST',
+      body: {
+        id: 'acme-css-exporter',
+        name: 'Acme CSS Exporter',
+        kind: 'exporter',
+        version: '1.0.0',
+      },
+    });
+    expect(extRes.status).toBe(200);
+    expect(extRes.data.extensions.some((e) => e.id.includes('line-starter-web-adapter'))).toBe(true);
+    expect(extRes.data.extensions.some((e) => e.id === 'acme-css-exporter')).toBe(true);
+
+    // 4. AI Consumer Audit detects violations on raw inline hex & unknown components
+    const auditFail = await requestJson<{ report: { compliant: boolean; violations: unknown[] } }>(
+      server.url,
+      '/api/integrations/audit',
+      { method: 'POST', body: {} },
+    );
+    expect(auditFail.status).toBe(200);
+    expect(auditFail.data.report.compliant).toBe(false);
+    expect(auditFail.data.report.violations.length).toBeGreaterThan(0);
+
+    const auditPass = await requestJson<{ report: { compliant: boolean; violations: unknown[] } }>(
+      server.url,
+      '/api/integrations/audit',
+      {
+        method: 'POST',
+        body: {
+          usedComponentIds: ['Button'],
+          usedTokenRefs: ['color.brand.primary'],
+          inlineRawStyles: {},
+        },
+      },
+    );
+    expect(auditPass.status).toBe(200);
+    expect(auditPass.data.report.compliant).toBe(true);
+
+    // 5. Self-Improvement scan -> Approval decision -> Q67 external opt-in
+    const scanRes = await requestJson<{
+      reports: Array<{ id: string; status: string }>;
+      cohortComparison: { primarySuccess: { met: boolean } };
+    }>(server.url, '/api/self-improvement/scan', {
+      method: 'POST',
+      body: { trigger: 'periodic' },
+    });
+    expect(scanRes.status).toBe(200);
+    expect(scanRes.data.reports.length).toBeGreaterThanOrEqual(1);
+    expect(scanRes.data.cohortComparison.primarySuccess.met).toBe(true);
+
+    const firstReportId = scanRes.data.reports[0]!.id;
+    const decideRes = await requestJson<{ report: { id: string; status: string } }>(
+      server.url,
+      '/api/self-improvement/decide',
+      {
+        method: 'POST',
+        body: {
+          reportId: firstReportId,
+          nextStatus: 'approved',
+          decidedBy: 'design-director',
+          note: 'Verified Japanese mobile typography fix',
+        },
+      },
+    );
+    expect(decideRes.status).toBe(200);
+    expect(decideRes.data.report.status).toBe('approved');
+
+    // Terminal state transition rejected with 409
+    const invalidTransition = await requestJson(server.url, '/api/self-improvement/decide', {
+      method: 'POST',
+      body: { reportId: firstReportId, nextStatus: 'rejected' },
+    });
+    expect(invalidTransition.status).toBe(409);
+
+    // Q67 External Project Opt-In toggle
+    const optInRes = await requestJson<{
+      externalOptIn: { enabled: boolean; dataDir: string };
+    }>(server.url, '/api/self-improvement/external-opt-in', {
+      method: 'POST',
+      body: { enabled: true, projectId: 'consumer-web' },
+    });
+    expect(optInRes.status).toBe(200);
+    expect(optInRes.data.externalOptIn.enabled).toBe(true);
+    expect(optInRes.data.externalOptIn.dataDir).toContain('external-projects');
+
+    // 6. Figma write-plan mode succeeds when writeEnabled=true, fails with 403 when writeEnabled=false
+    const writePlanOk = await requestJson<{ mode: string; plan: { token_updates: unknown[] } }>(
+      server.url,
+      '/api/integrations/figma/sync',
+      { method: 'POST', body: { mode: 'write-plan' } },
+    );
+    expect(writePlanOk.status).toBe(200);
+    expect(writePlanOk.data.mode).toBe('write-plan');
+    expect(writePlanOk.data.plan.token_updates.length).toBeGreaterThan(0);
+
+    await requestJson(server.url, '/api/integrations/figma/permissions', {
+      method: 'POST',
+      body: { readEnabled: true, writeEnabled: false, liveSyncEnabled: true },
+    });
+    const writePlanDenied = await requestJson<{ code: string }>(
+      server.url,
+      '/api/integrations/figma/sync',
+      { method: 'POST', body: { mode: 'write-plan' } },
+    );
+    expect(writePlanDenied.status).toBe(403);
+    expect(writePlanDenied.data.code).toBe('OPERATION_NOT_ALLOWED');
+
+    // 7. Duplicate extension ID returns 409; component variant edit updates SSOT
+    const dupExt = await requestJson(server.url, '/api/integrations/extensions/register', {
+      method: 'POST',
+      body: { id: 'acme-css-exporter', name: 'Duplicate', kind: 'exporter' },
+    });
+    expect(dupExt.status).toBe(409);
+
+    const compEdit = await requestJson<{
+      spec: { components: Array<{ id: string; variants: Array<{ name: string; values: string[] }> }> };
+    }>(server.url, '/api/ssot/edit', {
+      method: 'POST',
+      body: {
+        reason: 'Add tonal intent variant to Button',
+        componentUpdate: {
+          id: 'Button',
+          addVariant: { name: 'intent', values: ['tonal'] },
+        },
+      },
+    });
+    expect(compEdit.status).toBe(200);
+    const btn = compEdit.data.spec.components.find((c) => c.id === 'Button');
+    expect(btn?.variants.find((v) => v.name === 'intent')?.values).toContain('tonal');
+
+    // 8. Boundary validation: unknown node -> 404, malformed JSON -> 400
+    const missingNode = await requestJson(server.url, '/api/graph/node/urn%3Adss%3Aproject%3AComponent%3Adoes-not-exist%401');
+    expect(missingNode.status).toBe(404);
+    const badJsonRes = await fetch(`${server.url}/api/ssot/edit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid-json',
+    });
+    expect(badJsonRes.status).toBe(400);
+  });
+});
