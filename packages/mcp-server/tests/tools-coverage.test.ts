@@ -1,15 +1,17 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DesignSystemSpec } from '@dss/core-graph';
-import { createMcpServer } from '../src/index.js';
+import { createMcpServer, runCli } from '../src/index.js';
+import { PassThrough } from 'node:stream';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '..', '..', '..');
 
-describe('Complete MCP tool suite coverage (35 tools)', () => {
+describe('Complete MCP tool suite coverage (39 tools)', () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {
@@ -237,5 +239,220 @@ describe('Complete MCP tool suite coverage (35 tools)', () => {
     // 12. dss_improve_report (list)
     const reports = await server.callTool('dss_improve_report', {});
     expect(reports.isError).toBe(false);
+
+    // Verify full 39-tool registry
+    expect(server.listTools()).toHaveLength(39);
+
+    // 13. dss_improve_schedule (status -> record -> run -> history)
+    const schedStatus = await server.callTool('dss_improve_schedule', { action: 'status' });
+    expect(schedStatus.isError).toBe(false);
+    expect((schedStatus.structuredContent as { osServiceInstalled: boolean }).osServiceInstalled).toBe(false);
+
+    const schedRec = await server.callTool('dss_improve_schedule', {
+      action: 'record',
+      trigger: 'on-change',
+      cooldownMs: 0,
+      events: [
+        {
+          signalType: 'a11y_audit',
+          scopeId: 'plugin',
+          severity: 'error',
+          outcome: 'failure',
+          summary: 'Contrast failure in ko-KR',
+          componentId: 'Button',
+          defectKey: 'btn-contrast',
+          locale: 'ko-KR',
+        },
+        {
+          signalType: 'a11y_audit',
+          scopeId: 'plugin',
+          severity: 'error',
+          outcome: 'failure',
+          summary: 'Contrast failure in ja-JP',
+          componentId: 'Button',
+          defectKey: 'btn-contrast',
+          locale: 'ja-JP',
+        },
+      ],
+    });
+    expect(schedRec.isError).toBe(false);
+
+    const schedRun = await server.callTool('dss_improve_schedule', {
+      action: 'run',
+      trigger: 'on-change',
+    });
+    expect(schedRun.isError).toBe(false);
+    expect((schedRun.structuredContent as { record: { status: string } }).record.status).toBe('executed');
+
+    const schedHist = await server.callTool('dss_improve_schedule', { action: 'history' });
+    expect(schedHist.isError).toBe(false);
+    expect((schedHist.structuredContent as { count: number }).count).toBeGreaterThanOrEqual(1);
+
+    // 14. dss_improve_worktree_experiment (isolated temp git repo)
+    const expRepoDir = path.join(tmpDir, 'exp-repo');
+    mkdirSync(path.join(expRepoDir, 'src'), { recursive: true });
+    execFileSync('git', ['init', '-b', 'main'], { cwd: expRepoDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: expRepoDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: expRepoDir, stdio: 'ignore' });
+    writeFileSync(path.join(expRepoDir, 'src', 'size.mjs'), 'export const size = 36;\n', 'utf8');
+    execFileSync('git', ['add', '.'], { cwd: expRepoDir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'init'], { cwd: expRepoDir, stdio: 'ignore' });
+
+    const wtExp = await server.callTool('dss_improve_worktree_experiment', {
+      repoDir: expRepoDir,
+      patchFiles: [{ path: 'src/size.mjs', content: 'export const size = 48;\n' }],
+      reproTestFile: {
+        path: 'tests/size.test.mjs',
+        content: [
+          "import test from 'node:test';",
+          "import assert from 'node:assert/strict';",
+          "import { size } from '../src/size.mjs';",
+          "test('size >= 44', () => { assert.ok(size >= 44); });",
+        ].join('\n'),
+      },
+      testCommand: [process.execPath, '--test', 'tests/size.test.mjs'],
+      actors: {
+        proposerId: 'proposer-a',
+        implementerId: 'impl-b',
+        evaluatorId: 'eval-c',
+        isolatedWorkspace: true,
+        independentReviewContext: true,
+        evaluatorSessionIsolated: true,
+        receivedPriorWorkerReasoning: false,
+      },
+    });
+    expect(wtExp.isError).toBe(false);
+    expect((wtExp.structuredContent as { passed: boolean; cleanedUp: boolean }).passed).toBe(true);
+    expect((wtExp.structuredContent as { cleanedUp: boolean }).cleanedUp).toBe(true);
+
+    // 15. dss_cohort_eval
+    const cohortEval = await server.callTool('dss_cohort_eval', {
+      taskSetId: 'mcp-cohort-test',
+      tasks: [
+        { id: 't1', locale: 'ko-KR' },
+        { id: 't2', locale: 'ja-JP' },
+      ],
+      versions: [
+        {
+          version: '1.0.0',
+          profile: {
+            passed: true,
+            blindEvalScore: 78,
+            humanInterventions: 4,
+            firstPassApproved: false,
+            costUnits: 20,
+          },
+        },
+        {
+          version: '1.1.0',
+          profile: {
+            passed: true,
+            blindEvalScore: 90,
+            humanInterventions: 1,
+            firstPassApproved: true,
+            costUnits: 12,
+          },
+        },
+      ],
+    });
+    expect(cohortEval.isError).toBe(false);
+    expect((cohortEval.structuredContent as { primarySuccess: { met: boolean } }).primarySuccess.met).toBe(true);
+
+    // 16. dss_governance_audit
+    const govAudit = await server.callTool('dss_governance_audit', {
+      runId: 'run_0b7f8c9bc71d',
+      coordinator: 'Antigravity Orchestrator (Neon)',
+      workers: [
+        {
+          dispatchId: 'ctx_w1',
+          taskId: 'task_w1',
+          agent: 'antigravity/gemini-4-neon',
+          state: 'succeeded',
+          workspace: 'workspaces/design-system-studio/m1-foundation-graph',
+        },
+        {
+          dispatchId: 'ctx_r1',
+          taskId: 'task_r1',
+          role: 'review',
+          agent: 'claude/claude-opus-5-5',
+          state: 'succeeded',
+          workspace: 'workspaces/design-system-studio/review-r1-opus',
+          worktreeDirtyCount: 0,
+        },
+      ],
+      reviewSnapshots: [
+        {
+          branch: 'review-snapshot/r1',
+          commitCount: 1,
+          parentCount: 0,
+          totalFiles: 50,
+          forbiddenFiles: [],
+          forbiddenFilesCount: 0,
+        },
+      ],
+    });
+    expect(govAudit.isError).toBe(false);
+    expect((govAudit.structuredContent as { verdict: string }).verdict).toBe('PASS');
+  });
+
+  it('exercises improve-schedule, cohort-eval, and governance-audit CLI subcommands', async () => {
+    const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-cli-m7c-'));
+    tempDirs.push(tmpDir);
+    const stateDir = path.join(tmpDir, 'state');
+
+    const execCli = async (argv: string[]) => {
+      const out = new PassThrough();
+      const err = new PassThrough();
+      let stdout = '';
+      let stderr = '';
+      out.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8'); });
+      err.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
+      const code = await runCli(['--workspace', repoRoot, '--state-dir', stateDir, ...argv], {
+        stdout: out,
+        stderr: err,
+      });
+      return { code, stdout, stderr };
+    };
+
+    const schedRes = await execCli(['improve-schedule', 'run', '--trigger', 'post-task']);
+    expect(schedRes.code).toBe(0);
+    expect(JSON.parse(schedRes.stdout).record.status).toBe('executed');
+
+    const cohortInputPath = path.join(tmpDir, 'cohort-input.json');
+    writeFileSync(
+      cohortInputPath,
+      JSON.stringify({
+        taskSetId: 'cli-cohort',
+        tasks: [{ id: 't1' }],
+        versions: [
+          { version: '1.0.0', profile: { passed: true, blindEvalScore: 80, humanInterventions: 3, costUnits: 20 } },
+          { version: '1.1.0', profile: { passed: true, blindEvalScore: 89, humanInterventions: 1, costUnits: 12 } },
+        ],
+      }),
+      'utf8',
+    );
+    const cohortRes = await execCli(['cohort-eval', '--input-json', cohortInputPath]);
+    expect(cohortRes.code).toBe(0);
+    expect(JSON.parse(cohortRes.stdout).primarySuccess.met).toBe(true);
+
+    const govInputPath = path.join(tmpDir, 'gov-input.json');
+    writeFileSync(
+      govInputPath,
+      JSON.stringify({
+        runId: 'run_0b7f8c9bc71d',
+        coordinator: 'Antigravity Orchestrator (Neon)',
+        workers: [
+          { dispatchId: 'ctx_1', taskId: 'task_1', agent: 'antigravity/gemini-4-neon', workspace: 'workspaces/dss/m1' },
+          { dispatchId: 'ctx_r', taskId: 'task_r', role: 'review', agent: 'claude/claude-opus-5-5', workspace: 'workspaces/dss/review-r1-opus', worktreeDirtyCount: 0 },
+        ],
+        reviewSnapshots: [
+          { branch: 'review-snapshot/r1', commitCount: 1, parentCount: 0, totalFiles: 20, forbiddenFiles: [], forbiddenFilesCount: 0 },
+        ],
+      }),
+      'utf8',
+    );
+    const govRes = await execCli(['governance-audit', '--input-json', govInputPath]);
+    expect(govRes.code).toBe(0);
+    expect(JSON.parse(govRes.stdout).verdict).toBe('PASS');
   });
 });

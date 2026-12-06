@@ -86,17 +86,59 @@ import {
 } from '@dss/integrations';
 import {
   applyApprovalDecision,
+  auditOrcaRunGovernance,
   compareCohortMetrics,
+  DEFAULT_COORDINATOR_NAME,
   renderApprovalReportMarkdown,
+  renderGovernanceAuditMarkdown,
+  runIsolatedWorktreeExperiment,
+  runMultiVersionCohortEvaluation,
+  SCHEDULER_TRIGGERS,
+  TriggerScheduler,
   type ApprovalReport,
   type ApprovalReportStatus,
+  type CohortEvaluationTask,
   type CohortMetricsSnapshot,
+  type CohortVersionSpec,
   type ExternalProjectOptIn,
+  type GovernanceActorRecord,
   type ImprovementTrigger,
+  type OrcaGovernanceAuditInput,
+  type OrcaWorkerReceipt,
+  type ReviewSnapshotEvidence,
+  type SchedulerTriggerInput,
   type SelfImprovementScopeKind,
   type TelemetryEvent,
+  type WorktreeFilePatch,
 } from '@dss/self-improvement';
 import type { StudioRuntimeState } from './state.js';
+
+const schedulerByState = new WeakMap<StudioRuntimeState, TriggerScheduler>();
+
+function getSchedulerForState(
+  state: StudioRuntimeState,
+  historyPathOverride?: string,
+): TriggerScheduler {
+  if (historyPathOverride) {
+    return new TriggerScheduler({
+      historyPath: historyPathOverride,
+      loop: state.improvementLoop,
+      telemetryStore: state.telemetryStore,
+      failureStore: state.failureStore,
+    });
+  }
+  let scheduler = schedulerByState.get(state);
+  if (!scheduler) {
+    scheduler = new TriggerScheduler({
+      historyPath: path.join(state.paths.stateDir, 'self-improvement', 'scheduler-history.jsonl'),
+      loop: state.improvementLoop,
+      telemetryStore: state.telemetryStore,
+      failureStore: state.failureStore,
+    });
+    schedulerByState.set(state, scheduler);
+  }
+  return scheduler;
+}
 
 export interface McpToolDefinition {
   name: string;
@@ -2219,6 +2261,342 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           host: state.studioHandle.host,
           port: state.studioHandle.port,
           stateSummary: state.studioHandle.getStateSummary(),
+        };
+      },
+    },
+
+    // 36. dss_improve_schedule
+    {
+      definition: {
+        name: 'dss_improve_schedule',
+        description:
+          'Manage the Q63 in-process self-improvement TriggerScheduler (status, record events/cooldowns, run trigger, or inspect durable JSONL run history) without installing any OS service or cron.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            action: { type: 'string', enum: ['status', 'record', 'run', 'history'] },
+            trigger: { type: 'string', enum: [...SCHEDULER_TRIGGERS, 'periodic', 'idle'] },
+            events: { type: 'array', items: { type: 'object' } },
+            cooldownMs: { type: 'number' },
+            force: { type: 'boolean' },
+            maxIterations: { type: 'number' },
+            maxBudgetUnits: { type: 'number' },
+            maxWallMs: { type: 'number' },
+            limit: { type: 'number' },
+            note: { type: 'string' },
+            historyPath: { type: 'string' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const action = asString(args['action']) ?? 'status';
+        const scheduler = getSchedulerForState(state, asString(args['historyPath']));
+
+        if (action === 'record') {
+          let recordedEvents = 0;
+          const rawEvents = Array.isArray(args['events']) ? args['events'] : [];
+          for (const raw of rawEvents) {
+            const evt = asRecord(raw);
+            if (evt && typeof evt['signalType'] === 'string' && typeof evt['summary'] === 'string') {
+              state.telemetryStore.record(
+                evt as unknown as Omit<TelemetryEvent, 'id' | 'timestamp' | 'visibility'> & {
+                  id?: string;
+                  timestamp?: string;
+                  visibility?: TelemetryEvent['visibility'];
+                },
+              );
+              recordedEvents += 1;
+            }
+          }
+          const trigger = asString(args['trigger']) as SchedulerTriggerInput | undefined;
+          const cooldownMs = asNumber(args['cooldownMs']);
+          if (trigger && cooldownMs !== undefined) {
+            scheduler.setCooldown(trigger, cooldownMs);
+          }
+          return {
+            recordedEvents,
+            status: scheduler.getStatus(),
+          };
+        }
+
+        if (action === 'run') {
+          const trigger = (asString(args['trigger']) ?? 'periodic-tick') as SchedulerTriggerInput;
+          const rawEvents = Array.isArray(args['events']) ? args['events'] : [];
+          const inlineEvents: TelemetryEvent[] = [];
+          for (const raw of rawEvents) {
+            const evt = asRecord(raw);
+            if (evt && typeof evt['signalType'] === 'string' && typeof evt['summary'] === 'string') {
+              inlineEvents.push(
+                state.telemetryStore.record(
+                  evt as unknown as Omit<TelemetryEvent, 'id' | 'timestamp' | 'visibility'> & {
+                    id?: string;
+                    timestamp?: string;
+                    visibility?: TelemetryEvent['visibility'];
+                  },
+                ),
+              );
+            }
+          }
+
+          const out = scheduler.triggerNow(trigger, {
+            force: asBoolean(args['force']),
+            maxIterations: asNumber(args['maxIterations']),
+            maxBudgetUnits: asNumber(args['maxBudgetUnits']),
+            maxWallMs: asNumber(args['maxWallMs']),
+            note: asString(args['note']),
+          });
+
+          const storedReportIds: string[] = [];
+          if (out.loopResult) {
+            for (const defect of out.loopResult.defectsFound) {
+              state.approvalReports.set(defect.approvalReport.id, defect.approvalReport);
+              storedReportIds.push(defect.approvalReport.id);
+            }
+            for (const cand of out.loopResult.featureCandidates) {
+              if (cand.approvalReport) {
+                state.approvalReports.set(cand.approvalReport.id, cand.approvalReport);
+                storedReportIds.push(cand.approvalReport.id);
+              }
+            }
+          }
+
+          return {
+            record: out.record,
+            storedReportIds,
+            inlineEventsRecorded: inlineEvents.length,
+            status: scheduler.getStatus(),
+          };
+        }
+
+        if (action === 'history') {
+          const trigger = asString(args['trigger']) as SchedulerTriggerInput | undefined;
+          const history = scheduler.getRunHistory({
+            trigger,
+            limit: asNumber(args['limit']),
+          });
+          return {
+            count: history.length,
+            historyPath: scheduler.historyPath,
+            history,
+          };
+        }
+
+        return scheduler.getStatus();
+      },
+    },
+
+    // 37. dss_improve_worktree_experiment
+    {
+      definition: {
+        name: 'dss_improve_worktree_experiment',
+        description:
+          'Execute a Q59 isolated git worktree self-improvement experiment with pre-flight governance tamper & separation-of-powers guards, real test execution, cross-locale safety checks, Q62 ApprovalReport creation, and guaranteed worktree cleanup.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            repoDir: { type: 'string' },
+            patchFiles: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  path: { type: 'string' },
+                  content: { type: 'string' },
+                },
+                required: ['path', 'content'],
+              },
+            },
+            reproTestFile: {
+              type: 'object',
+              properties: {
+                path: { type: 'string' },
+                content: { type: 'string' },
+              },
+              required: ['path', 'content'],
+            },
+            testCommand: { type: 'array', items: { type: 'string' } },
+            actors: { type: 'object' },
+            preApprovedPolicyId: { type: 'string' },
+            isHumanApprover: { type: 'boolean' },
+            targetKinds: { type: 'array', items: { type: 'string' } },
+            title: { type: 'string' },
+            summary: { type: 'string' },
+            localesToCheck: { type: 'array', items: { type: 'string' } },
+            enqueueApprovalReport: { type: 'boolean' },
+          },
+          required: ['patchFiles', 'reproTestFile', 'testCommand', 'actors'],
+        },
+      },
+      handler: (args, state) => {
+        const repoDir = asString(args['repoDir']) ?? state.paths.workspaceRoot;
+        const rawPatches = Array.isArray(args['patchFiles']) ? args['patchFiles'] : [];
+        const patchFiles: WorktreeFilePatch[] = rawPatches.map((entry) => {
+          const rec = asRecord(entry);
+          if (!rec || typeof rec['path'] !== 'string' || typeof rec['content'] !== 'string') {
+            throw new Error('Each patchFiles entry must have string "path" and "content".');
+          }
+          return { path: rec['path'], content: rec['content'] };
+        });
+
+        const reproRec = asRecord(args['reproTestFile']);
+        if (!reproRec || typeof reproRec['path'] !== 'string' || typeof reproRec['content'] !== 'string') {
+          throw new Error('dss_improve_worktree_experiment requires "reproTestFile" with string "path" and "content".');
+        }
+        const testCommand = asStringArray(args['testCommand']);
+        if (!testCommand || testCommand.length === 0) {
+          throw new Error('dss_improve_worktree_experiment requires a non-empty string[] "testCommand".');
+        }
+        const actors = asRecord(args['actors']) as unknown as GovernanceActorRecord | undefined;
+        if (!actors) {
+          throw new Error('dss_improve_worktree_experiment requires "actors" (GovernanceActorRecord).');
+        }
+
+        const enqueue = asBoolean(args['enqueueApprovalReport']) ?? true;
+        return runIsolatedWorktreeExperiment({
+          repoDir,
+          patchFiles,
+          reproTestFile: { path: reproRec['path'], content: reproRec['content'] },
+          testCommand,
+          actors,
+          approvalQueue: enqueue ? state.approvalReports : undefined,
+          preApprovedPolicyId: asString(args['preApprovedPolicyId']),
+          isHumanApprover: asBoolean(args['isHumanApprover']),
+          targetKinds: asStringArray(args['targetKinds']),
+          title: asString(args['title']),
+          summary: asString(args['summary']),
+          localesToCheck: asStringArray(args['localesToCheck']),
+        });
+      },
+    },
+
+    // 38. dss_cohort_eval
+    {
+      definition: {
+        name: 'dss_cohort_eval',
+        description:
+          'Execute a Q66 multi-version longitudinal cohort evaluation across candidate versions and tasks, persist cohort history JSON, and return CohortComparisonReport deltas.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            taskSetId: { type: 'string' },
+            versions: { type: 'array', items: { type: 'object' } },
+            tasks: { type: 'array', items: { type: 'object' } },
+            historyFilePath: { type: 'string' },
+            qualityTolerance: { type: 'number' },
+          },
+          required: ['taskSetId', 'versions', 'tasks'],
+        },
+      },
+      handler: async (args, state) => {
+        const taskSetId = asString(args['taskSetId']);
+        const versions = Array.isArray(args['versions'])
+          ? (args['versions'] as CohortVersionSpec[])
+          : undefined;
+        const tasks = Array.isArray(args['tasks'])
+          ? (args['tasks'] as CohortEvaluationTask[])
+          : undefined;
+        if (!taskSetId || !versions || !tasks) {
+          throw new Error('dss_cohort_eval requires "taskSetId", "versions", and "tasks".');
+        }
+
+        const historyFilePath =
+          asString(args['historyFilePath']) ??
+          path.join(state.paths.stateDir, 'self-improvement', 'cohort-history.json');
+
+        return await runMultiVersionCohortEvaluation({
+          taskSetId,
+          versions,
+          tasks,
+          historyFilePath,
+          qualityTolerance: asNumber(args['qualityTolerance']),
+          tracker: state.metricsTracker,
+        });
+      },
+    },
+
+    // 39. dss_governance_audit
+    {
+      definition: {
+        name: 'dss_governance_audit',
+        description:
+          'Run the P04/P05/P06/Q47/Q64 runtime governance and model-policy audit against Orca worker receipts and orphan review snapshot evidence.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            runId: { type: 'string' },
+            coordinator: { type: 'string' },
+            expectedRunId: { type: 'string' },
+            expectedWorkerModel: { type: 'string' },
+            expectedReviewModel: { type: 'string' },
+            workers: { type: 'array', items: { type: 'object' } },
+            reviewSnapshots: { type: 'array', items: { type: 'object' } },
+            orcaRunJson: { type: 'object' },
+            inputJsonPath: { type: 'string' },
+            includeMarkdown: { type: 'boolean' },
+          },
+        },
+      },
+      handler: (args) => {
+        let loaded: Record<string, unknown> = {};
+        const inputJsonPath = asString(args['inputJsonPath']);
+        if (inputJsonPath) {
+          if (!existsSync(inputJsonPath)) {
+            throw new Error(`Governance audit input JSON not found: "${inputJsonPath}".`);
+          }
+          loaded = JSON.parse(readFileSync(inputJsonPath, 'utf8')) as Record<string, unknown>;
+        } else if (asRecord(args['orcaRunJson'])) {
+          loaded = asRecord(args['orcaRunJson'])!;
+        }
+
+        const loadedResult = asRecord(loaded['result']);
+        const loadedScope = asRecord(loadedResult?.['scope']);
+
+        const runId =
+          asString(args['runId']) ??
+          asString(loaded['runId']) ??
+          asString(loadedScope?.['run']);
+        if (!runId) {
+          throw new Error('dss_governance_audit requires "runId" (or runId/scope.run in input JSON).');
+        }
+
+        const workers = (
+          Array.isArray(args['workers'])
+            ? args['workers']
+            : Array.isArray(loaded['workers'])
+              ? loaded['workers']
+              : Array.isArray(loadedResult?.['workers'])
+                ? loadedResult['workers']
+                : []
+        ) as OrcaWorkerReceipt[];
+
+        const reviewSnapshots = (
+          Array.isArray(args['reviewSnapshots'])
+            ? args['reviewSnapshots']
+            : Array.isArray(loaded['reviewSnapshots'])
+              ? loaded['reviewSnapshots']
+              : []
+        ) as ReviewSnapshotEvidence[];
+
+        const auditInput: OrcaGovernanceAuditInput = {
+          runId,
+          coordinator:
+            asString(args['coordinator']) ??
+            asString(loaded['coordinator']) ??
+            DEFAULT_COORDINATOR_NAME,
+          expectedRunId: asString(args['expectedRunId']) ?? asString(loaded['expectedRunId']),
+          expectedWorkerModel:
+            asString(args['expectedWorkerModel']) ?? asString(loaded['expectedWorkerModel']),
+          expectedReviewModel:
+            asString(args['expectedReviewModel']) ?? asString(loaded['expectedReviewModel']),
+          workers,
+          reviewSnapshots,
+        };
+
+        const report = auditOrcaRunGovernance(auditInput);
+        const includeMarkdown = asBoolean(args['includeMarkdown']) ?? true;
+        return {
+          ...report,
+          markdown: includeMarkdown ? renderGovernanceAuditMarkdown(report) : undefined,
         };
       },
     },

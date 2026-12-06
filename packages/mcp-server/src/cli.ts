@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Readable, Writable } from 'node:stream';
@@ -84,6 +84,9 @@ function formatHelpText(): string {
     '  benchmark <list|compare|register>     Query, compare, or register UI library benchmarks',
     '  figma <sync|resolve>                  Run permission-gated Figma Flow sync or resolve conflicts',
     '  improve <scan|report|decide|metrics>  Run self-improvement loop, review reports, or track metrics',
+    '  improve-schedule <status|record|run|history>  Manage in-process Q63 TriggerScheduler & JSONL history',
+    '  cohort-eval --input-json FILE         Run Q66 multi-version longitudinal cohort evaluation',
+    '  governance-audit [--input-json FILE]  Audit P04/P05/P06/Q47/Q64 Orca runtime governance receipts',
     '  version                               Print CLI/MCP server version',
     '  help                                  Show this help message',
     '',
@@ -381,6 +384,60 @@ export async function runCli(
         }
         writeOut(stderr, `Error: unknown improve subcommand "${sub}". Use scan|report|decide|metrics.`);
         return 1;
+      }
+
+      case 'improve-schedule': {
+        const sub = positionals[1] ?? 'status';
+        const eventsRaw = getStringFlag(flags, 'events-json');
+        return await invokeTool('dss_improve_schedule', {
+          action: sub,
+          trigger: getStringFlag(flags, 'trigger'),
+          events: eventsRaw ? (JSON.parse(eventsRaw) as unknown[]) : undefined,
+          cooldownMs: getNumberFlag(flags, 'cooldown-ms'),
+          force: getBoolFlag(flags, 'force'),
+          maxIterations: getNumberFlag(flags, 'max-iterations'),
+          maxBudgetUnits: getNumberFlag(flags, 'max-budget-units'),
+          maxWallMs: getNumberFlag(flags, 'max-wall-ms'),
+          limit: getNumberFlag(flags, 'limit'),
+          note: getStringFlag(flags, 'note'),
+          historyPath: getStringFlag(flags, 'history-path'),
+        });
+      }
+
+      case 'cohort-eval': {
+        const inputJsonPath = getStringFlag(flags, 'input-json');
+        let filePayload: Record<string, unknown> = {};
+        if (inputJsonPath) {
+          if (!existsSync(inputJsonPath)) {
+            writeOut(stderr, `Error: cohort-eval input JSON not found: "${inputJsonPath}".`);
+            return 1;
+          }
+          filePayload = JSON.parse(readFileSync(inputJsonPath, 'utf8')) as Record<string, unknown>;
+        }
+        const versionsRaw = getStringFlag(flags, 'versions-json');
+        const tasksRaw = getStringFlag(flags, 'tasks-json');
+        return await invokeTool('dss_cohort_eval', {
+          taskSetId: getStringFlag(flags, 'task-set-id') ?? filePayload['taskSetId'],
+          versions: versionsRaw ? (JSON.parse(versionsRaw) as unknown[]) : filePayload['versions'],
+          tasks: tasksRaw ? (JSON.parse(tasksRaw) as unknown[]) : filePayload['tasks'],
+          historyFilePath: getStringFlag(flags, 'history-file') ?? filePayload['historyFilePath'],
+          qualityTolerance: getNumberFlag(flags, 'quality-tolerance') ?? filePayload['qualityTolerance'],
+        });
+      }
+
+      case 'governance-audit': {
+        const workersRaw = getStringFlag(flags, 'workers-json');
+        const snapshotsRaw = getStringFlag(flags, 'snapshots-json');
+        return await invokeTool('dss_governance_audit', {
+          inputJsonPath: getStringFlag(flags, 'input-json'),
+          runId: getStringFlag(flags, 'run-id') ?? getStringFlag(flags, 'run'),
+          coordinator: getStringFlag(flags, 'coordinator'),
+          expectedRunId: getStringFlag(flags, 'expected-run-id'),
+          expectedWorkerModel: getStringFlag(flags, 'expected-worker-model'),
+          expectedReviewModel: getStringFlag(flags, 'expected-review-model'),
+          workers: workersRaw ? (JSON.parse(workersRaw) as unknown[]) : undefined,
+          reviewSnapshots: snapshotsRaw ? (JSON.parse(snapshotsRaw) as unknown[]) : undefined,
+        });
       }
 
       default:
