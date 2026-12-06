@@ -11,7 +11,7 @@ import { PassThrough } from 'node:stream';
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '..', '..', '..');
 
-describe('Complete MCP tool suite coverage (39 tools)', () => {
+describe('Complete MCP tool suite coverage (42 tools)', () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {
@@ -240,8 +240,8 @@ describe('Complete MCP tool suite coverage (39 tools)', () => {
     const reports = await server.callTool('dss_improve_report', {});
     expect(reports.isError).toBe(false);
 
-    // Verify full 39-tool registry
-    expect(server.listTools()).toHaveLength(39);
+    // Verify full 42-tool registry
+    expect(server.listTools()).toHaveLength(42);
 
     // 13. dss_improve_schedule (status -> record -> run -> history)
     const schedStatus = await server.callTool('dss_improve_schedule', { action: 'status' });
@@ -393,6 +393,127 @@ describe('Complete MCP tool suite coverage (39 tools)', () => {
     });
     expect(govAudit.isError).toBe(false);
     expect((govAudit.structuredContent as { verdict: string }).verdict).toBe('PASS');
+
+    // 17. dss_ingest_references (local file inside stateDir + offline HTTP skip + traversal rejection)
+    const stateDir = path.join(tmpDir, 'state');
+    const refFile = path.join(stateDir, 'ref-tokens.css');
+    mkdirSync(stateDir, { recursive: true });
+    writeFileSync(refFile, ':root { --brand-primary: #0F766E; --font-sans: "Inter", sans-serif; }\n', 'utf8');
+    const ingestOk = await server.callTool('dss_ingest_references', {
+      baseDir: stateDir,
+      offline: true,
+      references: ['./ref-tokens.css', 'https://example.test/design'],
+    });
+    expect(ingestOk.isError).toBe(false);
+    const ingestData = ingestOk.structuredContent as {
+      count: number;
+      ingestedCount: number;
+      offlineSkippedCount: number;
+      results: Array<{ status: string; extractedSignals: { colors: string[] } }>;
+    };
+    expect(ingestData.count).toBe(2);
+    expect(ingestData.ingestedCount).toBe(1);
+    expect(ingestData.offlineSkippedCount).toBe(1);
+    expect(ingestData.results[0]?.extractedSignals.colors).toContain('#0F766E');
+
+    const ingestTraversal = await server.callTool('dss_ingest_references', {
+      baseDir: stateDir,
+      references: ['../../../etc/passwd'],
+    });
+    expect(ingestTraversal.isError).toBe(true);
+
+    // 18. dss_research_domain (offline + live local HTTP mock server)
+    const offlineDomain = await server.callTool('dss_research_domain', {
+      prompt: 'Korean fintech mobile banking',
+      domain: 'fintech',
+      locale: 'ko-KR',
+      offline: true,
+    });
+    expect(offlineDomain.isError).toBe(false);
+    expect((offlineDomain.structuredContent as { externalNetworkUsed: boolean }).externalNetworkUsed).toBe(false);
+
+    const { createServer } = await import('node:http');
+    const mockResearchServer = createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          summary: 'MCP live HTTP research ok.',
+          findings: [{ title: 'Live MCP finding', summary: 'Structured banking layout' }],
+          competitors: [
+            {
+              name: 'McpLiveCompetitor',
+              market: 'ko-KR',
+              designPatterns: ['one-hand-cta'],
+              strengths: ['Fast remittance'],
+              differentiationOpportunity: 'Clearer fee breakdown',
+            },
+          ],
+        }),
+      );
+    });
+    await new Promise<void>((resolve) => mockResearchServer.listen(0, '127.0.0.1', resolve));
+    const mockAddr = mockResearchServer.address() as { port: number };
+    try {
+      const liveDomain = await server.callTool('dss_research_domain', {
+        prompt: 'Korean fintech mobile banking',
+        domain: 'fintech',
+        locale: 'ko-KR',
+        offline: false,
+        endpointUrl: `http://127.0.0.1:${mockAddr.port}/research`,
+      });
+      expect(liveDomain.isError).toBe(false);
+      const liveData = liveDomain.structuredContent as {
+        externalNetworkUsed: boolean;
+        competitors: Array<{ name: string }>;
+      };
+      expect(liveData.externalNetworkUsed).toBe(true);
+      expect(liveData.competitors.some((c) => c.name === 'McpLiveCompetitor')).toBe(true);
+    } finally {
+      await new Promise<void>((resolve) => mockResearchServer.close(() => resolve()));
+    }
+
+    // 19. dss_watch_status (in-process watcher baseline + file mutation drift scan)
+    const watchRoot = path.join(tmpDir, 'watch-sandbox');
+    mkdirSync(watchRoot, { recursive: true });
+    writeFileSync(path.join(watchRoot, 'tokens.css'), ':root { --brand: #111111; }\n', 'utf8');
+
+    const watchBaseline = await server.callTool('dss_watch_status', {
+      rootDir: watchRoot,
+      watchPaths: ['.'],
+      includeGitDiff: false,
+      scan: true,
+    });
+    expect(watchBaseline.isError).toBe(false);
+    const baselineData = watchBaseline.structuredContent as {
+      detected: boolean;
+      osServiceInstalled: boolean;
+      status: { osServiceInstalled: boolean; totalScans: number };
+    };
+    expect(baselineData.osServiceInstalled).toBe(false);
+    expect(baselineData.status.osServiceInstalled).toBe(false);
+    expect(baselineData.status.totalScans).toBe(1);
+
+    writeFileSync(path.join(watchRoot, 'tokens.css'), ':root { --brand: #2563EB; }\n', 'utf8');
+    const watchDrift = await server.callTool('dss_watch_status', {
+      rootDir: watchRoot,
+      watchPaths: ['.'],
+      includeGitDiff: false,
+      scan: true,
+    });
+    expect(watchDrift.isError).toBe(false);
+    const driftData = watchDrift.structuredContent as {
+      detected: boolean;
+      osServiceInstalled: boolean;
+      changeEvents: Array<{ sourcePath?: string }>;
+      impactReport: { summary: string } | null;
+      status: { totalScans: number; totalEvents: number };
+    };
+    expect(driftData.detected).toBe(true);
+    expect(driftData.osServiceInstalled).toBe(false);
+    expect(driftData.changeEvents.some((e) => e.sourcePath === 'tokens.css')).toBe(true);
+    expect(driftData.impactReport).not.toBeNull();
+    expect(driftData.status.totalScans).toBe(2);
+    expect(driftData.status.totalEvents).toBeGreaterThanOrEqual(1);
   });
 
   it('exercises improve-schedule, cohort-eval, and governance-audit CLI subcommands', async () => {

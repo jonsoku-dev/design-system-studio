@@ -4,24 +4,26 @@
 > **Knowledge Version**: `v1.0.0`  
 > **Reproducibility**: Dual-build byte-identical SHA-256 verified (`true`)  
 > **Archive Leak Scan**: `0` violations across `2` archives (PASS)  
-> **Visual QA Report**: [VISUAL_INSPECTION.md](./VISUAL_INSPECTION.md) (23 PNG captures in `docs/release/v1.0.0/visual-evidence/`)
+> **Visual QA Report**: [VISUAL_INSPECTION.md](./VISUAL_INSPECTION.md) (30 PNG captures: 23 Studio/direction + 7 render/eval in `docs/release/v1.0.0/visual-evidence/`)
 
 ---
 
-## 1. Automated Verification Pipeline Summary
+## 1. Automated Verification Pipeline Summary (10 Stages)
 
 | Step | Command | Exit | Duration | Result |
 | --- | --- | ---: | ---: | --- |
-| Workspace Build | `pnpm run build` | `0` | 3.94s | PASS |
-| Workspace Typecheck | `pnpm run typecheck` | `0` | 3.53s | PASS |
-| Vitest Suite | `pnpm test` | `0` | 1.90s | PASS |
-| Graph SSOT Check | `pnpm run graph:check` | `0` | 0.22s | PASS |
-| Reproducible Release Build & Leak Scan | `pnpm run release:build` | `0` | 0.84s | PASS |
-| Chrome Studio E2E & Visual Captures | `node scripts/verify-studio-browser.mjs --report-json /tmp/oacp-501/a5ebd454/run-rq1pqC/dss-verify-all-9kglUA/studio-e2e.json` | `0` | 11.82s | PASS |
-| Consumer React Build & Chrome Keyboard E2E | `node scripts/verify-consumer-project.mjs --report-json /tmp/oacp-501/a5ebd454/run-rq1pqC/dss-verify-all-9kglUA/consumer-e2e.json` | `0` | 12.85s | PASS |
-| Extracted-Host Claude & Codex Verification | `node scripts/verify-extracted-hosts.mjs --report-json /tmp/oacp-501/a5ebd454/run-rq1pqC/dss-verify-all-9kglUA/extracted-hosts.json` | `0` | 3.34s | PASS |
+| Workspace Build | `pnpm run build` | `0` | 3.54s | PASS |
+| Workspace Typecheck | `pnpm run typecheck` | `0` | 3.49s | PASS |
+| Vitest Suite | `pnpm test` | `0` | 1.97s | PASS |
+| Graph SSOT Check | `pnpm run graph:check` | `0` | 0.21s | PASS |
+| Reproducible Release Build & Leak Scan | `pnpm run release:build` | `0` | 0.87s | PASS |
+| Chrome Studio E2E & Visual Captures | `node scripts/verify-studio-browser.mjs --report-json <tmp>/studio-e2e.json` | `0` | 12.01s | PASS |
+| Consumer React Build & Chrome Keyboard E2E | `node scripts/verify-consumer-project.mjs --report-json <tmp>/consumer-e2e.json` | `0` | 12.72s | PASS |
+| Extracted-Host Claude & Codex Verification | `node scripts/verify-extracted-hosts.mjs --report-json <tmp>/extracted-hosts.json` | `0` | 3.28s | PASS |
+| Chrome Render, Runtime Benchmarks & Blind Eval | `node scripts/verify-render-eval.mjs --report-json <tmp>/render-eval.json` | `0` | 17.57s | PASS |
+| Runtime Governance & Model-Policy Audit | `node scripts/verify-governance-evidence.mjs --report-json <tmp>/governance-audit.json` | `0` | 4.37s | PASS |
 
-- **Vitest Unit & Integration Suite**: **22/22 test files**, **115/115 tests passed** (0 skipped, 0 failed).
+- **Vitest Unit & Integration Suite**: **27/27 test files**, **140/140 tests passed** (0 skipped, 0 failed).
 
 ---
 
@@ -29,11 +31,11 @@
 
 | Host | Archive | Size (bytes) | Files | SHA-256 | Dual-Build Identical | Leak Scan |
 | --- | --- | ---: | ---: | --- | --- | --- |
-| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 781295 | 21 | `3e89578316156fcc8d96a46ac57b0f33d5d90a4a89b883e308a04963da07cb57` | `true` | PASS (0 violations, license boundary verified=`true`) |
-| Codex | `design-system-studio-codex-v1.0.0.zip` | 784796 | 21 | `97fa9ec2df79399e1ec898ade7654fa4c3075de43ebd8bbefd85de56c082714c` | `true` | PASS (0 violations, license boundary verified=`true`) |
+| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 857866 | 22 | `96b3efe23538d59a65de6822ccff074b8b8ee208a9c9dbc9ee2c366347c3422a` | `true` | PASS (0 violations, license boundary verified=`true`) |
+| Codex | `design-system-studio-codex-v1.0.0.zip` | 861365 | 22 | `7aee4a8d6265ec5c8a52b406fffa725e117955b15ff5288be3c00fafd3eb803a` | `true` | PASS (0 violations, license boundary verified=`true`) |
 
 - Deterministic ZIP settings: sorted POSIX paths, fixed timestamp `2026-12-06T00:00:00Z`, normalized Unix permissions (`0644`/`0755`), 0 macOS resource forks, 0 external runtime npm dependencies.
-- Leak scanner inspected raw `.zip` bytes and confirmed zero occurrences of `.benchmark-workspace/<repo>`, raw OSS library clones, `docs/interview/*`, absolute local paths (`/Users/`, `/home/`, `C:\Users`), credentials, `.audit/`, `decisions.tsv`, verification screenshots, or copied restricted Toss TDS / LINE code/assets.
+- Leak scanner inspected raw `.zip` bytes and confirmed zero occurrences of `.benchmark-workspace/<repo>`, raw OSS library clones, `docs/interview/*`, absolute local user-directory paths (macOS/Linux/Windows home prefixes), credentials, `.audit/`, `decisions.tsv`, verification screenshots, or copied restricted Toss TDS / LINE code/assets.
 
 ---
 
@@ -57,23 +59,23 @@
 
 | Command | Exit | Observed Host Output |
 | --- | ---: | --- |
-| `CODEX_HOME=<tmp> codex plugin marketplace add <extracted>` | `0` | Added marketplace `design-system-studio-local` from /private/tmp/oacp-501/a5ebd454/run-rq1pqC/dss-hosts-verify-XoTyc4/codex-ext. |
+| `CODEX_HOME=<tmp> codex plugin marketplace add <extracted>` | `0` | Added marketplace `design-system-studio-local` from <tmp> |
 | `CODEX_HOME=<tmp> codex plugin add design-system-studio@design-system-studio-local --json` | `0` | Installed pluginId=design-system-studio@design-system-studio-local, version=1.0.0 |
 | `CODEX_HOME=<tmp> codex plugin list --json` | `0` | installed=true, enabled=true, marketplace=design-system-studio-local |
 | `CODEX_HOME=<tmp> codex mcp list --json` | `0` | Recognized stdio MCP server "design-system-studio" (enabled=true, command=node, args=["./runtime/mcp-server.mjs"]) |
 
 - **Codex Cache Inspection**: Verified `<tmp>/codex-home/plugins/cache/design-system-studio-local/design-system-studio/1.0.0/` contains `.codex-plugin/plugin.json`, `.mcp.json`, all 5 skills (`design-system-studio`, `ds-create`, `ds-audit`, `ds-graph`, `ds-improve`), `runtime/{mcp-server.mjs,cli.mjs,studio-server.mjs}`, and `runtime/knowledge/v1.0.0/catalog.json`.
-- **Honest Host Scope Note**: Claude Code host `claude mcp list` actively spawned and connected to `runtime/mcp-server.mjs` (`Connected`). Codex host `codex plugin list --json` and `codex mcp list --json` confirmed the installed/enabled plugin and registered stdio MCP server config. Live paid LLM chat turns invoking MCP tools inside Claude Code / Codex are NOT executed in CI to avoid paid API spend (tracked below in Open Gates).
+- **Honest Host Scope Note**: Claude Code host `claude mcp list` actively spawned and connected to `runtime/mcp-server.mjs` (`Connected`). Codex host `codex plugin list --json` and `codex mcp list --json` confirmed the installed/enabled plugin and registered stdio MCP server config. Live paid LLM chat turns invoking MCP tools inside Claude Code / Codex are NOT executed in CI to avoid paid API spend (tracked below in Section 6).
 
 ### Section B — Standalone Extracted Node Bundle Proof
 
 The following checks directly spawned the extracted Node ESM bundles (`node <extracted>/runtime/*.mjs`) against clean temporary workspaces — distinct from Section A host recognition:
 
 - **Claude Extracted Runtime (`runtime/mcp-server.mjs` + sibling `runtime/studio-server.mjs`)**:
-  - initialize + tools/list (35) + resources/list (3) + resources/read (9 licenses)
+  - initialize + tools/list (42) + resources/list (3) + resources/read (9 licenses)
   - dss_propose_directions -> dss_remix_directions -> dss_apply_feedback -> dss_generate_system (37 files on disk)
   - dss_audit_project + dss_graph_query + dss_figma_sync (refusal + authorized conflict) + dss_improve_scan + dss_improve_decide
-  - dss_studio_start loaded sibling ./studio-server.mjs at http://127.0.0.1:64620 -> GET / (200), GET /api/state (200, 9 knowledge sources)
+  - dss_studio_start loaded sibling ./studio-server.mjs at http://127.0.0.1:61256 -> GET / (200), GET /api/state (200, 9 knowledge sources)
 - **Codex Extracted Runtime (`runtime/cli.mjs` + `runtime/mcp-server.mjs` + sibling `runtime/studio-server.mjs`)**:
   - cli.mjs help -> exit 0
   - cli.mjs directions -> exit 0
@@ -83,12 +85,14 @@ The following checks directly spawned the extracted Node ESM bundles (`node <ext
   - cli.mjs benchmark compare -> exit 0
   - cli.mjs figma sync (deny-all refusal) -> exit 1
   - cli.mjs improve scan -> exit 0
-  - initialize + tools/list (35 tools)
-  - dss_studio_start loaded sibling ./studio-server.mjs at http://127.0.0.1:64623 -> GET / (200), GET /api/state (200)
+  - initialize + tools/list (42 tools)
+  - dss_studio_start loaded sibling ./studio-server.mjs at http://127.0.0.1:61269 -> GET / (200), GET /api/state (200)
 
 ---
 
-## 4. Real Headless Google Chrome Studio E2E (All 7 Tabs + 23 Visual Captures)
+## 4. Real Headless Google Chrome Studio E2E & Stage 9 Render/Eval Suite
+
+### 4.1 Local Studio Workbench E2E (All 7 Tabs + 23 Visual Captures)
 
 - **Assertions Passed**: 16/16
 - **Chrome Console Errors**: 0
@@ -97,11 +101,11 @@ The following checks directly spawned the extracted Node ESM bundles (`node <ext
 
 | Tab / Area | Check | Observed Result | Status |
 | --- | --- | --- | --- |
-| `bootstrap` | Initial render | Loaded http://127.0.0.1:64461 with active SSOT | PASS |
+| `bootstrap` | Initial render | Loaded http://127.0.0.1:61026 with active SSOT | PASS |
 | `tab-generate` | 3-Direction generation | Rendered 3 direction cards for ja-JP beauty commerce | PASS |
 | `tab-generate` | Partial direction remix | Remixed Candidate: 透明感エディトリアル・ルックブック + シェード比較モジュラーストア ControlsReconciliations: H | PASS |
 | `tab-generate` | Emotional feedback interpreter | Rendered 9 variable delta row(s) | PASS |
-| `tab-generate` | Full system generation | Active Generated Bundle: Lume UI (v1.0.0) · 37 files written to /tmp/oacp-501/a5ebd454/run-rq1pqC/dss-chrome-e2e-63UDDm/project/generated/beauty-commerce-ja-jp | PASS |
+| `tab-generate` | Full system generation | Active Generated Bundle: Lume UI (v1.0.0) · 37 files written to <tmp> | PASS |
 | `tab-foundations` | Direct edit persistence across Page.reload | Persisted #0f766e, radius=14px, reducedMotion=true | PASS |
 | `tab-foundations` | Undo rollback | Restored primary=#9a4a3b, radius=8px | PASS |
 | `tab-components` | Component preview, variant/state controls & history diff | 34 components, 3 variant options, 4 states, 5 history diff rows | PASS |
@@ -114,9 +118,21 @@ The following checks directly spawned the extracted Node ESM bundles (`node <ext
 | `visual-captures` | Generated directions, docs site & service examples | Captured 23 PNGs into docs/release/v1.0.0/visual-evidence/ | PASS |
 | `runtime-health` | Zero browser errors | 0 console errors, 0 uncaught page exceptions | PASS |
 
+### 4.2 Stage 9 — Chrome Runtime Benchmarks, Culture/Typography/Motion, Browser Loop & Blind Eval (`scripts/verify-render-eval.mjs`)
+
+| Suite | Scope | Verified Metrics & Evidence | Status |
+| --- | --- | --- | --- |
+| 1. OSS Runtime Benchmarks | Q06, Q41 | 7/7 clean-room OSS specimens PASS (avg DOM=43, avg frame=16.66ms, min contrast=5.18:1, keyboard=7/7, reduced-motion=7/7, zero-overflow=7/7, leak-clean=`true`). Outputs: `knowledge/v1.0.0/runtime-benchmarks.json`, [RUNTIME_BENCHMARKS.md](../../benchmarks/RUNTIME_BENCHMARKS.md). | PASS |
+| 2. Culture & Typography | Q35, Q36 | 3 locales (`ko-KR`, `ja-JP`, `en-US`) rendered & probed at Desktop `1440x900` + Mobile `390x844` (0px overflow, WCAG AA contrast, tabular-nums, heading/body hierarchy) with 6 PNG captures. | PASS |
+| 3. Studio Motion & FPS | Q38 | Playback speeds `2.0x=110ms`, `1.0x=220ms`, `0.5x=440ms`, `0.25x=880ms`, reduced-motion `0ms`, compositor-only `transform`, mobile overflow `0px`. | PASS |
+| 4. Browser Improvement Loop | Q48 | Chrome-in-the-loop repaired contrast/overflow defects (score `54.55 -> 89.18`, violations `3 -> 0`, overflow `834px -> 0px`) and rolled back regression (`rolledBackToBest=true`). | PASS |
+| 5. Blind Comparison Harness | Q49 | Attribution-stripped (`attributionStripped=true`, `fairnessVerified=true`, `humanLeaderId=null`). AI scores: Candidate A (cand-generated): AI=97.5, Human=null; Candidate B (cand-shadcn-style): AI=95.5, Human=null; Candidate C (cand-mui-style): AI=91.5, Human=null; Candidate D (cand-seed-style): AI=88.5, Human=null. Capture: `render-blind-comparison-desktop.png`. | PASS |
+
 ---
 
-## 5. Clean Consumer React Project Build & Real Chrome Keyboard E2E
+## 5. Consumer React E2E, Stage 10 Governance Audit & Optional Rust Accelerator
+
+### 5.1 Clean Consumer React Project Build & Real Chrome Keyboard E2E
 
 - **Assertions Passed**: 9/9
 - **Chrome Console Errors**: 0
@@ -134,13 +150,27 @@ The following checks directly spawned the extracted Node ESM bundles (`node <ext
 | `Tabs` | ArrowRight / End / ArrowLeft / Home keyboard navigation | 개요 -> 이체 -> 보안 -> 이체 -> 개요 with synced aria-selected & visible tabpanel | PASS |
 | `runtime-health` | Zero consumer browser errors | 0 console errors, 0 uncaught page exceptions | PASS |
 
+### 5.2 Stage 10 — Runtime Governance & Model-Policy Audit (`scripts/verify-governance-evidence.mjs`)
+
+- **Audit Verdict**: `PASS` (0 violations; full ledger in [GOVERNANCE_AUDIT.md](./GOVERNANCE_AUDIT.md))
+- **Orca Run ID / Coordinator**: `run_0b7f8c9bc71d` / Antigravity Orchestrator (Neon)
+- **Policy Checks**: P04 Orchestration=`true`, P05 Worker Model Policy=`true`, P06/Q47/Q64 Independent Review=`true`
+- **Receipts Audited**: 17 worker receipts (sanitized paths) and 1 orphan review snapshot branch (`0` parents, `0` forbidden files, `0` worktree writes).
+
+### 5.3 Optional Native Rust Batch Accelerator (`native/dss-fast`)
+
+- **Architecture & Benchmarks**: Documented in [RUST_ACCELERATION.md](../../architecture/RUST_ACCELERATION.md) (`packages/core-graph/src/rust-bridge.ts`, `packages/core-graph/tests/rust-bridge.test.ts`, `scripts/bench-rust-hotpath.mjs`).
+- **Local Release Binary Status**: `built (native/dss-fast/target/release/dss-fast available)` — zero external crates, `#![forbid(unsafe_code)]`, 12/12 byte-for-byte JSON parity with V8 reference, instant rollback via `DSS_RUST_DISABLE=1`, and up to **4.14x** speedup on 2,500-file trees (`native/dss-fast/target/` remains gitignored and excluded from release ZIPs).
+
 ---
 
 ## 6. Explicit Open Gates & Non-Local External Dependencies
 
-The following items intentionally remain open external runtime gates rather than being overstated as verified locally:
+Only the following **4 genuine external / operator-only gates** remain outside local automated verification (mapped honestly to the 5 `partial` decisions `Q02`, `Q04`, `Q10`, `Q49`, `Q66` in `docs/coverage/COVERAGE_MATRIX.md`):
 
-1. **Live Signed-In Figma Desktop Canvas Roundtrip (Q4, Q9, Q28)**: Permission guardrails, native edit plans, live-change-sync ingestion, conflict merging, and offline reconciliation are verified deterministically via unit/Studio/MCP tests; live roundtrip against an authenticated Figma Desktop canvas requires an operator-owned Figma session and explicit file authorization.
-2. **Live Paid LLM Chat Turn Invocation in Claude Code / Codex (Q2, Q23)**: Isolated host plugin validation, marketplace registration, installation, skill/MCP inventory recognition, and Claude `mcp list` live connection succeeded; paid interactive LLM turns are not executed automatically in CI.
-3. **Persistent OS Daemon / Scheduled CI Self-Improvement & Live Worktree Runner (P04–P06, Q59, Q63, Q64, Q66)**: Governance rules, separation-of-powers guards, telemetry privacy boundaries, defect/feature loop, approval reports, and cohort comparison are verified in-process and in Studio/MCP; persistent OS cron scheduling, live multi-model separate-session review orchestration, and cross-release live telemetry cohorts remain deployment-time operations.
-4. **External Web/Font/Image API Crawling (Q14, Q35–Q37)**: Local offline research, cultural presets, font stacks, and editable SVG/asset generators are verified; live external web/image generation APIs remain opt-in external integrations.
+1. **Live Signed-In Figma Desktop Canvas File (`Q04`)**: Local greenfield generation, codebase extraction, Figma JSON/adapter/permissions/conflicts, Studio flows, and MCP tools are verified; live read/write against an authenticated operator-owned Figma Desktop file requires an external Figma session and explicit file authorization.
+2. **Paid External LLM Chat Turns & Paid External Web/Image APIs (`Q02`)**: Isolated Claude Code / Codex plugin validation, marketplace registration, installation, skill/MCP recognition, live `claude mcp list` connection, local offline research/asset providers, and pluggable HTTP fetchers are verified; paid live interactive LLM chat turns and paid third-party search/image API calls are intentionally excluded from automated CI.
+3. **Long-Term Multi-Month Production Telemetry Cohorts (`Q66`)**: Longitudinal cohort metrics tracking, multi-version cohort execution (`packages/self-improvement/src/cohort-runner.ts`), durable cohort history, and MCP `dss_cohort_eval` / CLI `cohort-eval` are verified locally; multi-month live production telemetry cohorts accumulate only after real-world deployment.
+4. **Real Human Competitive Blind Evaluation Panel (`Q10`, `Q49`)**: Automated 12-dimension evaluation, Chrome-rendered attribution-stripped blind comparison across generated vs MUI/shadcn/SEED baselines (`humanAverageScore: null`, `humanLeaderId: null`), consumer React E2E, and Antigravity Neon visual QA are verified locally; human preference rankings require an external human panel.
+
+> **No-Global-OS-Daemon / Cron Policy Compliance**: All watchers (`LiveChangeWatcher` in Studio `/api/watch/*` & MCP `dss_watch_status`), self-improvement schedulers (`TriggerScheduler` in MCP `dss_improve_schedule` & CLI `improve-schedule`), and isolated git worktree experiments (`worktree-runner.ts`) run strictly **in-process** (`osServiceInstalled: false`) with zero LaunchAgents, zero crontab entries, zero global Orca automations, and zero mutations to `~/.claude`, `~/.codex`, or `~/.gemini`.

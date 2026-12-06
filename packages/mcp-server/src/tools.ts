@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  LiveChangeWatcher,
   analyzeImpact,
   checkConsistency,
   getExplorerSummary,
@@ -10,6 +11,7 @@ import {
   mergeSpecChanges,
   queryNaturalLanguage,
   resolveMergeConflict,
+  type ChannelChangeInput,
   type DesignSystemSpec,
   type GraphScope,
   type GraphUrn,
@@ -19,10 +21,12 @@ import {
 } from '@dss/core-graph';
 import type { CustomBenchmarkRegistrationInput } from '@dss/benchmark-pipeline';
 import {
+  ReferencePathTraversalError,
   answerInterviewQuestion,
   auditProjectAgainstSystem,
   checkStructuralSimilarity,
   classifyInputSpecificity,
+  createHttpWebFetcher,
   createInterviewSession,
   detectAiCliches,
   evaluateDesignSystem,
@@ -31,6 +35,7 @@ import {
   generateDesignSystemBundle,
   generateMigrationGuide,
   generateThreeDirections,
+  ingestReferences,
   interpretEmotionalFeedback,
   parseReferences,
   recordDecisionRationale,
@@ -114,6 +119,38 @@ import {
 import type { StudioRuntimeState } from './state.js';
 
 const schedulerByState = new WeakMap<StudioRuntimeState, TriggerScheduler>();
+const watchersByState = new WeakMap<StudioRuntimeState, Map<string, LiveChangeWatcher>>();
+
+function getWatcherForState(
+  state: StudioRuntimeState,
+  options?: { rootDir?: string; watchPaths?: string[]; includeGitDiff?: boolean },
+): LiveChangeWatcher {
+  const rootDir = path.resolve(options?.rootDir ?? state.paths.workspaceRoot);
+  const watchPaths = (options?.watchPaths ?? []).map((p) => p.trim()).filter(Boolean);
+  const includeGitDiff = options?.includeGitDiff ?? true;
+  const cacheKey = `${rootDir}|${[...watchPaths].sort().join(',')}|${includeGitDiff ? 'git' : 'nogit'}`;
+
+  let stateMap = watchersByState.get(state);
+  if (!stateMap) {
+    stateMap = new Map<string, LiveChangeWatcher>();
+    watchersByState.set(state, stateMap);
+  }
+
+  let watcher = stateMap.get(cacheKey);
+  if (!watcher) {
+    watcher = new LiveChangeWatcher({
+      rootDir,
+      graphStore: state.graphStore,
+      watchPaths,
+      useFsWatch: false,
+      includeGitDiff,
+      changeDetector: state.changeDetector,
+      actor: 'mcp-live-watcher',
+    });
+    stateMap.set(cacheKey, watcher);
+  }
+  return watcher;
+}
 
 function getSchedulerForState(
   state: StudioRuntimeState,
@@ -2597,6 +2634,164 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         return {
           ...report,
           markdown: includeMarkdown ? renderGovernanceAuditMarkdown(report) : undefined,
+        };
+      },
+    },
+
+    // 40. dss_ingest_references
+    {
+      definition: {
+        name: 'dss_ingest_references',
+        description:
+          'Ingest Q13 design references (local CSS/JSON/Figma/TSX/SVG/Markdown/PDF/HTML files bounded by workspaceRoot/stateDir, HTTP(S) URLs with offline guard, or natural-language metadata) and return aspect-scoped extracted signals.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            references: {
+              type: 'array',
+              items: {
+                oneOf: [{ type: 'string' }, { type: 'object' }],
+              },
+            },
+            baseDir: { type: 'string' },
+            offline: { type: 'boolean' },
+            timeoutMs: { type: 'number' },
+          },
+          required: ['references'],
+        },
+      },
+      handler: async (args, state) => {
+        const references = Array.isArray(args['references'])
+          ? (args['references'] as ReadonlyArray<string | RawReferenceInput>)
+          : [];
+        if (references.length === 0) {
+          throw new Error('dss_ingest_references requires a non-empty "references" array.');
+        }
+
+        let baseDir = state.paths.workspaceRoot;
+        const baseDirArg = asString(args['baseDir']);
+        if (baseDirArg) {
+          const candidateBase = path.resolve(baseDirArg);
+          const relWs = path.relative(state.paths.workspaceRoot, candidateBase);
+          const relState = path.relative(state.paths.stateDir, candidateBase);
+          const insideWs = !relWs.startsWith('..') && !path.isAbsolute(relWs);
+          const insideState = !relState.startsWith('..') && !path.isAbsolute(relState);
+          if (!insideWs && !insideState) {
+            throw new ReferencePathTraversalError(baseDirArg, state.paths.workspaceRoot);
+          }
+          baseDir = candidateBase;
+        }
+
+        const results = await ingestReferences(references, {
+          baseDir,
+          offline: asBoolean(args['offline']) ?? false,
+          timeoutMs: asNumber(args['timeoutMs']),
+        });
+
+        return {
+          count: results.length,
+          ingestedCount: results.filter((r) => r.status === 'ingested').length,
+          offlineSkippedCount: results.filter((r) => r.status === 'offline-skipped').length,
+          results,
+        };
+      },
+    },
+
+    // 41. dss_research_domain
+    {
+      definition: {
+        name: 'dss_research_domain',
+        description:
+          'Run Q14 domain/market/competitor research combining local KnowledgeCatalog insights with optional live HTTP(S) web research endpointUrl via createHttpWebFetcher and strict offline guard.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            prompt: { type: 'string' },
+            domain: { type: 'string' },
+            locale: { type: 'string' },
+            brief: { type: 'object' },
+            offline: { type: 'boolean' },
+            maxPatterns: { type: 'number' },
+            endpointUrl: { type: 'string' },
+            headers: { type: 'object' },
+            timeoutMs: { type: 'number' },
+          },
+        },
+      },
+      handler: async (args, state) => {
+        const brief = resolveBrief(args);
+        const endpointUrl = asString(args['endpointUrl']);
+        const offline = asBoolean(args['offline']) ?? !endpointUrl;
+        const maxPatterns = asNumber(args['maxPatterns']) ?? 10;
+
+        const rawHeaders = asRecord(args['headers']);
+        const headers: Record<string, string> | undefined = rawHeaders
+          ? Object.fromEntries(
+              Object.entries(rawHeaders)
+                .filter(([, value]) => typeof value === 'string')
+                .map(([k, v]) => [k, v as string]),
+            )
+          : undefined;
+
+        if (endpointUrl) {
+          return await researchDomain(brief, state.catalog, {
+            offline,
+            maxPatterns,
+            webFetcher: createHttpWebFetcher({
+              endpointUrl,
+              headers,
+              timeoutMs: asNumber(args['timeoutMs']),
+            }),
+          });
+        }
+
+        return researchDomain(brief, state.catalog, {
+          offline,
+          maxPatterns,
+        });
+      },
+    },
+
+    // 42. dss_watch_status
+    {
+      definition: {
+        name: 'dss_watch_status',
+        description:
+          'Return Q53 in-process LiveChangeWatcher status (osServiceInstalled: false) and optionally run an on-demand scanOnce() or channelChange ingest returning drift changeEvents, affectedUrns, and impactReport.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            scan: { type: 'boolean', description: 'Run on-demand scanOnce() (default true).' },
+            rootDir: { type: 'string' },
+            watchPaths: { type: 'array', items: { type: 'string' } },
+            includeGitDiff: { type: 'boolean' },
+            channelChange: { type: 'object' },
+          },
+        },
+      },
+      handler: (args, state) => {
+        const watcher = getWatcherForState(state, {
+          rootDir: asString(args['rootDir']),
+          watchPaths: asStringArray(args['watchPaths']),
+          includeGitDiff: asBoolean(args['includeGitDiff']),
+        });
+        const channelRec = asRecord(args['channelChange']) as unknown as ChannelChangeInput | undefined;
+        const shouldScan = asBoolean(args['scan']) ?? true;
+        const event = channelRec
+          ? watcher.ingestChannelChange(channelRec)
+          : shouldScan
+            ? watcher.scanOnce('manual-scan')
+            : null;
+        const status = watcher.getStatus();
+
+        return {
+          detected: event !== null,
+          status,
+          osServiceInstalled: status.osServiceInstalled,
+          changeEvents: event?.events ?? [],
+          affectedUrns: event?.affectedUrns ?? [],
+          impactReport: event?.impactReport ?? null,
+          event,
         };
       },
     },
