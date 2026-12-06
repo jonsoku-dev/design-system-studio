@@ -182,8 +182,16 @@ const PROTECTED_PATH_PATTERNS: ReadonlyArray<{
     reason: 'Core self-improvement governance, approval, loop, audit, worktree, telemetry, dual-scope, index, and policy modules are structurally protected (Q57/Q64).',
   },
   {
-    pattern: /(^|\/)packages\/mcp-server\/src\/tools([^/]*)$/i,
-    reason: 'MCP tool security boundary (packages/mcp-server/src/tools.ts) is structurally protected (Q57/Q64).',
+    pattern: /(^|\/)packages\/mcp-server\/src\/(tools|state|cli)([^/]*)$/i,
+    reason: 'MCP server security boundary modules (tools.ts, state.ts, cli.ts) are structurally protected (Q57/Q64).',
+  },
+  {
+    pattern: /(^|\/)packages\/design-intelligence\/src\/npm-publisher([^/]*)$/i,
+    reason: 'npm publish gate module (packages/design-intelligence/src/npm-publisher.ts) is structurally protected (Q57/Q64).',
+  },
+  {
+    pattern: /(^|\/)packages\/studio-app\/src\/(server|state-store)([^/]*)$/i,
+    reason: 'Studio HTTP security boundary and state store (server.ts, state-store.ts) are structurally protected (Q57/Q64).',
   },
   {
     pattern: /(^|\/)packages\/self-improvement\/tests\/.*(governance|approval|tamper).*/i,
@@ -257,7 +265,7 @@ export function normalizeActorId(id: string | undefined): string {
 }
 
 export const NON_HUMAN_APPROVER_PATTERN =
-  /^(?:antigravity|claude|codex|ai|bot|agent|system|assistant|automation|auto|orchestrator)/i;
+  /(?:^|[\s._:/@-])(?:antigravity|claude|codex|openai|gpt(?:[-_.0-9]|$)|chatgpt|gemini|llm|ai|bot|agent|worker|system|assistant|automation|auto|orchestrator|copilot|cursor|devin)(?=$|[\s._:/@-]|\d)/i;
 
 export function isNonHumanApproverId(id: string | undefined): boolean {
   const normalized = typeof id === 'string' ? id.trim() : '';

@@ -193,9 +193,36 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         testCommand: [process.execPath, '--test', 'tests/malicious.test.mjs'],
         actors: VALID_ACTORS,
       });
-      expect(dryRes.passed).toBe(true);
+      expect(dryRes.passed).toBe(false);
       expect(dryRes.executed).toBe(false);
+      expect(dryRes.syntaxValidated).toBe(true);
       expect(dryRes.executionMode).toBe('dry-run-validated');
+      expect(dryRes.testResult.exitCode).toBeNull();
+      expect(dryRes.testResult.passed).toBe(false);
+      expect(dryRes.testResult.executed).toBe(false);
+      expect(dryRes.crossLocaleSafe).toBe(false);
+      expect(dryRes.crossLocaleMatrix.every((r) => r.status === 'skipped')).toBe(true);
+      expect(
+        dryRes.crossLocaleMatrix.every(
+          (r) => r.detail === 'dry-run: host execution skipped; test not executed',
+        ),
+      ).toBe(true);
+      expect(dryRes.commitReadySummary).toContain('DRY-RUN ONLY');
+      expect(dryRes.commitReadySummary).not.toContain('PASS');
+      expect(dryRes.commitReadySummary).not.toContain('cross-locale=safe');
+      expect(
+        dryRes.approvalReport.remainingRisks.some((r) =>
+          r.includes('DRY-RUN ONLY: reproduction test was NOT executed'),
+        ),
+      ).toBe(true);
+      expect(
+        dryRes.approvalReport.beforeAfterMetrics.some(
+          (m) => m.label === 'Tests executed on host' && m.after === 'SKIPPED (dry-run only)',
+        ),
+      ).toBe(true);
+      expect(
+        dryRes.approvalReport.evidenceRefs.every((e) => !e.summary.includes('exited 0')),
+      ).toBe(true);
       expect(dryRes.cleanedUp).toBe(true);
       expect(existsSync(markerPath)).toBe(false);
 
@@ -423,6 +450,56 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         JSON.parse(readFileSync(historyFilePath, 'utf8')),
       );
       expect(reloaded.listSnapshots('q66-longitudinal-core')).toHaveLength(2);
+
+      // H10: Passing a fresh tracker instance MUST still merge prior on-disk snapshots (set-A preserved when running set-B)
+      const freshTracker = new CohortMetricsTracker();
+      await runMultiVersionCohortEvaluation({
+        taskSetId: 'q66-second-task-set',
+        historyFilePath,
+        tracker: freshTracker,
+        tasks: [{ id: 't-new', locale: 'en-US' }],
+        versions: [
+          {
+            version: '2.0.0',
+            profile: { passed: true, blindEvalScore: 80, a11yScore: 90, humanInterventions: 3, costUnits: 15 },
+          },
+          {
+            version: '2.1.0',
+            profile: { passed: true, blindEvalScore: 92, a11yScore: 96, humanInterventions: 1, costUnits: 10 },
+          },
+        ],
+      });
+      expect(freshTracker.listSnapshots('q66-longitudinal-core')).toHaveLength(2);
+      expect(freshTracker.listSnapshots('q66-second-task-set')).toHaveLength(2);
+      const reloadedAfterRestart = CohortMetricsTracker.fromJSON(
+        JSON.parse(readFileSync(historyFilePath, 'utf8')),
+      );
+      expect(reloadedAfterRestart.listSnapshots('q66-longitudinal-core')).toHaveLength(2);
+      expect(reloadedAfterRestart.listSnapshots('q66-second-task-set')).toHaveLength(2);
+    });
+
+    it('fails closed on missing or invalid task outcomes instead of fabricating passing metrics (M11)', async () => {
+      await expect(
+        runMultiVersionCohortEvaluation({
+          taskSetId: 'm11-empty-profile',
+          tasks: [{ id: 't1' }],
+          versions: [
+            { version: '1.0.0', profile: {} },
+            { version: '1.1.0', profile: {} },
+          ],
+        }),
+      ).rejects.toThrow(/explicit boolean "passed"/i);
+
+      await expect(
+        runMultiVersionCohortEvaluation({
+          taskSetId: 'm11-missing-score',
+          tasks: [{ id: 't1' }],
+          versions: [
+            { version: '1.0.0', profile: { passed: true, humanInterventions: 1, costUnits: 10 } },
+            { version: '1.1.0', profile: { passed: true, humanInterventions: 1, costUnits: 10 } },
+          ],
+        }),
+      ).rejects.toThrow(/blindEvalScore/i);
     });
   });
 

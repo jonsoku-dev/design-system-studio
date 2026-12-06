@@ -1,11 +1,14 @@
 import { STUDIO_CLIENT_JS } from './ui-client.js';
 
-export function renderStudioHtml(): string {
+export function renderStudioHtml(options?: { sessionToken?: string }): string {
+  const sessionMeta = options?.sessionToken
+    ? `\n  <meta name="dss-studio-session" content="${options.sessionToken.replace(/"/g, '&quot;')}" />`
+    : '';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />${sessionMeta}
   <title>Design System Studio — Authoring Workbench</title>
   <style>
     :root {

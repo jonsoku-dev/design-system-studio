@@ -53,10 +53,24 @@ export const STUDIO_CLIENT_JS = String.raw`
     showToast._timer = setTimeout(() => el.classList.remove('visible'), 3600);
   }
 
+  function getStudioSessionToken() {
+    const meta = document.querySelector('meta[name="dss-studio-session"]');
+    if (meta && meta.getAttribute('content')) {
+      return meta.getAttribute('content');
+    }
+    return (state.bootstrap && state.bootstrap.studioSessionToken) || '';
+  }
+
   async function apiFetch(url, options) {
+    const opts = options || {};
+    const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+    const sessionToken = getStudioSessionToken();
+    if (sessionToken) {
+      headers['X-DSS-Studio-Session'] = sessionToken;
+    }
     const res = await fetch(url, {
-      headers: { 'Content-Type': 'application/json' },
-      ...options,
+      ...opts,
+      headers,
     });
     const text = await res.text();
     let data = {};
@@ -814,7 +828,10 @@ export const STUDIO_CLIENT_JS = String.raw`
           .join('') +
         '</tbody></table>';
     } else {
-      cohortEl.innerHTML = '<p class="small muted">Need at least 2 cohort snapshots to render Q66 trend comparison.</p>';
+      const snapCount = Array.isArray(ap.cohortSnapshots) ? ap.cohortSnapshots.length : 0;
+      cohortEl.innerHTML = snapCount === 0
+        ? '<p class="small muted">No live cohort runs recorded yet (run dss_cohort_eval to populate).</p>'
+        : '<p class="small muted">Recorded ' + esc(snapCount) + ' cohort snapshot; need at least 2 cohort snapshots in the same task set to render Q66 trend comparison.</p>';
     }
 
     const opt = ap.externalOptIn;
@@ -1559,12 +1576,24 @@ export const STUDIO_CLIENT_JS = String.raw`
       const btn = e.target.closest('[data-decide-report]');
       if (!btn) return;
       try {
+        const reportId = btn.getAttribute('data-decide-report');
+        const nextStatus = btn.getAttribute('data-decide-status');
+        const decidedBy = 'studio-operator';
+        let humanApprovalToken;
+        if (nextStatus === 'approved') {
+          const issued = await apiFetch('/api/approvals/issue-token', {
+            method: 'POST',
+            body: JSON.stringify({ reportId, issuedTo: decidedBy }),
+          });
+          humanApprovalToken = issued.token;
+        }
         await apiFetch('/api/self-improvement/decide', {
           method: 'POST',
           body: JSON.stringify({
-            reportId: btn.getAttribute('data-decide-report'),
-            nextStatus: btn.getAttribute('data-decide-status'),
-            decidedBy: 'studio-operator',
+            reportId,
+            nextStatus,
+            decidedBy,
+            humanApprovalToken,
           }),
         });
         showToast('Updated approval report decision', 'ok');

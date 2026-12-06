@@ -111,6 +111,8 @@ const SENSITIVE_KEY_PATTERNS: Array<{
 const CREDENTIAL_VALUE_PATTERNS: RegExp[] = [
   /Bearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
   /\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}\b/,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/,
+  /\bglpat-[A-Za-z0-9._-]{10,}(?![A-Za-z0-9._-])/i,
   /\bsk-[A-Za-z0-9_-]{16,}\b/,
   /\bsk_(live|test)_[A-Za-z0-9]{12,}\b/,
   /\bfigd_[A-Za-z0-9_-]{12,}\b/,
@@ -120,14 +122,16 @@ const CREDENTIAL_VALUE_PATTERNS: RegExp[] = [
   /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,
   /-----BEGIN\s+(RSA|EC|OPENSSH|DSA|PGP)?\s*PRIVATE KEY-----/,
   /\bAKIA[0-9A-Z]{16}\b/,
-  /\b(?:client[_-]?secret|password|passwd|secret[_-]?key|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token)\s*[:=]\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
-  /["'](?:client[_-]?secret|password|passwd|secret[_-]?key|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token|token)["']\s*:\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
+  /\\["'](?:client[_-]?secret|password|passwd|secret[_-]?key|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token|private[_-]?key|token)\\["']\s*:\s*\\["'][^"'\r\n\\]+\\["']/i,
+  /["'](?:client[_-]?secret|password|passwd|secret[_-]?key|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token|private[_-]?key|token)["']\s*:\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
+  /\b[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|PRIVATE_KEY|API_KEY)[A-Z0-9_]*\s*=\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
+  /\b(?:client[_-]?secret|password|passwd|secret[_-]?key|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token|private[_-]?key)\s*[:=]\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
 ];
 
 const EMAIL_PATTERN =
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?=$|[^A-Za-z0-9.-]|_)/;
 const PHONE_PATTERN =
-  /(?:(?:\+|00)\d{1,3}[\s.-]\(?\d{1,4}\)?[\s.-]\d{3,4}[\s.-]\d{4}\b|(?:(?:\+|00)\d{1,3}[\s.-]?|\b1[\s.-])?(?:\(\d{2,4}\)|\b0\d{1,3}|\b[2-9]\d{2})[\s.-]\d{3,4}[\s.-]\d{4}\b|\b010\d{8}\b)/;
+  /(?:(?:\+|00)\d{1,3}[\s.-]\(?\d{1,4}\)?[\s.-]\d{3,4}[\s.-]\d{4}\b|(?<![A-Za-z0-9_+])\+[1-9]\d{9,14}\b|(?:(?:\+|00)\d{1,3}[\s.-]?|\b1[\s.-])?(?:\(\d{2,4}\)|\b0\d{1,3}|\b[2-9]\d{2})[\s.-]\d{3,4}[\s.-]\d{4}\b|\b010\d{8}\b)/;
 const KOREAN_RRN_HYPHEN_PATTERN = /\b\d{6}-[1-4]\d{6}\b/;
 const KOREAN_RRN_UNHYPHEN_CANDIDATE_PATTERN = /\b(\d{2})(\d{2})(\d{2})([1-4]\d{6})\b/g;
 const FORMATTED_CARD_PATTERN = /\b(?:\d{4}[\s-]){3}\d{4}\b/;

@@ -1,6 +1,7 @@
 export const MCP_SERVER_PACKAGE = '@dss/mcp-server';
 
 export {
+  isPluginInstallDirectory,
   resolveRuntimePaths,
   loadStudioModule,
   type ResolvedRuntimePaths,
@@ -29,18 +30,25 @@ export {
   consumeHumanApprovalToken,
   consumeHumanPublishToken,
   createRuntimeState,
+  getGovernanceStatePath,
+  GOVERNANCE_STATE_FILENAME,
   isNonHumanPublishActor,
   issueHumanApprovalToken,
   issueHumanPublishToken,
+  persistGovernanceState,
+  saveApprovalReport,
+  syncGovernanceStateFromDisk,
   type CreateRuntimeStateOptions,
   type HumanApprovalTokenRecord,
   type HumanPublishTokenRecord,
+  type PersistedGovernanceState,
   type SpecRevisionEntry,
   type StudioRuntimeState,
 } from './state.js';
 
 export {
   createToolRegistry,
+  resolveSafeInputPath,
   resolveSafeOutputPath,
   validateWorktreeTestCommand,
   type McpToolDefinition,

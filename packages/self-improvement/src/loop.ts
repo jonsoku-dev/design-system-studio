@@ -99,7 +99,8 @@ export interface CrossLocaleCheckRow {
   locale: string;
   viewport: string;
   check: string;
-  status: 'pending' | 'passed' | 'regressed';
+  status: 'pending' | 'passed' | 'regressed' | 'skipped';
+  detail?: string;
 }
 
 export interface ProactiveDefectFinding {
@@ -237,19 +238,20 @@ export function huntRecurringDefects(
       rootCause: rootCauseHypothesis,
       beforeAfterMetrics: [
         {
-          label: 'Observed failures',
+          label: 'Observed recurring failures (unpatched)',
           before: clusterEvents.length,
-          after: 0,
-          improved: true,
+          after: 'unverified (patch not yet applied)',
+          improved: false,
         },
         {
           label: 'Cross-locale checks scheduled',
           before: 0,
           after: crossLocaleRegressionMatrix.length,
-          improved: true,
+          improved: false,
         },
       ],
       remainingRisks: [
+        'Patch has not yet been implemented or verified in an isolated worktree.',
         'Narrow mobile viewports may shift button or container height after line-wrap adjustment.',
       ],
       affectedScreens:
@@ -257,11 +259,12 @@ export function huntRecurringDefects(
           ? affectedComponents.map((c) => `component:${c}`)
           : ['general-layout'],
       codeDiffSummary: {
-        filesChanged: touchedPaths.length + 1,
-        insertions: 28,
-        deletions: 6,
+        filesChanged: 0,
+        insertions: 0,
+        deletions: 0,
         highlights: [
-          `Add reproducible test ${reproducibleTestSpec.id}`,
+          ...touchedPaths.map((p) => `Planned target: ${p}`),
+          `Planned reproducible test: ${reproducibleTestSpec.id}`,
           isolatedPatchProposal.changeSummary,
         ],
       },
@@ -384,8 +387,13 @@ export function exploreFeatureCandidates(
           problem: `Users/agents repeatedly requested "${featureKey}" (${reqEvents.length} times).`,
           rootCause: 'Current design system scope does not cover this capability.',
           beforeAfterMetrics: [
-            { label: 'Unmet requests', before: reqEvents.length, after: 0, improved: true },
-            { label: 'Priority score', before: 0, after: priorityScore, improved: true },
+            {
+              label: 'Unmet requests (unimplemented)',
+              before: reqEvents.length,
+              after: 'pending discussion (not implemented)',
+              improved: false,
+            },
+            { label: 'Priority score', before: 0, after: priorityScore, improved: false },
           ],
           remainingRisks: ['Expanding scope may alter product direction and maintenance commitments.'],
           affectedScreens: ['roadmap-scope'],

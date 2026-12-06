@@ -83,28 +83,97 @@ function roundMetric(val: number): number {
   return Number(val.toFixed(6));
 }
 
+function assertFiniteNumber(
+  value: unknown,
+  field: string,
+  context: string,
+  min = -Infinity,
+  max = Infinity,
+): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+    throw new Error(
+      `Invalid CohortTaskOutcome (${context}): "${field}" must be a finite number${
+        Number.isFinite(min) || Number.isFinite(max)
+          ? ` within [${Number.isFinite(min) ? min : '-Inf'}, ${Number.isFinite(max) ? max : '+Inf'}]`
+          : ''
+      }.`,
+    );
+  }
+  return value;
+}
+
 function normalizeOutcome(
-  partial: Partial<CohortTaskOutcome>,
+  partial: Partial<CohortTaskOutcome> | undefined,
   measuredDurationMs: number,
+  context: string,
 ): Required<CohortTaskOutcome> {
-  const passed = partial.passed ?? true;
-  const blindEvalScore = partial.blindEvalScore ?? (passed ? 85 : 55);
+  if (!partial || typeof partial !== 'object') {
+    throw new Error(`Invalid CohortTaskOutcome (${context}): outcome object is required.`);
+  }
+  if (typeof partial.passed !== 'boolean') {
+    throw new Error(
+      `Invalid CohortTaskOutcome (${context}): explicit boolean "passed" is required (refusing to fabricate passing outcome).`,
+    );
+  }
+  const passed = partial.passed;
+  const blindEvalScore = assertFiniteNumber(
+    partial.blindEvalScore,
+    'blindEvalScore',
+    context,
+    0,
+    100,
+  );
+  const humanInterventions = assertFiniteNumber(
+    partial.humanInterventions,
+    'humanInterventions',
+    context,
+    0,
+  );
+  const costUnits = assertFiniteNumber(partial.costUnits, 'costUnits', context, 0);
+
+  const a11yScore =
+    partial.a11yScore !== undefined
+      ? assertFiniteNumber(partial.a11yScore, 'a11yScore', context, 0, 100)
+      : 0;
+  const driftCount =
+    partial.driftCount !== undefined
+      ? assertFiniteNumber(partial.driftCount, 'driftCount', context, 0)
+      : 0;
+  const requirementSatisfaction =
+    partial.requirementSatisfaction !== undefined
+      ? assertFiniteNumber(partial.requirementSatisfaction, 'requirementSatisfaction', context, 0, 1)
+      : passed
+        ? 1
+        : 0;
+  const editsToCompletion =
+    partial.editsToCompletion !== undefined
+      ? assertFiniteNumber(partial.editsToCompletion, 'editsToCompletion', context, 0)
+      : 0;
+  const durationMs =
+    partial.durationMs !== undefined
+      ? assertFiniteNumber(partial.durationMs, 'durationMs', context, 0)
+      : Math.max(1, measuredDurationMs);
+  const docCodeMismatches =
+    partial.docCodeMismatches !== undefined
+      ? assertFiniteNumber(partial.docCodeMismatches, 'docCodeMismatches', context, 0)
+      : driftCount;
+
   return {
     passed,
     blindEvalScore,
-    a11yScore: partial.a11yScore ?? (passed ? 95 : 70),
-    contrastPass: partial.contrastPass ?? passed,
-    driftCount: partial.driftCount ?? (passed ? 0 : 2),
+    a11yScore,
+    contrastPass: partial.contrastPass ?? false,
+    driftCount,
     excessiveSimilarity: partial.excessiveSimilarity ?? false,
-    requirementSatisfaction: partial.requirementSatisfaction ?? (passed ? 1 : 0.4),
-    humanInterventions: partial.humanInterventions ?? (passed ? 1 : 4),
+    requirementSatisfaction,
+    humanInterventions,
     regressed: partial.regressed ?? !passed,
     firstPassApproved: partial.firstPassApproved ?? passed,
-    editsToCompletion: partial.editsToCompletion ?? (passed ? 1 : 4),
+    editsToCompletion,
     missingEvidence: partial.missingEvidence ?? false,
-    durationMs: partial.durationMs ?? Math.max(1, measuredDurationMs),
-    costUnits: partial.costUnits ?? 10,
-    docCodeMismatches: partial.docCodeMismatches ?? (partial.driftCount ?? 0),
+    durationMs,
+    costUnits,
+    docCodeMismatches,
     recurringIssue: partial.recurringIssue ?? false,
   };
 }
@@ -168,13 +237,16 @@ export async function runMultiVersionCohortEvaluation(
     ? path.resolve(options.historyFilePath)
     : undefined;
 
-  let tracker = options.tracker;
-  if (!tracker) {
-    if (resolvedHistoryPath && existsSync(resolvedHistoryPath)) {
-      const parsed = JSON.parse(readFileSync(resolvedHistoryPath, 'utf8')) as unknown;
-      tracker = CohortMetricsTracker.fromJSON(parsed);
-    } else {
-      tracker = new CohortMetricsTracker();
+  // H10: Always load and merge any existing on-disk cohort history into tracker
+  // (even when options.tracker is passed) so prior taskSetId snapshots survive restarts.
+  const tracker = options.tracker ?? new CohortMetricsTracker();
+  if (resolvedHistoryPath && existsSync(resolvedHistoryPath)) {
+    const parsed = JSON.parse(readFileSync(resolvedHistoryPath, 'utf8')) as unknown;
+    const diskTracker = CohortMetricsTracker.fromJSON(parsed);
+    for (const existingSnap of diskTracker.listSnapshots()) {
+      if (!tracker.getSnapshot(existingSnap.taskSetId, existingSnap.version)) {
+        tracker.recordSnapshot(existingSnap);
+      }
     }
   }
 
@@ -211,7 +283,11 @@ export async function runMultiVersionCohortEvaluation(
       taskResults.push({
         taskId: task.id,
         version: versionSpec.version,
-        outcome: normalizeOutcome(rawOutcome ?? {}, measuredMs),
+        outcome: normalizeOutcome(
+          rawOutcome,
+          measuredMs,
+          `version=${versionSpec.version}, task=${task.id}`,
+        ),
       });
     }
 
