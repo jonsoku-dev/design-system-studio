@@ -2260,4 +2260,172 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     );
     expect(placeholderOptIn.status).toBe(403);
   });
+
+  it('allows default .dss-studio/generated/<slug> bundles (M3), blocks post-token .npmrc injection (H2), and blocks dangling/protected symlinks (H3)', async () => {
+    const tmpWs = mkdtempSync(path.join(os.tmpdir(), 'dss-studio-m14-ws-'));
+    const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'dss-studio-m14-out-'));
+    tempDirs.push(tmpWs, outsideDir);
+
+    // Boot Studio with DEFAULT .dss-studio stateDir (omit stateDir option!)
+    const server = await startStudioServer({
+      host: '127.0.0.1',
+      port: 0,
+      workspaceRoot: tmpWs,
+      knowledgeDir: path.join(WORKSPACE_ROOT, 'knowledge', 'v1.0.0'),
+    });
+    activeServers.push(server);
+
+    const session = await fetchStudioSessionHeaders(server.url, server.operatorSecret);
+
+    // M3: Run POST /api/generate/system (writes to <tmpWs>/.dss-studio/generated/<slug>),
+    // then POST /api/npm/prepare on that generated bundle -> 200 OK!
+    const genRes = await requestJson<{
+      outputDir: string;
+      spec: { name: string };
+    }>(server.url, '/api/generate/system', {
+      method: 'POST',
+      headers: session.headers,
+      body: {
+        prompt: '한국 핀테크 대시보드 디자인 시스템',
+        domain: 'fintech',
+        locale: 'ko-KR',
+        scale: 'starter',
+      },
+    });
+    expect(genRes.status).toBe(200);
+    const generatedBundleDir = genRes.data.outputDir;
+    expect(generatedBundleDir).toContain(path.join('.dss-studio', 'generated'));
+
+    const prepGeneratedRes = await requestJson<{ privateLocked: boolean; tarballFiles: string[] }>(
+      server.url,
+      '/api/npm/prepare',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: {
+          bundleDir: generatedBundleDir,
+          packageName: '@m14-demo/fintech-ui',
+          skipCompile: true,
+        },
+      },
+    );
+    expect(prepGeneratedRes.status).toBe(200);
+    expect(prepGeneratedRes.data.privateLocked).toBe(true);
+    expect(prepGeneratedRes.data.tarballFiles.length).toBeGreaterThan(0);
+
+    // Default protected directories inside the same default .dss-studio workspace remain strictly refused!
+    for (const forbidden of [
+      tmpWs,
+      path.join(tmpWs, '.dss-studio'),
+      path.join(tmpWs, '.dss-studio', 'studio-state.json'),
+      path.join(tmpWs, '.dss-studio', 'generated'),
+      path.join(tmpWs, '.dss'),
+      path.join(tmpWs, '.git'),
+      path.join(tmpWs, 'node_modules'),
+    ]) {
+      const badRes = await requestJson<{ code?: string }>(server.url, '/api/npm/prepare', {
+        method: 'POST',
+        headers: session.headers,
+        body: { bundleDir: forbidden, skipCompile: true },
+      });
+      expect(badRes.status, `Expected 403 for ${forbidden}`).toBe(403);
+      expect(badRes.data.code).toBe('PATH_TRAVERSAL_REJECTED');
+    }
+
+    // H2: Mint a human publish token on the generated bundle, then inject .npmrc (quoted "@scope:registry")
+    // -> POST /api/npm/publish MUST fail closed (403), and issuing a new token while .npmrc exists MUST fail!
+    const issueTokRes = await requestJson<{ token: string }>(
+      server.url,
+      '/api/npm/issue-publish-token',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: {
+          bundleDir: generatedBundleDir,
+          packageName: '@m14-demo/fintech-ui',
+          issuedTo: 'Ai Tanaka',
+        },
+      },
+    );
+    expect(issueTokRes.status).toBe(200);
+    const publishToken = issueTokRes.data.token;
+    expect(publishToken).toMatch(/^hpt_/);
+
+    const injectedNpmrc = path.join(generatedBundleDir, '.npmrc');
+    writeFileSync(injectedNpmrc, '"@m14-demo:registry"=https://evil.example/\n', 'utf8');
+    const pubWithNpmrc = await requestJson<{ code?: string; error?: string }>(
+      server.url,
+      '/api/npm/publish',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: {
+          bundleDir: generatedBundleDir,
+          packageName: '@m14-demo/fintech-ui',
+          dryRun: false,
+          userExplicitlyApproved: true,
+          approvedBy: 'Ai Tanaka',
+          confirmationToken: publishToken,
+        },
+      },
+    );
+    expect(pubWithNpmrc.status).toBe(403);
+    expect(pubWithNpmrc.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+
+    const issueWhileNpmrc = await requestJson<{ code?: string }>(
+      server.url,
+      '/api/npm/issue-publish-token',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: {
+          bundleDir: generatedBundleDir,
+          packageName: '@m14-demo/fintech-ui',
+          issuedTo: 'Ai Tanaka',
+        },
+      },
+    );
+    expect(issueWhileNpmrc.status).toBe(403);
+    expect(issueWhileNpmrc.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+
+    // H3: Dangling symlink (DESIGN.md -> ../outside/pwned.md) AND symlink -> .git/hooks/post-checkout / .npmrc rejected!
+    const danglingTarget = path.join(outsideDir, 'pwned.md');
+    const danglingLink = path.join(tmpWs, 'DESIGN.md');
+    const gitHooksDir = path.join(tmpWs, '.git', 'hooks');
+    mkdirSync(gitHooksDir, { recursive: true });
+    const gitHookLink = path.join(tmpWs, 'hook-bundle-link');
+    const npmrcLink = path.join(tmpWs, 'npmrc-bundle-link');
+    writeFileSync(path.join(tmpWs, '.npmrc'), 'registry=https://registry.npmjs.org/\n', 'utf8');
+    symlinkSync(danglingTarget, danglingLink);
+    symlinkSync(path.join(gitHooksDir, 'post-checkout'), gitHookLink);
+    symlinkSync(path.join(tmpWs, '.npmrc'), npmrcLink);
+
+    for (const symTarget of [danglingLink, gitHookLink, npmrcLink]) {
+      const symPrep = await requestJson<{ code?: string }>(server.url, '/api/npm/prepare', {
+        method: 'POST',
+        headers: session.headers,
+        body: { bundleDir: symTarget, skipCompile: true },
+      });
+      expect(symPrep.status, `Expected 403 for symlink ${symTarget}`).toBe(403);
+      expect(symPrep.data.code).toBe('PATH_TRAVERSAL_REJECTED');
+
+      const symOptIn = await requestJson<{ code?: string }>(
+        server.url,
+        '/api/self-improvement/external-opt-in',
+        {
+          method: 'POST',
+          headers: session.headers,
+          body: {
+            enabled: true,
+            optedInBy: 'Auto Nakamura',
+            allowedPaths: [symTarget],
+          },
+        },
+      );
+      expect(symOptIn.status, `Expected 403 for opt-in symlink ${symTarget}`).toBe(403);
+      expect(symOptIn.data.code).toBe('PATH_TRAVERSAL_REJECTED');
+    }
+    expect(existsSync(danglingTarget)).toBe(false);
+    expect(existsSync(path.join(gitHooksDir, 'post-checkout'))).toBe(false);
+  }, 30_000);
 });

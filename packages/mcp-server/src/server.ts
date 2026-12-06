@@ -7,6 +7,7 @@ import {
   type JsonRpcResponse,
   type StdioTransportOptions,
 } from './stdio-transport.js';
+import { cleanupIsolatedTempSandbox } from './runtime-paths.js';
 import {
   createRuntimeState,
   type CreateRuntimeStateOptions,
@@ -290,6 +291,12 @@ export function createMcpServer(options: CreateMcpServerOptions = {}): McpServer
     if (state.studioHandle) {
       await state.studioHandle.close();
       state.studioHandle = null;
+    }
+    if (state.paths.usingPluginRootTempFallback) {
+      cleanupIsolatedTempSandbox(state.paths.workspaceRoot);
+    }
+    for (const tempDir of state.paths.ownedTempDirs ?? []) {
+      cleanupIsolatedTempSandbox(tempDir);
     }
   };
 

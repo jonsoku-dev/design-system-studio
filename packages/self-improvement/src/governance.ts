@@ -277,11 +277,11 @@ export class GovernanceTamperError extends Error {
 }
 
 export function normalizeActorId(id: string | undefined): string {
-  return typeof id === 'string' ? id.trim().toLowerCase() : '';
+  return typeof id === 'string' ? id.normalize('NFKC').trim().toLowerCase() : '';
 }
 
 export const NON_HUMAN_APPROVER_PATTERN =
-  /(?:^|[\s._:/@-])(?:antigravity|codex|openai|chatgpt|llm|ai|bot|agent|worker|system|assistant|automation|auto|orchestrator|copilot|cursor|devin|dependabot|renovate|circleci|jenkins|buildkite)(?=$|[\s._:/@-]|\d)/i;
+  /(?:^|[\s._:/@-])(?:antigravity|codex|openai|chatgpt|llm|bot|agent|worker|system|assistant|automation|orchestrator|copilot|cursor|devin|dependabot|renovate|circleci|jenkins|buildkite)(?=$|[\s._:/@-]|\d)/i;
 
 const BOT_BRACKET_SUFFIX_PATTERN = /\[bot\]/i;
 const UNICODE_LETTER_PATTERN = /\p{L}/u;
@@ -296,22 +296,24 @@ const NON_HUMAN_EXACT_TOKENS: ReadonlySet<string> = new Set([
   'openai',
   'chatgpt',
   'llm',
-  'ai',
   'bot',
   'agent',
   'worker',
   'system',
   'assistant',
   'automation',
-  'auto',
   'orchestrator',
   'copilot',
   'cursor',
   'devin',
   // Unspaced/CamelCase bot & product handles
   'claudecode',
+  'claudeopus',
+  'claudesonnet',
+  'claudehaiku',
   'githubactions',
   'gitlabci',
+  'travisci',
   'snykbot',
   'cibot',
   'o4mini',
@@ -321,10 +323,13 @@ const NON_HUMAN_EXACT_TOKENS: ReadonlySet<string> = new Set([
   'circleci',
   'jenkins',
   'buildkite',
+  'teamcity',
   // Model families (standalone or with version/tier words)
   'opus',
   'sonnet',
   'haiku',
+  'fable',
+  'kimi',
   'gpt',
   'gemini',
   'grok',
@@ -334,11 +339,12 @@ const NON_HUMAN_EXACT_TOKENS: ReadonlySet<string> = new Set([
   'deepseek',
   'o1',
   'o3',
+  'o4',
 ]);
 
-// Matches model/agent tokens fused directly to digits without separators (e.g. gpt4, gpt4o, opus5, worker1, claude3)
+// Matches model/agent tokens fused directly to digits without separators (e.g. gpt4, gpt4o, opus5, worker1, claude3, fable5, kimi2)
 const NON_HUMAN_FUSED_DIGIT_TOKEN_PATTERN =
-  /^(?:gpt|opus|sonnet|haiku|claude|gemini|grok|llama|mistral|qwen|deepseek|codex|antigravity|copilot|cursor|devin|chatgpt|openai|llm|bot|agent|worker|assistant|automation|orchestrator|system|ai)\d+[a-z0-9]*$/i;
+  /^(?:gpt|opus|sonnet|haiku|claude|fable|kimi|gemini|grok|llama|mistral|qwen|deepseek|codex|antigravity|anthropic|copilot|cursor|devin|chatgpt|openai|llm|bot|agent|worker|assistant|automation|auto|orchestrator|system|ai|o[134])\d+[a-z0-9]*$/i;
 
 // Model/product/tier words that identify "Claude ..." as an AI product rather than a human name like "Claude Martin"
 const CLAUDE_NON_HUMAN_COMPANION_TOKENS: ReadonlySet<string> = new Set([
@@ -346,6 +352,7 @@ const CLAUDE_NON_HUMAN_COMPANION_TOKENS: ReadonlySet<string> = new Set([
   'opus',
   'sonnet',
   'haiku',
+  'fable',
   'bot',
   'agent',
   'cli',
@@ -371,6 +378,32 @@ const CLAUDE_NON_HUMAN_COMPANION_TOKENS: ReadonlySet<string> = new Set([
   'llm',
 ]);
 
+// M14 L2: Automation/model/tech companion tokens that identify "ai"/"auto" as non-human,
+// while permitting multi-word human names like "Ai Tanaka" and "Auto Nakamura".
+const AI_AUTO_COMPANION_TOKENS: ReadonlySet<string> = new Set([
+  'agent',
+  'bot',
+  'worker',
+  'assistant',
+  'automation',
+  'orchestrator',
+  'system',
+  'cli',
+  'code',
+  'model',
+  'llm',
+  'dev',
+  'script',
+  'studio',
+  'ops',
+  'gpt',
+  'opus',
+  'claude',
+  'codex',
+  'gemini',
+  'grok',
+]);
+
 const O4_MODEL_TIER_TOKENS: ReadonlySet<string> = new Set([
   'mini',
   'pro',
@@ -380,7 +413,7 @@ const O4_MODEL_TIER_TOKENS: ReadonlySet<string> = new Set([
   'nano',
 ]);
 
-function checkTokenSequenceNonHuman(tokens: readonly string[]): boolean {
+function checkTokenSequenceNonHuman(tokens: readonly string[], normalizedRaw: string): boolean {
   for (const tok of tokens) {
     if (NON_HUMAN_EXACT_TOKENS.has(tok)) return true;
     if (NON_HUMAN_FUSED_DIGIT_TOKEN_PATTERN.test(tok)) return true;
@@ -391,8 +424,11 @@ function checkTokenSequenceNonHuman(tokens: readonly string[]): boolean {
   for (let i = 0; i < tokens.length; i += 1) {
     const cur = tokens[i]!;
     const next = tokens[i + 1];
-    if (cur === 'github' && next === 'actions') return true;
-    if (cur === 'gitlab' && next === 'ci') return true;
+    if (cur === 'github' && (next === 'actions' || next === 'action')) return true;
+    if (cur === 'gitlab' && (next === 'ci' || next === 'runner')) return true;
+    if (cur === 'travis' && next === 'ci') return true;
+    if (cur === 'bitbucket' && (next === 'pipelines' || next === 'pipeline')) return true;
+    if (cur === 'azure' && (next === 'pipelines' || next === 'pipeline')) return true;
     if (cur === 'snyk' && next === 'bot') return true;
     if (cur === 'ci' && next === 'bot') return true;
     if (cur === 'o4' && next && (O4_MODEL_TIER_TOKENS.has(next) || /^\d/.test(next))) {
@@ -400,7 +436,30 @@ function checkTokenSequenceNonHuman(tokens: readonly string[]): boolean {
     }
   }
 
-  // Claude product/model phrases ("Claude", "Claude Code", "Claude Opus 5.5", "claude-3", "claude_1"),
+  // M14 L2: Reject 'ai' / 'auto' ONLY when it is the entire name (tokens.length === 1),
+  // contains digits/punctuation (e.g. "ai-1", "ai-reviewer", "auto_2"),
+  // OR is paired with an automation/model/tech token, while permitting multi-word human names
+  // like "Ai Tanaka" and "Auto Nakamura".
+  if (tokens.includes('ai') || tokens.includes('auto')) {
+    if (tokens.length === 1) return true;
+    if (/[^\p{L}\s]/u.test(normalizedRaw)) return true;
+    for (let i = 0; i < tokens.length; i += 1) {
+      if (tokens[i] !== 'ai' && tokens[i] !== 'auto') continue;
+      const otherTokens = tokens.filter((_, idx) => idx !== i);
+      if (
+        otherTokens.some(
+          (other) =>
+            AI_AUTO_COMPANION_TOKENS.has(other) ||
+            /\d/.test(other) ||
+            /^v\d/.test(other),
+        )
+      ) {
+        return true;
+      }
+    }
+  }
+
+  // Claude product/model phrases ("Claude", "Claude Code", "Claude Opus 5.5", "Claude Fable", "claude-3", "claude_1"),
   // while explicitly allowing genuine multi-word human names like "Claude Martin".
   if (tokens.includes('claude')) {
     if (tokens.length === 1) return true;
@@ -424,7 +483,7 @@ function checkTokenSequenceNonHuman(tokens: readonly string[]): boolean {
 }
 
 export function isNonHumanApproverId(id: string | undefined): boolean {
-  const normalized = typeof id === 'string' ? id.trim() : '';
+  const normalized = typeof id === 'string' ? id.normalize('NFKC').trim() : '';
   if (normalized.length === 0) return true;
   // M13 M3: Require at least one Unicode letter so non-ASCII human names (e.g. "김철수", "田中愛子")
   // are accepted while empty/punctuation/numeric-only IDs are rejected.
@@ -438,7 +497,7 @@ export function isNonHumanApproverId(id: string | undefined): boolean {
     .split(/[^\p{L}\p{N}]+/u)
     .filter((tok) => tok.length > 0);
   if (tokens.length === 0) return true;
-  if (checkTokenSequenceNonHuman(tokens)) return true;
+  if (checkTokenSequenceNonHuman(tokens, normalized)) return true;
 
   // Also inspect CamelCase-split tokens (e.g. "ClaudeCode" -> ["claude", "code"], "ClaudeBot" -> ["claude", "bot"])
   const camelSplitTokens = normalized
@@ -446,7 +505,10 @@ export function isNonHumanApproverId(id: string | undefined): boolean {
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter((tok) => tok.length > 0);
-  if (camelSplitTokens.length !== tokens.length && checkTokenSequenceNonHuman(camelSplitTokens)) {
+  if (
+    camelSplitTokens.length !== tokens.length &&
+    checkTokenSequenceNonHuman(camelSplitTokens, normalized)
+  ) {
     return true;
   }
 

@@ -121,8 +121,8 @@ const CREDENTIAL_VALUE_PATTERNS: RegExp[] = [
   /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/,
   /\bAIza[0-9A-Za-z_-]{30,}\b/,
   /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,
-  /-----BEGIN\s+(RSA|EC|OPENSSH|DSA|PGP)?\s*PRIVATE KEY-----/,
-  /\bAKIA[0-9A-Z]{16}\b/,
+  /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP |ENCRYPTED )?PRIVATE KEY-----/,
+  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/,
   // Database / broker connection URIs (e.g. DATABASE_URL=postgres://user:pass@host/db)
   /\b(?:DATABASE_URL|DB_URL|CONNECTION_STRING)\s*[:=]\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
   /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|mssql):\/\/[^\s"'`,;)}\]]+/i,
@@ -139,9 +139,9 @@ const CREDENTIAL_VALUE_PATTERNS: RegExp[] = [
 const EMAIL_PATTERN =
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?=$|[^A-Za-z0-9.-]|_)/;
 const PHONE_PATTERN =
-  /(?:(?:\+|00)\d{1,3}[\s.-]\(?\d{1,4}\)?[\s.-]\d{3,4}[\s.-]\d{4}\b|(?<![A-Za-z0-9_+])\+[1-9]\d{9,14}\b|(?:(?:\+|00)\d{1,3}[\s.-]?|\b1[\s.-])?(?:\(\d{2,4}\)|\b0\d{1,3}|\b[2-9]\d{2})[\s.-]\d{3,4}[\s.-]\d{4}\b|\b010\d{8}\b)/;
-// Covers Korean resident (1-4) AND foreigner registration (5-8) numbers with hyphen, space, or en-dash (M7/L4)
-const KOREAN_RRN_HYPHEN_PATTERN = /\b\d{6}[ \u2013-][1-8]\d{6}\b/;
+  /(?:(?:\+|00)\d{1,3}[\s.\u2011\u2013-]\(?\d{1,4}\)?[\s.\u2011\u2013-]\d{3,4}[\s.\u2011\u2013-]\d{4}\b|(?<![A-Za-z0-9_+])\+[1-9]\d{9,14}\b|(?:(?:\+|00)\d{1,3}[\s.\u2011\u2013-]?|\b1[\s.\u2011\u2013-])?(?:\(\d{2,4}\)|\b0\d{1,3}|\b[2-9]\d{2})[\s.\u2011\u2013-]\d{3,4}[\s.\u2011\u2013-]\d{4}\b|\b010\d{8}\b)/;
+// Covers Korean resident (1-4) AND foreigner registration (5-8) numbers with hyphen, space, non-breaking hyphen, or en-dash (M7/L4/M14 M4)
+const KOREAN_RRN_HYPHEN_PATTERN = /\b\d{6}[ \u2011\u2013-][1-8]\d{6}\b/;
 const KOREAN_RRN_UNHYPHEN_CANDIDATE_PATTERN = /\b(\d{2})(\d{2})(\d{2})([1-8]\d{6})\b/g;
 const FORMATTED_CARD_PATTERN = /\b(?:\d{4}[\s-]){3}\d{4}\b/;
 const CANDIDATE_CARD_SPAN_PATTERN = /\b(?:\d[\s-]?){13,19}\b/g;

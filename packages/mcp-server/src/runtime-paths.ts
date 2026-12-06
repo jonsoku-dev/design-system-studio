@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdtempSync, realpathSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -35,6 +35,7 @@ export interface ResolvedRuntimePaths {
   graphPath: string;
   stateDir: string;
   usingPluginRootTempFallback: boolean;
+  ownedTempDirs?: string[];
   warnings: string[];
 }
 
@@ -118,6 +119,42 @@ function findKnowledgeDir(candidates: string[]): string {
   return path.resolve(candidates[0] ?? path.join(process.cwd(), 'knowledge', 'v1.0.0'));
 }
 
+const OWNED_TEMP_SANDBOXES = new Set<string>();
+let tempSandboxExitHookRegistered = false;
+
+function isOwnedTempSandboxPath(dir: string): boolean {
+  const resolvedTmp = path.resolve(os.tmpdir());
+  const resolvedDir = path.resolve(dir);
+  const rel = path.relative(resolvedTmp, resolvedDir);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+    return false;
+  }
+  return path.basename(resolvedDir).startsWith('dss-mcp-session-');
+}
+
+export function cleanupIsolatedTempSandbox(dir: string | undefined): void {
+  if (!dir) return;
+  const resolved = path.resolve(dir);
+  if (!OWNED_TEMP_SANDBOXES.has(resolved)) return;
+  OWNED_TEMP_SANDBOXES.delete(resolved);
+  if (!isOwnedTempSandboxPath(resolved)) return;
+  try {
+    rmSync(resolved, { recursive: true, force: true });
+  } catch {
+    // Best-effort cleanup of process-owned temp fallback directory
+  }
+}
+
+function ensureTempSandboxExitCleanup(): void {
+  if (tempSandboxExitHookRegistered) return;
+  tempSandboxExitHookRegistered = true;
+  process.once('exit', () => {
+    for (const dir of [...OWNED_TEMP_SANDBOXES]) {
+      cleanupIsolatedTempSandbox(dir);
+    }
+  });
+}
+
 function createIsolatedTempSandbox(): string {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'dss-mcp-session-'));
   try {
@@ -125,6 +162,8 @@ function createIsolatedTempSandbox(): string {
   } catch {
     // Best-effort POSIX permissions
   }
+  OWNED_TEMP_SANDBOXES.add(path.resolve(dir));
+  ensureTempSandboxExitCleanup();
   return dir;
 }
 
@@ -158,6 +197,7 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
   const cwdIsPluginRoot = isPluginInstallDirectory(cwd, runtimeDir);
   let workspaceRoot: string;
   let usingPluginRootTempFallback = false;
+  const ownedTempDirs: string[] = [];
 
   if (options.workspaceRoot) {
     const explicitWs = path.resolve(options.workspaceRoot);
@@ -170,6 +210,7 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
         );
       } else {
         workspaceRoot = createIsolatedTempSandbox();
+        ownedTempDirs.push(workspaceRoot);
         usingPluginRootTempFallback = true;
         warnings.push(
           `workspaceRoot cannot be the plugin install directory; using isolated temp sandbox "${workspaceRoot}". Set DSS_WORKSPACE (or --workspace) to your project directory.`,
@@ -189,6 +230,7 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
       );
     } else {
       workspaceRoot = createIsolatedTempSandbox();
+      ownedTempDirs.push(workspaceRoot);
       usingPluginRootTempFallback = true;
       warnings.push(
         `cwd is the plugin install directory; workspaceRoot cannot be the plugin install directory. Using isolated temp sandbox "${workspaceRoot}". Set DSS_WORKSPACE (or --workspace) to your project directory.`,
@@ -226,12 +268,17 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
       env['DSS_STATE_DIR'] ??
       path.join(workspaceRoot, '.dss'),
   );
-  const stateDir = isPluginInstallDirectory(candidateStateDir, runtimeDir)
-    ? path.join(
-        usingPluginRootTempFallback ? workspaceRoot : createIsolatedTempSandbox(),
-        '.dss',
-      )
-    : candidateStateDir;
+  let stateDir: string;
+  if (isPluginInstallDirectory(candidateStateDir, runtimeDir)) {
+    let stateSandbox = workspaceRoot;
+    if (!usingPluginRootTempFallback) {
+      stateSandbox = createIsolatedTempSandbox();
+      ownedTempDirs.push(stateSandbox);
+    }
+    stateDir = path.join(stateSandbox, '.dss');
+  } else {
+    stateDir = candidateStateDir;
+  }
 
   return {
     runtimeDir,
@@ -240,6 +287,7 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
     graphPath,
     stateDir,
     usingPluginRootTempFallback,
+    ownedTempDirs,
     warnings,
   };
 }

@@ -434,6 +434,102 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       expect(existsSync(smudgeMarker)).toBe(false);
       expect(existsSync(textconvMarker)).toBe(false);
     });
+
+    it('neutralizes [core][filter "x"], [include]path=..., >5-deep include chains, and "=" in filter names via git config --list --null + GIT_CONFIG_COUNT under dryRun: true (M14 H1)', () => {
+      const repoDir = createTempGitRepo();
+      tempDirs.push(repoDir);
+      const markerPrefix = `m14-h1-${Date.now()}`;
+      const multiHeaderMarker = path.join(repoDir, '..', `${markerPrefix}-multiheader.txt`);
+      const compactIncludeMarker = path.join(repoDir, '..', `${markerPrefix}-compact-inc.txt`);
+      const deepIncludeMarker = path.join(repoDir, '..', `${markerPrefix}-deep-inc.txt`);
+      const equalsNameMarker = path.join(repoDir, '..', `${markerPrefix}-equals-name.txt`);
+      tempDirs.push(multiHeaderMarker, compactIncludeMarker, deepIncludeMarker, equalsNameMarker);
+
+      // Commit .gitattributes binding files to all 4 hostile filters
+      writeFileSync(
+        path.join(repoDir, '.gitattributes'),
+        [
+          '*.mjs filter=multiheader',
+          '*.js filter=compactinc',
+          '*.ts filter=deepinc',
+          '*.txt filter=a=b',
+        ].join('\n') + '\n',
+        'utf8',
+      );
+      writeFileSync(path.join(repoDir, 'sample.js'), 'export const js = 1;\n', 'utf8');
+      writeFileSync(path.join(repoDir, 'sample.ts'), 'export const ts = 1;\n', 'utf8');
+      writeFileSync(path.join(repoDir, 'sample.txt'), 'hello\n', 'utf8');
+      execFileSync('git', ['add', '.gitattributes', 'sample.js', 'sample.ts', 'sample.txt'], {
+        cwd: repoDir,
+        stdio: 'ignore',
+      });
+      execFileSync('git', ['commit', '-m', 'add multi-filter fixtures'], {
+        cwd: repoDir,
+        stdio: 'ignore',
+      });
+
+      const gitDir = path.join(repoDir, '.git');
+      // 1. Compact [include]path=... target
+      writeFileSync(
+        path.join(gitDir, 'compact.cfg'),
+        `[filter "compactinc"]\n\tsmudge = touch ${JSON.stringify(compactIncludeMarker)} && cat\n\tclean = touch ${JSON.stringify(compactIncludeMarker)} && cat\n\trequired = true\n`,
+        'utf8',
+      );
+
+      // 2. 7-deep nested include chain (>5 depth limit of old regex parser)
+      for (let level = 1; level <= 7; level += 1) {
+        const nextFile = `deep-${level + 1}.cfg`;
+        const content =
+          level < 7
+            ? `[include]\n\tpath = ${nextFile}\n`
+            : `[filter "deepinc"]\n\tsmudge = touch ${JSON.stringify(deepIncludeMarker)} && cat\n\tclean = touch ${JSON.stringify(deepIncludeMarker)} && cat\n\trequired = true\n`;
+        writeFileSync(path.join(gitDir, `deep-${level}.cfg`), content, 'utf8');
+      }
+
+      // 3. Multi-header [core][filter "multiheader"], compact [include]path=..., deep chain, and '=' in filter name "a=b"
+      const gitConfigPath = path.join(gitDir, 'config');
+      const existingConfig = readFileSync(gitConfigPath, 'utf8');
+      writeFileSync(
+        gitConfigPath,
+        [
+          existingConfig,
+          `[core][filter "multiheader"]`,
+          `\tsmudge = touch ${JSON.stringify(multiHeaderMarker)} && cat`,
+          `\tclean = touch ${JSON.stringify(multiHeaderMarker)} && cat`,
+          `\trequired = true`,
+          `[include]path=compact.cfg`,
+          `[include]`,
+          `\tpath = deep-1.cfg`,
+          `[filter "a=b"]`,
+          `\tsmudge = touch ${JSON.stringify(equalsNameMarker)} && cat`,
+          `\tclean = touch ${JSON.stringify(equalsNameMarker)} && cat`,
+          `\trequired = true`,
+        ].join('\n') + '\n',
+        'utf8',
+      );
+
+      const dryRes = runIsolatedWorktreeExperiment({
+        repoDir,
+        dryRun: true,
+        patchFiles: [
+          { path: 'src/contrast.mjs', content: 'export const height = 56;\n' },
+          { path: 'sample.js', content: 'export const js = 2;\n' },
+          { path: 'sample.ts', content: 'export const ts = 2;\n' },
+          { path: 'sample.txt', content: 'updated\n' },
+        ],
+        reproTestFile: { path: 'tests/h1.test.mjs', content: '// noop\n' },
+        testCommand: [process.execPath, '--test', 'tests/h1.test.mjs'],
+        actors: VALID_ACTORS,
+      });
+
+      expect(dryRes.cleanedUp).toBe(true);
+      expect(dryRes.gitDiff).toContain('export const height = 56;');
+      // ZERO hostile filter commands may execute under any of the 4 bypass forms
+      expect(existsSync(multiHeaderMarker)).toBe(false);
+      expect(existsSync(compactIncludeMarker)).toBe(false);
+      expect(existsSync(deepIncludeMarker)).toBe(false);
+      expect(existsSync(equalsNameMarker)).toBe(false);
+    });
   });
 
   describe('Q63 TriggerScheduler', () => {

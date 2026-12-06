@@ -4,6 +4,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -225,7 +226,62 @@ interface StudioDiskPublishBinding {
   diskPackageName?: string;
   diskVersion?: string;
   diskRegistry?: string;
+  npmrcPaths: string[];
   bundleDigest: string;
+}
+
+function collectStudioBundleDiskEntries(canonicalBundleDir: string): {
+  entries: Map<string, string>;
+  npmrcPaths: string[];
+} {
+  const entries = new Map<string, string>();
+  const npmrcPaths: string[] = [];
+
+  if (!existsSync(canonicalBundleDir)) {
+    return { entries, npmrcPaths };
+  }
+
+  const walk = (dir: string): void => {
+    let dirEntries;
+    try {
+      dirEntries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    dirEntries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of dirEntries) {
+      const fullPath = path.join(dir, entry.name);
+      const rel = path.relative(canonicalBundleDir, fullPath).replace(/\\/g, '/');
+      if (entry.name.toLowerCase() === '.npmrc') {
+        npmrcPaths.push(rel);
+      }
+      if (entry.isSymbolicLink()) {
+        entries.set(rel, 'non-file:symlink');
+        continue;
+      }
+      if (entry.isDirectory()) {
+        if (entry.name === 'node_modules') {
+          continue;
+        }
+        walk(fullPath);
+        continue;
+      }
+      if (entry.isFile()) {
+        try {
+          const bytes = readFileSync(fullPath);
+          entries.set(rel, createHash('sha256').update(bytes).digest('hex'));
+        } catch {
+          entries.set(rel, 'unreadable');
+        }
+        continue;
+      }
+      entries.set(rel, 'non-file:other');
+    }
+  };
+
+  walk(canonicalBundleDir);
+  npmrcPaths.sort((a, b) => a.localeCompare(b));
+  return { entries, npmrcPaths };
 }
 
 function computeStudioOnDiskPublishBinding(
@@ -285,30 +341,17 @@ function computeStudioOnDiskPublishBinding(
   const access = plan.access;
   const registry = normalizePublishRegistry(plan.registry);
 
-  const fileSet = new Set<string>(plan.tarballFiles);
-  if (existsSync(pkgPath)) {
-    fileSet.add('package.json');
-  }
-  const sortedFiles = [...fileSet].sort((a, b) => a.localeCompare(b));
-  const fileHashes: Array<[string, string]> = [];
-  for (const rel of sortedFiles) {
-    const fullPath = path.join(canonicalBundleDir, rel);
-    if (!existsSync(fullPath)) {
-      fileHashes.push([rel, 'missing']);
-      continue;
-    }
-    try {
-      const stat = lstatSync(fullPath);
-      if (!stat.isFile()) {
-        fileHashes.push([rel, `non-file:${stat.isSymbolicLink() ? 'symlink' : 'other'}`]);
-        continue;
-      }
-      const bytes = readFileSync(fullPath);
-      fileHashes.push([rel, createHash('sha256').update(bytes).digest('hex')]);
-    } catch {
-      fileHashes.push([rel, 'unreadable']);
+  const { entries: allDiskEntries, npmrcPaths } =
+    collectStudioBundleDiskEntries(canonicalBundleDir);
+  for (const rel of plan.tarballFiles) {
+    const normalizedRel = rel.replace(/\\/g, '/');
+    if (!allDiskEntries.has(normalizedRel)) {
+      allDiskEntries.set(normalizedRel, 'missing');
     }
   }
+  const fileHashes: Array<[string, string]> = [...allDiskEntries.entries()].sort(([a], [b]) =>
+    a.localeCompare(b),
+  );
 
   const bundleDigest = createHash('sha256')
     .update(
@@ -319,6 +362,7 @@ function computeStudioOnDiskPublishBinding(
         registry,
         diskRegistry: diskRegistry ?? '',
         packageJsonSha256: pkgJsonSha256,
+        npmrcPaths,
         files: fileHashes,
       }),
       'utf8',
@@ -333,22 +377,91 @@ function computeStudioOnDiskPublishBinding(
     diskPackageName,
     diskVersion,
     diskRegistry,
+    npmrcPaths,
     bundleDigest,
   };
 }
 
-function canonicalizeStudioPath(targetPath: string): string {
-  const resolved = path.resolve(targetPath);
-  const tail: string[] = [];
-  let current = resolved;
-  while (!existsSync(current)) {
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    tail.unshift(path.basename(current));
-    current = parent;
+const PROTECTED_STUDIO_SYMLINK_TARGET_PATTERN =
+  /(^|\/)(?:\.git|\.dss|\.dss-studio|\.env(?:rc|[._-][^/]*)?|\.npmrc)(\/|$)/i;
+
+function isWithinOrEqualStudioPath(candidate: string, root: string): boolean {
+  const rel = path.relative(root, candidate);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+function canonicalizeStudioPath(
+  targetPath: string,
+  options: {
+    allowedCanonicalRoots?: readonly string[];
+    rawPath?: string;
+    baseRoot?: string;
+    rejectProtectedSymlinkTargets?: boolean;
+  } = {},
+): string {
+  const abs = path.resolve(targetPath);
+  const parsedRoot = path.parse(abs).root;
+  const segments = abs.slice(parsedRoot.length).split(path.sep).filter(Boolean);
+  const displayRaw = options.rawPath ?? targetPath;
+  const displayBase = options.baseRoot ?? parsedRoot;
+  const checkProtected = options.rejectProtectedSymlinkTargets !== false;
+
+  let current = parsedRoot;
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i]!;
+    const probe = path.join(current, seg);
+    let stat: ReturnType<typeof lstatSync>;
+    try {
+      stat = lstatSync(probe);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | undefined)?.code;
+      if (code === 'ENOENT') {
+        return path.join(current, ...segments.slice(i));
+      }
+      const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
+      traversalErr.message = `Path rejected ("${displayRaw}"): unable to inspect segment "${seg}" (${code ?? 'stat error'}).`;
+      throw traversalErr;
+    }
+
+    if (stat.isSymbolicLink()) {
+      let resolvedLink: string;
+      try {
+        resolvedLink = realpathSync(probe);
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException | undefined)?.code;
+        const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
+        traversalErr.message = `Symlink rejected ("${displayRaw}"): dangling or broken symlink at segment "${seg}" (${code ?? 'realpath failed'}).`;
+        throw traversalErr;
+      }
+
+      const posixResolved = resolvedLink.replace(/\\/g, '/');
+      if (checkProtected && PROTECTED_STUDIO_SYMLINK_TARGET_PATTERN.test(posixResolved)) {
+        const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
+        traversalErr.message = `Symlink rejected ("${displayRaw}"): symlink at segment "${seg}" resolves to protected path "${resolvedLink}".`;
+        throw traversalErr;
+      }
+
+      if (options.allowedCanonicalRoots && options.allowedCanonicalRoots.length > 0) {
+        const isAncestorOfAllowed = options.allowedCanonicalRoots.some((root) =>
+          isWithinOrEqualStudioPath(root, resolvedLink),
+        );
+        const isInsideAllowed = options.allowedCanonicalRoots.some((root) =>
+          isWithinOrEqualStudioPath(resolvedLink, root),
+        );
+        if (!isAncestorOfAllowed && !isInsideAllowed) {
+          const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
+          traversalErr.message = `Symlink rejected ("${displayRaw}"): symlink at segment "${seg}" escapes allowed roots.`;
+          throw traversalErr;
+        }
+      }
+
+      current = resolvedLink;
+    } else {
+      current = probe;
+    }
   }
-  const base = existsSync(current) ? realpathSync(current) : current;
-  return tail.length > 0 ? path.join(base, ...tail) : base;
+
+  return current;
 }
 
 const PROTECTED_BUNDLE_DIR_SEGMENTS: ReadonlySet<string> = new Set([
@@ -356,6 +469,13 @@ const PROTECTED_BUNDLE_DIR_SEGMENTS: ReadonlySet<string> = new Set([
   '.dss',
   '.dss-studio',
   'node_modules',
+  '.npmrc',
+]);
+
+const PROTECTED_STUDIO_STATE_FILES: ReadonlySet<string> = new Set([
+  'governance-state.json',
+  'studio-state.json',
+  'figma-policy.json',
 ]);
 
 function hasProtectedBundleDirSegment(relativePath: string): boolean {
@@ -363,7 +483,11 @@ function hasProtectedBundleDirSegment(relativePath: string): boolean {
   const segments = relativePath.split(/[\\/]+/).filter(Boolean);
   for (const seg of segments) {
     const lower = seg.toLowerCase();
-    if (PROTECTED_BUNDLE_DIR_SEGMENTS.has(lower) || lower.startsWith('.env')) {
+    if (
+      PROTECTED_BUNDLE_DIR_SEGMENTS.has(lower) ||
+      PROTECTED_STUDIO_STATE_FILES.has(lower) ||
+      /^\.env(?:rc|[._-].*)?$/i.test(lower)
+    ) {
       return true;
     }
   }
@@ -371,10 +495,12 @@ function hasProtectedBundleDirSegment(relativePath: string): boolean {
 }
 
 function isInsideCanonicalRoot(candidate: string, root: string): boolean {
-  const rel = path.relative(path.resolve(root), path.resolve(candidate));
-  if (rel.startsWith('..') || path.isAbsolute(rel)) return false;
-  const realRel = path.relative(canonicalizeStudioPath(root), canonicalizeStudioPath(candidate));
-  return !realRel.startsWith('..') && !path.isAbsolute(realRel);
+  const canonicalRoot = canonicalizeStudioPath(root, { rejectProtectedSymlinkTargets: false });
+  const canonicalCandidate = canonicalizeStudioPath(candidate, {
+    baseRoot: root,
+    rejectProtectedSymlinkTargets: true,
+  });
+  return isWithinOrEqualStudioPath(canonicalCandidate, canonicalRoot);
 }
 
 const PLACEHOLDER_PUBLISH_ACTORS: ReadonlySet<string> = new Set([
@@ -2960,15 +3086,26 @@ export class StudioStateStore {
       );
     }
 
+    const canonicalWorkspaceRoot = canonicalizeStudioPath(this.workspaceRoot, {
+      rejectProtectedSymlinkTargets: false,
+    });
+    const canonicalStateDir = canonicalizeStudioPath(this.stateDir, {
+      rejectProtectedSymlinkTargets: false,
+    });
     const confineOptInPath = (rawPath: string, label: string): string => {
       const trimmed = rawPath.trim();
       if (!trimmed) {
         throw new Error(`Studio Scope B external opt-in "${label}" entries must be non-empty strings.`);
       }
       const candidate = path.resolve(this.workspaceRoot, trimmed);
-      const canonical = canonicalizeStudioPath(candidate);
-      const insideWorkspace = isInsideCanonicalRoot(canonical, this.workspaceRoot);
-      const insideStateDir = isInsideCanonicalRoot(canonical, this.stateDir);
+      const canonical = canonicalizeStudioPath(candidate, {
+        allowedCanonicalRoots: [canonicalWorkspaceRoot, canonicalStateDir],
+        rawPath: trimmed,
+        baseRoot: this.workspaceRoot,
+        rejectProtectedSymlinkTargets: true,
+      });
+      const insideWorkspace = isWithinOrEqualStudioPath(canonical, canonicalWorkspaceRoot);
+      const insideStateDir = isWithinOrEqualStudioPath(canonical, canonicalStateDir);
       if (!insideWorkspace && !insideStateDir) {
         const err = new ReferencePathTraversalError(trimmed, this.workspaceRoot);
         err.message = `Scope B opt-in ${label} rejected: "${trimmed}" escapes workspaceRoot/stateDir.`;
@@ -3060,13 +3197,25 @@ export class StudioStateStore {
   }): Promise<{ results: IngestedReferenceResult[]; count: number }> {
     let baseDir = input.scope === 'project' ? this.stateDir : this.workspaceRoot;
     if (input.baseDir) {
+      const canonicalWorkspaceRoot = canonicalizeStudioPath(this.workspaceRoot, {
+        rejectProtectedSymlinkTargets: false,
+      });
+      const canonicalStateDir = canonicalizeStudioPath(this.stateDir, {
+        rejectProtectedSymlinkTargets: false,
+      });
       const candidateBase = path.resolve(this.workspaceRoot, input.baseDir);
-      const insideWs = isInsideCanonicalRoot(candidateBase, this.workspaceRoot);
-      const insideState = isInsideCanonicalRoot(candidateBase, this.stateDir);
+      const canonicalBase = canonicalizeStudioPath(candidateBase, {
+        allowedCanonicalRoots: [canonicalWorkspaceRoot, canonicalStateDir],
+        rawPath: input.baseDir,
+        baseRoot: this.workspaceRoot,
+        rejectProtectedSymlinkTargets: true,
+      });
+      const insideWs = isWithinOrEqualStudioPath(canonicalBase, canonicalWorkspaceRoot);
+      const insideState = isWithinOrEqualStudioPath(canonicalBase, canonicalStateDir);
       if (!insideWs && !insideState) {
         throw new ReferencePathTraversalError(input.baseDir, this.workspaceRoot);
       }
-      baseDir = canonicalizeStudioPath(candidateBase);
+      baseDir = canonicalBase;
     }
 
     const results = await ingestReferences(input.references, {
@@ -3250,22 +3399,49 @@ export class StudioStateStore {
         'A bundleDir is required (generate a design system bundle first or pass bundleDir inside projectDir/workspaceRoot).',
       );
     }
+    const canonicalWorkspaceRoot = canonicalizeStudioPath(this.workspaceRoot, {
+      rejectProtectedSymlinkTargets: false,
+    });
+    const canonicalStateDir = canonicalizeStudioPath(this.stateDir, {
+      rejectProtectedSymlinkTargets: false,
+    });
     const candidate = path.isAbsolute(requested)
       ? path.resolve(requested)
       : path.resolve(this.stateDir, requested);
-    const insideState = isInsideCanonicalRoot(candidate, this.stateDir);
-    const insideWorkspace = isInsideCanonicalRoot(candidate, this.workspaceRoot);
+    const canonicalCandidate = canonicalizeStudioPath(candidate, {
+      allowedCanonicalRoots: [canonicalWorkspaceRoot, canonicalStateDir],
+      rawPath: requested,
+      baseRoot: this.workspaceRoot,
+      rejectProtectedSymlinkTargets: true,
+    });
+    const insideState = isWithinOrEqualStudioPath(canonicalCandidate, canonicalStateDir);
+    const insideWorkspace = isWithinOrEqualStudioPath(canonicalCandidate, canonicalWorkspaceRoot);
     if (!insideState && !insideWorkspace) {
       throw new ReferencePathTraversalError(requested, this.workspaceRoot);
     }
-    const canonicalCandidate = canonicalizeStudioPath(candidate);
-    const canonicalWorkspaceRoot = canonicalizeStudioPath(this.workspaceRoot);
-    const canonicalStateDir = canonicalizeStudioPath(this.stateDir);
-    // Carbon R6 D5: Refuse workspaceRoot itself (prevents overwriting root package.json)
-    // and any target equal to or inside .git, .dss, .dss-studio, node_modules, or .env*.
-    if (canonicalCandidate === canonicalWorkspaceRoot) {
+    // Carbon R6 D5 + M14 M3: Refuse workspaceRoot root, stateDir root, and generated parent root.
+    const generatedRoot = path.join(canonicalStateDir, 'generated');
+    if (
+      canonicalCandidate === canonicalWorkspaceRoot ||
+      canonicalCandidate === canonicalStateDir ||
+      canonicalCandidate === generatedRoot
+    ) {
       throw new ReferencePathTraversalError(requested, this.workspaceRoot);
     }
+    const relFromGenerated = path.relative(generatedRoot, canonicalCandidate);
+    const isInsideStateGenerated =
+      relFromGenerated !== '' &&
+      !relFromGenerated.startsWith('..') &&
+      !path.isAbsolute(relFromGenerated);
+    if (isInsideStateGenerated) {
+      // M14 M3: Allow generated bundles under <canonicalStateDir>/generated/<subdir>
+      // (including default .dss-studio/generated/<slug>) while rejecting protected segments inside it.
+      if (hasProtectedBundleDirSegment(relFromGenerated)) {
+        throw new ReferencePathTraversalError(requested, this.workspaceRoot);
+      }
+      return canonicalCandidate;
+    }
+
     const relFromWorkspace = insideWorkspace
       ? path.relative(canonicalWorkspaceRoot, canonicalCandidate)
       : '';
@@ -3281,7 +3457,8 @@ export class StudioStateStore {
     const stateDirBase = path.basename(canonicalStateDir).toLowerCase();
     if (
       insideState &&
-      (PROTECTED_BUNDLE_DIR_SEGMENTS.has(stateDirBase) || stateDirBase.startsWith('.env'))
+      (PROTECTED_BUNDLE_DIR_SEGMENTS.has(stateDirBase) ||
+        /^\.env(?:rc|[._-].*)?$/i.test(stateDirBase))
     ) {
       throw new ReferencePathTraversalError(requested, this.workspaceRoot);
     }
@@ -3481,6 +3658,11 @@ export class StudioStateStore {
       err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
       throw err;
     };
+    if (binding.npmrcPaths.length > 0) {
+      failMismatch(
+        `Cannot issue publish token: forbidden .npmrc file(s) detected inside bundleDir (${binding.npmrcPaths.join(', ')}). Remove all .npmrc files before issuing a publish token.`,
+      );
+    }
     if (
       input.packageName?.trim() &&
       binding.diskPackageName &&
@@ -3575,8 +3757,8 @@ export class StudioStateStore {
       );
     }
 
-    // M13 H2: Always re-read package.json + compute plan & SHA-256 bundleDigest directly from disk.
-    // NEVER trust caller-supplied version/packageName/registry over on-disk files!
+    // M13 H2 / M14 H2: Always re-read package.json + compute plan & SHA-256 bundleDigest directly from disk
+    // across ALL non-node_modules files/dotfiles, and refuse if ANY .npmrc exists anywhere inside bundleDir.
     const current = computeStudioOnDiskPublishBinding(safeBundleDir, {
       packageName: input.packageName,
       access: input.access,
@@ -3584,6 +3766,11 @@ export class StudioStateStore {
       visibility: input.visibility,
       allowPublicPrivateOverride: input.allowPublicPrivateOverride,
     });
+    if (current.npmrcPaths.length > 0) {
+      failGate(
+        `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: forbidden .npmrc file(s) detected inside bundleDir (${current.npmrcPaths.join(', ')}). Remove all .npmrc files and re-confirm publish.`,
+      );
+    }
 
     const record = confirmationToken
       ? this.humanPublishTokens.get(sha256(confirmationToken))

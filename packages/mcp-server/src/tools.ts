@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -151,25 +151,95 @@ import {
   type StudioRuntimeState,
 } from './state.js';
 
-function canonicalizePath(targetPath: string): string {
-  const resolved = path.resolve(targetPath);
-  const tail: string[] = [];
-  let current = resolved;
-  while (!existsSync(current)) {
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    tail.unshift(path.basename(current));
-    current = parent;
+const PROTECTED_SYMLINK_TARGET_PATTERN =
+  /(^|\/)(?:\.git|\.dss|\.dss-studio|\.env(?:rc|[._-][^/]*)?|\.npmrc)(\/|$)/i;
+
+const PROTECTED_ENV_SEGMENT_PATTERN = /(^|\/)\.env(?:rc|[._-][^/]*)?(\/|$)/i;
+const PROTECTED_NPMRC_SEGMENT_PATTERN = /(^|\/)\.npmrc(\/|$)/i;
+
+function isWithinOrEqualPath(candidate: string, root: string): boolean {
+  const rel = path.relative(root, candidate);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+function canonicalizePath(
+  targetPath: string,
+  options: {
+    allowedCanonicalRoots?: readonly string[];
+    rawPath?: string;
+    baseRoot?: string;
+    rejectProtectedSymlinkTargets?: boolean;
+  } = {},
+): string {
+  const abs = path.resolve(targetPath);
+  const parsedRoot = path.parse(abs).root;
+  const segments = abs.slice(parsedRoot.length).split(path.sep).filter(Boolean);
+  const displayRaw = options.rawPath ?? targetPath;
+  const displayBase = options.baseRoot ?? parsedRoot;
+  const checkProtected = options.rejectProtectedSymlinkTargets !== false;
+
+  let current = parsedRoot;
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i]!;
+    const probe = path.join(current, seg);
+    let stat: ReturnType<typeof lstatSync>;
+    try {
+      stat = lstatSync(probe);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | undefined)?.code;
+      if (code === 'ENOENT') {
+        return path.join(current, ...segments.slice(i));
+      }
+      const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
+      traversalErr.message = `Path rejected ("${displayRaw}"): unable to inspect segment "${seg}" (${code ?? 'stat error'}).`;
+      throw traversalErr;
+    }
+
+    if (stat.isSymbolicLink()) {
+      let resolvedLink: string;
+      try {
+        resolvedLink = realpathSync(probe);
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException | undefined)?.code;
+        const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
+        traversalErr.message = `Symlink rejected ("${displayRaw}"): dangling or broken symlink at segment "${seg}" (${code ?? 'realpath failed'}).`;
+        throw traversalErr;
+      }
+
+      const posixResolved = resolvedLink.replace(/\\/g, '/');
+      if (checkProtected && PROTECTED_SYMLINK_TARGET_PATTERN.test(posixResolved)) {
+        const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
+        traversalErr.message = `Symlink rejected ("${displayRaw}"): symlink at segment "${seg}" resolves to protected path "${resolvedLink}".`;
+        throw traversalErr;
+      }
+
+      if (options.allowedCanonicalRoots && options.allowedCanonicalRoots.length > 0) {
+        const isAncestorOfAllowed = options.allowedCanonicalRoots.some((root) =>
+          isWithinOrEqualPath(root, resolvedLink),
+        );
+        const isInsideAllowed = options.allowedCanonicalRoots.some((root) =>
+          isWithinOrEqualPath(resolvedLink, root),
+        );
+        if (!isAncestorOfAllowed && !isInsideAllowed) {
+          const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
+          traversalErr.message = `Symlink rejected ("${displayRaw}"): symlink at segment "${seg}" escapes allowed roots.`;
+          throw traversalErr;
+        }
+      }
+
+      current = resolvedLink;
+    } else {
+      current = probe;
+    }
   }
-  const base = existsSync(current) ? realpathSync(current) : current;
-  return tail.length > 0 ? path.join(base, ...tail) : base;
+
+  return current;
 }
 
 function isPathInsideRoot(candidate: string, root: string): boolean {
-  const realRoot = canonicalizePath(root);
-  const realCandidate = canonicalizePath(candidate);
-  const realRel = path.relative(realRoot, realCandidate);
-  return !realRel.startsWith('..') && !path.isAbsolute(realRel);
+  const realRoot = canonicalizePath(root, { rejectProtectedSymlinkTargets: false });
+  const realCandidate = canonicalizePath(candidate, { rejectProtectedSymlinkTargets: false });
+  return isWithinOrEqualPath(realCandidate, realRoot);
 }
 
 const PROTECTED_INTERNAL_STATE_FILES = new Set([
@@ -178,6 +248,30 @@ const PROTECTED_INTERNAL_STATE_FILES = new Set([
   'figma-policy.json',
 ]);
 
+const PROTECTED_NPM_BUNDLE_DIR_SEGMENTS = new Set([
+  '.git',
+  '.dss',
+  '.dss-studio',
+  'node_modules',
+  '.npmrc',
+]);
+
+function hasProtectedNpmBundleSegment(relativePath: string): boolean {
+  if (!relativePath) return false;
+  const segments = relativePath.split(/[\\/]+/).filter(Boolean);
+  for (const seg of segments) {
+    const lower = seg.toLowerCase();
+    if (
+      PROTECTED_NPM_BUNDLE_DIR_SEGMENTS.has(lower) ||
+      PROTECTED_INTERNAL_STATE_FILES.has(lower) ||
+      /^\.env(?:rc|[._-].*)?$/i.test(lower)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function resolveSafeInputPath(
   rawPath: string,
   state: StudioRuntimeState,
@@ -185,23 +279,46 @@ export function resolveSafeInputPath(
 ): string {
   const candidate = path.resolve(state.paths.workspaceRoot, rawPath);
   if (state.paths.usingPluginRootTempFallback) {
-    const allowedViaExtra =
-      extraAllowedRoots.length > 0 &&
-      extraAllowedRoots.some((root) => isPathInsideRoot(candidate, root));
-    if (!allowedViaExtra) {
+    if (extraAllowedRoots.length === 0) {
       const err = new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
       err.message =
         `Workspace path rejected ("${rawPath}"): MCP launched from the plugin install directory without a target project root (isolated temp fallback active). ` +
         `Set DSS_WORKSPACE=/abs/path/to/your-project (or pass --workspace <dir>) before reading or writing workspace files.`;
       throw err;
     }
-    return canonicalizePath(candidate);
+    const extraCanonicalRoots = extraAllowedRoots.map((root) =>
+      canonicalizePath(root, { rejectProtectedSymlinkTargets: false }),
+    );
+    const canonical = canonicalizePath(candidate, {
+      allowedCanonicalRoots: extraCanonicalRoots,
+      rawPath,
+      baseRoot: state.paths.workspaceRoot,
+      rejectProtectedSymlinkTargets: true,
+    });
+    if (!extraCanonicalRoots.some((root) => isWithinOrEqualPath(canonical, root))) {
+      const err = new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
+      err.message =
+        `Workspace path rejected ("${rawPath}"): MCP launched from the plugin install directory without a target project root (isolated temp fallback active). ` +
+        `Set DSS_WORKSPACE=/abs/path/to/your-project (or pass --workspace <dir>) before reading or writing workspace files.`;
+      throw err;
+    }
+    return canonical;
   }
-  const allowedRoots = [state.paths.workspaceRoot, state.paths.stateDir, ...extraAllowedRoots];
-  if (!allowedRoots.some((root) => isPathInsideRoot(candidate, root))) {
+  const allowedCanonicalRoots = [
+    state.paths.workspaceRoot,
+    state.paths.stateDir,
+    ...extraAllowedRoots,
+  ].map((root) => canonicalizePath(root, { rejectProtectedSymlinkTargets: false }));
+  const canonical = canonicalizePath(candidate, {
+    allowedCanonicalRoots,
+    rawPath,
+    baseRoot: state.paths.workspaceRoot,
+    rejectProtectedSymlinkTargets: true,
+  });
+  if (!allowedCanonicalRoots.some((root) => isWithinOrEqualPath(canonical, root))) {
     throw new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
   }
-  return canonicalizePath(candidate);
+  return canonical;
 }
 
 export function resolveSafeOutputPath(
@@ -221,10 +338,10 @@ export function resolveSafeOutputPath(
     /(^|\/)\.dss(-studio)?(\/|$)/i.test(posixRaw) ||
     /(^|\/)\.git(\/|$)/i.test(posixCanonical) ||
     /(^|\/)\.git(\/|$)/i.test(posixRaw) ||
-    /(^|\/)\.env(\.[^/]*)?$/i.test(posixCanonical) ||
-    /(^|\/)\.env(\.[^/]*)?$/i.test(posixRaw) ||
-    /(^|\/)\.npmrc$/i.test(posixCanonical) ||
-    /(^|\/)\.npmrc$/i.test(posixRaw) ||
+    PROTECTED_ENV_SEGMENT_PATTERN.test(posixCanonical) ||
+    PROTECTED_ENV_SEGMENT_PATTERN.test(posixRaw) ||
+    PROTECTED_NPMRC_SEGMENT_PATTERN.test(posixCanonical) ||
+    PROTECTED_NPMRC_SEGMENT_PATTERN.test(posixRaw) ||
     PROTECTED_INTERNAL_STATE_FILES.has(baseName)
   ) {
     const err = new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
@@ -232,6 +349,82 @@ export function resolveSafeOutputPath(
     throw err;
   }
   return canonical;
+}
+
+function resolveConfinedNpmBundleDir(
+  rawBundleDir: string,
+  state: StudioRuntimeState,
+): string {
+  const canonicalCandidate = resolveSafeInputPath(rawBundleDir, state);
+  const canonicalWorkspaceRoot = canonicalizePath(state.paths.workspaceRoot, {
+    rejectProtectedSymlinkTargets: false,
+  });
+  const canonicalStateDir = canonicalizePath(state.paths.stateDir, {
+    rejectProtectedSymlinkTargets: false,
+  });
+
+  // M14 M2: Reject workspaceRoot itself ("."), stateDir root itself, and generated parent dir.
+  const generatedRoot = path.join(canonicalStateDir, 'generated');
+  if (
+    canonicalCandidate === canonicalWorkspaceRoot ||
+    canonicalCandidate === canonicalStateDir ||
+    canonicalCandidate === generatedRoot
+  ) {
+    const err = new ReferencePathTraversalError(rawBundleDir, state.paths.workspaceRoot);
+    err.message = `dss_npm_publish bundleDir rejected: "${rawBundleDir}" cannot target workspaceRoot or stateDir root directly.`;
+    throw err;
+  }
+
+  const baseName = path.basename(canonicalCandidate).toLowerCase();
+  if (PROTECTED_INTERNAL_STATE_FILES.has(baseName)) {
+    const err = new ReferencePathTraversalError(rawBundleDir, state.paths.workspaceRoot);
+    err.message = `dss_npm_publish bundleDir rejected: "${rawBundleDir}" cannot target protected internal state file "${baseName}".`;
+    throw err;
+  }
+
+  const relFromGenerated = path.relative(generatedRoot, canonicalCandidate);
+  const isInsideStateGenerated =
+    relFromGenerated !== '' &&
+    !relFromGenerated.startsWith('..') &&
+    !path.isAbsolute(relFromGenerated);
+  if (isInsideStateGenerated) {
+    if (hasProtectedNpmBundleSegment(relFromGenerated)) {
+      const err = new ReferencePathTraversalError(rawBundleDir, state.paths.workspaceRoot);
+      err.message = `dss_npm_publish bundleDir rejected: "${rawBundleDir}" contains protected segment inside generated bundle path.`;
+      throw err;
+    }
+    return canonicalCandidate;
+  }
+
+  const insideWorkspace = isWithinOrEqualPath(canonicalCandidate, canonicalWorkspaceRoot);
+  const insideState = isWithinOrEqualPath(canonicalCandidate, canonicalStateDir);
+  const relFromWorkspace = insideWorkspace
+    ? path.relative(canonicalWorkspaceRoot, canonicalCandidate)
+    : '';
+  const relFromState = insideState
+    ? path.relative(canonicalStateDir, canonicalCandidate)
+    : '';
+  if (
+    hasProtectedNpmBundleSegment(relFromWorkspace) ||
+    hasProtectedNpmBundleSegment(relFromState)
+  ) {
+    const err = new ReferencePathTraversalError(rawBundleDir, state.paths.workspaceRoot);
+    err.message = `dss_npm_publish bundleDir rejected: "${rawBundleDir}" targets protected directory or sensitive file (.git/.dss/.dss-studio/node_modules/.env*/.npmrc).`;
+    throw err;
+  }
+
+  const stateDirBase = path.basename(canonicalStateDir).toLowerCase();
+  if (
+    insideState &&
+    (PROTECTED_NPM_BUNDLE_DIR_SEGMENTS.has(stateDirBase) ||
+      /^\.env(?:rc|[._-].*)?$/i.test(stateDirBase))
+  ) {
+    const err = new ReferencePathTraversalError(rawBundleDir, state.paths.workspaceRoot);
+    err.message = `dss_npm_publish bundleDir rejected: "${rawBundleDir}" targets protected state directory "${stateDirBase}" outside generated/<bundle>.`;
+    throw err;
+  }
+
+  return canonicalCandidate;
 }
 
 function assertNotProtectedStudioDir(
@@ -252,11 +445,13 @@ function assertNotProtectedStudioDir(
     /(^|\/)\.git(\/|$)/i.test(posixRaw) ||
     /(^|\/)\.dss(-studio)?(\/|$)/i.test(posixCanonical) ||
     /(^|\/)\.dss(-studio)?(\/|$)/i.test(posixRaw) ||
-    /(^|\/)\.env(\.[^/]*)?(\/|$)/i.test(posixCanonical) ||
-    /(^|\/)\.env(\.[^/]*)?(\/|$)/i.test(posixRaw)
+    PROTECTED_ENV_SEGMENT_PATTERN.test(posixCanonical) ||
+    PROTECTED_ENV_SEGMENT_PATTERN.test(posixRaw) ||
+    PROTECTED_NPMRC_SEGMENT_PATTERN.test(posixCanonical) ||
+    PROTECTED_NPMRC_SEGMENT_PATTERN.test(posixRaw)
   ) {
     const err = new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
-    err.message = `Studio ${label} rejected: "${rawPath}" targets protected directory or sensitive path (.git/.dss/.dss-studio/.env*).`;
+    err.message = `Studio ${label} rejected: "${rawPath}" targets protected directory or sensitive path (.git/.dss/.dss-studio/.env*/.npmrc).`;
     throw err;
   }
 }
@@ -270,9 +465,17 @@ export function resolveSafeStateHistoryPath(
   if (!trimmed) {
     throw new Error(`${label} must be a non-empty path inside stateDir.`);
   }
+  const canonicalStateDir = canonicalizePath(state.paths.stateDir, {
+    rejectProtectedSymlinkTargets: false,
+  });
   const candidate = path.resolve(state.paths.workspaceRoot, trimmed);
-  const canonical = canonicalizePath(candidate);
-  if (!isPathInsideRoot(canonical, state.paths.stateDir)) {
+  const canonical = canonicalizePath(candidate, {
+    allowedCanonicalRoots: [canonicalStateDir],
+    rawPath: trimmed,
+    baseRoot: state.paths.stateDir,
+    rejectProtectedSymlinkTargets: true,
+  });
+  if (!isWithinOrEqualPath(canonical, canonicalStateDir)) {
     const err = new ReferencePathTraversalError(trimmed, state.paths.stateDir);
     err.message = `Path write rejected: ${label} "${trimmed}" must stay strictly inside stateDir ("${state.paths.stateDir}").`;
     throw err;
@@ -2623,6 +2826,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             host: state.studioHandle.host,
             port: state.studioHandle.port,
             stateSummary: state.studioHandle.getStateSummary(),
+            operatorSecretNote:
+              'For privileged Studio human-gate endpoints (approval/publish token issuance and external opt-in), set DSS_STUDIO_OPERATOR_SECRET out-of-band before starting Studio and pass it via the X-DSS-Operator-Secret header (the secret value is never exposed via MCP, HTML, or /api/state).',
           };
         }
 
@@ -2671,6 +2876,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           host: handle.host,
           port: handle.port,
           stateSummary: handle.getStateSummary(),
+          operatorSecretNote:
+            'For privileged Studio human-gate endpoints (approval/publish token issuance and external opt-in), set DSS_STUDIO_OPERATOR_SECRET out-of-band before starting Studio and pass it via the X-DSS-Operator-Secret header (the secret value is never exposed via MCP, HTML, or /api/state).',
         };
       },
     },
@@ -3575,7 +3782,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         if (!rawBundleDir) {
           throw new Error('dss_npm_publish requires a bundleDir inside workspaceRoot or stateDir.');
         }
-        const safeBundleDir = resolveSafeOutputPath(rawBundleDir, state);
+        const safeBundleDir = resolveConfinedNpmBundleDir(rawBundleDir, state);
         const action = (asString(args['action']) ?? 'dry-run') as 'prepare' | 'dry-run' | 'publish';
         const packageName = asString(args['packageName']);
         const visibility = asString(args['visibility']) as 'public' | 'personal' | 'private' | undefined;

@@ -62,6 +62,7 @@ codex plugin list
 - `DSS_WORKSPACE` (**필수(Required)**, 플러그인 루트에서 Codex MCP 실행 시): 대상 프로젝트 루트 절대 경로 (미지정 시 임시 샌드박스로 폴백되며 외부 경로 거부; CLI 사용 시 `--workspace <dir>`로도 지정 가능)
 - `DSS_KNOWLEDGE_DIR` (선택): 벤치마크 지식 디렉터리 경로 (기본값: 번들 내 `./knowledge/v1.0.0`)
 - `DSS_STATE_DIR` (선택): 로컬 상태·이력·자가개선 저장 경로 (기본값: `<workspace>/.dss`)
+- `DSS_STUDIO_OPERATOR_SECRET` (권장 · 고권한 Studio API 사용 시): 승인 토큰 발급·npm 배포·외부 Opt-In 엔드포인트 보호용 Out-of-Band 운영자 시크릿 (`X-DSS-Operator-Secret` 헤더로 검증되며 MCP 응답·HTML·`/api/state`에는 절대 노출되지 않습니다)
 
 ### 제공되는 48개 MCP 도구
 
@@ -107,9 +108,12 @@ node ./path/to/design-system-studio-codex/runtime/cli.mjs audit --project-dir ./
 node ./path/to/design-system-studio-codex/runtime/cli.mjs graph consistency
 node ./path/to/design-system-studio-codex/runtime/cli.mjs benchmark compare --component Button
 
-# 로컬 Studio 워크벤치 실행
+# 로컬 Studio 워크벤치 실행 (고권한 승인·배포 게이트용 운영자 시크릿 Out-of-Band 지정 예시)
+DSS_STUDIO_OPERATOR_SECRET="replace-with-your-local-secret" \
 node ./path/to/design-system-studio-codex/runtime/cli.mjs studio --port 4173 --workspace .
 ```
+
+> **운영자 시크릿 (`DSS_STUDIO_OPERATOR_SECRET`)**: 로컬 Studio의 고권한 인간 승인 게이트(`/api/approvals/issue-token`, `/api/npm/issue-publish-token`, `/api/npm/publish`, `/api/self-improvement/external-opt-in`)는 브라우저 세션 쿠키·논스와 함께 `X-DSS-Operator-Secret` 헤더를 요구합니다. 시크릿 값은 보안상 `dss_studio_start` 응답이나 HTML·`/api/state`에 노출되지 않으므로, 실행 전 `DSS_STUDIO_OPERATOR_SECRET`을 환경 변수로 지정해 Out-of-Band로 관리하세요.
 
 ---
 

@@ -472,16 +472,27 @@ describe('@dss/plugin-packager', () => {
     expect(codexEntries).toContain('LICENSE');
     expect(codexEntries).toContain('VERSION');
 
-    // M11: Both plugins/codex/INSTALL_CODEX.ko.md and generated INSTALL_GUIDE.ko.md clearly state
-    // DSS_WORKSPACE is Required with an exact copy-paste snippet.
+    // M11 + M14 L5: Install docs clearly state DSS_WORKSPACE is Required and document DSS_STUDIO_OPERATOR_SECRET
+    const installClaudeMd = readFileSync(
+      path.join(workspaceRoot, 'plugins', 'claude', 'INSTALL_CLAUDE.ko.md'),
+      'utf8',
+    );
+    expect(installClaudeMd).toContain('DSS_STUDIO_OPERATOR_SECRET');
+    expect(installClaudeMd).toContain('X-DSS-Operator-Secret');
+
     const installCodexMd = readFileSync(
       path.join(workspaceRoot, 'plugins', 'codex', 'INSTALL_CODEX.ko.md'),
       'utf8',
     );
     expect(installCodexMd).toContain('필수(Required)');
     expect(installCodexMd).toContain('"DSS_WORKSPACE": "/abs/path/to/your-project"');
+    expect(installCodexMd).toContain('DSS_STUDIO_OPERATOR_SECRET');
+    expect(installCodexMd).toContain('X-DSS-Operator-Secret');
+
     const releaseGuideMd = readFileSync(path.join(outDir, 'INSTALL_GUIDE.ko.md'), 'utf8');
     expect(releaseGuideMd).toContain('필수(Required)');
     expect(releaseGuideMd).toContain('"DSS_WORKSPACE": "/abs/path/to/your-project"');
+    expect(releaseGuideMd).toContain('DSS_STUDIO_OPERATOR_SECRET');
+    expect(releaseGuideMd).toContain('X-DSS-Operator-Secret');
   }, 60_000);
 });
