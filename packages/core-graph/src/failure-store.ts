@@ -153,6 +153,25 @@ function evaluateClauseForKey(
   return 'unmatched';
 }
 
+function clauseHasExplicitConstraint(clauseLower: string, keyLower: string): boolean {
+  if (CLAUSE_NEGATION_REGEX.test(clauseLower)) {
+    return true;
+  }
+  const escapedKey = escapeRegExp(keyLower);
+  const operatorRegex = new RegExp(
+    `${escapedKey}(?:[이가은는])?\\s*(?:===?|==|=|:|\\bis\\b|>=|<=|>|<)`,
+    'iu',
+  );
+  if (operatorRegex.test(clauseLower)) {
+    return true;
+  }
+  const keyVersionRegex = new RegExp(
+    `${escapedKey}(?:[이가은는])?\\s+['"\`]?[a-z0-9_.-]*\\d[a-z0-9_.-]*`,
+    'iu',
+  );
+  return keyVersionRegex.test(clauseLower);
+}
+
 export class FailureStore {
   private readonly records = new Map<string, FailureRecordEntry>();
   private sequence = 1;
@@ -373,48 +392,62 @@ export class FailureStore {
             .filter((c) => c.length > 0);
 
           let branchBlocked = false;
+          let referencedClauseKeyCount = 0;
+          let satisfiedClauseKeyCount = 0;
           const branchReasons: string[] = [];
 
-          for (const [key, currentVal] of Object.entries(currentEnvironment)) {
-            if (!referencedKeys.has(key)) continue;
-            const keyLower = key.toLowerCase();
-            const valLower = currentVal.toLowerCase();
-            const prevVal = prevEnv[key];
-
-            let keyReferencedInBranch = false;
-            let keyMatched = false;
-            let keyNegated = false;
-
-            for (const clause of andClauses) {
+          for (const clause of andClauses) {
+            for (const key of referencedKeys) {
+              const keyLower = key.toLowerCase();
               if (!containsKeyToken(clause, keyLower)) continue;
-              keyReferencedInBranch = true;
-              const verdict = evaluateClauseForKey(clause, keyLower, valLower);
-              if (verdict === 'negated') {
-                keyNegated = true;
+
+              referencedClauseKeyCount += 1;
+              if (!Object.prototype.hasOwnProperty.call(currentEnvironment, key)) {
+                branchBlocked = true;
                 break;
               }
+
+              const currentVal = currentEnvironment[key]!;
+              const valLower = currentVal.toLowerCase();
+              const prevVal = prevEnv[key];
+              const verdict = evaluateClauseForKey(clause, keyLower, valLower);
+
+              if (verdict === 'negated') {
+                branchBlocked = true;
+                break;
+              }
+
               if (verdict === 'matched') {
-                keyMatched = true;
+                satisfiedClauseKeyCount += 1;
+                if (prevVal !== undefined && prevVal !== currentVal) {
+                  branchReasons.push(
+                    `Environment "${key}" changed from "${prevVal}" to "${currentVal}"`,
+                  );
+                }
+                branchReasons.push(`Retry condition matched "${key}=${currentVal}"`);
+              } else if (
+                !clauseHasExplicitConstraint(clause, keyLower) &&
+                prevVal !== undefined &&
+                prevVal !== currentVal
+              ) {
+                satisfiedClauseKeyCount += 1;
+                branchReasons.push(
+                  `Environment "${key}" changed from "${prevVal}" to "${currentVal}"`,
+                );
+              } else {
+                branchBlocked = true;
+                break;
               }
             }
 
-            if (keyNegated) {
-              branchBlocked = true;
-              break;
-            }
-            if (!keyReferencedInBranch) continue;
-
-            if (prevVal !== undefined && prevVal !== currentVal) {
-              branchReasons.push(
-                `Environment "${key}" changed from "${prevVal}" to "${currentVal}"`,
-              );
-            }
-            if (keyMatched) {
-              branchReasons.push(`Retry condition matched "${key}=${currentVal}"`);
-            }
+            if (branchBlocked) break;
           }
 
-          if (!branchBlocked && branchReasons.length > 0) {
+          const allReferencedKeysMatchedInBranch =
+            referencedClauseKeyCount > 0 &&
+            satisfiedClauseKeyCount === referencedClauseKeyCount;
+
+          if (!branchBlocked && allReferencedKeysMatchedInBranch && branchReasons.length > 0) {
             for (const reason of branchReasons) {
               if (!reasons.includes(reason)) {
                 reasons.push(reason);

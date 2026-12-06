@@ -149,13 +149,30 @@ function isPrivateOrReservedIp(rawIp: string): boolean {
     }
     const hextets = expandIpv6Hextets(lower);
     if (!hextets) return true;
-    // All zeros (::) or loopback (::1)
+    // Unspecified (::), loopback (::1), and IPv4-compatible IPv6 (::/96, i.e., ::a.b.c.d / 0:0:0:0:0:0:xxxx:xxxx)
     const firstSixZero = hextets.slice(0, 6).every((h) => h === 0);
-    if (firstSixZero && hextets[6] === 0 && (hextets[7] === 0 || hextets[7] === 1)) {
+    if (firstSixZero) {
       return true;
     }
     // IPv4-mapped ::ffff:0:0/96 in expanded form
     if (hextets.slice(0, 5).every((h) => h === 0) && hextets[5] === 0xffff) {
+      return true;
+    }
+    // IPv6 NAT64 well-known prefix 64:ff9b::/96 and local-use prefix 64:ff9b:1::/48
+    if (
+      hextets[0] === 0x0064 &&
+      hextets[1] === 0xff9b &&
+      ((hextets[2] === 0 && hextets[3] === 0 && hextets[4] === 0 && hextets[5] === 0) ||
+        hextets[2] === 0x0001)
+    ) {
+      return true;
+    }
+    // 6to4 transition relay prefix 2002::/16 (embeds IPv4 addresses)
+    if (hextets[0] === 0x2002) {
+      return true;
+    }
+    // Teredo tunneling prefix 2001::/32
+    if (hextets[0] === 0x2001 && hextets[1] === 0x0000) {
       return true;
     }
     // Unique local fc00::/7
@@ -180,12 +197,27 @@ interface ResolvedSafeTarget {
   pinnedAddress?: { address: string; family: number };
 }
 
-const SENSITIVE_REDIRECT_HEADERS = [
+const SENSITIVE_REDIRECT_HEADER_SET = new Set<string>([
   'authorization',
   'cookie',
+  'set-cookie',
   'proxy-authorization',
   'x-api-key',
-] as const;
+  'x-figma-token',
+  'x-auth-token',
+  'private-token',
+  'x-access-token',
+]);
+
+const SENSITIVE_REDIRECT_HEADER_KEYWORD_REGEX = /(?:token|secret|auth|password|key)/i;
+
+function isSensitiveRedirectHeader(headerName: string): boolean {
+  const lower = headerName.trim().toLowerCase();
+  return (
+    SENSITIVE_REDIRECT_HEADER_SET.has(lower) ||
+    SENSITIVE_REDIRECT_HEADER_KEYWORD_REGEX.test(lower)
+  );
+}
 
 async function resolveAndAssertSafeHttpTarget(
   rawUrl: string,
@@ -474,11 +506,13 @@ async function fetchWithSafeRedirects(
         );
       }
       const nextUrl = new URL(location, currentUrl);
-      // Strip sensitive credentials whenever redirecting across origins
+      // Strip all sensitive credentials whenever redirecting across origins
       if (resolved.url.origin !== nextUrl.origin) {
         const sanitized = new Headers(currentHeaders);
-        for (const sensitive of SENSITIVE_REDIRECT_HEADERS) {
-          sanitized.delete(sensitive);
+        for (const headerName of [...sanitized.keys()]) {
+          if (isSensitiveRedirectHeader(headerName)) {
+            sanitized.delete(headerName);
+          }
         }
         currentHeaders = sanitized;
       }

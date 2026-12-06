@@ -60,11 +60,11 @@ pub fn parse_allowed_hex(arg: Option<&str>) -> HashSet<String> {
         return set;
     };
     for part in raw.split(',') {
-        let trimmed = part.trim();
+        let trimmed = trim_js_whitespace(part);
         if trimmed.is_empty() {
             continue;
         }
-        let lower = trimmed.to_ascii_lowercase();
+        let lower = trimmed.to_lowercase();
         if lower.starts_with('#') {
             set.insert(lower);
         } else {
@@ -121,7 +121,7 @@ fn is_js_whitespace(c: char) -> bool {
     )
 }
 
-fn trim_js_whitespace(s: &str) -> &str {
+pub(crate) fn trim_js_whitespace(s: &str) -> &str {
     s.trim_matches(is_js_whitespace)
 }
 
@@ -500,5 +500,13 @@ mod tests {
             findings[0].found,
             "\u{0085}<div style=\"margin: 8px;\">NEL</div>\u{0085}"
         );
+    }
+
+    #[test]
+    fn parse_allowed_hex_preserves_nel_u0085_like_js_trim() {
+        let parsed = parse_allowed_hex(Some(" \u{0085}#ff0055\u{0085} , \t#ffffff\t "));
+        assert!(parsed.contains("#ffffff"));
+        assert!(!parsed.contains("#ff0055"));
+        assert!(parsed.contains("#\u{0085}#ff0055\u{0085}"));
     }
 }

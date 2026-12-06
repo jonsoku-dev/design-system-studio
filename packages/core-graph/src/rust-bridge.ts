@@ -698,8 +698,17 @@ export function batchHashDirectory(
   }>('hash-tree', rootDir, options);
 
   if (rustResult !== null) {
+    const files = Object.create(null) as Record<string, BatchHashFileEntry>;
+    for (const [key, entry] of Object.entries(rustResult.files)) {
+      Object.defineProperty(files, key, {
+        value: entry,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    }
     return {
-      files: rustResult.files,
+      files,
       fileCount: rustResult.fileCount,
       engine: 'rust',
     };
@@ -707,14 +716,19 @@ export function batchHashDirectory(
 
   const excludes = normalizeExcludes(options?.exclude);
   const walked = collectFilesRecursiveJs(rootDir, excludes);
-  const files: Record<string, BatchHashFileEntry> = {};
+  const files = Object.create(null) as Record<string, BatchHashFileEntry>;
 
   for (const entry of walked) {
     const buf = readFileSync(entry.fullPath);
-    files[entry.relPath] = {
-      sha256: createHash('sha256').update(buf).digest('hex'),
-      bytes: buf.length,
-    };
+    Object.defineProperty(files, entry.relPath, {
+      value: {
+        sha256: createHash('sha256').update(buf).digest('hex'),
+        bytes: buf.length,
+      },
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
   }
 
   return {

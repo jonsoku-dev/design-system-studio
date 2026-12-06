@@ -278,4 +278,86 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
       );
     }
   });
+
+  it('L2 regression: preserves __proto__ filename as an own enumerable key in JS fallback (and matches Rust)', () => {
+    const dir = createTempDir('proto-key');
+    writeFileSync(path.join(dir, '__proto__'), 'proto-file-content\n', 'utf8');
+    writeFileSync(path.join(dir, 'normal.txt'), 'normal\n', 'utf8');
+
+    const jsHash = batchHashDirectory(dir, { forceEngine: 'js' });
+    expect(jsHash.fileCount).toBe(2);
+    expect(Object.keys(jsHash.files)).toEqual(['__proto__', 'normal.txt']);
+    expect(Object.prototype.hasOwnProperty.call(jsHash.files, '__proto__')).toBe(true);
+    expect(jsHash.files['__proto__']?.bytes).toBe('proto-file-content\n'.length);
+
+    if (hasRustBinary) {
+      const rustHash = batchHashDirectory(dir, { forceEngine: 'rust' });
+      expect(rustHash.fileCount).toBe(jsHash.fileCount);
+      expect(Object.keys(rustHash.files)).toEqual(Object.keys(jsHash.files));
+      expect(rustHash.files).toEqual(jsHash.files);
+    }
+  });
+
+  it.runIf(hasRustBinary)('L1 + L2 regression: 50-batch randomized Rust-vs-JS fuzz parity (including __proto__, U+0085 NEL, allowedHex NEL, and CRLF)', () => {
+    let seed = 0x13579bdf;
+    const nextInt = (max: number): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed % max;
+    };
+
+    const hexPool = ['#ff0055', '#123456', '#abc', '#ffffff', '#000000', '#0ea5e9'];
+    const exts = ['.tsx', '.css', '.html', '.ts', '.txt'];
+
+    for (let batch = 0; batch < 50; batch += 1) {
+      const dir = createTempDir(`fuzz-${batch}-`);
+      const fileCount = 2 + nextInt(4);
+
+      if (batch % 5 === 0) {
+        writeFileSync(path.join(dir, '__proto__'), `proto-batch-${batch}\r\n`, 'utf8');
+      }
+
+      for (let f = 0; f < fileCount; f += 1) {
+        const ext = exts[nextInt(exts.length)]!;
+        const sub = nextInt(2) === 0 ? '' : '중첩';
+        if (sub) mkdirSync(path.join(dir, sub), { recursive: true });
+        const fileName = `f_${f}_${nextInt(100)}${ext}`;
+        const eol = nextInt(2) === 0 ? '\r\n' : '\n';
+        const c1 = hexPool[nextInt(hexPool.length)]!;
+        const c2 = hexPool[nextInt(hexPool.length)]!;
+        const lines = [
+          `  \u0085<div style="margin: ${4 + nextInt(20)}px; color: ${c1}">batch ${batch}</div>\u0085  `,
+          `.box { color: ${c2}; border-radius: ${2 + nextInt(12)}px; }`,
+          nextInt(3) === 0 ? `// token var(--dss-color-ink, ${c1})` : `const x = "${c1}";`,
+        ];
+        writeFileSync(path.join(dir, sub, fileName), lines.join(eol) + eol, 'utf8');
+      }
+
+      const rawAllowed = [
+        ` \u0085${hexPool[nextInt(hexPool.length)]!}\u0085 `,
+        `  ${hexPool[nextInt(hexPool.length)]!.replace(/^#/, '')}  `,
+      ];
+
+      const rustHash = batchHashDirectory(dir, { forceEngine: 'rust' });
+      const jsHash = batchHashDirectory(dir, { forceEngine: 'js' });
+      expect(rustHash.fileCount).toBe(jsHash.fileCount);
+      expect(Object.keys(rustHash.files)).toEqual(Object.keys(jsHash.files));
+      expect(rustHash.files).toEqual(jsHash.files);
+
+      const rustLeaks = batchScanDirectoryLeaks(dir, { forceEngine: 'rust' });
+      const jsLeaks = batchScanDirectoryLeaks(dir, { forceEngine: 'js' });
+      expect(rustLeaks.filesScanned).toBe(jsLeaks.filesScanned);
+      expect(rustLeaks.findings).toEqual(jsLeaks.findings);
+
+      const rustAudit = batchAuditTokenViolations(dir, {
+        forceEngine: 'rust',
+        allowedHex: rawAllowed,
+      });
+      const jsAudit = batchAuditTokenViolations(dir, {
+        forceEngine: 'js',
+        allowedHex: rawAllowed,
+      });
+      expect(rustAudit.filesScanned).toBe(jsAudit.filesScanned);
+      expect(rustAudit.findings).toEqual(jsAudit.findings);
+    }
+  });
 });

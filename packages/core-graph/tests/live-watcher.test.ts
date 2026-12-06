@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -341,5 +341,75 @@ describe('Q53 LiveChangeWatcher', () => {
     expect(
       events.some((ev) => ev.events.some((e) => e.sourcePath === 'tokens/themes/accent.json')),
     ).toBe(true);
+  });
+
+  it('M1 + L7 + Carbon R3 addendum: avoids dirty-file re-reporting, handles non-ASCII UTF-8 paths, prevents symlink loops/escapes, and watches new subdirs when watchPaths is omitted', () => {
+    const repoDir = initTempGitRepo();
+    cleanupDirs.push(repoDir);
+    const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'dss-outside-symlink-'));
+    cleanupDirs.push(outsideDir);
+    writeFileSync(path.join(outsideDir, 'secret.json'), '{"secret":true}\n', 'utf8');
+
+    // Commit two extra files (a.ts, b.ts) and a non-ASCII UTF-8 path (컴포넌트/버튼.tsx)
+    mkdirSync(path.join(repoDir, 'src'), { recursive: true });
+    mkdirSync(path.join(repoDir, '컴포넌트'), { recursive: true });
+    writeFileSync(path.join(repoDir, 'src', 'a.ts'), 'export const a = 1;\n', 'utf8');
+    writeFileSync(path.join(repoDir, 'src', 'b.ts'), 'export const b = 1;\n', 'utf8');
+    writeFileSync(path.join(repoDir, '컴포넌트', '버튼.tsx'), 'export const 버튼 = 1;\n', 'utf8');
+    execFileSync('git', ['add', '.'], { cwd: repoDir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'add utf8 and extra files'], { cwd: repoDir, stdio: 'ignore' });
+
+    // L7: Create a directory symlink loop inside tokens/ AND an escaping symlink to outsideDir
+    symlinkSync(path.join(repoDir, 'tokens'), path.join(repoDir, 'tokens', 'self-loop'));
+    symlinkSync(outsideDir, path.join(repoDir, 'tokens', 'escape-link'));
+
+    const { store } = createSampleStore();
+    const watcher = new LiveChangeWatcher({
+      rootDir: repoDir,
+      graphStore: store,
+      watchPaths: ['tokens'],
+      useFsWatch: false,
+      pollIntervalMs: 0,
+    });
+    activeWatchers.push(watcher);
+
+    // L7: Construction and scan must terminate cleanly without exploding file counts or pulling outsideDir files
+    expect(watcher.getStatus().trackedFileCount).toBeLessThan(10);
+    expect(watcher.scanOnce()).toBeNull();
+
+    // M1: Edit src/a.ts -> emitted once
+    writeFileSync(path.join(repoDir, 'src', 'a.ts'), 'export const a = 2;\n', 'utf8');
+    const scanA = watcher.scanOnce();
+    expect(scanA).not.toBeNull();
+    expect(scanA!.events.map((e) => e.sourcePath)).toEqual(['src/a.ts']);
+
+    // M1: Edit src/b.ts while src/a.ts remains dirty & unchanged -> ONLY src/b.ts emitted (NOT src/a.ts!)
+    writeFileSync(path.join(repoDir, 'src', 'b.ts'), 'export const b = 2;\n', 'utf8');
+    const scanB = watcher.scanOnce();
+    expect(scanB).not.toBeNull();
+    expect(scanB!.events.map((e) => e.sourcePath)).toEqual(['src/b.ts']);
+
+    // M1: Edit non-ASCII UTF-8 file -> exact unquoted UTF-8 path emitted and not re-emitted
+    writeFileSync(path.join(repoDir, '컴포넌트', '버튼.tsx'), 'export const 버튼 = 2;\n', 'utf8');
+    const scanUtf8 = watcher.scanOnce();
+    expect(scanUtf8).not.toBeNull();
+    expect(scanUtf8!.events.map((e) => e.sourcePath)).toEqual(['컴포넌트/버튼.tsx']);
+    expect(watcher.scanOnce()).toBeNull();
+
+    // Carbon R3 addendum: when watchPaths is omitted ([]) and only trackedRelativePaths is supplied,
+    // creating a new subdirectory under a watched parent directory (tokens/themes) attaches fs.watch to it
+    const trackedOnlyWatcher = new LiveChangeWatcher({
+      rootDir: repoDir,
+      graphStore: store,
+      trackedRelativePaths: ['tokens/color.json'],
+      useFsWatch: true,
+      pollIntervalMs: 0,
+      maxWatchedDirs: 16,
+    });
+    activeWatchers.push(trackedOnlyWatcher);
+    const beforeDirs = trackedOnlyWatcher.start().watchedDirsCount;
+    mkdirSync(path.join(repoDir, 'tokens', 'themes'), { recursive: true });
+    trackedOnlyWatcher.scanOnce('manual-scan');
+    expect(trackedOnlyWatcher.getStatus().watchedDirsCount).toBeGreaterThan(beforeDirs);
   });
 });

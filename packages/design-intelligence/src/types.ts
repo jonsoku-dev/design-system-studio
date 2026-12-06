@@ -112,18 +112,24 @@ export function relativeLuminance(hex: string): number | null {
   return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
 }
 
-export function calculateContrastRatio(hexA: string, hexB: string): ContrastCheckResult | null {
+export function calculateRawContrastRatio(hexA: string, hexB: string): number | null {
   const lumA = relativeLuminance(hexA);
   const lumB = relativeLuminance(hexB);
   if (lumA === null || lumB === null) return null;
   const lighter = Math.max(lumA, lumB);
   const darker = Math.min(lumA, lumB);
-  const ratio = Number(((lighter + 0.05) / (darker + 0.05)).toFixed(2));
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+export function calculateContrastRatio(hexA: string, hexB: string): ContrastCheckResult | null {
+  const rawRatio = calculateRawContrastRatio(hexA, hexB);
+  if (rawRatio === null) return null;
+  const ratio = Number(rawRatio.toFixed(2));
   return {
     ratio,
-    passesAA: ratio >= 4.5,
-    passesAALarge: ratio >= 3.0,
-    passesAAA: ratio >= 7.0,
+    passesAA: rawRatio >= 4.5,
+    passesAALarge: rawRatio >= 3.0,
+    passesAAA: rawRatio >= 7.0,
   };
 }
 

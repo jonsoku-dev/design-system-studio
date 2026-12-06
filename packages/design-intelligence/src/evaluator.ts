@@ -1881,7 +1881,10 @@ const VENDOR_CLASS_PREFIX_REGEX =
   /^(?:mui|chakra|ant|shadcn|radix|seed|tds|lds|dss|mantine|arco|primer|carbon|fluent|polaris|spectrum)(?:[-_A-Z]|$)/i;
 
 const VENDOR_DATA_ATTR_REGEX =
-  /\sdata-(?:system-id|direction-id|archetype|mui[a-z0-9-]*|chakra[a-z0-9-]*|ant[a-z0-9-]*|shadcn[a-z0-9-]*|radix[a-z0-9-]*|seed[a-z0-9-]*|tds[a-z0-9-]*|lds[a-z0-9-]*|dss[a-z0-9-]*|brand[a-z0-9-]*|vendor[a-z0-9-]*)="[^"]*"/gi;
+  /\sdata-(?:system-id|direction-id|archetype|mui[a-z0-9-]*|chakra[a-z0-9-]*|ant[a-z0-9-]*|shadcn[a-z0-9-]*|radix[a-z0-9-]*|seed[a-z0-9-]*|tds[a-z0-9-]*|lds[a-z0-9-]*|dss[a-z0-9-]*|brand[a-z0-9-]*|vendor[a-z0-9-]*)=(?:"[^"]*"|'[^']*')/gi;
+
+const VENDOR_DOC_OR_CDN_URL_REGEX =
+  /https?:\/\/[^\s"'<>)]*(?:mui\.com|material-ui|chakra-ui|radix-ui|ant\.design|ant-design|shadcn|mantine\.dev|arco\.design|primer\.style|carbondesignsystem\.com|polaris\.shopify\.com|spectrum\.adobe\.com|fluent2\.microsoft\.design|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|esm\.sh)[^\s"'<>)]*/gi;
 
 export function scrubHtmlAttribution(
   html: string,
@@ -1896,35 +1899,52 @@ export function scrubHtmlAttribution(
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/\sdata-system-id="[^"]*"/gi, ` data-blind-label="${blindLabel}"`)
+    .replace(/\sstyle=(?:"[^"]*"|'[^']*')/gi, '')
+    .replace(/\sdata-system-id=(?:"[^"]*"|'[^']*')/gi, ` data-blind-label="${blindLabel}"`)
     .replace(VENDOR_DATA_ATTR_REGEX, '');
 
-  // Scrub vendor prefixes & candidate brand slugs from class="..." attributes
-  scrubbed = scrubbed.replace(/\bclass="([^"]*)"/gi, (_full, rawClasses: string) => {
-    const kept = rawClasses
-      .split(/\s+/)
-      .map((cls) => cls.trim())
-      .filter((cls) => {
-        if (!cls) return false;
-        if (VENDOR_CLASS_PREFIX_REGEX.test(cls)) return false;
-        const lowerCls = cls.toLowerCase();
-        if (lowerIdents.some((ident) => lowerCls === ident || lowerCls.startsWith(`${ident}-`) || lowerCls.startsWith(`${ident}_`))) {
-          return false;
-        }
-        return true;
-      });
-    return kept.length > 0 ? `class="${kept.join(' ')}"` : '';
-  });
+  // Scrub vendor prefixes & candidate brand slugs from both class="..." and class='...' attributes
+  scrubbed = scrubbed.replace(
+    /\bclass=(?:"([^"]*)"|'([^']*)')/gi,
+    (_full, doubleClasses: string | undefined, singleClasses: string | undefined) => {
+      const rawClasses = doubleClasses ?? singleClasses ?? '';
+      const kept = rawClasses
+        .split(/\s+/)
+        .map((cls) => cls.trim())
+        .filter((cls) => {
+          if (!cls) return false;
+          if (VENDOR_CLASS_PREFIX_REGEX.test(cls)) return false;
+          const lowerCls = cls.toLowerCase();
+          if (
+            lowerIdents.some(
+              (ident) =>
+                lowerCls === ident || lowerCls.startsWith(`${ident}-`) || lowerCls.startsWith(`${ident}_`),
+            )
+          ) {
+            return false;
+          }
+          return true;
+        });
+      return kept.length > 0 ? `class="${kept.join(' ')}"` : '';
+    },
+  );
 
-  // Scrub any remaining data-* attribute whose value leaks a candidate identifier
-  scrubbed = scrubbed.replace(/\s(data-[a-z0-9-]+)="([^"]*)"/gi, (full, attrName: string, attrVal: string) => {
-    if (attrName.toLowerCase() === 'data-blind-label') return full;
-    const lowerAttr = `${attrName} ${attrVal}`.toLowerCase();
-    if (lowerIdents.some((ident) => lowerAttr.includes(ident))) {
-      return '';
-    }
-    return full;
-  });
+  // Scrub any remaining data-*="..." or data-*='...' attribute whose name/value leaks a candidate identifier
+  scrubbed = scrubbed.replace(
+    /\s(data-[a-z0-9-]+)=(?:"([^"]*)"|'([^']*)')/gi,
+    (full, attrName: string, doubleVal: string | undefined, singleVal: string | undefined) => {
+      if (attrName.toLowerCase() === 'data-blind-label') return full;
+      const attrVal = doubleVal ?? singleVal ?? '';
+      const lowerAttr = `${attrName} ${attrVal}`.toLowerCase();
+      if (lowerIdents.some((ident) => lowerAttr.includes(ident))) {
+        return '';
+      }
+      return full;
+    },
+  );
+
+  // Scrub vendor documentation and CDN URLs (e.g., mui.com, chakra-ui, radix-ui, ant.design, cdn.jsdelivr.net)
+  scrubbed = scrubbed.replace(VENDOR_DOC_OR_CDN_URL_REGEX, '[REDACTED_URL]');
 
   scrubbed = scrubTextAttribution(scrubbed, identifiers, blindLabel);
   return scrubbed;
@@ -1933,9 +1953,10 @@ export function scrubHtmlAttribution(
 function normalizeHtmlForContentHash(candidate: BlindComparisonCandidate): string {
   const identifiers = collectBrandIdentifiers(candidate);
   const scrubbed = scrubHtmlAttribution(candidate.renderedHtml, identifiers, '[SOURCE]')
-    .replace(/\sdata-blind-label="[^"]*"/gi, '')
-    .replace(/\sclass="[^"]*"/gi, '')
-    .replace(/\sstyle="[^"]*"/gi, '');
+    .replace(/\sdata-blind-label=(?:"[^"]*"|'[^']*')/gi, '')
+    .replace(/\sclass=(?:"[^"]*"|'[^']*')/gi, '')
+    .replace(/\sstyle=(?:"[^"]*"|'[^']*')/gi, '')
+    .replace(/='([^']*)'/g, '="$1"');
   return scrubbed.replace(/\s+/g, ' ').trim();
 }
 

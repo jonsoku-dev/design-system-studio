@@ -23,17 +23,20 @@ export interface PrepareNpmPackageOptions {
   version?: string;
   visibility?: 'public' | 'personal' | 'private';
   skipCompile?: boolean;
+  compilerResolver?: (name: 'typescript' | 'esbuild') => unknown;
 }
 
 export interface PrepareNpmPackageResult {
   packageDir: string;
   packageName: string;
   version: string;
+  compiled: boolean;
   compiledFiles: string[];
   tarballFiles: string[];
   privateLocked: true;
-  compilerUsed: 'typescript-api' | 'esbuild-fallback' | 'builtin-fallback';
+  compilerUsed: 'typescript-api' | 'esbuild-fallback' | 'none-compiler-required';
   diagnostics: string[];
+  warnings: string[];
 }
 
 export interface PlanNpmPublishOptions {
@@ -64,6 +67,7 @@ export interface ExecuteNpmPublishOptions extends PlanNpmPublishOptions {
   approvedBy?: string;
   confirmationToken?: string;
   expectedConfirmationToken?: string;
+  keepUnlocked?: boolean;
   commandRunner?: NpmPublishCommandRunner;
 }
 
@@ -93,7 +97,8 @@ const SECRET_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }> = [
   { label: 'Private key block', regex: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
 ];
 
-const MACHINE_PATH_REGEX = /(?:\/Users\/[A-Za-z0-9._-]+\/|\/home\/[A-Za-z0-9._-]+\/|[A-Za-z]:\\Users\\[A-Za-z0-9._-]+\\)/;
+const MACHINE_PATH_REGEX =
+  /(?:[/]Users[/][A-Za-z0-9._-]+[/]|[/]home[/][A-Za-z0-9._-]+[/]|[/]root[/]|[/]private[/]var[/]|[A-Za-z]:\\{1,2}[Uu]sers\\{1,2}[A-Za-z0-9._-]+\\{1,2}|[A-Za-z]:[/][Uu]sers[/][A-Za-z0-9._-]+[/])/;
 
 const AMBIENT_REACT_SHIM_DTS = `
 declare module 'react' {
@@ -402,6 +407,7 @@ interface TypeScriptApiLike {
   ModuleResolutionKind: { NodeNext: number };
   ScriptTarget: { ES2022: number };
   createCompilerHost(options: Record<string, unknown>): Record<string, unknown>;
+  createSourceFile(name: string, text: string, version: unknown): unknown;
   createProgram(
     rootNames: string[],
     options: Record<string, unknown>,
@@ -414,22 +420,65 @@ interface TypeScriptApiLike {
   flattenDiagnosticMessageText(msg: unknown, newLine: string): string;
 }
 
-function tryLoadTypeScript(): TypeScriptApiLike | null {
-  try {
-    const req = createRequire(import.meta.url);
-    return req('typescript') as TypeScriptApiLike;
-  } catch {
-    return null;
+interface EsbuildApiLike {
+  transformSync(input: string, opts: Record<string, unknown>): { code: string };
+}
+
+function tryLoadCompiler<T>(
+  moduleName: 'typescript' | 'esbuild',
+  bundleDir: string,
+  customResolver?: PrepareNpmPackageOptions['compilerResolver'],
+): T | null {
+  if (customResolver) {
+    const resolved = customResolver(moduleName);
+    return (resolved as T | null | undefined) ?? null;
   }
+
+  const anchorCandidates = [
+    path.join(bundleDir, 'package.json'),
+    import.meta.url,
+    path.join(process.cwd(), 'package.json'),
+  ];
+
+  for (const anchor of anchorCandidates) {
+    try {
+      const req = createRequire(anchor);
+      const loaded = req(moduleName) as T | undefined;
+      if (loaded) return loaded;
+    } catch {
+      // Try next resolution root
+    }
+  }
+  return null;
+}
+
+function isEmptyStubJsModule(source: string): boolean {
+  const withoutComments = source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/[^\r\n]*/g, '')
+    .trim();
+  if (withoutComments.length === 0) return true;
+  if (/^export\s*\{\s*\}\s*;?$/.test(withoutComments)) return true;
+
+  const hasNamedExportBinding =
+    /\bexport\s+(?:default\b|(?:async\s+)?function\b|const\b|let\b|var\b|class\b|\*)/.test(
+      withoutComments,
+    );
+  const hasNonEmptyExportBrace = /\bexport\s*\{\s*[^}\s][^}]*\}/.test(withoutComments);
+  const hasCjsExport = /\b(?:module\.exports\s*=|exports\.[A-Za-z_$][A-Za-z0-9_$]*\s*=)/.test(
+    withoutComments,
+  );
+  return !(hasNamedExportBinding || hasNonEmptyExportBrace || hasCjsExport);
 }
 
 function compileComponentsWithTypeScript(
   bundleDir: string,
   sourceFiles: string[],
-): { compiledFiles: string[]; diagnostics: string[]; ok: boolean } {
-  const ts = tryLoadTypeScript();
+  customResolver?: PrepareNpmPackageOptions['compilerResolver'],
+): { compiledFiles: string[]; diagnostics: string[]; ok: boolean; compilerFound: boolean } {
+  const ts = tryLoadCompiler<TypeScriptApiLike>('typescript', bundleDir, customResolver);
   if (!ts) {
-    return { compiledFiles: [], diagnostics: [], ok: false };
+    return { compiledFiles: [], diagnostics: [], ok: false, compilerFound: false };
   }
 
   const distDir = path.join(bundleDir, 'dist');
@@ -472,11 +521,7 @@ function compileComponentsWithTypeScript(
   };
   host['getSourceFile'] = (fileName: unknown, languageVersion: unknown, ...rest: unknown[]): unknown => {
     if (!hasLocalReactTypes && String(fileName) === shimVirtualPath) {
-      const req = createRequire(import.meta.url);
-      const tsFull = req('typescript') as {
-        createSourceFile(name: string, text: string, version: unknown): unknown;
-      };
-      return tsFull.createSourceFile(shimVirtualPath, AMBIENT_REACT_SHIM_DTS, languageVersion);
+      return ts.createSourceFile(shimVirtualPath, AMBIENT_REACT_SHIM_DTS, languageVersion);
     }
     return origGetSourceFile ? origGetSourceFile(fileName, languageVersion, ...rest) : undefined;
   };
@@ -506,26 +551,22 @@ function compileComponentsWithTypeScript(
     compiledFiles: written.sort((a, b) => a.localeCompare(b)),
     diagnostics,
     ok: !emitRes.emitSkipped && written.length > 0,
+    compilerFound: true,
   };
 }
 
-function compileComponentsFallback(
+function compileComponentsWithEsbuild(
   bundleDir: string,
   sourceFiles: string[],
-): { compiledFiles: string[]; compilerUsed: 'esbuild-fallback' | 'builtin-fallback' } {
+  customResolver?: PrepareNpmPackageOptions['compilerResolver'],
+): { compiledFiles: string[]; ok: boolean } {
+  const esbuildMod = tryLoadCompiler<EsbuildApiLike>('esbuild', bundleDir, customResolver);
+  if (!esbuildMod) {
+    return { compiledFiles: [], ok: false };
+  }
+
   const distDir = path.join(bundleDir, 'dist');
   mkdirSync(distDir, { recursive: true });
-
-  interface EsbuildApiLike {
-    transformSync(input: string, opts: Record<string, unknown>): { code: string };
-  }
-  let esbuildMod: EsbuildApiLike | null = null;
-  try {
-    const req = createRequire(import.meta.url);
-    esbuildMod = req('esbuild') as EsbuildApiLike;
-  } catch {
-    esbuildMod = null;
-  }
 
   const compiledFiles: string[] = [];
   for (const absPath of sourceFiles) {
@@ -539,18 +580,13 @@ function compileComponentsFallback(
     const dtsOut = path.join(bundleDir, dtsRel);
     mkdirSync(path.dirname(jsOut), { recursive: true });
 
-    if (esbuildMod) {
-      const transformed = esbuildMod.transformSync(sourceText, {
-        loader: parsed.ext === '.tsx' ? 'tsx' : 'ts',
-        format: 'esm',
-        jsx: 'automatic',
-        target: 'es2022',
-      });
-      writeFileSync(jsOut, transformed.code, 'utf8');
-    } else {
-      // Minimal zero-dependency export passthrough for completely offline hosts
-      writeFileSync(jsOut, `// Fallback ESM artifact generated from ${relFromComponents}\nexport {};\n`, 'utf8');
-    }
+    const transformed = esbuildMod.transformSync(sourceText, {
+      loader: parsed.ext === '.tsx' ? 'tsx' : 'ts',
+      format: 'esm',
+      jsx: 'automatic',
+      target: 'es2022',
+    });
+    writeFileSync(jsOut, transformed.code, 'utf8');
     compiledFiles.push(jsRel);
 
     // Emit clean declaration stubs preserving exported component / props symbols
@@ -574,7 +610,7 @@ function compileComponentsFallback(
 
   return {
     compiledFiles: compiledFiles.sort((a, b) => a.localeCompare(b)),
-    compilerUsed: esbuildMod ? 'esbuild-fallback' : 'builtin-fallback',
+    ok: compiledFiles.length > 0,
   };
 }
 
@@ -659,21 +695,38 @@ export function prepareNpmPackage(
         .map((f) => path.join(componentsDir, f))
     : [];
 
+  let compiled = false;
   let compiledFiles: string[] = [];
   let diagnostics: string[] = [];
-  let compilerUsed: PrepareNpmPackageResult['compilerUsed'] = 'typescript-api';
+  const warnings: string[] = [];
+  let compilerUsed: PrepareNpmPackageResult['compilerUsed'] = 'none-compiler-required';
 
-  if (!options.skipCompile && componentFiles.length > 0) {
-    const tsCompile = compileComponentsWithTypeScript(absDir, componentFiles);
+  if (options.skipCompile) {
+    warnings.push(
+      'Compilation skipped (skipCompile: true); run "npm run build" (with TypeScript or esbuild) before publishing.',
+    );
+  } else if (componentFiles.length > 0) {
+    const tsCompile = compileComponentsWithTypeScript(absDir, componentFiles, options.compilerResolver);
     if (tsCompile.ok) {
+      compiled = true;
       compiledFiles = tsCompile.compiledFiles;
       diagnostics = tsCompile.diagnostics;
       compilerUsed = 'typescript-api';
     } else {
-      const fb = compileComponentsFallback(absDir, componentFiles);
-      compiledFiles = fb.compiledFiles;
       diagnostics = tsCompile.diagnostics;
-      compilerUsed = fb.compilerUsed;
+      const esbuildCompile = compileComponentsWithEsbuild(absDir, componentFiles, options.compilerResolver);
+      if (esbuildCompile.ok) {
+        compiled = true;
+        compiledFiles = esbuildCompile.compiledFiles;
+        compilerUsed = 'esbuild-fallback';
+      } else {
+        compiled = false;
+        compiledFiles = [];
+        compilerUsed = 'none-compiler-required';
+        warnings.push(
+          'Neither TypeScript (tsc) nor esbuild could be resolved in this runtime environment. TypeScript/TSX sources were preserved without emitting empty dist/ stubs; run "npm run build" (tsc) or install esbuild before publishing.',
+        );
+      }
     }
   }
 
@@ -686,11 +739,13 @@ export function prepareNpmPackage(
     packageDir: absDir,
     packageName: String(finalManifest['name']),
     version,
+    compiled,
     compiledFiles,
     tarballFiles,
     privateLocked: true,
     compilerUsed,
     diagnostics,
+    warnings,
   };
 }
 
@@ -715,28 +770,57 @@ export function planNpmPublish(
     blockers.push('package.json is missing; run prepareNpmPackage(bundleDir) first.');
   }
 
+  const manifestPackageName =
+    typeof pkg?.['name'] === 'string' && pkg['name'].trim().length > 0 ? pkg['name'].trim() : undefined;
+  const requestedPackageName = options.packageName?.trim() || undefined;
+  if (manifestPackageName && requestedPackageName && requestedPackageName !== manifestPackageName) {
+    blockers.push(
+      `Package name mismatch: options.packageName ("${requestedPackageName}") does not match package.json name ("${manifestPackageName}"). Update package.json via prepareNpmPackage() before publishing.`,
+    );
+  }
   const packageName =
-    options.packageName ??
-    (typeof pkg?.['name'] === 'string' ? pkg['name'] : `@${spec?.id ?? slugify(path.basename(absDir))}/design-system`);
+    manifestPackageName ??
+    requestedPackageName ??
+    `@${spec?.id ?? slugify(path.basename(absDir))}/design-system`;
   const version =
     (typeof pkg?.['version'] === 'string' ? pkg['version'] : undefined) ?? spec?.version ?? '1.0.0';
   const registry = (options.registry ?? DEFAULT_NPM_REGISTRY).trim();
 
-  const visibility =
-    options.visibility ??
-    (spec?.metadata?.['visibility'] as 'public' | 'personal' | 'private' | undefined) ??
-    'public';
+  const specVisibility = spec?.metadata?.['visibility'] as 'public' | 'personal' | 'private' | undefined;
+  const pkgPublishConfig =
+    pkg && typeof pkg['publishConfig'] === 'object' && pkg['publishConfig'] !== null
+      ? (pkg['publishConfig'] as Record<string, unknown>)
+      : null;
+  const pkgRestricted = pkgPublishConfig?.['access'] === 'restricted';
+  const persistedVisibility: 'public' | 'personal' | 'private' =
+    specVisibility === 'private' || pkgRestricted ? 'private' : (specVisibility ?? 'public');
 
-  const defaultAccess: 'public' | 'restricted' = visibility === 'private' ? 'restricted' : 'public';
-  const requestedAccess = options.access ?? defaultAccess;
+  const attemptedPrivatePublicOverride =
+    persistedVisibility === 'private' &&
+    (options.visibility === 'public' || options.access === 'public') &&
+    options.allowPublicPrivateOverride !== true;
+  const attemptedExplicitPrivateToPublic =
+    persistedVisibility !== 'private' &&
+    options.visibility === 'private' &&
+    options.access === 'public' &&
+    options.allowPublicPrivateOverride !== true;
 
-  if (visibility === 'private' && requestedAccess === 'public' && !options.allowPublicPrivateOverride) {
+  if (attemptedPrivatePublicOverride || attemptedExplicitPrivateToPublic) {
     blockers.push(
-      'Private/internal design system cannot be published with access="public" without explicit allowPublicPrivateOverride: true; defaulting to restricted access.',
+      'Private/internal design system cannot be published with public access or visibility override without explicit allowPublicPrivateOverride: true.',
     );
   }
+
+  const effectiveVisibility: 'public' | 'personal' | 'private' =
+    persistedVisibility === 'private' && options.allowPublicPrivateOverride !== true
+      ? 'private'
+      : (options.visibility ?? persistedVisibility);
+  const defaultAccess: 'public' | 'restricted' = effectiveVisibility === 'private' ? 'restricted' : 'public';
+  const requestedAccess = options.access ?? defaultAccess;
   const access: 'public' | 'restricted' =
-    visibility === 'private' && !options.allowPublicPrivateOverride ? 'restricted' : requestedAccess;
+    effectiveVisibility === 'private' && options.allowPublicPrivateOverride !== true
+      ? 'restricted'
+      : requestedAccess;
 
   // (a) Validate DESIGN.md exists and is complete (blocks Draft (no DESIGN.md))
   const designMdPath = path.join(absDir, 'DESIGN.md');
@@ -748,11 +832,39 @@ export function planNpmPublish(
     );
   }
 
-  // Check compiled dist/ artifacts exist
-  const distIndexPath = path.join(absDir, 'dist', 'index.js');
-  const distDtsPath = path.join(absDir, 'dist', 'index.d.ts');
-  if (!existsSync(distIndexPath) || !existsSync(distDtsPath)) {
-    blockers.push('Compiled dist/index.js and dist/index.d.ts are missing; run prepareNpmPackage() or npm run build first.');
+  // Check compiled dist/ artifacts exist and are NOT empty export stubs
+  const componentsDir = path.join(absDir, 'components');
+  const hasComponentSources =
+    existsSync(componentsDir) &&
+    readdirSync(componentsDir).some((f) => /\.(?:tsx?|mts|cts)$/.test(f) && !f.endsWith('.d.ts'));
+
+  const distDir = path.join(absDir, 'dist');
+  const distIndexPath = path.join(distDir, 'index.js');
+  const distDtsPath = path.join(distDir, 'index.d.ts');
+  let distRuntimeValid = existsSync(distIndexPath);
+  if (distRuntimeValid) {
+    const indexContent = readFileSync(distIndexPath, 'utf8');
+    if (isEmptyStubJsModule(indexContent)) {
+      distRuntimeValid = false;
+    } else if (hasComponentSources && existsSync(distDir)) {
+      const distJsFiles = listFilesRecursive(distDir, absDir).filter((f) => f.endsWith('.js'));
+      if (
+        distJsFiles.length === 0 ||
+        distJsFiles.some((f) => isEmptyStubJsModule(readFileSync(path.join(absDir, f), 'utf8')))
+      ) {
+        distRuntimeValid = false;
+      }
+    }
+  }
+  if (!distRuntimeValid) {
+    blockers.push(
+      'Compiled ESM runtime exports are missing or empty stubs in dist/; run "npm run build" (with TypeScript or esbuild) before publishing.',
+    );
+  }
+  if (!existsSync(distDtsPath)) {
+    blockers.push(
+      'Compiled TypeScript declaration file dist/index.d.ts is missing; run "npm run build" before publishing.',
+    );
   }
 
   // (b) Scan all publishable files for secrets or local machine paths (/Users/, /home/, C:\Users\)
@@ -906,10 +1018,6 @@ export function executeNpmPublish(
 
     const res = runner('npm', publishArgs, absDir);
     if (res.exitCode !== 0) {
-      // Restore private: true safety lock on publish failure!
-      if (wasPrivate) {
-        writeFileSync(pkgPath, originalPkgRaw, 'utf8');
-      }
       return {
         published: false,
         dryRun: false,
@@ -918,7 +1026,7 @@ export function executeNpmPublish(
         access: plan.access,
         registry: plan.registry,
         exitCode: res.exitCode,
-        auditNote: `npm publish exited with code ${res.exitCode}: ${(res.stderr || res.stdout).trim() || 'command failed'}. Restored private: true lock.`,
+        auditNote: `npm publish exited with code ${res.exitCode}: ${(res.stderr || res.stdout).trim() || 'command failed'}.${wasPrivate && options.keepUnlocked !== true ? ' Restored private: true lock.' : ''}`,
         blockers: [`npm publish command failed (exit ${res.exitCode}).`],
         warnings: plan.warnings,
         manualCommand: plan.manualCommand,
@@ -933,15 +1041,12 @@ export function executeNpmPublish(
       access: plan.access,
       registry: plan.registry,
       exitCode: 0,
-      auditNote: `Published ${plan.packageName}@${plan.version} (${plan.access}) to ${plan.registry} with explicit human approval by "${approver}".`,
+      auditNote: `Published ${plan.packageName}@${plan.version} (${plan.access}) to ${plan.registry} with explicit human approval by "${approver}".${wasPrivate && options.keepUnlocked !== true ? ' Restored private: true lock.' : ''}`,
       blockers: [],
       warnings: plan.warnings,
       manualCommand: plan.manualCommand,
     };
   } catch (err) {
-    if (wasPrivate) {
-      writeFileSync(pkgPath, originalPkgRaw, 'utf8');
-    }
     const msg = err instanceof Error ? err.message : String(err);
     return {
       published: false,
@@ -951,10 +1056,14 @@ export function executeNpmPublish(
       access: plan.access,
       registry: plan.registry,
       exitCode: 1,
-      auditNote: `npm publish threw an error: ${msg}. Restored private: true lock.`,
+      auditNote: `npm publish threw an error: ${msg}.${wasPrivate && options.keepUnlocked !== true ? ' Restored private: true lock.' : ''}`,
       blockers: [msg],
       warnings: plan.warnings,
       manualCommand: plan.manualCommand,
     };
+  } finally {
+    if (wasPrivate && options.keepUnlocked !== true) {
+      writeFileSync(pkgPath, originalPkgRaw, 'utf8');
+    }
   }
 }

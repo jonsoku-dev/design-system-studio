@@ -558,6 +558,57 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     expect(afterResolveEval.stillBlocked).toHaveLength(0);
   });
 
+  it('M12 regression: enforces strict AND semantics within each OR branch in evaluateRetryConditions', () => {
+    const store = new FailureStore();
+    const baseInput = {
+      scope: 'design-system' as const,
+      targetUrns: [],
+      category: 'general-defect' as const,
+      problem: 'Runtime incompatibility',
+      hypothesis: 'Requires both Node 22 and React 19',
+      attempt: 'Ran SSR hydration suite',
+      diff: '+ useId()',
+      failedCheck: 'ssr-hydration',
+      cause: 'Older runtime mismatch',
+    };
+
+    const andOnly = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'node is 22 and react is 19',
+      environmentContext: { node: '20', react: '18' },
+    });
+
+    const andOrCombo = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'node is 22 and react is 19 or safari is 18',
+      environmentContext: { node: '20', react: '18', safari: '16' },
+    });
+
+    // 1. Only one side of AND matches (node=22, react=18) -> BOTH records MUST remain blocked
+    const partialAnd = store.evaluateRetryConditions({ node: '22', react: '18', safari: '16' });
+    expect(partialAnd.newlyEligible).toHaveLength(0);
+    expect(partialAnd.stillBlocked.map((r) => r.id).sort()).toEqual([andOnly.id, andOrCombo.id].sort());
+
+    // 2. Omitting the second AND key (react missing) -> BOTH records MUST remain blocked
+    const missingKeyAnd = store.evaluateRetryConditions({ node: '22', safari: '16' });
+    expect(missingKeyAnd.newlyEligible).toHaveLength(0);
+    expect(missingKeyAnd.stillBlocked.map((r) => r.id).sort()).toEqual([andOnly.id, andOrCombo.id].sort());
+
+    // 3. Changing react to a non-matching value (17 instead of 19) -> BOTH remain blocked
+    const wrongValueAnd = store.evaluateRetryConditions({ node: '22', react: '17', safari: '16' });
+    expect(wrongValueAnd.newlyEligible).toHaveLength(0);
+
+    // 4. Satisfying the second OR branch (safari=18) unlocks ONLY andOrCombo (NOT andOnly!)
+    const orBranchHit = store.evaluateRetryConditions({ node: '20', react: '18', safari: '18' });
+    expect(orBranchHit.newlyEligible.map((e) => e.record.id)).toEqual([andOrCombo.id]);
+    expect(orBranchHit.stillBlocked.map((r) => r.id)).toEqual([andOnly.id]);
+
+    // 5. Satisfying ALL AND clauses (node=22 AND react=19) unlocks andOnly
+    const fullAndHit = store.evaluateRetryConditions({ node: '22', react: '19' });
+    expect(fullAndHit.newlyEligible.map((e) => e.record.id)).toEqual([andOnly.id]);
+    expect(fullAndHit.stillBlocked).toHaveLength(0);
+  });
+
   it('enforces requireApprovalForBreaking and persists selective upstream adoption across resolveEffectiveSpec calls', () => {
     const baseV1: DesignSystemSpec = {
       id: 'core-ds',
