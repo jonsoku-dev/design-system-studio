@@ -648,6 +648,11 @@ if (rootEl) {
       version: '1.0.0',
     });
     assert(preparedPkg.privateLocked === true, 'Expected package.json private: true fail-safe lock');
+    assert(
+      preparedPkg.compiled === true &&
+        (preparedPkg.compilerUsed === 'typescript-api' || preparedPkg.compilerUsed === 'esbuild-fallback'),
+      `Expected real compiler execution (H3), got compiled=${preparedPkg.compiled}, compilerUsed=${preparedPkg.compilerUsed}`,
+    );
     const pkgJson = JSON.parse(readFileSync(path.join(npmPkgDir, 'package.json'), 'utf8'));
     assert(pkgJson.private === true, 'Expected package.json on disk to have private: true by default');
 
@@ -709,10 +714,38 @@ if (rootEl) {
         blockedNoApproval.blockers.length >= 2,
       `Expected executeNpmPublish to fail closed without human opt-in, got ${JSON.stringify(blockedNoApproval)}`,
     );
+    // M8: Verify executeNpmPublish finally restores private: true lock after mock publish (both success & failure, NEVER real npm publish!)
+    const mockSuccessRes = executeNpmPublish(npmPkgDir, {
+      dryRun: false,
+      userExplicitlyApproved: true,
+      approvedBy: 'release-operator',
+      confirmationToken: 'mock-confirm-token-01',
+      expectedConfirmationToken: 'mock-confirm-token-01',
+      commandRunner: (_cmd, _args, cwd) => {
+        const duringPkg = JSON.parse(readFileSync(path.join(cwd, 'package.json'), 'utf8'));
+        assert(duringPkg.private === false, 'Expected package.json private: false temporarily during mock publish');
+        return { exitCode: 0, stdout: '+ @dss-e2e/k-ledger-ui@1.0.0 (mock)', stderr: '' };
+      },
+    });
+    assert(mockSuccessRes.published === true && mockSuccessRes.exitCode === 0, 'Expected mock executeNpmPublish to succeed');
+    const pkgAfterMockSuccess = JSON.parse(readFileSync(path.join(npmPkgDir, 'package.json'), 'utf8'));
+    assert(pkgAfterMockSuccess.private === true, 'M8: Expected finally to restore private: true after mock publish success');
+
+    const mockFailRes = executeNpmPublish(npmPkgDir, {
+      dryRun: false,
+      userExplicitlyApproved: true,
+      approvedBy: 'release-operator',
+      confirmationToken: 'mock-confirm-token-02',
+      expectedConfirmationToken: 'mock-confirm-token-02',
+      commandRunner: () => ({ exitCode: 1, stdout: '', stderr: 'mock registry error' }),
+    });
+    assert(mockFailRes.published === false && mockFailRes.exitCode === 1, 'Expected mock failing executeNpmPublish to return exitCode 1');
+    const pkgAfterMockFail = JSON.parse(readFileSync(path.join(npmPkgDir, 'package.json'), 'utf8'));
+    assert(pkgAfterMockFail.private === true, 'M8: Expected finally to restore private: true after mock publish failure');
     record(
       'npm-publish-gate',
-      'Fail-closed user-opt-in-only npm publish gate',
-      `Blocked unauthorized/automation publish with ${blockedNoApproval.blockers.length} blocker(s); private: true preserved`,
+      'Fail-closed user-opt-in-only npm publish gate & M8 private lock restore',
+      `Blocked unauthorized/automation publish with ${blockedNoApproval.blockers.length} blocker(s); mock publish restored private: true in finally (success & failure)`,
     );
 
     const report = {
@@ -722,12 +755,14 @@ if (rootEl) {
       npmPackageVerification: {
         packageName: pkgJson.name,
         version: pkgJson.version,
-        privateLocked: pkgJson.private === true,
+        privateLocked: pkgAfterMockFail.private === true,
+        compilerUsed: preparedPkg.compilerUsed,
         tscExitCode: tscRun.status,
         npmPackExitCode: packRun.status,
         tarballFileCount: packedFiles.length,
         tarballFiles: packedFiles,
         failClosedPublishBlocked: blockedNoApproval.published === false,
+        privateLockRestoredAfterMockPublish: pkgAfterMockSuccess.private === true && pkgAfterMockFail.private === true,
       },
       consoleErrors,
       pageExceptions,

@@ -641,11 +641,24 @@ async function run() {
     })()`);
     assert(hasTableAndRisks, 'Expected before/after table & remaining risks in approval report');
 
-    // Transition status via Hold button
+    // M10 honest cohort state: seed cohort snapshots start empty until real cohort eval runs
+    const cohortText = await cdp.evaluate(`document.getElementById('cohort-metrics-panel')?.textContent || ''`);
+    assert(
+      cohortText.includes('No live cohort runs recorded yet') && !cohortText.includes('1.0.0 → 1.1.0'),
+      `Expected honest empty cohort panel before cohort eval, got "${cohortText.slice(0, 120)}"`,
+    );
+
+    // Transition status via Hold button, then approve via updated Studio UI (/api/approvals/issue-token -> decide)
     await cdp.evaluate(`document.querySelector('#approval-reports-list [data-decide-status="on_hold"]').click()`);
     await cdp.waitFor(
       `document.querySelector('#approval-reports-list .badge-status-on_hold') !== null`,
       'Approval report transitioned to on_hold',
+    );
+
+    await cdp.evaluate(`document.querySelector('#approval-reports-list [data-decide-status="approved"]').click()`);
+    await cdp.waitFor(
+      `document.querySelector('#approval-reports-list .badge-status-approved') !== null`,
+      'Approval report transitioned to approved via /api/approvals/issue-token + X-DSS-Studio-Session',
     );
 
     // Toggle Q67 External Opt-In
@@ -659,7 +672,7 @@ async function run() {
       'External opt-in toggled ON',
     );
     await captureStudioPair('approvals');
-    recordAssertion('tab-approvals', 'Self-improvement scan, approval transition & Q67 opt-in', `${reportCount} report(s), transitioned to on_hold, external opt-in active`);
+    recordAssertion('tab-approvals', 'Self-improvement scan, honest empty cohort, approval flow & Q67 opt-in', `${reportCount} report(s), honest empty cohort UI, on_hold -> approved via issue-token, external opt-in active`);
 
     // =========================================================================
     // Visual Captures: Generated Directions A/B/C, Docs Site, Service Examples
