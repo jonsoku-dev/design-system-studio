@@ -1,7 +1,7 @@
 # Runtime Governance & Model-Policy Audit Report (P04 / P05 / P06 / Q47 / Q64)
 
 - **Verdict**: `PASS`
-- **Audited At**: `2026-12-06T20:46:54.037Z`
+- **Audited At**: `2026-12-06T23:52:47.381Z`
 - **Orca Run ID**: `run_0b7f8c9bc71d`
 - **Coordinator**: Antigravity Orchestrator (Neon)
 - **Worker Model Policy (P05)**: `antigravity/gemini-4-neon`
@@ -11,9 +11,9 @@
 
 | Policy | Status | Details |
 | :--- | :--- | :--- |
-| P04 Orca Orchestration | **PASS** | Coordinator "Antigravity Orchestrator (Neon)" verified with run run_0b7f8c9bc71d and 50 worker receipt(s). |
-| P05 Worker Model Policy | **PASS** | All 38 non-review worker receipts used antigravity/gemini-4-neon (0 unauthorized fallbacks). |
-| P06 / Q47 / Q64 Independent Cold Review | **PASS** | 12 independent review worker(s) on antigravity/gemini-4-carbon, claude/claude-opus-5-5 with 7 verified orphan snapshot(s) (0 parents, 0 forbidden files, 0 worktree writes). |
+| P04 Orca Orchestration | **PASS** | Coordinator "Antigravity Orchestrator (Neon)" verified with run run_0b7f8c9bc71d and 55 worker receipt(s). |
+| P05 Worker Model Policy | **PASS** | All 41 non-review worker receipts used antigravity/gemini-4-neon (0 unauthorized fallbacks). |
+| P06 / Q47 / Q64 Independent Cold Review | **PASS** | 14 independent review worker(s) on antigravity/gemini-4-carbon, claude/claude-opus-5-5 with 8 verified orphan snapshot(s) (0 parents, 0 forbidden files, 0 worktree writes). |
 
 ## Orphan Review Snapshot Isolation (`review-snapshot/*`)
 
@@ -25,13 +25,19 @@
 | `review-snapshot/final-r4` | 1 | 0 | 200 | 0 | **PASS** |
 | `review-snapshot/final-r5` | 1 | 0 | 200 | 0 | **PASS** |
 | `review-snapshot/final-r6` | 1 | 0 | 200 | 0 | **PASS** |
+| `review-snapshot/final-r7` | 1 | 0 | 200 | 0 | **PASS** |
 | `review-snapshot/r1` | 1 | 0 | 106 | 0 | **PASS** |
 
 ## Orca Worker Receipts (Sanitized Paths)
 
 | Dispatch ID | Task ID | Role | Model / Agent | Evidence Source | State | Workspace | Clean / Compliant |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `ctx_2bf1dfab20ad` | `task_d9af52d055b9` | worker | `antigravity/gemini-4-neon` | orca-worker-list | ready | `workspaces/design-system-studio/m13b-carbon-r6-polish-and-pack` | **PASS** |
+| `ctx_08eed1113513` | `task_84820629c172` | worker | `antigravity/gemini-4-neon` | orca-worker-list | ready | `workspaces/design-system-studio/m14-final-pack` | **PASS** |
+| `ctx_46ab050c5e62` | `task_86d77c09ef57` | worker | `antigravity/gemini-4-neon` | orca-worker-list | succeeded | `workspaces/design-system-studio/m14-fix-symlink-mcp-studio` | **PASS** |
+| `ctx_4bd86f4a4c8b` | `task_89bf2d1ec494` | worker | `antigravity/gemini-4-neon` | orca-worker-list | succeeded | `workspaces/design-system-studio/m14-fix-git-npm-license` | **PASS** |
+| `ctx_8367534d6731` | `task_d90520ca8c21` | review | `antigravity/gemini-4-carbon` | orca-worker-list | ready | `workspaces/design-system-studio/review-final-carbon-r7` | **dirty=0, PASS** |
+| `ctx_ba64917df9d8` | `task_a0840e53f3a0` | review | `claude/claude-opus-5-5` | orca-worker-read(provider=claude)+task-title | succeeded | `workspaces/design-system-studio/review-final-opus-r7` | **dirty=0, PASS** |
+| `ctx_2bf1dfab20ad` | `task_d9af52d055b9` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m13b-carbon-r6-polish-and-pack` | **PASS** |
 | `ctx_be8786d563fc` | `task_63cf664f33dc` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m13-final-pack` | **PASS** |
 | `ctx_38be0bb13e5c` | `task_035444acb59d` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m13-fix-figma-worktree-mcp-studio` | **PASS** |
 | `ctx_7f0e85487a4b` | `task_4ac720a50665` | worker | `antigravity/gemini-4-neon` | orca-worker-read(provider=antigravity,liveness=exited) | succeeded | `workspaces/design-system-studio/m13-fix-license-npm-graph` | **PASS** |
