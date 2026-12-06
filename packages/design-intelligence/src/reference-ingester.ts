@@ -77,6 +77,68 @@ export class ReferenceSizeLimitError extends Error {
   }
 }
 
+export class ReferenceSecretFileError extends Error {
+  readonly code = 'SECRET_FILE_BLOCKED';
+  readonly attemptedSource: string;
+
+  constructor(attemptedSource: string) {
+    const safeName = path.basename(attemptedSource) || 'secret-file';
+    super(
+      `Refusing to ingest restricted secret/credential file "${safeName}" by default.`,
+    );
+    this.name = 'ReferenceSecretFileError';
+    this.attemptedSource = safeName;
+  }
+}
+
+const RESTRICTED_SECRET_BASENAME_REGEX =
+  /^(?:\.env(?:\..+)?|\.npmrc|\.pypirc|\.netrc|\.htpasswd|id_(?:rsa|ed25519|ecdsa|dsa)(?:\..*)?)$/i;
+const RESTRICTED_SECRET_EXTENSION_REGEX = /\.(?:pem|key|p12|pfx)$/i;
+
+function isRestrictedSecretFilePath(filePath: string): boolean {
+  const normalized = filePath.trim().replace(/\\/g, '/').replace(/\/+$/, '');
+  if (!normalized) return false;
+  const base = path.posix.basename(normalized);
+  if (!base) return false;
+  return (
+    RESTRICTED_SECRET_BASENAME_REGEX.test(base) ||
+    RESTRICTED_SECRET_EXTENSION_REGEX.test(base)
+  );
+}
+
+const INGEST_SECRET_VALUE_PATTERNS: readonly RegExp[] = [
+  /npm_[A-Za-z0-9]{16,}/,
+  /(?:^|[\s:])_authToken\s*=\s*(?!\$\{)[^\s'"]{4,}/i,
+  /github_pat_[A-Za-z0-9_]{20,}/,
+  /gh[pousr]_[A-Za-z0-9_]{16,}/,
+  /glpat-[A-Za-z0-9_-]{16,}/,
+  /sk-(?:ant-[A-Za-z0-9_-]{10,}|proj-[A-Za-z0-9_-]{12,}|[A-Za-z0-9_-]{16,})/,
+  /\b(?:sk|rk)_live_[A-Za-z0-9]{8,}/,
+  /\bxox[baprs]-[A-Za-z0-9-]{6,}/,
+  /\bAIza[0-9A-Za-z_-]{30,}/,
+  /\bfigd_[A-Za-z0-9_-]{12,}/,
+  /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/,
+  /(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?):\/\/[^/\s:@]+:[^@\s]+@[^\s]+/i,
+  /AKIA[0-9A-Z]{16}/,
+  /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/,
+  /(?<![-A-Za-z0-9_])(?:[A-Z0-9_]*?(?:DB_PASSWORD|AWS_SECRET_ACCESS_KEY|DATABASE_URL|API_KEY|SECRET_KEY|ACCESS_TOKEN|AUTH_TOKEN|PRIVATE_KEY|NEXTAUTH_SECRET|STRIPE_SECRET_KEY|PASSWORD|SECRET|TOKEN))\s*(?:=|:)\s*['"]?(?!\$\{)[^\s'",}\\]{4,}/,
+];
+
+function containsPotentialSecretText(value: string): boolean {
+  return INGEST_SECRET_VALUE_PATTERNS.some((rx) => rx.test(value));
+}
+
+function sanitizeErrorMessage(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  if (err instanceof SyntaxError || /JSON|Unexpected token/i.test(raw)) {
+    return 'Malformed JSON payload.';
+  }
+  if (containsPotentialSecretText(raw)) {
+    return 'Reference ingestion failed (sensitive details redacted).';
+  }
+  return raw;
+}
+
 export const DEFAULT_MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
 const MAX_HTTP_REDIRECT_HOPS = 3;
 
@@ -207,9 +269,12 @@ const SENSITIVE_REDIRECT_HEADER_SET = new Set<string>([
   'x-auth-token',
   'private-token',
   'x-access-token',
+  'x-session-id',
+  'x-credential',
 ]);
 
-const SENSITIVE_REDIRECT_HEADER_KEYWORD_REGEX = /(?:token|secret|auth|password|key)/i;
+const SENSITIVE_REDIRECT_HEADER_KEYWORD_REGEX =
+  /(?:token|secret|auth|cred|session|cookie|key|pass)/i;
 
 function isSensitiveRedirectHeader(headerName: string): boolean {
   const lower = headerName.trim().toLowerCase();
@@ -532,6 +597,7 @@ export interface IngestReferenceOptions {
   timeoutMs?: number;
   maxBytes?: number;
   allowPrivateNetwork?: boolean;
+  allowSecretFiles?: boolean;
   dnsLookupFn?: SafeHttpTargetOptions['dnsLookupFn'];
   fetchImpl?: typeof fetch;
 }
@@ -737,12 +803,16 @@ function parseCssContent(content: string): RawExtractedData {
   return data;
 }
 
-function parseJsonTokensOrFigma(content: string): RawExtractedData {
+function parseJsonTokensOrFigma(content: string, sourceLabel?: string): RawExtractedData {
   let parsed: unknown;
   try {
     parsed = JSON.parse(content);
   } catch {
-    return parsePlainTextContent(content);
+    // Fail closed without echoing raw malformed JSON text or potential secrets into title/excerpts
+    const fallback = emptyRawData('json-tokens');
+    fallback.title = sourceLabel ? path.basename(sourceLabel) : 'malformed-json';
+    fallback.colors = extractHexColors(content);
+    return fallback;
   }
 
   const isFigma =
@@ -761,6 +831,12 @@ function parseJsonTokensOrFigma(content: string): RawExtractedData {
 
   const recordToken = (keyPath: string, value: unknown, typeHint?: string): void => {
     const cleanKey = keyPath.replace(/^\.+/, '');
+    if (/(?:password|secret|api[_-]?key|auth[_-]?token|access[_-]?token|private[_-]?key)/i.test(cleanKey)) {
+      return;
+    }
+    if (typeof value === 'string' && containsPotentialSecretText(value)) {
+      return;
+    }
     if (cleanKey) tokenKeys.push(cleanKey);
     const lowerKey = cleanKey.toLowerCase();
     const lowerType = (typeHint ?? '').toLowerCase();
@@ -1245,18 +1321,30 @@ function parseHtmlContent(content: string): RawExtractedData {
   return data;
 }
 
-function parsePlainTextContent(content: string): RawExtractedData {
+function parsePlainTextContent(content: string, sourceLabel?: string): RawExtractedData {
   const data = emptyRawData('text');
   data.colors = extractHexColors(content);
   data.fontFamilies = extractFontFamilies(content);
   data.cssCustomProperties = extractCssCustomProperties(content);
   data.motionCues = extractMotionCues(content);
-  const lines = content
+  const safeLines = content
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter(Boolean);
-  data.title = lines[0]?.slice(0, 120);
-  data.textExcerpts = dedupeStrings(lines, 12);
+    .filter((l) => l.length > 0 && !containsPotentialSecretText(l));
+  const firstSafeLine = safeLines[0];
+  const looksLikeRawConfigOrJson =
+    firstSafeLine !== undefined &&
+    (/^\s*[{[]/.test(firstSafeLine) || /^[A-Z0-9_]{3,}\s*=/.test(firstSafeLine));
+  data.title =
+    firstSafeLine && !looksLikeRawConfigOrJson
+      ? firstSafeLine.slice(0, 120)
+      : sourceLabel
+        ? path.basename(sourceLabel)
+        : undefined;
+  data.textExcerpts = dedupeStrings(
+    safeLines.filter((l) => !/^[A-Z0-9_]{3,}\s*=/.test(l)),
+    12,
+  );
   return data;
 }
 
@@ -1392,7 +1480,10 @@ function isHttpUrl(source: string): boolean {
 function looksLikeLocalFilePath(source: string, ref: ParsedReference): boolean {
   const s = source.trim();
   if (isHttpUrl(s)) return false;
-  if (ref.type === 'natural-language' && !/[\\/]|\.(css|scss|json|tsx?|jsx?|svg|md|mdx|pdf|html?)$/i.test(s)) {
+  if (isRestrictedSecretFilePath(s) && !/\s{2,}/.test(s)) {
+    return true;
+  }
+  if (ref.type === 'natural-language' && !/[\\/]|\.(css|scss|json|tsx?|jsx?|svg|md|mdx|pdf|html?|txt)$/i.test(s)) {
     return false;
   }
   if (s.startsWith('./') || s.startsWith('../') || s.startsWith('/') || /^[A-Za-z]:[\\/]/.test(s)) {
@@ -1460,14 +1551,14 @@ function parseLocalBuffer(
   }
   const text = buf.toString('utf8');
   if (ext === '.css' || ext === '.scss') return parseCssContent(text);
-  if (ext === '.json') return parseJsonTokensOrFigma(text);
+  if (ext === '.json') return parseJsonTokensOrFigma(text, filePath);
   if (ext === '.tsx' || ext === '.ts' || ext === '.jsx' || ext === '.js') {
     return parseTsxComponentContent(text);
   }
   if (ext === '.svg') return parseSvgContent(text);
   if (ext === '.md' || ext === '.mdx') return parseMarkdownContent(text);
   if (ext === '.html' || ext === '.htm') return parseHtmlContent(text);
-  return parsePlainTextContent(text);
+  return parsePlainTextContent(text, filePath);
 }
 
 export async function ingestReference(
@@ -1535,7 +1626,7 @@ export async function ingestReference(
       } else {
         const text = buf.toString('utf8');
         if (contentType.includes('application/json') || finalUrl.toLowerCase().endsWith('.json')) {
-          raw = parseJsonTokensOrFigma(text);
+          raw = parseJsonTokensOrFigma(text, finalUrl);
         } else if (contentType.includes('text/css') || finalUrl.toLowerCase().endsWith('.css')) {
           raw = parseCssContent(text);
         } else if (contentType.includes('image/svg+xml') || finalUrl.toLowerCase().endsWith('.svg')) {
@@ -1543,7 +1634,7 @@ export async function ingestReference(
         } else if (contentType.includes('text/html') || /<html|<head|<body|<h1/i.test(text)) {
           raw = parseHtmlContent(text);
         } else {
-          raw = parsePlainTextContent(text);
+          raw = parsePlainTextContent(text, finalUrl);
         }
       }
 
@@ -1562,7 +1653,7 @@ export async function ingestReference(
       if (err instanceof ReferenceSsrfError || err instanceof ReferenceSizeLimitError) {
         throw err;
       }
-      const message = err instanceof Error ? err.message : String(err);
+      const message = sanitizeErrorMessage(err);
       return {
         reference: parsedRef,
         status: 'error',
@@ -1578,6 +1669,12 @@ export async function ingestReference(
   // 2. Local file ingestion (bounded by baseDir)
   if (looksLikeLocalFilePath(source, parsedRef)) {
     const resolvedPath = resolveBoundedLocalPath(source, options.baseDir);
+    if (
+      options.allowSecretFiles !== true &&
+      (isRestrictedSecretFilePath(source) || isRestrictedSecretFilePath(resolvedPath))
+    ) {
+      throw new ReferenceSecretFileError(source);
+    }
     if (!existsSync(resolvedPath)) {
       return {
         reference: parsedRef,
@@ -1695,8 +1792,12 @@ export function createHttpWebFetcher(options: HttpWebFetcherOptions): DomainWebF
     const bodyText = buf.toString('utf8');
 
     if (contentType.includes('application/json') || /^\s*[{[]/.test(bodyText)) {
-      const parsed = JSON.parse(bodyText) as DomainWebFetcherResult;
-      return parsed;
+      try {
+        const parsed = JSON.parse(bodyText) as DomainWebFetcherResult;
+        return parsed;
+      } catch {
+        throw new Error(`Web research endpoint returned malformed JSON for "${finalUrl}".`);
+      }
     }
 
     // Parse HTML response into structured DomainWebFetcherResult
@@ -2000,7 +2101,12 @@ export class HttpImageGenerationProvider implements ImageGenerationProvider {
       }
 
       const buf = await readResponseBufferWithLimit(response, this.endpointUrl, this.maxBytes);
-      const payload = JSON.parse(buf.toString('utf8')) as Record<string, unknown>;
+      let payload: Record<string, unknown>;
+      try {
+        payload = JSON.parse(buf.toString('utf8')) as Record<string, unknown>;
+      } catch {
+        throw new Error('HTTP image provider returned malformed JSON payload.');
+      }
       const mimeType = payload['mimeType'];
       const uriOrData = payload['uriOrData'];
       const appliedArtDirection = payload['appliedArtDirection'];

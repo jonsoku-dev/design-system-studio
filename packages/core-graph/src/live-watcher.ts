@@ -108,11 +108,18 @@ function safeCollectFiles(
   out: Set<string>,
   visitedRealDirs: Set<string> = new Set<string>(),
   realRoot: string = resolveRealRoot(rootDir),
+  ignoredDirNames: ReadonlySet<string> = IGNORED_DIR_NAMES,
 ): void {
   const fullPath = path.resolve(rootDir, entryRelPath);
   if (!existsSync(fullPath)) return;
   const realTarget = resolveContainedRealPath(realRoot, fullPath);
   if (!realTarget) return;
+
+  const isRootEntry = path.resolve(rootDir) === fullPath;
+  if (!isRootEntry && realTarget === realRoot) {
+    // Skip symlinks pointing back to rootDir so files are never duplicated
+    return;
+  }
 
   let stat;
   try {
@@ -138,11 +145,11 @@ function safeCollectFiles(
     return;
   }
   for (const name of entries) {
-    if (IGNORED_DIR_NAMES.has(name)) continue;
+    if (ignoredDirNames.has(name)) continue;
     const childFull = path.join(fullPath, name);
     const childRel = normalizeRelPath(path.relative(rootDir, childFull));
     if (!childRel || childRel.startsWith('..')) continue;
-    safeCollectFiles(rootDir, childRel, out, visitedRealDirs, realRoot);
+    safeCollectFiles(rootDir, childRel, out, visitedRealDirs, realRoot, ignoredDirNames);
   }
 }
 
@@ -161,6 +168,12 @@ function safeCollectDirs(
   const realTarget = resolveContainedRealPath(realRoot, fullPath);
   if (!realTarget) return;
 
+  const isRootEntry = path.resolve(rootDir) === fullPath;
+  if (!isRootEntry && realTarget === realRoot) {
+    // Skip any symlink pointing back to rootDir
+    return;
+  }
+
   let stat;
   try {
     stat = statSync(realTarget);
@@ -168,7 +181,12 @@ function safeCollectDirs(
     return;
   }
   if (stat.isFile()) {
-    out.add(path.dirname(fullPath));
+    const parentDir = path.dirname(fullPath);
+    const parentReal = resolveContainedRealPath(realRoot, parentDir);
+    if (parentReal && !visitedRealDirs.has(parentReal)) {
+      visitedRealDirs.add(parentReal);
+      out.add(parentDir);
+    }
     return;
   }
   if (!stat.isDirectory()) return;
@@ -189,7 +207,7 @@ function safeCollectDirs(
     const childFull = path.join(fullPath, name);
     try {
       const childReal = resolveContainedRealPath(realRoot, childFull);
-      if (childReal && statSync(childReal).isDirectory()) {
+      if (childReal && childReal !== realRoot && !visitedRealDirs.has(childReal) && statSync(childReal).isDirectory()) {
         safeCollectDirs(
           rootDir,
           path.relative(rootDir, childFull),
@@ -309,6 +327,8 @@ export class LiveChangeWatcher {
   }
 
   private refreshTrackedPaths(): void {
+    const realRoot = resolveRealRoot(this.rootDir);
+    const visitedRealDirs = new Set<string>();
     for (const node of this.graphStore.listNodes()) {
       if (node.sourcePath) {
         const normalized = normalizeRelPath(node.sourcePath);
@@ -318,8 +338,21 @@ export class LiveChangeWatcher {
       }
     }
 
-    for (const watchRel of this.watchPaths) {
-      safeCollectFiles(this.rootDir, watchRel, this.trackedPaths);
+    if (this.watchPaths.length > 0) {
+      for (const watchRel of this.watchPaths) {
+        safeCollectFiles(this.rootDir, watchRel, this.trackedPaths, visitedRealDirs, realRoot);
+      }
+    } else if (!this.includeGitDiff || !existsSync(path.join(this.rootDir, '.git'))) {
+      // In non-git directories (or when git-diff is disabled) with watchPaths omitted,
+      // collect initial files under rootDir so pre-existing files are baselined and edits report 'modified'.
+      safeCollectFiles(
+        this.rootDir,
+        '.',
+        this.trackedPaths,
+        visitedRealDirs,
+        realRoot,
+        DEFAULT_ROOT_WATCH_IGNORED_DIR_NAMES,
+      );
     }
   }
 
@@ -588,7 +621,42 @@ export class LiveChangeWatcher {
     const visitedRealDirs = new Set<string>();
     const realRoot = resolveRealRoot(this.rootDir);
 
+    // Seed rootDir first when watching root so root-pointing symlinks in subdirectories
+    // are deduplicated by canonical realpath before any subdirectory recursion.
+    const shouldWatchRootDirectly =
+      existsSync(this.rootDir) &&
+      (this.watchPaths.length === 0 ||
+        this.watchPaths.some((p) => p === '' || p === '.'));
+    if (shouldWatchRootDirectly) {
+      dirs.add(this.rootDir);
+    }
+    // Always seed realRoot in visitedRealDirs before recursing subdirectories so a symlink
+    // pointing back to rootDir is never watched a second time.
+    visitedRealDirs.add(realRoot);
+
     for (const rel of this.watchPaths) {
+      if (rel === '' || rel === '.') {
+        let rootEntries: string[];
+        try {
+          rootEntries = readdirSync(this.rootDir);
+        } catch {
+          rootEntries = [];
+        }
+        for (const name of rootEntries) {
+          if (dirs.size >= this.maxWatchedDirs) break;
+          if (IGNORED_DIR_NAMES.has(name)) continue;
+          const childFull = path.join(this.rootDir, name);
+          try {
+            const childReal = resolveContainedRealPath(realRoot, childFull);
+            if (childReal && !visitedRealDirs.has(childReal) && statSync(childReal).isDirectory()) {
+              safeCollectDirs(this.rootDir, name, dirs, visitedRealDirs, realRoot, this.maxWatchedDirs);
+            }
+          } catch {
+            // Ignore transient entries
+          }
+        }
+        continue;
+      }
       safeCollectDirs(this.rootDir, rel, dirs, visitedRealDirs, realRoot, this.maxWatchedDirs);
     }
     for (const rel of this.discoveredWatchDirs) {
@@ -610,19 +678,37 @@ export class LiveChangeWatcher {
         // even when options.watchPaths was omitted and only trackedRelativePaths was supplied.
         safeCollectDirs(this.rootDir, dirRel, dirs, visitedRealDirs, realRoot, this.maxWatchedDirs);
       } else {
-        dirs.add(dir);
+        dirs.add(this.rootDir);
       }
     }
     if (this.watchPaths.length === 0 && existsSync(this.rootDir)) {
-      safeCollectDirs(
-        this.rootDir,
-        '.',
-        dirs,
-        visitedRealDirs,
-        realRoot,
-        this.maxWatchedDirs,
-        DEFAULT_ROOT_WATCH_IGNORED_DIR_NAMES,
-      );
+      let rootEntries: string[];
+      try {
+        rootEntries = readdirSync(this.rootDir);
+      } catch {
+        rootEntries = [];
+      }
+      for (const name of rootEntries) {
+        if (dirs.size >= this.maxWatchedDirs) break;
+        if (DEFAULT_ROOT_WATCH_IGNORED_DIR_NAMES.has(name)) continue;
+        const childFull = path.join(this.rootDir, name);
+        try {
+          const childReal = resolveContainedRealPath(realRoot, childFull);
+          if (childReal && !visitedRealDirs.has(childReal) && statSync(childReal).isDirectory()) {
+            safeCollectDirs(
+              this.rootDir,
+              name,
+              dirs,
+              visitedRealDirs,
+              realRoot,
+              this.maxWatchedDirs,
+              DEFAULT_ROOT_WATCH_IGNORED_DIR_NAMES,
+            );
+          }
+        } catch {
+          // Ignore transient entries
+        }
+      }
     }
     if (dirs.size === 0 && existsSync(this.rootDir)) {
       dirs.add(this.rootDir);
@@ -661,9 +747,19 @@ export class LiveChangeWatcher {
       }
     }
 
+    const realRoot = resolveRealRoot(this.rootDir);
+    const activeRealDirs = new Set<string>();
+    for (const watchedDir of this.watchers.keys()) {
+      const resolved = resolveContainedRealPath(realRoot, watchedDir);
+      if (resolved) activeRealDirs.add(resolved);
+    }
+
     for (const dir of this.computeWatchDirectories()) {
       if (this.watchers.has(dir)) continue;
       if (this.watchers.size >= this.maxWatchedDirs) break;
+      const canonicalDir = resolveContainedRealPath(realRoot, dir);
+      if (!canonicalDir || activeRealDirs.has(canonicalDir)) continue;
+      activeRealDirs.add(canonicalDir);
       try {
         const watcher = watch(dir, (_eventType, filename) => {
           if (!this.running) return;
@@ -717,6 +813,18 @@ export class LiveChangeWatcher {
     this.refreshTrackedPaths();
     if (!this.baselineInitialized) {
       this.captureBaseline();
+    } else if (!this.includeGitDiff || !existsSync(path.join(this.rootDir, '.git'))) {
+      // Seed hashes for any pre-existing non-git files discovered before start()
+      // so editing them emits 'modified' instead of 'added'.
+      const missingPaths = [...this.trackedPaths].filter(
+        (rel) => !Object.prototype.hasOwnProperty.call(this.previousFileHashes, rel),
+      );
+      if (missingPaths.length > 0) {
+        const seeded = captureFileSnapshot(this.rootDir, missingPaths);
+        for (const [rel, hash] of Object.entries(seeded)) {
+          this.previousFileHashes[rel] = hash;
+        }
+      }
     }
     this.running = true;
 

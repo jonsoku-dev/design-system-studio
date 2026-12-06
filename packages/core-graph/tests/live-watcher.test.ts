@@ -461,4 +461,42 @@ describe('Q53 LiveChangeWatcher', () => {
       ),
     ).toBe(true);
   });
+
+  it('R5 L3 regression: seeds initial non-git file snapshots so edits emit "modified" (not "added") and deduplicates root-pointing symlinks', () => {
+    const nonGitDir = mkdtempSync(path.join(os.tmpdir(), 'dss-live-nongit-l3-'));
+    cleanupDirs.push(nonGitDir);
+    mkdirSync(path.join(nonGitDir, 'tokens'), { recursive: true });
+    mkdirSync(path.join(nonGitDir, 'sub'), { recursive: true });
+    const preExistingFile = path.join(nonGitDir, 'tokens', 'palette.json');
+    writeFileSync(preExistingFile, '{"brand":"#0F172A"}\n', 'utf8');
+
+    // Symlink inside sub/ pointing back to rootDir (nonGitDir)
+    symlinkSync(nonGitDir, path.join(nonGitDir, 'sub', 'back-to-root'));
+
+    const { store } = createSampleStore();
+    const watcher = new LiveChangeWatcher({
+      rootDir: nonGitDir,
+      graphStore: store,
+      useFsWatch: true,
+      debounceMs: 25,
+      pollIntervalMs: 0,
+    });
+    activeWatchers.push(watcher);
+
+    const status = watcher.start();
+    // Only rootDir + tokens + sub (3 canonical directories; sub/back-to-root MUST be deduplicated)
+    expect(status.watchedDirsCount).toBe(3);
+
+    // No spurious events before editing
+    expect(watcher.scanOnce()).toBeNull();
+
+    // Editing a pre-existing file in a non-git directory MUST report 'modified' (not 'added') exactly once
+    writeFileSync(preExistingFile, '{"brand":"#1D4ED8"}\n', 'utf8');
+    const scan = watcher.scanOnce();
+    expect(scan).not.toBeNull();
+    const paletteEvents = scan!.events.filter((e) => e.sourcePath === 'tokens/palette.json');
+    expect(paletteEvents).toHaveLength(1);
+    expect(paletteEvents[0]?.kind).toBe('modified');
+    expect(scan!.events.some((e) => e.sourcePath?.includes('back-to-root'))).toBe(false);
+  });
 });
