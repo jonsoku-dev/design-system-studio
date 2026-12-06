@@ -140,6 +140,7 @@ export interface CreateRuntimeStateOptions {
   stateDir?: string;
   cwd?: string;
   runtimeDir?: string;
+  env?: NodeJS.ProcessEnv;
   studioLoader?: StudioModuleLoader;
   allowPrivateNetwork?: boolean;
   figmaPolicy?: FigmaPermissionPolicy;
@@ -626,6 +627,7 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
     stateDir: options.stateDir,
     cwd: options.cwd,
     runtimeDir: options.runtimeDir,
+    env: options.env,
   });
 
   const loadWarnings: string[] = [...paths.warnings];

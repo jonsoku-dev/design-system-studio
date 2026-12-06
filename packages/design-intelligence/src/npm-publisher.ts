@@ -713,9 +713,18 @@ function compileComponentsWithTypeScript(
     mkdirSync(distDir, { recursive: true });
   }
 
-  const hasLocalReactTypes =
-    existsSync(path.join(bundleDir, 'node_modules', '@types', 'react', 'index.d.ts')) ||
-    existsSync(path.join(process.cwd(), 'node_modules', '@types', 'react', 'index.d.ts'));
+  const hasReactTypesInAncestors = (startDir: string): boolean => {
+    let current = path.resolve(startDir);
+    while (true) {
+      if (existsSync(path.join(current, 'node_modules', '@types', 'react', 'index.d.ts'))) {
+        return true;
+      }
+      const parent = path.dirname(current);
+      if (parent === current) return false;
+      current = parent;
+    }
+  };
+  const hasLocalReactTypes = hasReactTypesInAncestors(path.join(bundleDir, 'components'));
 
   const shimVirtualPath = path.join(bundleDir, 'components', '__dss_ambient_react__.d.ts');
   const compilerOptions: Record<string, unknown> = {
