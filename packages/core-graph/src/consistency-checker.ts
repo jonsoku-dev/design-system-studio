@@ -82,7 +82,71 @@ export interface ConsistencyCheckOptions {
 
 const AUTO_START_REGEX = /^<!--\s*dss:auto:start:([a-zA-Z0-9._:-]+)\s*-->$/;
 const AUTO_END_REGEX = /^<!--\s*dss:auto:end:([a-zA-Z0-9._:-]+)\s*-->$/;
+const AUTO_MARKER_INLINE_REGEX =
+  /<!--(\s*dss:auto:(?:start|end):[a-zA-Z0-9._:-]+\s*)-->/g;
 const REVIEW_FLAG_REGEX = /<!--\s*dss:review-required:[^>]*-->/;
+const YAML_FRONTMATTER_REGEX =
+  /^---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
+
+interface FenceState {
+  char: '`' | '~';
+  length: number;
+}
+
+function parseOpeningFence(line: string): FenceState | null {
+  const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+  if (!match?.[1]) return null;
+  const fence = match[1];
+  const info = match[2] ?? '';
+  const char = fence[0] as '`' | '~';
+  if (char === '`' && info.includes('`')) {
+    return null;
+  }
+  return { char, length: fence.length };
+}
+
+function isClosingFence(line: string, fence: FenceState): boolean {
+  const escapedChar = fence.char === '`' ? '`' : '~';
+  const pattern = new RegExp(`^ {0,3}${escapedChar}{${fence.length},}[ \\t]*$`);
+  return pattern.test(line);
+}
+
+function sanitizeGuardedBlockBody(body: string): string {
+  const cleanBody = body.replace(/^\n+|\n+$/g, '');
+  if (cleanBody.length === 0) return '';
+
+  const lines = cleanBody.split(/\r?\n/);
+  const sanitizedLines: string[] = [];
+  let activeFence: FenceState | null = null;
+
+  for (const line of lines) {
+    if (activeFence) {
+      sanitizedLines.push(line);
+      if (isClosingFence(line, activeFence)) {
+        activeFence = null;
+      }
+      continue;
+    }
+
+    const openingFence = parseOpeningFence(line);
+    if (openingFence) {
+      activeFence = openingFence;
+      sanitizedLines.push(line);
+      continue;
+    }
+
+    sanitizedLines.push(
+      line.replace(AUTO_MARKER_INLINE_REGEX, '&lt;!--$1--&gt;'),
+    );
+  }
+
+  // Prevent an unclosed fence inside replacement text from swallowing the real end marker
+  if (activeFence) {
+    sanitizedLines.push(activeFence.char.repeat(activeFence.length));
+  }
+
+  return sanitizedLines.join('\n');
+}
 
 export function parseGuardedDocument(markdown: string): ParsedGuardedDocument {
   const lines = markdown.split(/\r?\n/);
@@ -90,6 +154,7 @@ export function parseGuardedDocument(markdown: string): ParsedGuardedDocument {
   const humanSections: HumanDocSection[] = [];
 
   let activeBlock: { id: string; startLine: number; lines: string[] } | null = null;
+  let activeFence: FenceState | null = null;
   let humanStartLine = 1;
   let humanLines: string[] = [];
 
@@ -111,6 +176,35 @@ export function parseGuardedDocument(markdown: string): ParsedGuardedDocument {
     const lineNum = i + 1;
     const line = lines[i] ?? '';
     const trimmed = line.trim();
+
+    if (activeFence) {
+      if (activeBlock) {
+        activeBlock.lines.push(line);
+      } else {
+        if (humanLines.length === 0) {
+          humanStartLine = lineNum;
+        }
+        humanLines.push(line);
+      }
+      if (isClosingFence(line, activeFence)) {
+        activeFence = null;
+      }
+      continue;
+    }
+
+    const openingFence = parseOpeningFence(line);
+    if (openingFence) {
+      activeFence = openingFence;
+      if (activeBlock) {
+        activeBlock.lines.push(line);
+      } else {
+        if (humanLines.length === 0) {
+          humanStartLine = lineNum;
+        }
+        humanLines.push(line);
+      }
+      continue;
+    }
 
     if (!activeBlock) {
       const startMatch = AUTO_START_REGEX.exec(trimmed);
@@ -151,7 +245,7 @@ export function parseGuardedDocument(markdown: string): ParsedGuardedDocument {
 }
 
 export function renderGuardedBlock(id: string, body: string): string {
-  const cleanBody = body.replace(/^\n+|\n+$/g, '');
+  const cleanBody = sanitizeGuardedBlockBody(body);
   return `<!-- dss:auto:start:${id} -->\n${cleanBody}\n<!-- dss:auto:end:${id} -->`;
 }
 
@@ -167,26 +261,25 @@ export function updateGuardedBlocks(
   const lines = markdown.split(/\r?\n/);
   const updatedBlockIds: string[] = [];
   const foundIds = new Set<string>();
+  const blockByStartLine = new Map<number, GuardedAutoBlock>(
+    parsed.autoBlocks.map((b) => [b.startLine, b]),
+  );
 
   const outputLines: string[] = [];
   let i = 0;
   while (i < lines.length) {
     const line = lines[i] ?? '';
-    const startMatch = AUTO_START_REGEX.exec(line.trim());
-    if (startMatch?.[1]) {
-      const blockId = startMatch[1];
-      foundIds.add(blockId);
-      const block = parsed.autoBlocks.find(
-        (b) => b.id === blockId && b.startLine === i + 1,
-      );
-      if (block && Object.prototype.hasOwnProperty.call(updates, blockId)) {
-        const replacement = updates[blockId] ?? '';
-        outputLines.push(`<!-- dss:auto:start:${blockId} -->`);
-        if (replacement.length > 0) {
-          outputLines.push(...replacement.replace(/^\n+|\n+$/g, '').split(/\r?\n/));
+    const block = blockByStartLine.get(i + 1);
+    if (block) {
+      foundIds.add(block.id);
+      if (Object.prototype.hasOwnProperty.call(updates, block.id)) {
+        const sanitized = sanitizeGuardedBlockBody(updates[block.id] ?? '');
+        outputLines.push(`<!-- dss:auto:start:${block.id} -->`);
+        if (sanitized.length > 0) {
+          outputLines.push(...sanitized.split(/\r?\n/));
         }
-        outputLines.push(`<!-- dss:auto:end:${blockId} -->`);
-        updatedBlockIds.push(blockId);
+        outputLines.push(`<!-- dss:auto:end:${block.id} -->`);
+        updatedBlockIds.push(block.id);
         i = block.endLine;
         continue;
       }
@@ -199,13 +292,24 @@ export function updateGuardedBlocks(
   const humanSectionsFlaggedForReview: number[] = [];
 
   if (options?.flagHumanSectionsForReview && parsed.humanSections.length > 0) {
-    const reason = options.reviewReason ?? 'Linked SSOT source changed; review human prose';
+    const reason = (
+      options.reviewReason ?? 'Linked SSOT source changed; review human prose'
+    ).replace(/-->/g, '--&gt;');
     const marker = `<!-- dss:review-required: ${reason} -->`;
     for (const section of parsed.humanSections) {
       humanSectionsFlaggedForReview.push(section.index);
     }
     if (!REVIEW_FLAG_REGEX.test(resultMarkdown)) {
-      resultMarkdown = `${marker}\n${resultMarkdown}`;
+      const fmMatch = YAML_FRONTMATTER_REGEX.exec(resultMarkdown);
+      if (fmMatch) {
+        const frontmatter = fmMatch[0];
+        const remainder = resultMarkdown.slice(frontmatter.length);
+        resultMarkdown = frontmatter.endsWith('\n')
+          ? `${frontmatter}${marker}\n${remainder}`
+          : `${frontmatter}\n${marker}`;
+      } else {
+        resultMarkdown = `${marker}\n${resultMarkdown}`;
+      }
     } else {
       resultMarkdown = resultMarkdown.replace(REVIEW_FLAG_REGEX, marker);
     }
@@ -244,14 +348,57 @@ const DEFAULT_BLOCKING_CATEGORIES: ReadonlySet<MismatchCategory> = new Set([
   'interview_drift',
 ]);
 
-function compareSemverOrString(a: string, b: string): number {
-  const pa = a.split('.').map((n) => Number(n));
-  const pb = b.split('.').map((n) => Number(n));
-  if (pa.every((n) => !Number.isNaN(n)) && pb.every((n) => !Number.isNaN(n))) {
-    const len = Math.max(pa.length, pb.length);
-    for (let i = 0; i < len; i += 1) {
-      const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+interface ParsedSemver {
+  core: number[];
+  prerelease: string[];
+}
+
+function tryParseSemver(value: string): ParsedSemver | null {
+  const match =
+    /^v?(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(
+      value.trim(),
+    );
+  if (!match?.[1]) return null;
+  const core = match[1].split('.').map((part) => Number.parseInt(part, 10));
+  if (core.some((n) => Number.isNaN(n))) return null;
+  const prerelease = match[2] ? match[2].split('.') : [];
+  return { core, prerelease };
+}
+
+export function compareSemverOrString(a: string, b: string): number {
+  const pa = tryParseSemver(a);
+  const pb = tryParseSemver(b);
+  if (pa && pb) {
+    const coreLen = Math.max(pa.core.length, pb.core.length);
+    for (let i = 0; i < coreLen; i += 1) {
+      const diff = (pa.core[i] ?? 0) - (pb.core[i] ?? 0);
       if (diff !== 0) return diff;
+    }
+
+    const aHasPre = pa.prerelease.length > 0;
+    const bHasPre = pb.prerelease.length > 0;
+    if (!aHasPre && !bHasPre) return 0;
+    if (!aHasPre && bHasPre) return 1;
+    if (aHasPre && !bHasPre) return -1;
+
+    const preLen = Math.max(pa.prerelease.length, pb.prerelease.length);
+    for (let i = 0; i < preLen; i += 1) {
+      const idA = pa.prerelease[i];
+      const idB = pb.prerelease[i];
+      if (idA === undefined) return -1;
+      if (idB === undefined) return 1;
+      if (idA === idB) continue;
+
+      const aIsNum = /^\d+$/.test(idA);
+      const bIsNum = /^\d+$/.test(idB);
+      if (aIsNum && bIsNum) {
+        const diff = Number.parseInt(idA, 10) - Number.parseInt(idB, 10);
+        if (diff !== 0) return diff;
+      } else if (aIsNum !== bIsNum) {
+        return aIsNum ? -1 : 1;
+      } else {
+        return idA < idB ? -1 : 1;
+      }
     }
     return 0;
   }

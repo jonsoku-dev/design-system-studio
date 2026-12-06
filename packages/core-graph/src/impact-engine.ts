@@ -1,4 +1,5 @@
 import {
+  isGraphUrn,
   type EdgeRelation,
   type EntityKind,
   type GraphNode,
@@ -98,8 +99,10 @@ export function analyzeImpact(
     });
   }
 
-  while (queue.length > 0) {
-    const current = queue.shift();
+  let head = 0;
+  while (head < queue.length) {
+    const current = queue[head];
+    head += 1;
     if (!current || current.depth >= maxDepth) continue;
 
     // Downstream dependents: if X ->(depends_on|documents|tests|verifies|implements|derives_from|inherits_from|references)-> current
@@ -123,9 +126,15 @@ export function analyzeImpact(
       queue.push({ urn: edge.source, depth: current.depth + 1, path: nextPath });
     }
 
-    // Explicit invalidation edges: current ->(invalidates)-> evidence
+    // Explicit invalidation edges: current ->(invalidates)-> evidence (ignore resolved/superseded)
     for (const edge of store.getOutgoingEdges(current.urn)) {
       if (!OUTGOING_PROPAGATION_RELATIONS.has(edge.relation)) continue;
+      if (
+        edge.metadata?.['resolved'] === true ||
+        edge.metadata?.['superseded'] === true
+      ) {
+        continue;
+      }
       if (visited.has(edge.target)) continue;
       const nextHop: ImpactHop = {
         from: current.urn,
@@ -157,15 +166,28 @@ export function analyzeImpact(
   const affectedDocs = new Set<GraphUrn>();
   const affectedTests = new Set<GraphUrn>();
   const affectedEvidence = new Set<GraphUrn>();
-  const affectedExternalSystems = new Set<GraphUrn>();
+  const externalSystemBuckets = new Map<
+    string,
+    { urn: GraphUrn; depth: number; isSpec: boolean }
+  >();
 
   const bucketItems = options?.includeOriginsInBuckets
     ? [...visited.values()]
     : impactedItems;
 
-  const originScopes = new Set(
-    origins.map((u) => store.getNode(u)?.scope).filter(Boolean),
-  );
+  const getNodeSystemId = (node?: GraphNode): string | undefined => {
+    const ext = node?.metadata?.['externalSystem'];
+    if (typeof ext === 'string' && ext.trim().length > 0) return ext.trim();
+    const sys = node?.metadata?.['systemId'];
+    if (typeof sys === 'string' && sys.trim().length > 0) return sys.trim();
+    return undefined;
+  };
+
+  const originSystemIds = new Set<string>();
+  for (const originUrn of origins) {
+    const sysId = getNodeSystemId(store.getNode(originUrn));
+    if (sysId) originSystemIds.add(sysId);
+  }
 
   for (const item of bucketItems) {
     const node = item.node;
@@ -188,14 +210,65 @@ export function analyzeImpact(
     if (node.kind === 'VerificationEvidence') {
       affectedEvidence.add(node.id);
     }
-    if (
-      node.scope === 'design-system' &&
-      (node.metadata?.['externalProject'] === true ||
-        (originScopes.size > 0 && !originScopes.has('design-system')))
-    ) {
-      affectedExternalSystems.add(node.id);
+
+    if (item.depth > 0) {
+      const nodeSystemId = getNodeSystemId(node);
+      const isLocalSameSystem =
+        nodeSystemId !== undefined && originSystemIds.has(nodeSystemId);
+      const inheritHop = item.path.find((hop) => hop.relation === 'inherits_from');
+      const isExplicitExternal =
+        node.metadata?.['externalProject'] === true ||
+        typeof node.metadata?.['externalSystem'] === 'string' ||
+        (node.tags ?? []).includes('external-system') ||
+        (node.tags ?? []).includes('external-project');
+      const isCrossSystem =
+        nodeSystemId !== undefined &&
+        originSystemIds.size > 0 &&
+        !originSystemIds.has(nodeSystemId);
+
+      if (
+        !isLocalSameSystem &&
+        (isExplicitExternal || inheritHop !== undefined || isCrossSystem)
+      ) {
+        const explicitSystemUrn = node.metadata?.['systemUrn'];
+        let bucketKey: string;
+        let repUrn: GraphUrn;
+        if (typeof explicitSystemUrn === 'string' && isGraphUrn(explicitSystemUrn)) {
+          bucketKey = explicitSystemUrn;
+          repUrn = explicitSystemUrn;
+        } else if (nodeSystemId) {
+          bucketKey = `system:${nodeSystemId}`;
+          repUrn = node.id;
+        } else if (inheritHop) {
+          bucketKey = `inherit:${inheritHop.to}`;
+          repUrn = inheritHop.to;
+        } else {
+          bucketKey = node.id;
+          repUrn = node.id;
+        }
+
+        const isSpec = node.kind === 'Specification';
+        const existing = externalSystemBuckets.get(bucketKey);
+        if (
+          !existing ||
+          (isSpec && !existing.isSpec) ||
+          (isSpec === existing.isSpec &&
+            (item.depth < existing.depth ||
+              (item.depth === existing.depth && repUrn.localeCompare(existing.urn) < 0)))
+        ) {
+          externalSystemBuckets.set(bucketKey, {
+            urn: repUrn,
+            depth: item.depth,
+            isSpec,
+          });
+        }
+      }
     }
   }
+
+  const affectedExternalSystems = new Set<GraphUrn>(
+    [...externalSystemBuckets.values()].map((b) => b.urn),
+  );
 
   // Minimal retest set: all directly/indirectly impacted TestCase/AcceptanceCriteria plus tests verifying affected evidence
   const minimalRetestSet = new Set<GraphUrn>(affectedTests);
@@ -273,7 +346,7 @@ export function invalidateEvidence(
         relation: 'invalidates',
         target: evidenceUrn,
         createdAt: timestamp,
-        metadata: { reason },
+        metadata: { reason, resolved: false, superseded: false },
       });
     }
   }
@@ -309,24 +382,55 @@ export function updateVerificationStatus(
   store: TripleGraphStore,
   evidenceUrn: GraphUrn,
   status: VerificationStatus,
-  options?: { summary?: string; timestamp?: string },
+  options?: {
+    summary?: string;
+    timestamp?: string;
+    invalidationResolution?: 'clear' | 'supersede' | 'keep';
+  },
 ): GraphNode {
   const node = store.getNode(evidenceUrn);
   if (!node) {
     throw new Error(`Verification node not found: ${evidenceUrn}`);
   }
   const timestamp = options?.timestamp ?? new Date().toISOString();
+  const nextMetadata: Record<string, unknown> = {
+    ...node.metadata,
+  };
+
+  if (status === 'verified') {
+    nextMetadata['lastVerifiedAt'] = timestamp;
+    delete nextMetadata['invalidationReason'];
+    delete nextMetadata['invalidatedAt'];
+    delete nextMetadata['invalidatedBy'];
+
+    const resolution = options?.invalidationResolution ?? 'clear';
+    const invalidationEdges = store.getIncomingEdges(evidenceUrn, 'invalidates');
+    if (resolution === 'clear') {
+      for (const edge of invalidationEdges) {
+        store.removeEdge(edge.id);
+      }
+    } else if (resolution === 'supersede') {
+      for (const edge of invalidationEdges) {
+        store.addEdge({
+          ...edge,
+          metadata: {
+            ...edge.metadata,
+            resolved: true,
+            superseded: true,
+            supersededAt: timestamp,
+            supersededBy: evidenceUrn,
+          },
+        });
+      }
+    }
+  }
+
   const updated: GraphNode = {
     ...node,
     status,
     summary: options?.summary ?? node.summary,
     updatedAt: timestamp,
-    metadata: {
-      ...node.metadata,
-      ...(status === 'verified'
-        ? { lastVerifiedAt: timestamp, invalidationReason: undefined }
-        : {}),
-    },
+    metadata: nextMetadata,
   };
   return store.upsertNode(updated);
 }

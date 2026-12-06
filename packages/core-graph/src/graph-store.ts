@@ -156,10 +156,19 @@ export class TripleGraphStore {
   private readonly scopeDigests: Record<GraphScope, Record<string, string>>;
   private readonly nodes = new Map<GraphUrn, GraphNode>();
   private readonly edges = new Map<string, GraphEdge>();
+  private readonly outgoingIndex = new Map<GraphUrn, Set<string>>();
+  private readonly incomingIndex = new Map<GraphUrn, Set<string>>();
+  private readonly edgeScopes = new Map<
+    string,
+    { sourceScope: GraphScope; targetScope: GraphScope }
+  >();
+  private readonly strictEndpoints: boolean;
+  private readonly validationWarnings: string[] = [];
 
   constructor(options?: {
     version?: string;
     scopeVersions?: Partial<Record<GraphScope, string>>;
+    strictEndpoints?: boolean;
   }) {
     this.bundleVersion = options?.version ?? '1.0.0';
     this.scopeVersions = {
@@ -173,6 +182,7 @@ export class TripleGraphStore {
       knowledge: {},
       'design-system': {},
     };
+    this.strictEndpoints = options?.strictEndpoints ?? false;
   }
 
   getBundleVersion(): string {
@@ -231,17 +241,73 @@ export class TripleGraphStore {
     return this.nodes.get(urn);
   }
 
+  resolveNode(urn: GraphUrn): GraphNode | undefined {
+    return this.nodes.get(urn);
+  }
+
   hasNode(urn: GraphUrn): boolean {
     return this.nodes.has(urn);
+  }
+
+  getValidationWarnings(): string[] {
+    return [...this.validationWarnings];
+  }
+
+  getDanglingEdges(): GraphEdge[] {
+    const dangling: GraphEdge[] = [];
+    for (const edge of this.edges.values()) {
+      if (!this.nodes.has(edge.source) || !this.nodes.has(edge.target)) {
+        dangling.push(edge);
+      }
+    }
+    return dangling.sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  private unindexEdge(edge: GraphEdge): void {
+    const outSet = this.outgoingIndex.get(edge.source);
+    if (outSet) {
+      outSet.delete(edge.id);
+      if (outSet.size === 0) this.outgoingIndex.delete(edge.source);
+    }
+    const inSet = this.incomingIndex.get(edge.target);
+    if (inSet) {
+      inSet.delete(edge.id);
+      if (inSet.size === 0) this.incomingIndex.delete(edge.target);
+    }
+    this.edgeScopes.delete(edge.id);
+  }
+
+  private indexEdge(
+    edge: GraphEdge,
+    sourceScope: GraphScope,
+    targetScope: GraphScope,
+  ): void {
+    let outSet = this.outgoingIndex.get(edge.source);
+    if (!outSet) {
+      outSet = new Set<string>();
+      this.outgoingIndex.set(edge.source, outSet);
+    }
+    outSet.add(edge.id);
+
+    let inSet = this.incomingIndex.get(edge.target);
+    if (!inSet) {
+      inSet = new Set<string>();
+      this.incomingIndex.set(edge.target, inSet);
+    }
+    inSet.add(edge.id);
+
+    this.edgeScopes.set(edge.id, { sourceScope, targetScope });
   }
 
   removeNode(urn: GraphUrn): boolean {
     const removed = this.nodes.delete(urn);
     if (removed) {
-      for (const [edgeId, edge] of this.edges.entries()) {
-        if (edge.source === urn || edge.target === urn) {
-          this.edges.delete(edgeId);
-        }
+      const incidentIds = new Set<string>([
+        ...(this.outgoingIndex.get(urn) ?? []),
+        ...(this.incomingIndex.get(urn) ?? []),
+      ]);
+      for (const edgeId of incidentIds) {
+        this.removeEdge(edgeId);
       }
     }
     return removed;
@@ -260,11 +326,29 @@ export class TripleGraphStore {
     return out.sort((a, b) => a.id.localeCompare(b.id));
   }
 
-  addEdge(edgeInput: Omit<GraphEdge, 'id'> & { id?: string }): GraphEdge {
-    parseGraphUrn(edgeInput.source);
-    parseGraphUrn(edgeInput.target);
+  addEdge(
+    edgeInput: Omit<GraphEdge, 'id'> & { id?: string },
+    options?: { strictEndpoints?: boolean },
+  ): GraphEdge {
+    const parsedSource = parseGraphUrn(edgeInput.source);
+    const parsedTarget = parseGraphUrn(edgeInput.target);
+    const enforceEndpoints = options?.strictEndpoints ?? this.strictEndpoints;
+    if (enforceEndpoints) {
+      const missing: string[] = [];
+      if (!this.nodes.has(edgeInput.source)) missing.push(`source=${edgeInput.source}`);
+      if (!this.nodes.has(edgeInput.target)) missing.push(`target=${edgeInput.target}`);
+      if (missing.length > 0) {
+        throw new Error(
+          `Cannot add edge (${edgeInput.relation}): missing endpoint node(s): ${missing.join(', ')}`,
+        );
+      }
+    }
     const id =
       edgeInput.id ?? createEdgeId(edgeInput.source, edgeInput.relation, edgeInput.target);
+    const existing = this.edges.get(id);
+    if (existing) {
+      this.unindexEdge(existing);
+    }
     const edge: GraphEdge = {
       id,
       source: edgeInput.source,
@@ -274,41 +358,92 @@ export class TripleGraphStore {
       createdAt: edgeInput.createdAt,
     };
     this.edges.set(id, edge);
+    this.indexEdge(edge, parsedSource.scope, parsedTarget.scope);
     return edge;
   }
 
-  addEdges(edges: Iterable<Omit<GraphEdge, 'id'> & { id?: string }>): void {
+  addEdges(
+    edges: Iterable<Omit<GraphEdge, 'id'> & { id?: string }>,
+    options?: { strictEndpoints?: boolean },
+  ): void {
     for (const edge of edges) {
-      this.addEdge(edge);
+      this.addEdge(edge, options);
     }
   }
 
   removeEdge(edgeId: string): boolean {
+    const existing = this.edges.get(edgeId);
+    if (!existing) return false;
+    this.unindexEdge(existing);
     return this.edges.delete(edgeId);
   }
 
   listEdges(filter?: EdgeFilter): GraphEdge[] {
+    let candidates: Iterable<GraphEdge>;
+    if (filter?.source) {
+      const ids = this.outgoingIndex.get(filter.source);
+      if (!ids || ids.size === 0) return [];
+      const arr: GraphEdge[] = [];
+      for (const id of ids) {
+        const edge = this.edges.get(id);
+        if (edge) arr.push(edge);
+      }
+      candidates = arr;
+    } else if (filter?.target) {
+      const ids = this.incomingIndex.get(filter.target);
+      if (!ids || ids.size === 0) return [];
+      const arr: GraphEdge[] = [];
+      for (const id of ids) {
+        const edge = this.edges.get(id);
+        if (edge) arr.push(edge);
+      }
+      candidates = arr;
+    } else {
+      candidates = this.edges.values();
+    }
+
     const out: GraphEdge[] = [];
-    for (const edge of this.edges.values()) {
-      const sourceScope = parseGraphUrn(edge.source).scope;
-      const targetScope = parseGraphUrn(edge.target).scope;
-      const isCross = sourceScope !== targetScope;
-      if (filter?.crossScopeOnly && !isCross) continue;
-      if (filter?.scope && (isCross || sourceScope !== filter.scope)) continue;
+    for (const edge of candidates) {
       if (filter?.source && edge.source !== filter.source) continue;
       if (filter?.target && edge.target !== filter.target) continue;
       if (filter?.relation && edge.relation !== filter.relation) continue;
+      if (filter?.crossScopeOnly || filter?.scope) {
+        const scopes = this.edgeScopes.get(edge.id);
+        const sourceScope = scopes?.sourceScope ?? parseGraphUrn(edge.source).scope;
+        const targetScope = scopes?.targetScope ?? parseGraphUrn(edge.target).scope;
+        const isCross = sourceScope !== targetScope;
+        if (filter.crossScopeOnly && !isCross) continue;
+        if (filter.scope && (isCross || sourceScope !== filter.scope)) continue;
+      }
       out.push(edge);
     }
     return out.sort((a, b) => a.id.localeCompare(b.id));
   }
 
   getOutgoingEdges(urn: GraphUrn, relation?: EdgeRelation): GraphEdge[] {
-    return this.listEdges({ source: urn, relation });
+    const ids = this.outgoingIndex.get(urn);
+    if (!ids || ids.size === 0) return [];
+    const out: GraphEdge[] = [];
+    for (const id of ids) {
+      const edge = this.edges.get(id);
+      if (!edge) continue;
+      if (relation && edge.relation !== relation) continue;
+      out.push(edge);
+    }
+    return out.sort((a, b) => a.id.localeCompare(b.id));
   }
 
   getIncomingEdges(urn: GraphUrn, relation?: EdgeRelation): GraphEdge[] {
-    return this.listEdges({ target: urn, relation });
+    const ids = this.incomingIndex.get(urn);
+    if (!ids || ids.size === 0) return [];
+    const out: GraphEdge[] = [];
+    for (const id of ids) {
+      const edge = this.edges.get(id);
+      if (!edge) continue;
+      if (relation && edge.relation !== relation) continue;
+      out.push(edge);
+    }
+    return out.sort((a, b) => a.id.localeCompare(b.id));
   }
 
   topologicalSort(scope?: GraphScope): TopologicalSortResult {
@@ -316,6 +451,7 @@ export class TripleGraphStore {
     const nodeSet = new Set(scopedNodes.map((n) => n.id));
     const inDegree = new Map<GraphUrn, number>();
     const dependents = new Map<GraphUrn, GraphUrn[]>();
+    const selfLoops = new Set<GraphUrn>();
 
     for (const node of scopedNodes) {
       inDegree.set(node.id, 0);
@@ -325,10 +461,18 @@ export class TripleGraphStore {
     for (const edge of this.edges.values()) {
       if (!DEPENDENCY_RELATIONS.has(edge.relation)) continue;
       if (!nodeSet.has(edge.source) || !nodeSet.has(edge.target)) continue;
-      if (edge.source === edge.target) continue;
+      if (edge.source === edge.target) {
+        selfLoops.add(edge.source);
+        inDegree.set(edge.source, (inDegree.get(edge.source) ?? 0) + 1);
+        continue;
+      }
       // If A depends_on B, B must come before A.
       inDegree.set(edge.source, (inDegree.get(edge.source) ?? 0) + 1);
       dependents.get(edge.target)?.push(edge.source);
+    }
+
+    for (const list of dependents.values()) {
+      list.sort((a, b) => a.localeCompare(b));
     }
 
     const ready: GraphUrn[] = [];
@@ -342,9 +486,7 @@ export class TripleGraphStore {
       const current = ready.shift();
       if (!current) break;
       ordered.push(current);
-      const nextList = [...(dependents.get(current) ?? [])].sort((a, b) =>
-        a.localeCompare(b),
-      );
+      const nextList = dependents.get(current) ?? [];
       for (const next of nextList) {
         const nextDeg = (inDegree.get(next) ?? 1) - 1;
         inDegree.set(next, nextDeg);
@@ -355,31 +497,85 @@ export class TripleGraphStore {
       }
     }
 
-    const orderedSet = new Set(ordered);
-    const cycles = scopedNodes
-      .map((n) => n.id)
-      .filter((urn) => !orderedSet.has(urn))
-      .sort((a, b) => a.localeCompare(b));
+    // Isolate true cycle members using Tarjan's Strongly Connected Components (SCC)
+    let indexCounter = 0;
+    const indices = new Map<GraphUrn, number>();
+    const lowLink = new Map<GraphUrn, number>();
+    const onStack = new Set<GraphUrn>();
+    const stack: GraphUrn[] = [];
+    const cycleMembers = new Set<GraphUrn>();
 
+    const strongConnect = (v: GraphUrn): void => {
+      indices.set(v, indexCounter);
+      lowLink.set(v, indexCounter);
+      indexCounter += 1;
+      stack.push(v);
+      onStack.add(v);
+
+      for (const w of dependents.get(v) ?? []) {
+        if (!indices.has(w)) {
+          strongConnect(w);
+          lowLink.set(v, Math.min(lowLink.get(v) ?? 0, lowLink.get(w) ?? 0));
+        } else if (onStack.has(w)) {
+          lowLink.set(v, Math.min(lowLink.get(v) ?? 0, indices.get(w) ?? 0));
+        }
+      }
+
+      if (lowLink.get(v) === indices.get(v)) {
+        const scc: GraphUrn[] = [];
+        while (stack.length > 0) {
+          const w = stack.pop()!;
+          onStack.delete(w);
+          scc.push(w);
+          if (w === v) break;
+        }
+        if (scc.length > 1) {
+          for (const member of scc) {
+            cycleMembers.add(member);
+          }
+        } else if (scc.length === 1 && selfLoops.has(scc[0]!)) {
+          cycleMembers.add(scc[0]!);
+        }
+      }
+    };
+
+    for (const node of scopedNodes) {
+      if (!indices.has(node.id)) {
+        strongConnect(node.id);
+      }
+    }
+
+    const cycles = [...cycleMembers].sort((a, b) => a.localeCompare(b));
     return { ordered, cycles };
   }
 
   traceCrossGraphLineage(origin: GraphUrn, maxDepth = 8): CrossGraphLineageResult {
     const visited = new Set<GraphUrn>([origin]);
     const queue: Array<{ urn: GraphUrn; depth: number }> = [{ urn: origin, depth: 0 }];
+    let head = 0;
     const crossEdgeMap = new Map<string, GraphEdge>();
 
-    while (queue.length > 0) {
-      const current = queue.shift();
+    while (head < queue.length) {
+      const current = queue[head];
+      head += 1;
       if (!current || current.depth >= maxDepth) continue;
 
-      const incident = [
-        ...this.getOutgoingEdges(current.urn),
-        ...this.getIncomingEdges(current.urn),
-      ];
-      for (const edge of incident) {
-        const srcScope = parseGraphUrn(edge.source).scope;
-        const tgtScope = parseGraphUrn(edge.target).scope;
+      const outIds = this.outgoingIndex.get(current.urn);
+      const inIds = this.incomingIndex.get(current.urn);
+      const incidentIds: string[] = [];
+      if (outIds) {
+        for (const id of outIds) incidentIds.push(id);
+      }
+      if (inIds) {
+        for (const id of inIds) incidentIds.push(id);
+      }
+
+      for (const edgeId of incidentIds) {
+        const edge = this.edges.get(edgeId);
+        if (!edge) continue;
+        const scopes = this.edgeScopes.get(edge.id);
+        const srcScope = scopes?.sourceScope ?? parseGraphUrn(edge.source).scope;
+        const tgtScope = scopes?.targetScope ?? parseGraphUrn(edge.target).scope;
         if (srcScope !== tgtScope) {
           crossEdgeMap.set(edge.id, edge);
         }
@@ -452,7 +648,10 @@ export class TripleGraphStore {
     writeFileSync(filePath, this.serialize(), 'utf8');
   }
 
-  static fromJSON(raw: unknown): TripleGraphStore {
+  static fromJSON(
+    raw: unknown,
+    options?: { strictEndpoints?: boolean },
+  ): TripleGraphStore {
     if (!isRecord(raw)) {
       throw new Error('TripleGraphBundle must be a JSON object.');
     }
@@ -471,22 +670,41 @@ export class TripleGraphStore {
         knowledge: knowledge.version,
         'design-system': designSystem.version,
       },
+      strictEndpoints: options?.strictEndpoints,
     });
 
-    for (const doc of [project, knowledge, designSystem]) {
+    const docs = [project, knowledge, designSystem];
+    // Load all nodes across all scopes first so cross-scope edges resolve cleanly
+    for (const doc of docs) {
       store.setScopeMetadata(doc.scope, {
         generatedAt: doc.generatedAt,
         sourceDigests: doc.sourceDigests,
       });
       store.upsertNodes(doc.nodes);
-      store.addEdges(doc.edges);
     }
-    store.addEdges(crossLinks);
+
+    const allEdges = [...project.edges, ...knowledge.edges, ...designSystem.edges, ...crossLinks];
+    for (const edge of allEdges) {
+      if (!options?.strictEndpoints) {
+        const missing: string[] = [];
+        if (!store.hasNode(edge.source)) missing.push(`source=${edge.source}`);
+        if (!store.hasNode(edge.target)) missing.push(`target=${edge.target}`);
+        if (missing.length > 0) {
+          store.validationWarnings.push(
+            `Dangling edge "${edge.id}" (${edge.relation}) references missing node(s): ${missing.join(', ')}`,
+          );
+        }
+      }
+      store.addEdge(edge, { strictEndpoints: options?.strictEndpoints });
+    }
     return store;
   }
 
-  static loadFromFile(filePath: string): TripleGraphStore {
+  static loadFromFile(
+    filePath: string,
+    options?: { strictEndpoints?: boolean },
+  ): TripleGraphStore {
     const content = readFileSync(filePath, 'utf8');
-    return TripleGraphStore.fromJSON(JSON.parse(content));
+    return TripleGraphStore.fromJSON(JSON.parse(content), options);
   }
 }

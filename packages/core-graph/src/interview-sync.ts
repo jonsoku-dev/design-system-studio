@@ -61,7 +61,14 @@ export interface InterviewFileVerification {
   file: string;
   expectedSha256: string | null;
   actualSha256: string | null;
-  status: 'ok' | 'missing' | 'hash_mismatch' | 'untracked';
+  status: 'ok' | 'missing' | 'hash_mismatch' | 'missing_digest' | 'untracked';
+}
+
+export interface DanglingInterviewEdge {
+  source: string;
+  relation: string;
+  target: string;
+  missingEndpoints: Array<'source' | 'target'>;
 }
 
 export interface InterviewVerificationReport {
@@ -73,6 +80,8 @@ export interface InterviewVerificationReport {
   files: InterviewFileVerification[];
   mismatchedFiles: string[];
   missingFiles: string[];
+  missingDigestFiles: string[];
+  danglingEdges: DanglingInterviewEdge[];
 }
 
 export interface ParsedPolicyMetadata {
@@ -106,6 +115,7 @@ export interface InterviewBaseline {
   userDirectives: ParsedUserDirectiveMetadata[];
   nodes: GraphNode[];
   edges: GraphEdge[];
+  danglingEdges: DanglingInterviewEdge[];
   idToUrn: Record<string, GraphUrn>;
 }
 
@@ -197,10 +207,32 @@ export function parseInterviewGraphSnapshot(raw: unknown): InterviewGraphSnapsho
   };
 }
 
+function findDanglingInterviewEdges(
+  snapshot: InterviewGraphSnapshot,
+): DanglingInterviewEdge[] {
+  const knownIds = new Set(snapshot.nodes.map((n) => n.id));
+  const dangling: DanglingInterviewEdge[] = [];
+  for (const rawEdge of snapshot.edges) {
+    const missingEndpoints: Array<'source' | 'target'> = [];
+    if (!knownIds.has(rawEdge.source)) missingEndpoints.push('source');
+    if (!knownIds.has(rawEdge.target)) missingEndpoints.push('target');
+    if (missingEndpoints.length > 0) {
+      dangling.push({
+        source: rawEdge.source,
+        relation: rawEdge.relation,
+        target: rawEdge.target,
+        missingEndpoints,
+      });
+    }
+  }
+  return dangling;
+}
+
 export function verifyInterviewFiles(
   interviewDir: string,
   snapshot: InterviewGraphSnapshot,
 ): InterviewVerificationReport {
+  const requiredSet = new Set<string>(REQUIRED_INTERVIEW_FILES);
   const fileSet = new Set<string>([
     ...REQUIRED_INTERVIEW_FILES,
     ...Object.keys(snapshot.files),
@@ -208,9 +240,14 @@ export function verifyInterviewFiles(
   const results: InterviewFileVerification[] = [];
   const mismatchedFiles: string[] = [];
   const missingFiles: string[] = [];
+  const missingDigestFiles: string[] = [];
 
   for (const file of [...fileSet].sort()) {
-    const expectedSha256 = snapshot.files[file] ?? null;
+    const rawExpected = snapshot.files[file];
+    const expectedSha256 =
+      typeof rawExpected === 'string' && rawExpected.trim().length > 0
+        ? rawExpected
+        : null;
     const fullPath = path.join(interviewDir, file);
     if (!existsSync(fullPath)) {
       results.push({
@@ -220,6 +257,9 @@ export function verifyInterviewFiles(
         status: 'missing',
       });
       missingFiles.push(file);
+      if (expectedSha256 === null && requiredSet.has(file)) {
+        missingDigestFiles.push(file);
+      }
       continue;
     }
     const actualSha256 = sha256Text(readFileSync(fullPath));
@@ -228,8 +268,9 @@ export function verifyInterviewFiles(
         file,
         expectedSha256: null,
         actualSha256,
-        status: 'untracked',
+        status: 'missing_digest',
       });
+      missingDigestFiles.push(file);
       continue;
     }
     if (actualSha256 !== expectedSha256) {
@@ -250,7 +291,11 @@ export function verifyInterviewFiles(
     }
   }
 
-  const driftDetected = mismatchedFiles.length > 0 || missingFiles.length > 0;
+  const danglingEdges = findDanglingInterviewEdges(snapshot);
+  const driftDetected =
+    mismatchedFiles.length > 0 ||
+    missingFiles.length > 0 ||
+    missingDigestFiles.length > 0;
   return {
     valid: !driftDetected,
     driftDetected,
@@ -260,6 +305,8 @@ export function verifyInterviewFiles(
     files: results,
     mismatchedFiles,
     missingFiles,
+    missingDigestFiles,
+    danglingEdges,
   };
 }
 
@@ -487,10 +534,22 @@ export function loadInterviewBaseline(
   });
 
   const edgeMap = new Map<string, GraphEdge>();
+  const danglingEdges: DanglingInterviewEdge[] = [];
   for (const rawEdge of snapshot.edges) {
     const sourceUrn = idToUrn[rawEdge.source];
     const targetUrn = idToUrn[rawEdge.target];
-    if (!sourceUrn || !targetUrn) continue;
+    if (!sourceUrn || !targetUrn) {
+      const missingEndpoints: Array<'source' | 'target'> = [];
+      if (!sourceUrn) missingEndpoints.push('source');
+      if (!targetUrn) missingEndpoints.push('target');
+      danglingEdges.push({
+        source: rawEdge.source,
+        relation: rawEdge.relation,
+        target: rawEdge.target,
+        missingEndpoints,
+      });
+      continue;
+    }
     const relation = mapInterviewRelation(rawEdge.relation);
     const edgeId = createEdgeId(sourceUrn, relation, targetUrn);
     const existing = edgeMap.get(edgeId);
@@ -528,6 +587,7 @@ export function loadInterviewBaseline(
     userDirectives,
     nodes,
     edges: [...edgeMap.values()].sort((a, b) => a.id.localeCompare(b.id)),
+    danglingEdges,
     idToUrn,
   };
 }

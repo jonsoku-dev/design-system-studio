@@ -1,14 +1,16 @@
 import type { ChangeEvent } from './change-detector.js';
 import {
   checkConsistency,
+  compareSemverOrString,
   type ConsistencyCheckReport,
 } from './consistency-checker.js';
-import type {
-  GraphEdge,
-  GraphNode,
-  GraphScope,
-  GraphUrn,
-  VerificationStatus,
+import {
+  tryParseGraphUrn,
+  type GraphEdge,
+  type GraphNode,
+  type GraphScope,
+  type GraphUrn,
+  type VerificationStatus,
 } from './contracts.js';
 import type { TripleGraphStore } from './graph-store.js';
 import { analyzeImpact, type ImpactAnalysisReport } from './impact-engine.js';
@@ -49,6 +51,8 @@ export type NaturalLanguageIntent =
   | 'deletion_impact'
   | 'doc_code_mismatch'
   | 'unverified_features'
+  | 'stale_features'
+  | 'failed_features'
   | 'decision_rationale'
   | 'keyword_search';
 
@@ -56,6 +60,7 @@ export interface NaturalLanguageQueryContext {
   changeHistory?: ChangeEvent[];
   sinceVersion?: string;
   sinceTimestamp?: string;
+  versionTimestamps?: Record<string, string>;
   targetUrn?: GraphUrn;
 }
 
@@ -222,11 +227,18 @@ export function getNodeDetails(
   };
 }
 
+const UNVERIFIED_QUERY_REGEX =
+  /(검증되지\s*않|미검증|\bunverified\b|\bnot\s+verified\b)/i;
+const STALE_QUERY_REGEX =
+  /(오래된\s*(?:근거|검증|문서|노드|기능)|\bstale\b)/i;
+const FAILED_QUERY_REGEX =
+  /(실패한\s*(?:검증|체크|테스트|노드|기능)|\bfailed\b|\bfailing(?:\s+checks?)?\b)/i;
+
 function detectIntent(query: string): NaturalLanguageIntent {
   const lower = query.toLowerCase();
 
   if (
-    /(지난\s*버전|버전\s*이후|무엇이\s*바뀌|변경\s*내역|what\s+changed|changed\s+since|diff\s+since)/i.test(
+    /(지난\s*버전|버전\s*이후|무엇이\s*바뀌|변경\s*내역|what\s+changed|changes?\s+since|diff\s+since)/i.test(
       lower,
     )
   ) {
@@ -246,13 +258,24 @@ function detectIntent(query: string): NaturalLanguageIntent {
   ) {
     return 'doc_code_mismatch';
   }
-  if (
-    /(검증되지\s*않|미검증|오래된\s*근거|실패한\s*검증|unverified|stale|not\s+verified|failing\s+checks)/i.test(
-      lower,
-    )
-  ) {
+
+  const wantsUnverified = UNVERIFIED_QUERY_REGEX.test(lower);
+  const wantsStale = STALE_QUERY_REGEX.test(lower);
+  const wantsFailed = FAILED_QUERY_REGEX.test(lower);
+
+  if (wantsUnverified) {
     return 'unverified_features';
   }
+  if (wantsStale && !wantsFailed) {
+    return 'stale_features';
+  }
+  if (wantsFailed && !wantsStale) {
+    return 'failed_features';
+  }
+  if (wantsStale && wantsFailed) {
+    return 'unverified_features';
+  }
+
   if (
     /(설계\s*결정|언제\s*왜|왜\s*내려졌|결정\s*근거|why\s+was|when\s+was.*decided|rationale\s+for|decision\s+behind)/i.test(
       lower,
@@ -367,6 +390,38 @@ function resolveCandidateNodes(
   return scored.slice(0, 10).map((s) => s.node);
 }
 
+function extractExplicitEventVersion(evt: ChangeEvent): string | null {
+  const meta = evt.metadata;
+  if (!meta) return null;
+  for (const key of [
+    'version',
+    'toVersion',
+    'currentVersion',
+    'targetVersion',
+    'afterVersion',
+    'releaseVersion',
+  ]) {
+    const val = meta[key];
+    if (typeof val === 'string' && val.trim().length > 0) {
+      return val.trim().replace(/^v/i, '');
+    }
+  }
+  return null;
+}
+
+function extractTargetVersion(evt: ChangeEvent, store: TripleGraphStore): string | null {
+  let maxVersion: string | null = null;
+  for (const urn of evt.targetUrns) {
+    const nodeVer = store.getNode(urn)?.version ?? tryParseGraphUrn(urn)?.version;
+    if (!nodeVer) continue;
+    const normalized = nodeVer.trim().replace(/^v/i, '');
+    if (maxVersion === null || compareSemverOrString(normalized, maxVersion) > 0) {
+      maxVersion = normalized;
+    }
+  }
+  return maxVersion;
+}
+
 export function queryNaturalLanguage(
   store: TripleGraphStore,
   query: string,
@@ -375,13 +430,53 @@ export function queryNaturalLanguage(
   const intent = detectIntent(query);
 
   if (intent === 'changes_since_version') {
-    const versionMatch = query.match(/v?(\d+\.\d+(?:\.\d+)?)/i);
-    const sinceVersion = context?.sinceVersion ?? versionMatch?.[1];
-    const events = (context?.changeHistory ?? []).filter((evt) => {
-      if (context?.sinceTimestamp) {
-        return evt.timestamp >= context.sinceTimestamp;
+    const versionMatch = query.match(/v?(\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)/i);
+    const rawSinceVersion = context?.sinceVersion ?? versionMatch?.[1];
+    const sinceVersion = rawSinceVersion
+      ? rawSinceVersion.trim().replace(/^v/i, '')
+      : undefined;
+
+    const history = context?.changeHistory ?? [];
+    let recordedBaselineTimestamp: string | undefined;
+    if (sinceVersion) {
+      recordedBaselineTimestamp =
+        context?.versionTimestamps?.[sinceVersion] ??
+        context?.versionTimestamps?.[`v${sinceVersion}`];
+      if (!recordedBaselineTimestamp) {
+        for (const evt of history) {
+          const evtVer = extractExplicitEventVersion(evt);
+          if (evtVer && compareSemverOrString(evtVer, sinceVersion) === 0) {
+            if (
+              !recordedBaselineTimestamp ||
+              evt.timestamp > recordedBaselineTimestamp
+            ) {
+              recordedBaselineTimestamp = evt.timestamp;
+            }
+          }
+        }
       }
-      return true;
+    }
+
+    const events = history.filter((evt) => {
+      if (context?.sinceTimestamp && evt.timestamp < context.sinceTimestamp) {
+        return false;
+      }
+      if (!sinceVersion) {
+        return true;
+      }
+
+      const explicitVer = extractExplicitEventVersion(evt);
+      if (explicitVer !== null) {
+        return compareSemverOrString(explicitVer, sinceVersion) > 0;
+      }
+      if (recordedBaselineTimestamp !== undefined) {
+        return evt.timestamp > recordedBaselineTimestamp;
+      }
+      const targetVer = extractTargetVersion(evt, store);
+      if (targetVer !== null) {
+        return compareSemverOrString(targetVer, sinceVersion) > 0;
+      }
+      return false;
     });
 
     const changedUrns = new Set<GraphUrn>();
@@ -389,15 +484,22 @@ export function queryNaturalLanguage(
       for (const urn of evt.targetUrns) changedUrns.add(urn);
     }
 
+    const hasExplicitHistory =
+      context?.changeHistory !== undefined && context.changeHistory.length > 0;
+
     const matchedNodes =
       changedUrns.size > 0
         ? [...changedUrns]
             .map((u) => store.getNode(u))
             .filter((n): n is GraphNode => Boolean(n))
-        : store.listNodes().filter((n) => {
-            if (sinceVersion) return n.version !== sinceVersion;
-            return n.status === 'stale';
-          });
+        : hasExplicitHistory
+          ? []
+          : store.listNodes().filter((n) => {
+              if (sinceVersion) {
+                return compareSemverOrString(n.version, sinceVersion) > 0;
+              }
+              return n.status === 'stale';
+            });
 
     return {
       intent,
@@ -405,7 +507,7 @@ export function queryNaturalLanguage(
       answer:
         events.length > 0
           ? `Found ${events.length} recorded change event(s) affecting ${matchedNodes.length} node(s).`
-          : `Found ${matchedNodes.length} node(s) differing from baseline${sinceVersion ? ` v${sinceVersion}` : ''}.`,
+          : `Found ${matchedNodes.length} node(s) newer than baseline${sinceVersion ? ` v${sinceVersion}` : ''}.`,
       matchedNodes,
       changes: events,
     };
@@ -456,8 +558,41 @@ export function queryNaturalLanguage(
     };
   }
 
+  if (intent === 'stale_features') {
+    const stale = filterNodesByStatus(store, 'stale');
+    return {
+      intent,
+      query,
+      answer: `Found ${stale.length} stale node(s) across the graph.`,
+      matchedNodes: stale,
+    };
+  }
+
+  if (intent === 'failed_features') {
+    const failed = filterNodesByStatus(store, 'failed');
+    return {
+      intent,
+      query,
+      answer: `Found ${failed.length} failed node(s) across the graph.`,
+      matchedNodes: failed,
+    };
+  }
+
   if (intent === 'unverified_features') {
-    const unverified = filterNodesByStatus(store, ['unknown', 'stale', 'failed']);
+    const lower = query.toLowerCase();
+    const wantsUnverified = UNVERIFIED_QUERY_REGEX.test(lower);
+    const wantsStale = STALE_QUERY_REGEX.test(lower);
+    const wantsFailed = FAILED_QUERY_REGEX.test(lower);
+    const statuses: VerificationStatus[] = wantsUnverified
+      ? ['unknown', 'stale', 'failed']
+      : [
+          ...(wantsStale ? (['stale'] as const) : []),
+          ...(wantsFailed ? (['failed'] as const) : []),
+        ];
+    const unverified = filterNodesByStatus(
+      store,
+      statuses.length > 0 ? statuses : ['unknown', 'stale', 'failed'],
+    );
     return {
       intent,
       query,

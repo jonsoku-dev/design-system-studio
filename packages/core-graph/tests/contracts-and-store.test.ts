@@ -206,4 +206,72 @@ describe('Graph URN contracts & TripleGraphStore (Q51, Q52)', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('maintains adjacency indexes, validates strictEndpoints while preserving cross-graph links, and isolates true SCC cycles in topologicalSort', () => {
+    const strictStore = new TripleGraphStore({ strictEndpoints: true });
+    const reqUrn = formatGraphUrn({ scope: 'project', kind: 'Requirement', slug: 'req-a', version: '1.0.0' });
+    const compUrn = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'comp-a', version: '1.0.0' });
+    const missingUrn = formatGraphUrn({ scope: 'knowledge', kind: 'KnowledgePattern', slug: 'missing', version: '1.0.0' });
+
+    strictStore.upsertNodes([
+      { id: reqUrn, scope: 'project', kind: 'Requirement', slug: 'req-a', version: '1.0.0', title: 'Req A', status: 'verified' },
+      { id: compUrn, scope: 'design-system', kind: 'Component', slug: 'comp-a', version: '1.0.0', title: 'Comp A', status: 'verified' },
+    ]);
+
+    // Cross-graph link between existing nodes succeeds and resolves via resolveNode
+    strictStore.addEdge({ source: compUrn, relation: 'implements', target: reqUrn });
+    expect(strictStore.resolveNode(reqUrn)?.id).toBe(reqUrn);
+    expect(strictStore.getOutgoingEdges(compUrn)).toHaveLength(1);
+    expect(strictStore.getIncomingEdges(reqUrn)).toHaveLength(1);
+
+    // Missing endpoint rejected when strictEndpoints is true
+    expect(() =>
+      strictStore.addEdge({ source: compUrn, relation: 'derives_from', target: missingUrn }),
+    ).toThrow(/missing endpoint/i);
+
+    // Non-strict fromJSON preserves dangling edges and reports validation warnings
+    const looseStore = new TripleGraphStore();
+    looseStore.upsertNode({ id: compUrn, scope: 'design-system', kind: 'Component', slug: 'comp-a', version: '1.0.0', title: 'Comp A', status: 'verified' });
+    looseStore.addEdge({ source: compUrn, relation: 'derives_from', target: missingUrn });
+    const reloadedLoose = TripleGraphStore.fromJSON(looseStore.toJSON());
+    expect(reloadedLoose.getDanglingEdges()).toHaveLength(1);
+    expect(reloadedLoose.getValidationWarnings().length).toBeGreaterThanOrEqual(1);
+    expect(() => TripleGraphStore.fromJSON(looseStore.toJSON(), { strictEndpoints: true })).toThrow(
+      /missing endpoint/i,
+    );
+
+    // Tarjan SCC isolates ONLY true cycle members (excludes non-cyclic downstream node)
+    const cycleStore = new TripleGraphStore();
+    const u = formatGraphUrn({ scope: 'design-system', kind: 'DesignToken', slug: 'u', version: '1.0.0' });
+    const a = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'a', version: '1.0.0' });
+    const b = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'b', version: '1.0.0' });
+    const downstream = formatGraphUrn({ scope: 'design-system', kind: 'Template', slug: 'downstream', version: '1.0.0' });
+    const selfLoop = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'self-loop', version: '1.0.0' });
+
+    cycleStore.upsertNodes([
+      { id: u, scope: 'design-system', kind: 'DesignToken', slug: 'u', version: '1.0.0', title: 'U', status: 'verified' },
+      { id: a, scope: 'design-system', kind: 'Component', slug: 'a', version: '1.0.0', title: 'A', status: 'verified' },
+      { id: b, scope: 'design-system', kind: 'Component', slug: 'b', version: '1.0.0', title: 'B', status: 'verified' },
+      { id: downstream, scope: 'design-system', kind: 'Template', slug: 'downstream', version: '1.0.0', title: 'Downstream', status: 'verified' },
+      { id: selfLoop, scope: 'design-system', kind: 'Component', slug: 'self-loop', version: '1.0.0', title: 'Self Loop', status: 'verified' },
+    ]);
+    cycleStore.addEdges([
+      { source: a, relation: 'depends_on', target: u },
+      { source: a, relation: 'depends_on', target: b },
+      { source: b, relation: 'depends_on', target: a },
+      { source: downstream, relation: 'depends_on', target: a },
+      { source: selfLoop, relation: 'depends_on', target: selfLoop },
+    ]);
+
+    const topo = cycleStore.topologicalSort('design-system');
+    expect(topo.ordered).toEqual([u]);
+    expect(topo.cycles).toEqual([a, b, selfLoop].sort((x, y) => x.localeCompare(y)));
+    expect(topo.cycles).not.toContain(downstream);
+    expect(topo.cycles).not.toContain(u);
+
+    // Adjacency index cleans up properly on removeNode
+    cycleStore.removeNode(a);
+    expect(cycleStore.getOutgoingEdges(downstream)).toEqual([]);
+    expect(cycleStore.getIncomingEdges(u)).toEqual([]);
+  });
 });

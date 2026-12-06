@@ -408,4 +408,307 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     expect(evalResult.newlyEligible[0]?.record.status).toBe('reevaluate-eligible');
     expect(graphStore.getNode(defect.urn!)?.status).toBe('stale');
   });
+
+  it('prevents FailureStore.fromJSON ID collisions by advancing sequence past max loaded suffix', () => {
+    const store = new FailureStore();
+    const first = store.recordFailure({
+      id: 'fail_0002',
+      scope: 'project',
+      targetUrns: [],
+      category: 'general-defect',
+      problem: 'Problem two',
+      hypothesis: 'H2',
+      attempt: 'A2',
+      diff: 'D2',
+      failedCheck: 'check-2',
+      cause: 'C2',
+      retryCondition: 'node=22',
+    });
+    const second = store.recordFailure({
+      id: 'fail_0009',
+      scope: 'project',
+      targetUrns: [],
+      category: 'general-defect',
+      problem: 'Problem nine',
+      hypothesis: 'H9',
+      attempt: 'A9',
+      diff: 'D9',
+      failedCheck: 'check-9',
+      cause: 'C9',
+      retryCondition: 'node=22',
+    });
+
+    const reloaded = FailureStore.fromJSON(store.toJSON());
+    const third = reloaded.recordFailure({
+      scope: 'project',
+      targetUrns: [],
+      category: 'regression',
+      problem: 'New problem after reload',
+      hypothesis: 'H10',
+      attempt: 'A10',
+      diff: 'D10',
+      failedCheck: 'check-10',
+      cause: 'C10',
+      retryCondition: 'node=22',
+    });
+
+    expect(third.id).toBe('fail_0010');
+    expect(reloaded.getRecord(first.id)?.problem).toBe('Problem two');
+    expect(reloaded.getRecord(second.id)?.problem).toBe('Problem nine');
+    expect(reloaded.listRecords()).toHaveLength(3);
+  });
+
+  it('respects negations, scopes env changes to relevant keys, and skips already-eligible records in evaluateRetryConditions', () => {
+    const store = new FailureStore();
+    const baseInput = {
+      scope: 'design-system' as const,
+      targetUrns: [],
+      category: 'general-defect' as const,
+      problem: 'Hydration mismatch',
+      hypothesis: 'React 18 portal quirk',
+      attempt: 'Used createPortal',
+      diff: '+ createPortal',
+      failedCheck: 'ssr-test',
+      cause: 'React 18 bug',
+    };
+
+    const notEn = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'retry only when react is not 18',
+      environmentContext: { react: '18', branch: 'main' },
+    });
+    const neqOp = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'react !== 18',
+      environmentContext: { react: '18' },
+    });
+    const unlessEn = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'retry unless react=18',
+      environmentContext: { react: '18' },
+    });
+    const koreanNeg = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'react가 18이 아닌 경우 재시도',
+      environmentContext: { react: '18' },
+    });
+    const koreanExclude = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'react 18 제외',
+      environmentContext: { react: '18' },
+    });
+    const koreanWillNot = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'react가 18이지 않을 때 재평가',
+      environmentContext: { react: '18' },
+    });
+    const unreferencedEnv = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'Wait for upstream CSS anchor positioning',
+      environmentContext: { safariVersion: '16' },
+    });
+
+    // 1. react=18 and unrelated branch change MUST NOT trigger any record
+    const blockedEval = store.evaluateRetryConditions({
+      react: '18',
+      branch: 'feature/unrelated',
+      ciRun: '999',
+    });
+    expect(blockedEval.newlyEligible).toHaveLength(0);
+    expect(blockedEval.stillBlocked.map((r) => r.id)).toEqual(
+      expect.arrayContaining([
+        notEn.id,
+        neqOp.id,
+        unlessEn.id,
+        koreanNeg.id,
+        koreanExclude.id,
+        koreanWillNot.id,
+        unreferencedEnv.id,
+      ]),
+    );
+
+    // 2. Changing react to 19 satisfies all negated react conditions, but NOT unreferencedEnv
+    const react19Eval = store.evaluateRetryConditions({
+      react: '19',
+      branch: 'feature/unrelated',
+    });
+    expect(react19Eval.newlyEligible.map((e) => e.record.id).sort()).toEqual(
+      [
+        notEn.id,
+        neqOp.id,
+        unlessEn.id,
+        koreanNeg.id,
+        koreanExclude.id,
+        koreanWillNot.id,
+      ].sort(),
+    );
+    expect(react19Eval.stillBlocked.map((r) => r.id)).toEqual([unreferencedEnv.id]);
+
+    // 3. Re-evaluating again MUST NOT re-report already 'reevaluate-eligible' records
+    const secondEval = store.evaluateRetryConditions({ react: '20' });
+    expect(secondEval.newlyEligible).toHaveLength(0);
+    expect(secondEval.stillBlocked.map((r) => r.id)).toEqual([unreferencedEnv.id]);
+
+    // 4. Changing safariVersion (in environmentContext) unlocks unreferencedEnv, then resolving stops reporting
+    const safariEval = store.evaluateRetryConditions({ safariVersion: '18' });
+    expect(safariEval.newlyEligible.map((e) => e.record.id)).toEqual([unreferencedEnv.id]);
+    store.markResolved(unreferencedEnv.id);
+    const afterResolveEval = store.evaluateRetryConditions({ safariVersion: '19' });
+    expect(afterResolveEval.newlyEligible).toHaveLength(0);
+    expect(afterResolveEval.stillBlocked).toHaveLength(0);
+  });
+
+  it('enforces requireApprovalForBreaking and persists selective upstream adoption across resolveEffectiveSpec calls', () => {
+    const baseV1: DesignSystemSpec = {
+      id: 'core-ds',
+      name: 'Core DS',
+      version: '1.0.0',
+      principles: ['Accessible'],
+      tokens: [
+        { id: 'color.primary', name: 'Primary', category: 'color', tier: 'semantic', value: '#0055ff' },
+        { id: 'color.accent', name: 'Accent', category: 'color', tier: 'semantic', value: '#00aa88' },
+        { id: 'radius.button', name: 'Button Radius', category: 'radius', tier: 'component', value: '8px' },
+      ],
+      components: [
+        {
+          id: 'button',
+          name: 'Button',
+          category: 'component',
+          description: 'Core button',
+          props: [
+            { name: 'variant', type: 'string' },
+            { name: 'size', type: 'string' },
+          ],
+          variants: [{ name: 'variant', values: ['primary', 'secondary', 'ghost'] }],
+          states: [{ name: 'hover' }, { name: 'disabled' }],
+          tokenRefs: ['color.primary', 'radius.button'],
+        },
+      ],
+      decisions: [],
+    };
+
+    const baseV2: DesignSystemSpec = {
+      ...baseV1,
+      version: '2.0.0',
+      tokens: [
+        { id: 'color.primary', name: 'Primary', category: 'color', tier: 'semantic', value: '#0033cc' },
+        // color.accent REMOVED (breaking because localComponents references it!)
+        { id: 'radius.button', name: 'Button Radius', category: 'radius', tier: 'component', value: '14px' },
+        { id: 'spacing.xl', name: 'XL Spacing', category: 'spacing', tier: 'primitive', value: '32px' },
+        { id: 'spacing.xxl', name: 'XXL Spacing', category: 'spacing', tier: 'primitive', value: '48px' },
+      ],
+      components: [
+        {
+          ...baseV1.components[0]!,
+          // Breaking signature update: removed `size` prop & removed `ghost` variant value
+          props: [{ name: 'variant', type: 'string' }],
+          variants: [{ name: 'variant', values: ['primary', 'secondary'] }],
+        },
+      ],
+    };
+
+    const child = createInheritedSystem(baseV1, {
+      id: 'app-ds',
+      name: 'App DS',
+      version: '1.0.0',
+      tokenOverrides: {
+        'color.primary': { value: '#ff3366' },
+      },
+      localComponents: [
+        {
+          id: 'promo-chip',
+          name: 'PromoChip',
+          category: 'domain',
+          description: 'Uses color.accent',
+          props: [],
+          variants: [],
+          states: [],
+          tokenRefs: ['color.accent'],
+        },
+      ],
+    });
+
+    const plan = planUpstreamUpdate(baseV1, baseV2, child);
+    expect(plan.breakingChanges.map((c) => c.path).sort()).toEqual([
+      'components.button',
+      'tokens.color.accent',
+    ]);
+
+    // 1. Without approval, breaking changes are BLOCKED even if included
+    const blocked = applySelectiveUpdate(baseV1, baseV2, child, {
+      includePaths: [
+        'tokens.color.accent',
+        'components.button',
+        'tokens.spacing.xl',
+      ],
+      advancePinnedVersion: false,
+    });
+    expect(blocked.blockedBreaking.map((c) => c.path).sort()).toEqual([
+      'components.button',
+      'tokens.color.accent',
+    ]);
+    expect(blocked.pendingApprovalPaths).toEqual([
+      'components.button',
+      'tokens.color.accent',
+    ]);
+    expect(blocked.appliedPaths).toEqual(['tokens.spacing.xl']);
+    expect(blocked.effectiveSpec.tokens.find((t) => t.id === 'color.accent')).toBeDefined();
+    expect(
+      blocked.effectiveSpec.components
+        .find((c) => c.id === 'button')
+        ?.props.map((p) => p.name),
+    ).toContain('size');
+
+    // Persisted selective adoption with advancePinnedVersion: false survives future resolveEffectiveSpec(baseV1, updatedChild)
+    const resolvedAgainstV1 = resolveEffectiveSpec(baseV1, blocked.updatedChild);
+    expect(resolvedAgainstV1.tokens.find((t) => t.id === 'spacing.xl')?.value).toBe('32px');
+    expect(resolvedAgainstV1.tokens.find((t) => t.id === 'radius.button')?.value).toBe('8px');
+    expect(resolvedAgainstV1.tokens.find((t) => t.id === 'color.accent')?.value).toBe('#00aa88');
+
+    // 2. Selective adoption with advancePinnedVersion: true keeps excluded changes pinned (NOT silently re-adopted!)
+    const pinnedSelective = applySelectiveUpdate(baseV1, baseV2, child, {
+      includePaths: ['tokens.spacing.xl'],
+      excludePaths: ['tokens.radius.button', 'tokens.spacing.xxl'],
+      advancePinnedVersion: true,
+    });
+    expect(pinnedSelective.updatedChild.policy.pinnedVersion).toBe('2.0.0');
+    expect(pinnedSelective.updatedChild.adoptedUpstreamPaths).toContain('tokens.spacing.xl');
+    expect(pinnedSelective.updatedChild.excludedUpstreamPaths).toEqual(
+      expect.arrayContaining(['tokens.radius.button', 'tokens.spacing.xxl']),
+    );
+
+    const resolvedAgainstV2 = resolveEffectiveSpec(baseV2, pinnedSelective.updatedChild);
+    expect(resolvedAgainstV2.tokens.find((t) => t.id === 'spacing.xl')?.value).toBe('32px');
+    expect(resolvedAgainstV2.tokens.find((t) => t.id === 'radius.button')?.value).toBe('8px');
+    expect(resolvedAgainstV2.tokens.find((t) => t.id === 'spacing.xxl')).toBeUndefined();
+    expect(resolvedAgainstV2.tokens.find((t) => t.id === 'color.accent')?.value).toBe('#00aa88');
+
+    // 3. Explicit per-path breaking approval unlocks only the approved breaking path
+    const partialApproved = applySelectiveUpdate(baseV1, baseV2, child, {
+      includePaths: ['tokens.color.accent', 'components.button'],
+      approvedBreakingPaths: ['components.button'],
+      advancePinnedVersion: false,
+    });
+    expect(partialApproved.appliedPaths).toEqual(['components.button']);
+    expect(partialApproved.pendingApprovalPaths).toEqual(['tokens.color.accent']);
+    expect(
+      partialApproved.effectiveSpec.components
+        .find((c) => c.id === 'button')
+        ?.props.map((p) => p.name),
+    ).toEqual(['variant']);
+
+    // 4. Full approvalGranted: true unlocks all breaking changes
+    const fullyApproved = applySelectiveUpdate(baseV1, baseV2, child, {
+      includePaths: ['tokens.color.accent', 'components.button'],
+      approvalGranted: true,
+      advancePinnedVersion: false,
+    });
+    expect(fullyApproved.blockedBreaking).toEqual([]);
+    expect(fullyApproved.pendingApprovalPaths).toEqual([]);
+    expect(fullyApproved.appliedPaths).toEqual([
+      'components.button',
+      'tokens.color.accent',
+    ]);
+    expect(fullyApproved.effectiveSpec.tokens.find((t) => t.id === 'color.accent')).toBeUndefined();
+  });
 });
