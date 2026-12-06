@@ -938,11 +938,11 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     });
     expect(withPrefs).toHaveLength(2);
 
-    // M7 + LOW #15 regression: scrub HTML comments, <style>, <script>, vendor data-* & vendor class prefixes, and validate evaluatorType + NaN/out-of-range scores
+    // M7 + LOW #15 + L6 regression: scrub HTML comments, <style>, <script>, single & double quoted vendor data-*/class/style attrs, and vendor doc/CDN URLs
     const vendorHtmlA =
-      '<!-- Built with MuiSystem --><style>.MuiButton-root { color: red; }</style><script>window.__MUI__=1;</script><main data-direction-id="dir-mui" data-mui-id="secret"><button class="MuiButton-root chakra-btn ant-btn shadcn-btn tds-btn lds-btn seed-btn action-btn">Transfer</button></main>';
+      "<!-- Built with MuiSystem --><style>.MuiButton-root { color: red; }</style><script>window.__MUI__=1;</script><main data-direction-id='dir-mui' data-mui-id='secret' style='color: var(--mui-primary)'><a href='https://mui.com/material-ui/react-button/'>Docs</a><img src='https://cdn.jsdelivr.net/npm/chakra-ui/icon.svg' /><button class='MuiButton-root chakra-btn ant-btn shadcn-btn tds-btn lds-btn seed-btn action-btn' style=\"background: url(https://ant.design/bg.png)\">Transfer</button></main>";
     const vendorHtmlB =
-      '<!-- Built with SeedUI --><style>.seed-btn { color: blue; }</style><main data-system-id="seed-ui"><button class="seed-btn action-btn">Transfer</button></main>';
+      '<!-- Built with SeedUI --><style>.seed-btn { color: blue; }</style><main data-system-id="seed-ui" style="color: blue"><a href="https://www.radix-ui.com/primitives/docs/components/button">Docs</a><img src="https://unpkg.com/@chakra-ui/react/icon.svg" /><button class="seed-btn action-btn">Transfer</button></main>';
 
     runBlindComparison(
       [
@@ -978,6 +978,13 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
             expect(view.renderedHtml).not.toContain('seed-btn');
             expect(view.renderedHtml).not.toContain('data-mui-id');
             expect(view.renderedHtml).not.toContain('data-direction-id');
+            expect(view.renderedHtml).not.toContain('style=');
+            expect(view.renderedHtml).not.toContain('mui.com');
+            expect(view.renderedHtml).not.toContain('chakra-ui');
+            expect(view.renderedHtml).not.toContain('radix-ui');
+            expect(view.renderedHtml).not.toContain('ant.design');
+            expect(view.renderedHtml).not.toContain('cdn.jsdelivr.net');
+            expect(view.renderedHtml).not.toContain('unpkg.com');
             expect(view.renderedHtml).toContain('action-btn');
             expect(view.renderedHtml).toContain('Transfer');
             return { score: 82 };

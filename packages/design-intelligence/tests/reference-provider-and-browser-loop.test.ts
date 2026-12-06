@@ -330,6 +330,13 @@ describe('Q13 real reference ingester', () => {
     await expect(assertSafeHttpTarget('http://metadata.google.internal/computeMetadata/v1/')).rejects.toThrow(ReferenceSsrfError);
     await expect(assertSafeHttpTarget('http://[::1]:8080/')).rejects.toThrow(ReferenceSsrfError);
     await expect(assertSafeHttpTarget('http://[::ffff:127.0.0.1]/')).rejects.toThrow(ReferenceSsrfError);
+    // M7: IPv6 NAT64, IPv4-compatible ::/96, 6to4 2002::/16, and Teredo 2001::/32 SSRF bypasses
+    await expect(assertSafeHttpTarget('http://[64:ff9b::127.0.0.1]/')).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('http://[64:ff9b:1::10.0.0.1]/')).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('http://[::127.0.0.1]/')).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('http://[0:0:0:0:0:0:7f00:1]/')).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('http://[2002:7f00:1::1]/')).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('http://[2001:0000:4136:e378:8000:63bf:3fff:fdd2]/')).rejects.toThrow(ReferenceSsrfError);
     await expect(assertSafeHttpTarget('file:///etc/passwd')).rejects.toThrow(ReferenceSsrfError);
     await expect(
       assertSafeHttpTarget('https://rebind.example.test/data', {
@@ -393,6 +400,13 @@ describe('Q13 real reference ingester', () => {
         Authorization: 'Bearer super-secret-token',
         Cookie: 'session=secret-cookie',
         'X-Api-Key': 'key-12345',
+        'X-Figma-Token': 'figd_secret_123',
+        'X-Auth-Token': 'auth_secret_456',
+        'Private-Token': 'glpat_secret_789',
+        'X-Access-Token': 'acc_secret_000',
+        'Proxy-Authorization': 'Basic dXNlcjpwYXNz',
+        'X-Custom-Secret': 'top-secret',
+        'X-User-Password': 'hunter2',
         'X-Custom-Safe': 'preserved-value',
       },
     });
@@ -401,6 +415,13 @@ describe('Q13 real reference ingester', () => {
     expect(capturedOrigin2Headers['authorization']).toBeUndefined();
     expect(capturedOrigin2Headers['cookie']).toBeUndefined();
     expect(capturedOrigin2Headers['x-api-key']).toBeUndefined();
+    expect(capturedOrigin2Headers['x-figma-token']).toBeUndefined();
+    expect(capturedOrigin2Headers['x-auth-token']).toBeUndefined();
+    expect(capturedOrigin2Headers['private-token']).toBeUndefined();
+    expect(capturedOrigin2Headers['x-access-token']).toBeUndefined();
+    expect(capturedOrigin2Headers['proxy-authorization']).toBeUndefined();
+    expect(capturedOrigin2Headers['x-custom-secret']).toBeUndefined();
+    expect(capturedOrigin2Headers['x-user-password']).toBeUndefined();
     expect(capturedOrigin2Headers['x-custom-safe']).toBe('preserved-value');
 
     // 2. Pinned DNS lookup prevents TOCTOU DNS rebinding (dnsLookupFn called once; Host header preserved)

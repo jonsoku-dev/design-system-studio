@@ -20,7 +20,7 @@ pub fn parse_excludes(exclude_arg: Option<&str>) -> HashSet<String> {
         None => DEFAULT_EXCLUDES.iter().map(|s| (*s).to_string()).collect(),
         Some(raw) => raw
             .split(',')
-            .map(str::trim)
+            .map(crate::audit_tokens::trim_js_whitespace)
             .filter(|s| !s.is_empty())
             .map(ToOwned::to_owned)
             .collect(),

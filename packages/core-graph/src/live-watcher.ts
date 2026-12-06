@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, statSync, watch, type FSWatcher } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs';
 import path from 'node:path';
 import {
   ChangeDetector,
@@ -73,12 +73,42 @@ function normalizeRelPath(relPath: string): string {
   return relPath.replace(/\\/g, '/').replace(/^\.\//, '');
 }
 
-function safeCollectFiles(rootDir: string, entryRelPath: string, out: Set<string>): void {
+function resolveRealRoot(rootDir: string): string {
+  try {
+    return realpathSync(rootDir);
+  } catch {
+    return path.resolve(rootDir);
+  }
+}
+
+function resolveContainedRealPath(realRoot: string, fullPath: string): string | null {
+  let realTarget: string;
+  try {
+    realTarget = realpathSync(fullPath);
+  } catch {
+    return null;
+  }
+  if (realTarget !== realRoot && !realTarget.startsWith(`${realRoot}${path.sep}`)) {
+    return null;
+  }
+  return realTarget;
+}
+
+function safeCollectFiles(
+  rootDir: string,
+  entryRelPath: string,
+  out: Set<string>,
+  visitedRealDirs: Set<string> = new Set<string>(),
+  realRoot: string = resolveRealRoot(rootDir),
+): void {
   const fullPath = path.resolve(rootDir, entryRelPath);
   if (!existsSync(fullPath)) return;
+  const realTarget = resolveContainedRealPath(realRoot, fullPath);
+  if (!realTarget) return;
+
   let stat;
   try {
-    stat = statSync(fullPath);
+    stat = statSync(realTarget);
   } catch {
     return;
   }
@@ -90,6 +120,8 @@ function safeCollectFiles(rootDir: string, entryRelPath: string, out: Set<string
     return;
   }
   if (!stat.isDirectory()) return;
+  if (visitedRealDirs.has(realTarget)) return;
+  visitedRealDirs.add(realTarget);
 
   let entries: string[];
   try {
@@ -102,16 +134,25 @@ function safeCollectFiles(rootDir: string, entryRelPath: string, out: Set<string
     const childFull = path.join(fullPath, name);
     const childRel = normalizeRelPath(path.relative(rootDir, childFull));
     if (!childRel || childRel.startsWith('..')) continue;
-    safeCollectFiles(rootDir, childRel, out);
+    safeCollectFiles(rootDir, childRel, out, visitedRealDirs, realRoot);
   }
 }
 
-function safeCollectDirs(rootDir: string, entryRelPath: string, out: Set<string>): void {
+function safeCollectDirs(
+  rootDir: string,
+  entryRelPath: string,
+  out: Set<string>,
+  visitedRealDirs: Set<string> = new Set<string>(),
+  realRoot: string = resolveRealRoot(rootDir),
+): void {
   const fullPath = path.resolve(rootDir, entryRelPath);
   if (!existsSync(fullPath)) return;
+  const realTarget = resolveContainedRealPath(realRoot, fullPath);
+  if (!realTarget) return;
+
   let stat;
   try {
-    stat = statSync(fullPath);
+    stat = statSync(realTarget);
   } catch {
     return;
   }
@@ -120,6 +161,8 @@ function safeCollectDirs(rootDir: string, entryRelPath: string, out: Set<string>
     return;
   }
   if (!stat.isDirectory()) return;
+  if (visitedRealDirs.has(realTarget)) return;
+  visitedRealDirs.add(realTarget);
   out.add(fullPath);
 
   let entries: string[];
@@ -132,13 +175,65 @@ function safeCollectDirs(rootDir: string, entryRelPath: string, out: Set<string>
     if (IGNORED_DIR_NAMES.has(name)) continue;
     const childFull = path.join(fullPath, name);
     try {
-      if (statSync(childFull).isDirectory()) {
-        safeCollectDirs(rootDir, path.relative(rootDir, childFull), out);
+      const childReal = resolveContainedRealPath(realRoot, childFull);
+      if (childReal && statSync(childReal).isDirectory()) {
+        safeCollectDirs(rootDir, path.relative(rootDir, childFull), out, visitedRealDirs, realRoot);
       }
     } catch {
       // Ignore transient filesystem entries
     }
   }
+}
+
+interface GitWorkingEntry {
+  relPath: string;
+  kind: ChangeKind;
+  statusCode: string;
+  oldPath?: string;
+}
+
+function parseGitPorcelainZ(raw: string): GitWorkingEntry[] {
+  const entries: GitWorkingEntry[] = [];
+  if (!raw) return entries;
+  const tokens = raw.split('\0');
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    if (!token || token.length < 4) continue;
+    const xy = token.slice(0, 2);
+    const rawPath = token.slice(3);
+    let oldPath: string | undefined;
+
+    if (xy.includes('R') || xy.includes('C')) {
+      const orig = tokens[i + 1];
+      if (orig !== undefined) {
+        oldPath = normalizeRelPath(orig);
+        i += 1;
+      }
+    }
+
+    if (!rawPath || rawPath.endsWith('/')) continue;
+    const relPath = normalizeRelPath(rawPath);
+    if (!relPath || relPath.startsWith('..')) continue;
+
+    let kind: ChangeKind;
+    if (xy === '??' || xy.includes('A')) {
+      kind = 'added';
+    } else if (xy.includes('D')) {
+      kind = 'deleted';
+    } else if (xy.includes('R')) {
+      kind = 'renamed';
+    } else {
+      kind = 'modified';
+    }
+
+    entries.push({
+      relPath,
+      kind,
+      statusCode: xy.trim() || 'M',
+      ...(oldPath ? { oldPath } : {}),
+    });
+  }
+  return entries;
 }
 
 export class LiveChangeWatcher {
@@ -155,6 +250,7 @@ export class LiveChangeWatcher {
   private readonly actor: string;
   private readonly watchPaths: string[];
   private readonly trackedPaths: Set<string>;
+  private readonly discoveredWatchDirs = new Set<string>();
   private readonly listeners = new Set<LiveWatchListener>();
   private readonly watchers = new Map<string, FSWatcher>();
 
@@ -163,7 +259,7 @@ export class LiveChangeWatcher {
   private running = false;
   private baselineInitialized = false;
   private previousFileHashes: Record<string, string> = {};
-  private previousGitDiffOutput = '';
+  private previousGitFileHashes: Record<string, string | null> = {};
   private totalScans = 0;
   private totalEvents = 0;
   private lastScanAt: string | null = null;
@@ -206,41 +302,57 @@ export class LiveChangeWatcher {
     }
   }
 
-  private readGitWorkingDiff(): string {
-    if (!this.includeGitDiff) return '';
-    if (!existsSync(path.join(this.rootDir, '.git'))) return '';
+  private readGitWorkingEntries(): GitWorkingEntry[] {
+    if (!this.includeGitDiff) return [];
+    if (!existsSync(path.join(this.rootDir, '.git'))) return [];
     try {
       const output = execFileSync(
         'git',
-        ['diff', '--name-status', 'HEAD'],
+        ['-c', 'core.quotepath=false', 'status', '--porcelain', '-z', '-uall'],
         {
           cwd: this.rootDir,
           encoding: 'utf8',
           stdio: ['ignore', 'pipe', 'ignore'],
         },
       );
-      return output.trim();
+      return parseGitPorcelainZ(output);
     } catch {
       try {
         const output = execFileSync(
           'git',
-          ['diff', '--name-status'],
+          ['-c', 'core.quotepath=false', 'diff', '--name-only', '-z'],
           {
             cwd: this.rootDir,
             encoding: 'utf8',
             stdio: ['ignore', 'pipe', 'ignore'],
           },
         );
-        return output.trim();
+        return output
+          .split('\0')
+          .map((p) => normalizeRelPath(p))
+          .filter((p) => p.length > 0 && !p.startsWith('..'))
+          .map((relPath) => ({
+            relPath,
+            kind: 'modified' as ChangeKind,
+            statusCode: 'M',
+          }));
       } catch {
-        return '';
+        return [];
       }
     }
   }
 
   private captureBaseline(): void {
     this.previousFileHashes = captureFileSnapshot(this.rootDir, [...this.trackedPaths]);
-    this.previousGitDiffOutput = this.readGitWorkingDiff();
+    const gitHashes: Record<string, string | null> = Object.create(null) as Record<
+      string,
+      string | null
+    >;
+    for (const entry of this.readGitWorkingEntries()) {
+      const fullPath = path.join(this.rootDir, entry.relPath);
+      gitHashes[entry.relPath] = entry.kind === 'deleted' ? null : hashFile(fullPath);
+    }
+    this.previousGitFileHashes = gitHashes;
     this.baselineInitialized = true;
   }
 
@@ -313,9 +425,10 @@ export class LiveChangeWatcher {
     this.totalScans += 1;
     this.lastScanAt = nowIso;
 
+    const prevTrackedHashes = this.previousFileHashes;
     const currentFileHashes = captureFileSnapshot(this.rootDir, [...this.trackedPaths]);
     const fileEvents = this.changeDetector.detectFileChanges(
-      this.previousFileHashes,
+      prevTrackedHashes,
       currentFileHashes,
       {
         actor: this.actor,
@@ -330,30 +443,98 @@ export class LiveChangeWatcher {
       fileEvents.map((e) => (e.sourcePath ? normalizeRelPath(e.sourcePath) : '')).filter(Boolean),
     );
 
-    const currentGitDiff = this.readGitWorkingDiff();
-    if (currentGitDiff !== this.previousGitDiffOutput) {
-      this.previousGitDiffOutput = currentGitDiff;
-      if (currentGitDiff.length > 0) {
-        const gitEvents = this.changeDetector.detectGitChanges(currentGitDiff, {
-          actor: 'git-watcher',
-          timestamp: nowIso,
-          store: this.graphStore,
-        });
-        for (const ge of gitEvents) {
-          const normalized = ge.sourcePath ? normalizeRelPath(ge.sourcePath) : '';
-          if (normalized && !fileEventPaths.has(normalized)) {
-            this.trackedPaths.add(normalized);
-            // Seed previousFileHashes so the immediate next scanOnce() does not emit a
-            // spurious source-file "added" event for this already-reported git-diff file.
-            const seededHash = hashFile(path.join(this.rootDir, normalized));
-            if (seededHash !== null) {
-              this.previousFileHashes[normalized] = seededHash;
-            }
-            events.push(ge);
-          }
+    const gitEntries = this.readGitWorkingEntries();
+    const nextGitFileHashes: Record<string, string | null> = Object.create(null) as Record<
+      string,
+      string | null
+    >;
+
+    for (const entry of gitEntries) {
+      const normalized = entry.relPath;
+      const fullPath = path.join(this.rootDir, normalized);
+      let isRegularFile = false;
+      if (entry.kind !== 'deleted' && existsSync(fullPath)) {
+        try {
+          isRegularFile = statSync(fullPath).isFile();
+        } catch {
+          isRegularFile = false;
         }
       }
+
+      const currentHash = isRegularFile ? hashFile(fullPath) : null;
+      nextGitFileHashes[normalized] = currentHash;
+
+      if (fileEventPaths.has(normalized)) {
+        continue;
+      }
+
+      const hasPrevTracked = Object.prototype.hasOwnProperty.call(prevTrackedHashes, normalized);
+      const hasPrevGit = Object.prototype.hasOwnProperty.call(
+        this.previousGitFileHashes,
+        normalized,
+      );
+      const prevKnownHash: string | null | undefined = hasPrevTracked
+        ? prevTrackedHashes[normalized]
+        : hasPrevGit
+          ? this.previousGitFileHashes[normalized]
+          : undefined;
+
+      if (currentHash === null) {
+        if (entry.kind !== 'deleted' || prevKnownHash === null) {
+          continue;
+        }
+        const delEvent = this.changeDetector.recordEvent(
+          {
+            channel: 'git-diff',
+            kind: 'deleted',
+            actor: 'git-watcher',
+            timestamp: nowIso,
+            sourcePath: normalized,
+            summary: `Git deleted ${normalized}`,
+            metadata: { statusCode: entry.statusCode },
+          },
+          this.graphStore,
+        );
+        events.push(delEvent);
+        continue;
+      }
+
+      // Only emit if content SHA-256 hash actually changed since the previous scan
+      if (prevKnownHash === currentHash) {
+        continue;
+      }
+
+      const gitEvent = this.changeDetector.recordEvent(
+        {
+          channel: 'git-diff',
+          kind: entry.kind,
+          actor: 'git-watcher',
+          timestamp: nowIso,
+          sourcePath: normalized,
+          summary:
+            entry.kind === 'renamed' && entry.oldPath
+              ? `Renamed ${entry.oldPath} -> ${normalized}`
+              : `Git ${entry.kind} ${normalized}`,
+          metadata: {
+            statusCode: entry.statusCode,
+            ...(entry.oldPath
+              ? {
+                  oldPath: entry.oldPath,
+                  newPath: normalized,
+                  previousPath: entry.oldPath,
+                }
+              : {}),
+          },
+        },
+        this.graphStore,
+      );
+
+      this.trackedPaths.add(normalized);
+      this.previousFileHashes[normalized] = currentHash;
+      events.push(gitEvent);
     }
+
+    this.previousGitFileHashes = nextGitFileHashes;
 
     if (events.length === 0) {
       return null;
@@ -383,13 +564,31 @@ export class LiveChangeWatcher {
 
   private computeWatchDirectories(): string[] {
     const dirs = new Set<string>();
+    const visitedRealDirs = new Set<string>();
+    const realRoot = resolveRealRoot(this.rootDir);
+
     for (const rel of this.watchPaths) {
-      safeCollectDirs(this.rootDir, rel, dirs);
+      safeCollectDirs(this.rootDir, rel, dirs, visitedRealDirs, realRoot);
+    }
+    for (const rel of this.discoveredWatchDirs) {
+      safeCollectDirs(this.rootDir, rel, dirs, visitedRealDirs, realRoot);
     }
     for (const rel of this.trackedPaths) {
       const full = path.resolve(this.rootDir, rel);
-      const dir = existsSync(full) && statSync(full).isDirectory() ? full : path.dirname(full);
-      if (existsSync(dir)) {
+      let dir: string;
+      try {
+        dir = existsSync(full) && statSync(full).isDirectory() ? full : path.dirname(full);
+      } catch {
+        dir = path.dirname(full);
+      }
+      if (!existsSync(dir)) continue;
+      const dirRel = normalizeRelPath(path.relative(this.rootDir, dir));
+      if (dirRel.startsWith('..')) continue;
+      if (dirRel.length > 0) {
+        // Also discover newly created subdirectories under watched parent directories
+        // even when options.watchPaths was omitted and only trackedRelativePaths was supplied.
+        safeCollectDirs(this.rootDir, dirRel, dirs, visitedRealDirs, realRoot);
+      } else {
         dirs.add(dir);
       }
     }
@@ -448,7 +647,8 @@ export class LiveChangeWatcher {
                   this.trackedPaths.add(rel);
                 } else if (st.isDirectory()) {
                   // Never add directories to trackedPaths (would cause EISDIR on file read);
-                  // collect any files inside and attach child directory watchers cleanly.
+                  // record discovered subdir, collect any files inside, and attach child watchers cleanly.
+                  this.discoveredWatchDirs.add(rel);
                   safeCollectFiles(this.rootDir, rel, this.trackedPaths);
                   this.syncDirectoryWatchers();
                 }

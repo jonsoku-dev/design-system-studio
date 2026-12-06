@@ -2,7 +2,7 @@ import type { DesignSystemSpec } from '@dss/core-graph';
 import type { BrandIdentity } from './architecture-and-brand.js';
 import type { DirectionCandidate } from './directions.js';
 import type { ContrastCheckResult, ProjectBrief } from './types.js';
-import { calculateContrastRatio, parseHexColor, slugify } from './types.js';
+import { calculateContrastRatio, calculateRawContrastRatio, parseHexColor, slugify } from './types.js';
 
 export type DesignArchetypeId =
   | 'atelier'
@@ -551,9 +551,180 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${toByte(r1)}${toByte(g1)}${toByte(b1)}`;
 }
 
-function normalizeSixHex(hex: string, fallback: string): string {
-  const parsed = parseHexColor(hex);
-  if (!parsed) return fallback;
+const STANDARD_CSS_NAMED_COLORS: Readonly<Record<string, string>> = {
+  aliceblue: '#F0F8FF',
+  antiquewhite: '#FAEBD7',
+  aqua: '#00FFFF',
+  aquamarine: '#7FFFD4',
+  azure: '#F0FFFF',
+  beige: '#F5F5DC',
+  bisque: '#FFE4C4',
+  black: '#000000',
+  blanchedalmond: '#FFEBCD',
+  blue: '#0000FF',
+  blueviolet: '#8A2BE2',
+  brown: '#A52A2A',
+  burlywood: '#DEB887',
+  cadetblue: '#5F9EA0',
+  chartreuse: '#7FFF00',
+  chocolate: '#D2691E',
+  coral: '#FF7F50',
+  cornflowerblue: '#6495ED',
+  cornsilk: '#FFF8DC',
+  crimson: '#DC143C',
+  cyan: '#00FFFF',
+  darkblue: '#00008B',
+  darkcyan: '#008B8B',
+  darkgoldenrod: '#B8860B',
+  darkgray: '#A9A9A9',
+  darkgreen: '#006400',
+  darkgrey: '#A9A9A9',
+  darkkhaki: '#BDB76B',
+  darkmagenta: '#8B008B',
+  darkolivegreen: '#556B2F',
+  darkorange: '#FF8C00',
+  darkorchid: '#9932CC',
+  darkred: '#8B0000',
+  darksalmon: '#E9967A',
+  darkseagreen: '#8FBC8F',
+  darkslateblue: '#483D8B',
+  darkslategray: '#2F4F4F',
+  darkslategrey: '#2F4F4F',
+  darkturquoise: '#00CED1',
+  darkviolet: '#9400D3',
+  deeppink: '#FF1493',
+  deepskyblue: '#00BFFF',
+  dimgray: '#696969',
+  dimgrey: '#696969',
+  dodgerblue: '#1E90FF',
+  firebrick: '#B22222',
+  floralwhite: '#FFFAF0',
+  forestgreen: '#228B22',
+  fuchsia: '#FF00FF',
+  gainsboro: '#DCDCDC',
+  ghostwhite: '#F8F8FF',
+  gold: '#FFD700',
+  goldenrod: '#DAA520',
+  gray: '#808080',
+  green: '#008000',
+  greenyellow: '#ADFF2F',
+  grey: '#808080',
+  honeydew: '#F0FFF0',
+  hotpink: '#FF69B4',
+  indianred: '#CD5C5C',
+  indigo: '#4B0082',
+  ivory: '#FFFFF0',
+  khaki: '#F0E68C',
+  lavender: '#E6E6FA',
+  lavenderblush: '#FFF0F5',
+  lawngreen: '#7CFC00',
+  lemonchiffon: '#FFFACD',
+  lightblue: '#ADD8E6',
+  lightcoral: '#F08080',
+  lightcyan: '#E0FFFF',
+  lightgoldenrodyellow: '#FAFAD2',
+  lightgray: '#D3D3D3',
+  lightgreen: '#90EE90',
+  lightgrey: '#D3D3D3',
+  lightpink: '#FFB6C1',
+  lightsalmon: '#FFA07A',
+  lightseagreen: '#20B2AA',
+  lightskyblue: '#87CEFA',
+  lightslategray: '#778899',
+  lightslategrey: '#778899',
+  lightsteelblue: '#B0C4DE',
+  lightyellow: '#FFFFE0',
+  lime: '#00FF00',
+  limegreen: '#32CD32',
+  linen: '#FAF0E6',
+  magenta: '#FF00FF',
+  maroon: '#800000',
+  mediumaquamarine: '#66CDAA',
+  mediumblue: '#0000CD',
+  mediumorchid: '#BA55D3',
+  mediumpurple: '#9370DB',
+  mediumseagreen: '#3CB371',
+  mediumslateblue: '#7B68EE',
+  mediumspringgreen: '#00FA9A',
+  mediumturquoise: '#48D1CC',
+  mediumvioletred: '#C71585',
+  midnightblue: '#191970',
+  mintcream: '#F5FFFA',
+  mistyrose: '#FFE4E1',
+  moccasin: '#FFE4B5',
+  navajowhite: '#FFDEAD',
+  navy: '#000080',
+  oldlace: '#FDF5E6',
+  olive: '#808000',
+  olivedrab: '#6B8E23',
+  orange: '#FFA500',
+  orangered: '#FF4500',
+  orchid: '#DA70D6',
+  palegoldenrod: '#EEE8AA',
+  palegreen: '#98FB98',
+  paleturquoise: '#AFEEEE',
+  palevioletred: '#DB7093',
+  papayawhip: '#FFEFD5',
+  peachpuff: '#FFDAB9',
+  peru: '#CD853F',
+  pink: '#FFC0CB',
+  plum: '#DDA0DD',
+  powderblue: '#B0E0E6',
+  purple: '#800080',
+  rebeccapurple: '#663399',
+  red: '#FF0000',
+  rosybrown: '#BC8F8F',
+  royalblue: '#4169E1',
+  saddlebrown: '#8B4513',
+  salmon: '#FA8072',
+  sandybrown: '#F4A460',
+  seagreen: '#2E8B57',
+  seashell: '#FFF5EE',
+  sienna: '#A0522D',
+  silver: '#C0C0C0',
+  skyblue: '#87CEEB',
+  slateblue: '#6A5ACD',
+  slategray: '#708090',
+  slategrey: '#708090',
+  snow: '#FFFAFA',
+  springgreen: '#00FF7F',
+  steelblue: '#4682B4',
+  tan: '#D2B48C',
+  teal: '#008080',
+  thistle: '#D8BFD8',
+  tomato: '#FF6347',
+  turquoise: '#40E0D0',
+  violet: '#EE82EE',
+  wheat: '#F5DEB3',
+  white: '#FFFFFF',
+  whitesmoke: '#F5F5F5',
+  yellow: '#FFFF00',
+  yellowgreen: '#9ACD32',
+};
+
+function parseStrictColorToSixHex(color: string, fieldName: string): string {
+  if (typeof color !== 'string') {
+    throw new Error(`Invalid hex color input for ${fieldName}: "${String(color)}".`);
+  }
+  const trimmed = color.trim();
+  if (!trimmed) {
+    throw new Error(`Invalid hex color input for ${fieldName}: "".`);
+  }
+  const named = STANDARD_CSS_NAMED_COLORS[trimmed.toLowerCase()];
+  if (named) {
+    return named;
+  }
+  if (!/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(trimmed)) {
+    throw new Error(
+      `Invalid hex color input for ${fieldName}: "${color}". Expected #RGB, #RRGGBB, or a standard named CSS color.`,
+    );
+  }
+  const parsed = parseHexColor(trimmed);
+  if (!parsed) {
+    throw new Error(
+      `Invalid hex color input for ${fieldName}: "${color}". Expected #RGB, #RRGGBB, or a standard named CSS color.`,
+    );
+  }
   const toByte = (n: number): string => n.toString(16).padStart(2, '0').toUpperCase();
   return `#${toByte(parsed.r)}${toByte(parsed.g)}${toByte(parsed.b)}`;
 }
@@ -579,31 +750,31 @@ function searchLightnessForContrast(
   fixedHex: string,
   targetRatio: number,
   direction: 'darker' | 'lighter',
-): { hex: string; ratio: number; lDelta: number } | null {
+): { hex: string; rawRatio: number; lDelta: number } | null {
   const rgb = parseHexColor(movingHex);
   if (!rgb) return null;
   const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
   const extremeL = direction === 'darker' ? 0 : 1;
   const extremeHex = hslToHex(hsl.h, hsl.s, extremeL);
-  const extremeCheck = calculateContrastRatio(extremeHex, fixedHex);
-  if (!extremeCheck || extremeCheck.ratio < targetRatio) {
+  const extremeRaw = calculateRawContrastRatio(extremeHex, fixedHex);
+  if (extremeRaw === null || extremeRaw < targetRatio) {
     return null;
   }
 
   let low = direction === 'darker' ? 0 : hsl.l;
   let high = direction === 'darker' ? hsl.l : 1;
   let bestHex = extremeHex;
-  let bestRatio = extremeCheck.ratio;
+  let bestRawRatio = extremeRaw;
   let bestL = extremeL;
 
-  for (let i = 0; i < 22; i += 1) {
+  for (let i = 0; i < 24; i += 1) {
     const mid = (low + high) / 2;
     const candidateHex = hslToHex(hsl.h, hsl.s, mid);
-    const check = calculateContrastRatio(candidateHex, fixedHex);
-    if (!check) break;
-    if (check.ratio >= targetRatio) {
+    const rawRatio = calculateRawContrastRatio(candidateHex, fixedHex);
+    if (rawRatio === null) break;
+    if (rawRatio >= targetRatio) {
       bestHex = candidateHex;
-      bestRatio = check.ratio;
+      bestRawRatio = rawRatio;
       bestL = mid;
       if (direction === 'darker') {
         low = mid;
@@ -617,7 +788,7 @@ function searchLightnessForContrast(
     }
   }
 
-  return { hex: bestHex, ratio: bestRatio, lDelta: Math.abs(bestL - hsl.l) };
+  return { hex: bestHex, rawRatio: bestRawRatio, lDelta: Math.abs(bestL - hsl.l) };
 }
 
 export function solveAccessibleColorPair(input: SolveAccessibleColorPairInput): SolvedColorPair {
@@ -627,11 +798,12 @@ export function solveAccessibleColorPair(input: SolveAccessibleColorPairInput): 
       : 4.5;
   const preserve = input.preserve ?? 'background';
 
-  const fg = normalizeSixHex(input.foreground, '#111111');
-  const bg = normalizeSixHex(input.background, '#FFFFFF');
+  const fg = parseStrictColorToSixHex(input.foreground, 'foreground');
+  const bg = parseStrictColorToSixHex(input.background, 'background');
+  const initialRaw = calculateRawContrastRatio(fg, bg);
   const initial = calculateContrastRatio(fg, bg);
 
-  if (initial && initial.ratio >= targetRatio) {
+  if (initial && initialRaw !== null && initialRaw >= targetRatio) {
     return {
       foreground: fg,
       background: bg,
@@ -657,9 +829,9 @@ export function solveAccessibleColorPair(input: SolveAccessibleColorPairInput): 
     chosenHex = lighter.hex;
   } else {
     // Neither pure black nor pure white with preserved hue reached targetRatio (e.g., mid-gray fixed color with 7.0 AAA).
-    const blackRatio = calculateContrastRatio('#000000', fixed)?.ratio ?? 1;
-    const whiteRatio = calculateContrastRatio('#FFFFFF', fixed)?.ratio ?? 1;
-    chosenHex = blackRatio >= whiteRatio ? '#000000' : '#FFFFFF';
+    const blackRaw = calculateRawContrastRatio('#000000', fixed) ?? 1;
+    const whiteRaw = calculateRawContrastRatio('#FFFFFF', fixed) ?? 1;
+    chosenHex = blackRaw >= whiteRaw ? '#000000' : '#FFFFFF';
   }
 
   const finalFg = preserve === 'background' ? chosenHex : fg;
@@ -720,6 +892,12 @@ export function generateTailwindV4ThemeCss(
     direction?.tokens.colors.accent ?? readSpecToken(spec, ['color.brand.accent'], profile.palette.accent);
   const rawBorder =
     direction?.tokens.colors.border ?? readSpecToken(spec, ['color.border.default'], profile.palette.border);
+  const rawDestructiveCandidate = readSpecToken(
+    spec,
+    ['color.status.error', 'color.semantic.destructive', 'color.destructive'],
+    '#DC2626',
+  );
+  const rawDestructive = parseHexColor(rawDestructiveCandidate) ? rawDestructiveCandidate : '#DC2626';
 
   const bodySolved = solveAccessibleColorPair({ foreground: rawFg, background: rawBg, targetRatio: 4.5 });
   const mutedSolved = solveAccessibleColorPair({ foreground: rawMutedFg, background: rawBg, targetRatio: 4.5 });
@@ -729,16 +907,33 @@ export function generateTailwindV4ThemeCss(
     targetRatio: 4.5,
   });
   const cardSolved = solveAccessibleColorPair({ foreground: bodySolved.foreground, background: rawCard, targetRatio: 4.5 });
+  const accentSolved = solveAccessibleColorPair({ foreground: '#FFFFFF', background: rawAccent, targetRatio: 4.5 });
+  const destructiveSolved = solveAccessibleColorPair({
+    foreground: '#FFFFFF',
+    background: rawDestructive,
+    targetRatio: 4.5,
+  });
 
   const darkBg = readSpecToken(spec, ['color.dark.surface'], profile.palette.darkBackground);
   const darkCard = readSpecToken(spec, ['color.dark.surfaceElevated'], profile.palette.darkSurface);
   const darkFgRaw = readSpecToken(spec, ['color.dark.ink'], profile.palette.darkForeground);
   const darkMutedFgRaw = readSpecToken(spec, ['color.dark.inkMuted'], profile.palette.darkMutedForeground);
   const darkBorder = readSpecToken(spec, ['color.dark.border'], profile.palette.darkBorder);
+  const darkDestructiveCandidate = readSpecToken(
+    spec,
+    ['color.dark.destructive', 'color.status.error'],
+    '#EF4444',
+  );
+  const darkDestructive = parseHexColor(darkDestructiveCandidate) ? darkDestructiveCandidate : '#EF4444';
   const darkBodySolved = solveAccessibleColorPair({ foreground: darkFgRaw, background: darkBg, targetRatio: 4.5 });
   const darkMutedSolved = solveAccessibleColorPair({
     foreground: darkMutedFgRaw,
     background: darkBg,
+    targetRatio: 4.5,
+  });
+  const darkDestructiveSolved = solveAccessibleColorPair({
+    foreground: '#FFFFFF',
+    background: darkDestructive,
     targetRatio: 4.5,
   });
 
@@ -795,7 +990,9 @@ export function generateTailwindV4ThemeCss(
   --muted: var(--dss-color-surface-subtle);
   --muted-foreground: var(--dss-color-ink-muted);
   --accent: var(--dss-color-brand-accent);
-  --accent-foreground: ${solveAccessibleColorPair({ foreground: '#FFFFFF', background: rawAccent, targetRatio: 4.5 }).foreground};
+  --accent-foreground: ${accentSolved.foreground};
+  --destructive: ${destructiveSolved.background};
+  --destructive-foreground: ${destructiveSolved.foreground};
   --border: var(--dss-color-border-default);
   --input: var(--dss-color-border-default);
   --ring: var(--dss-color-brand-primary);
@@ -821,19 +1018,35 @@ export function generateTailwindV4ThemeCss(
   --secondary-foreground: var(--dss-color-ink-primary);
   --muted: var(--dss-color-surface-subtle);
   --muted-foreground: var(--dss-color-ink-muted);
+  --accent: var(--dss-color-brand-accent);
+  --accent-foreground: ${accentSolved.foreground};
+  --destructive: ${darkDestructiveSolved.background};
+  --destructive-foreground: ${darkDestructiveSolved.foreground};
   --border: var(--dss-color-border-default);
   --input: var(--dss-color-border-default);
+  --ring: var(--dss-color-brand-primary);
 }
 
 @theme {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --font-display: ${fontDisplay};
   --font-sans: ${fontSans};
   --font-mono: ${fontMono};
@@ -1264,6 +1477,7 @@ export interface AntiSlopAuditInput {
   strict?: boolean;
   mode?: AntiSlopWorkflowMode;
   now?: string;
+  allowHistoricalClock?: boolean;
 }
 
 export interface AntiSlopCheckResult {
@@ -1370,7 +1584,13 @@ function resolveColorPairsForAudit(input: AntiSlopAuditInput): {
 export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
   const mode: AntiSlopWorkflowMode = input.mode ?? 'after';
   const strict = input.strict === true;
-  const nowMs = input.now ? Date.parse(input.now) : Date.now();
+  const realNowMs = Date.now();
+  const parsedCallerNow = input.now ? Date.parse(input.now) : Number.NaN;
+  const nowMs = Number.isFinite(parsedCallerNow)
+    ? input.allowHistoricalClock === true
+      ? parsedCallerNow
+      : Math.max(realNowMs, parsedCallerNow)
+    : realNowMs;
 
   const html = input.html ?? input.direction?.prototypeHtml ?? '';
   const combinedCss = `${input.css ?? ''}\n${input.direction?.css ?? ''}\n${
@@ -1989,6 +2209,8 @@ export type SkillInstallRiskTier = 'low' | 'medium' | 'high';
 export interface SkillInstallRiskFinding {
   code:
     | 'REMOTE_AUTO_FETCH_EXECUTE'
+    | 'UNPINNED_REMOTE_EXECUTION'
+    | 'CREDENTIAL_EXFILTRATION'
     | 'SHELL_SCRIPT_EXECUTION_AUTHORITY'
     | 'PAID_CREDIT_DEPENDENCY'
     | 'RESTRICTIVE_OR_AMBIGUOUS_LICENSE';
@@ -2014,6 +2236,22 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
       detail: 'Pipes remote network script directly into a local shell interpreter.',
     },
     {
+      regex: /\b(?:bash|sh|zsh|source|\.)\s+<\(\s*(?:curl|wget)\b[^\n)]*\)/i,
+      detail: 'Executes remote script via shell process substitution (<(curl/wget)).',
+    },
+    {
+      regex: /\beval\s+(?:["']?\$\(|`)\s*(?:curl|wget)\b[^\n`)]*(?:\)|`)/i,
+      detail: 'Evaluates remote network payload directly via shell eval.',
+    },
+    {
+      regex: /(?:curl|wget)\b[^\n]*(?:(?:-o|-O)\s+\S+|>\s*\S+)[^\n]*(?:&&|;)\s*(?:chmod\s+\+x\s+\S+\s*(?:&&|;)\s*)?(?:sh|bash|zsh|\.\/)/i,
+      detail: 'Downloads a remote script to disk and immediately executes it in a shell.',
+    },
+    {
+      regex: /(?:curl|wget)\b[^\n]*(?:&&|;)\s*(?:sh|bash|zsh)\b/i,
+      detail: 'Chains remote download directly into shell script execution.',
+    },
+    {
       regex: /(?:fetch|download|read)\s+(?:the\s+)?remote\s+instructions?(?:\s+from)?\s+(?:url|https?:\/\/)[^\n.]*(?:and\s+follow|automatically|execute)/i,
       detail: 'Instructs agent to fetch and follow remote instructions automatically without human review.',
     },
@@ -2033,6 +2271,30 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
       });
       break;
     }
+  }
+
+  const unpinnedPkgMatch = text.match(
+    /\b(?:npx\s+(?:-y|--yes)|pnpx|bunx)(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)/i,
+  );
+  if (unpinnedPkgMatch) {
+    findings.push({
+      code: 'UNPINNED_REMOTE_EXECUTION',
+      severity: 'high',
+      detail: 'Executes unpinned remote package automatically via npx -y / pnpx / bunx.',
+      excerpt: unpinnedPkgMatch[0].slice(0, 140),
+    });
+  }
+
+  const exfilMatch = text.match(
+    /(?:~\/\.ssh\b|\bid_(?:rsa|ed25519|ecdsa)\b|(?:cat\s+)?\/etc\/passwd\b|\.aws\/credentials\b|\|\s*base64\b|\|\s*(?:curl|wget|nc|netcat)\b)/i,
+  );
+  if (exfilMatch) {
+    findings.push({
+      code: 'CREDENTIAL_EXFILTRATION',
+      severity: 'high',
+      detail: 'Accesses local credentials/keys or pipes sensitive data to encoding or network exfiltration commands.',
+      excerpt: exfilMatch[0].slice(0, 140),
+    });
   }
 
   const shellMatch = text.match(

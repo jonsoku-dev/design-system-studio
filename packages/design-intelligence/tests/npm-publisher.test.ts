@@ -230,5 +230,121 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(calls).toHaveLength(1);
     expect(calls[0]?.command).toBe('npm');
     expect(calls[0]?.args).toEqual(['publish', '--access', 'public']);
+
+    // M8: private: true safety lock MUST be re-engaged automatically even after a successful publish
+    const pkgAfterSuccess = JSON.parse(readFileSync(path.join(outDir, 'package.json'), 'utf8')) as {
+      private: boolean;
+    };
+    expect(pkgAfterSuccess.private).toBe(true);
+
+    // M8: keepUnlocked: true explicitly keeps private: false when requested
+    const okKeepUnlocked = executeNpmPublish(outDir, {
+      dryRun: false,
+      userExplicitlyApproved: true,
+      approvedBy: 'alice-chen',
+      confirmationToken: 'HUMAN-CONFIRM-2026',
+      expectedConfirmationToken: 'HUMAN-CONFIRM-2026',
+      keepUnlocked: true,
+      commandRunner: mockRunner,
+    });
+    expect(okKeepUnlocked.published).toBe(true);
+    const pkgKeepUnlocked = JSON.parse(readFileSync(path.join(outDir, 'package.json'), 'utf8')) as {
+      private: boolean;
+    };
+    expect(pkgKeepUnlocked.private).toBe(false);
+  });
+
+  it('H3 + H4 + M8 regressions: blocks missing/stub dist exports, private visibility overrides, and packageName mismatches', () => {
+    // H3: When neither tsc nor esbuild is resolvable, do NOT emit empty export {}; stubs and mark compiled: false
+    const noCompilerDir = makeTempDir('dss-npm-no-compiler-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'source-copy' }, noCompilerDir);
+    const unprepared = prepareNpmPackage(noCompilerDir, {
+      packageName: '@acme/no-compiler-kit',
+      compilerResolver: () => null,
+    });
+    expect(unprepared.compiled).toBe(false);
+    expect(unprepared.compilerUsed).toBe('none-compiler-required');
+    expect(unprepared.compiledFiles).toEqual([]);
+    expect(unprepared.warnings.some((w) => /npm run build|esbuild/i.test(w))).toBe(true);
+    expect(existsSync(path.join(noCompilerDir, 'dist', 'index.js'))).toBe(false);
+    expect(existsSync(path.join(noCompilerDir, 'tsconfig.build.json'))).toBe(true);
+    expect(existsSync(path.join(noCompilerDir, 'README.md'))).toBe(true);
+    expect(existsSync(path.join(noCompilerDir, 'LICENSE'))).toBe(true);
+    expect(existsSync(path.join(noCompilerDir, '.npmignore'))).toBe(true);
+
+    const missingDistPlan = planNpmPublish(noCompilerDir);
+    expect(missingDistPlan.readyToPublish).toBe(false);
+    expect(
+      missingDistPlan.blockers.some((b) => /Compiled ESM runtime exports are missing or empty stubs/i.test(b)),
+    ).toBe(true);
+
+    // H3: Manually injecting empty export {}; stubs into dist/ MUST still fail planNpmPublish
+    const stubDir = makeTempDir('dss-npm-stub-dist-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, stubDir);
+    prepareNpmPackage(stubDir);
+    writeFileSync(path.join(stubDir, 'dist', 'index.js'), '// stub\nexport {};\n', 'utf8');
+    const stubPlan = planNpmPublish(stubDir);
+    expect(stubPlan.readyToPublish).toBe(false);
+    expect(
+      stubPlan.blockers.some((b) => /Compiled ESM runtime exports are missing or empty stubs/i.test(b)),
+    ).toBe(true);
+
+    // H4: Persisted private spec cannot be silently overridden via options.visibility='public'
+    const privateDir = makeTempDir('dss-npm-private-h4-');
+    generateDesignSystemBundle(
+      { brief: { ...SAMPLE_BRIEF, visibility: 'private' }, distribution: 'package' },
+      privateDir,
+    );
+    prepareNpmPackage(privateDir);
+
+    const visOverrideBlocked = planNpmPublish(privateDir, { visibility: 'public' });
+    expect(visOverrideBlocked.readyToPublish).toBe(false);
+    expect(visOverrideBlocked.access).toBe('restricted');
+    expect(visOverrideBlocked.blockers.some((b) => /allowPublicPrivateOverride/i.test(b))).toBe(true);
+
+    // H4: Even if spec/design-system.spec.json is removed, package.json publishConfig.access='restricted' enforces fail-closed private!
+    rmSync(path.join(privateDir, 'spec', 'design-system.spec.json'));
+    const pkgRestrictedBlocked = planNpmPublish(privateDir, { visibility: 'public', access: 'public' });
+    expect(pkgRestrictedBlocked.readyToPublish).toBe(false);
+    expect(pkgRestrictedBlocked.access).toBe('restricted');
+    expect(pkgRestrictedBlocked.blockers.some((b) => /allowPublicPrivateOverride/i.test(b))).toBe(true);
+
+    // Explicit allowPublicPrivateOverride: true unlocks public access when explicitly requested
+    const explicitOverride = planNpmPublish(privateDir, {
+      visibility: 'public',
+      access: 'public',
+      allowPublicPrivateOverride: true,
+    });
+    expect(explicitOverride.readyToPublish).toBe(true);
+    expect(explicitOverride.access).toBe('public');
+
+    // M8: Mismatched options.packageName vs package.json name pushes a blocker and preserves real manifest name
+    const mismatchDir = makeTempDir('dss-npm-mismatch-');
+    generateDesignSystemBundle(
+      { brief: SAMPLE_BRIEF, distribution: 'package', npmPackageName: '@real-org/real-kit' },
+      mismatchDir,
+    );
+    prepareNpmPackage(mismatchDir);
+    const mismatchPlan = planNpmPublish(mismatchDir, { packageName: '@spoofed-org/other-kit' });
+    expect(mismatchPlan.readyToPublish).toBe(false);
+    expect(mismatchPlan.packageName).toBe('@real-org/real-kit');
+    expect(mismatchPlan.blockers.some((b) => /Package name mismatch/i.test(b))).toBe(true);
+
+    // Carbon R3 addendum: MACHINE_PATH_REGEX blocks JSON-escaped Windows paths, forward-slash Windows paths, /root/, /private/var/
+    const pathLeakPayloads = [
+      'C:' + '\\\\' + 'Users' + '\\\\' + 'dev' + '\\\\' + 'proj',
+      'c:' + '/' + 'users' + '/' + 'dev' + '/' + 'proj',
+      '/' + 'root' + '/' + '.ssh/config',
+      '/' + 'private' + '/' + 'var' + '/' + 'folders/abc',
+    ];
+    for (const payload of pathLeakPayloads) {
+      const leakDir = makeTempDir('dss-npm-path-leak-');
+      generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, leakDir);
+      prepareNpmPackage(leakDir);
+      writeFileSync(path.join(leakDir, 'README.md'), `Path: ${payload}\n`, 'utf8');
+      const leakPlan = planNpmPublish(leakDir);
+      expect(leakPlan.readyToPublish).toBe(false);
+      expect(leakPlan.blockers.some((b) => /Local machine path leak/i.test(b))).toBe(true);
+    }
   });
 });
