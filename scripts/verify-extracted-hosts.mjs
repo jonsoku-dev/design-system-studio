@@ -824,25 +824,50 @@ async function run() {
       assert(!studioStart.isError && studioStart.structuredContent.status === 'running', `Expected Studio running, got ${JSON.stringify(studioStart)}`);
       const studioUrl = studioStart.structuredContent.url;
       const htmlResp = await fetch(`${studioUrl}/`);
+      const htmlText = await htmlResp.text();
+      const setCookieRaw = htmlResp.headers.get('set-cookie') || '';
+      const cookieMatch = /dss_studio_session=([^;]+)/.exec(setCookieRaw);
+      const nonceMatch = /<meta name="dss-studio-session" content="([^"]+)"/.exec(htmlText);
+      assert(cookieMatch?.[1] && nonceMatch?.[1], 'Expected dss_studio_session HttpOnly cookie and meta nonce on GET / (L8)');
+      const studioSessionHeaders = {
+        Cookie: `dss_studio_session=${cookieMatch[1]}`,
+        'X-DSS-Studio-Session': nonceMatch[1],
+      };
+
       const stateResp = await fetch(`${studioUrl}/api/state`);
       assert(htmlResp.status === 200 && stateResp.status === 200, 'Expected HTTP 200 on Studio / and /api/state');
       const stateJson = await stateResp.json();
+      assert(stateJson.studioSessionToken === undefined, 'Expected /api/state NOT to expose session secrets (L8)');
       assert(stateJson.knowledge?.sourceCount === 9, `Expected 9 bundled knowledge sources in extracted Studio, got ${stateJson.knowledge?.sourceCount}`);
 
       // Verify human approval channel via Studio HTTP (/api/self-improvement/scan -> /api/approvals/issue-token -> /api/self-improvement/decide)
       const studioScanResp = await fetch(`${studioUrl}/api/self-improvement/scan`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Origin: studioUrl },
-        body: JSON.stringify({ trigger: 'periodic' }),
+        headers: { 'Content-Type': 'application/json', Origin: studioUrl, ...studioSessionHeaders },
+        body: JSON.stringify({
+          trigger: 'periodic',
+          extraTelemetry: [
+            { signalType: 'visual_regression', scopeId: 'plugin-core', severity: 'error', outcome: 'failure', locale: 'ja-JP', componentId: 'Button', defectKey: 'host-verifier-wrap', summary: 'Host verifier wrap #1' },
+            { signalType: 'visual_regression', scopeId: 'plugin-core', severity: 'error', outcome: 'failure', locale: 'ja-JP', componentId: 'Button', defectKey: 'host-verifier-wrap', summary: 'Host verifier wrap #2' },
+          ],
+        }),
       });
       assert(studioScanResp.status === 200, `Expected 200 on Studio /api/self-improvement/scan, got ${studioScanResp.status}`);
       const studioScanJson = await studioScanResp.json();
       assert(studioScanJson.reports?.length >= 1, 'Expected at least 1 report from Studio scan');
       const studioReportId = studioScanJson.reports[0].id;
 
-      const studioTokResp = await fetch(`${studioUrl}/api/approvals/issue-token`, {
+      // L8: Spoofed Origin without session cookie + header MUST be refused (403)
+      const spoofedTokResp = await fetch(`${studioUrl}/api/approvals/issue-token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: studioUrl },
+        body: JSON.stringify({ reportId: studioReportId, issuedTo: 'host-verifier' }),
+      });
+      assert(spoofedTokResp.status === 403, `Expected 403 on spoofed-Origin /api/approvals/issue-token without session secrets, got ${spoofedTokResp.status}`);
+
+      const studioTokResp = await fetch(`${studioUrl}/api/approvals/issue-token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: studioUrl, ...studioSessionHeaders },
         body: JSON.stringify({ reportId: studioReportId, issuedTo: 'host-verifier' }),
       });
       assert(studioTokResp.status === 200, `Expected 200 on Studio /api/approvals/issue-token, got ${studioTokResp.status}`);
@@ -851,7 +876,7 @@ async function run() {
 
       const studioDecideResp = await fetch(`${studioUrl}/api/self-improvement/decide`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Origin: studioUrl },
+        headers: { 'Content-Type': 'application/json', Origin: studioUrl, ...studioSessionHeaders },
         body: JSON.stringify({
           reportId: studioReportId,
           nextStatus: 'approved',

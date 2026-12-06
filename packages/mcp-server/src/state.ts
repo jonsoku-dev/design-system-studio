@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   chmodSync,
   existsSync,
@@ -40,7 +40,9 @@ import {
 } from '@dss/integrations';
 import {
   CohortMetricsTracker,
+  computeReportContentHash,
   DualScopeManager,
+  isDecidedApprovalReport,
   isNonHumanApproverId,
   normalizeActorId,
   SelfImprovementLoop,
@@ -65,11 +67,13 @@ export interface SpecRevisionEntry {
 }
 
 export interface HumanApprovalTokenRecord {
-  token: string;
+  tokenHash: string;
   reportId: string;
+  contentHash: string;
   issuedTo: string;
+  issuedAt: number;
   expiresAt: number;
-  used: boolean;
+  usedAt: number | null;
 }
 
 export interface HumanPublishTokenRecord {
@@ -145,6 +149,46 @@ export interface CreateRuntimeStateOptions {
 const DEFAULT_HUMAN_APPROVAL_TOKEN_TTL_MS = 10 * 60_000;
 export const GOVERNANCE_STATE_FILENAME = 'governance-state.json';
 
+function sha256Hex(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+function normalizePersistedApprovalTokenRecord(
+  key: string,
+  raw: Record<string, unknown>,
+): HumanApprovalTokenRecord | null {
+  const reportId = typeof raw['reportId'] === 'string' ? raw['reportId'] : '';
+  const issuedTo = typeof raw['issuedTo'] === 'string' ? raw['issuedTo'] : '';
+  const expiresAt = typeof raw['expiresAt'] === 'number' ? raw['expiresAt'] : 0;
+  if (!reportId || !issuedTo || !expiresAt) return null;
+
+  const rawToken = typeof raw['token'] === 'string' ? raw['token'] : '';
+  const tokenHash =
+    typeof raw['tokenHash'] === 'string' && raw['tokenHash']
+      ? raw['tokenHash']
+      : rawToken
+        ? sha256Hex(rawToken)
+        : key;
+  const contentHash = typeof raw['contentHash'] === 'string' ? raw['contentHash'] : '';
+  const issuedAt = typeof raw['issuedAt'] === 'number' ? raw['issuedAt'] : 0;
+  const usedAt =
+    typeof raw['usedAt'] === 'number'
+      ? raw['usedAt']
+      : raw['used'] === true
+        ? Date.now()
+        : null;
+
+  return {
+    tokenHash,
+    reportId,
+    contentHash,
+    issuedTo,
+    issuedAt,
+    expiresAt,
+    usedAt,
+  };
+}
+
 function canonicalizeTokenPath(targetPath: string): string {
   const resolved = path.resolve(targetPath);
   const tail: string[] = [];
@@ -196,8 +240,18 @@ export function syncGovernanceStateFromDisk(state: StudioRuntimeState): void {
       for (const [id, report] of Object.entries(raw.approvalReports)) {
         if (!report || typeof report !== 'object' || typeof report.id !== 'string') continue;
         const current = state.approvalReports.get(id);
+        if (!current) {
+          state.approvalReports.set(id, report);
+          continue;
+        }
+        // H1: Never let an undecided report on disk overwrite a decided report in memory.
+        const currentDecided = isDecidedApprovalReport(current);
+        const incomingDecided = isDecidedApprovalReport(report);
+        if (currentDecided && !incomingDecided) {
+          continue;
+        }
         if (
-          !current ||
+          (!currentDecided && incomingDecided) ||
           (typeof report.updatedAt === 'string' &&
             typeof current.updatedAt === 'string' &&
             report.updatedAt > current.updatedAt)
@@ -207,13 +261,18 @@ export function syncGovernanceStateFromDisk(state: StudioRuntimeState): void {
       }
     }
     if (raw.humanApprovalTokens && typeof raw.humanApprovalTokens === 'object') {
-      for (const [tok, rec] of Object.entries(raw.humanApprovalTokens)) {
-        if (!rec || typeof rec !== 'object' || typeof rec.token !== 'string') continue;
-        const current = state.humanApprovalTokens.get(tok);
+      for (const [tokKey, rec] of Object.entries(raw.humanApprovalTokens)) {
+        if (!rec || typeof rec !== 'object') continue;
+        const normalized = normalizePersistedApprovalTokenRecord(
+          tokKey,
+          rec as unknown as Record<string, unknown>,
+        );
+        if (!normalized) continue;
+        const current = state.humanApprovalTokens.get(normalized.tokenHash);
         if (!current) {
-          state.humanApprovalTokens.set(tok, { ...rec });
-        } else if (rec.used && !current.used) {
-          current.used = true;
+          state.humanApprovalTokens.set(normalized.tokenHash, normalized);
+        } else if (normalized.usedAt !== null && current.usedAt === null) {
+          current.usedAt = normalized.usedAt;
         }
       }
     }
@@ -384,11 +443,11 @@ export function consumeHumanPublishToken(
 
 /**
  * Out-of-band server/operator helper (intentionally NOT exposed as an MCP tool)
- * that mints a single-use human approval token bound to a specific reportId and human actor.
+ * that mints a single-use human approval token bound to reportId, contentHash, and human actor (H1).
  */
 export function issueHumanApprovalToken(
   state: StudioRuntimeState,
-  input: { reportId: string; issuedTo: string; ttlMs?: number },
+  input: { reportId: string; issuedTo: string; contentHash?: string; ttlMs?: number },
 ): string {
   const reportId = input.reportId?.trim();
   const issuedTo = input.issuedTo?.trim();
@@ -402,38 +461,81 @@ export function issueHumanApprovalToken(
       { proposerId: '', implementerId: '', evaluatorId: '', approverId: issuedTo ?? '' },
     );
   }
+  syncGovernanceStateFromDisk(state);
+  const existingReport = state.approvalReports.get(reportId);
+  const computedReportHash = existingReport
+    ? (existingReport.contentHash ?? computeReportContentHash(existingReport))
+    : undefined;
+  const contentHash = input.contentHash?.trim() || computedReportHash;
+  if (!contentHash) {
+    throw new Error(
+      `ApprovalReport "${reportId}" not found; cannot bind humanApprovalToken without report contentHash.`,
+    );
+  }
+  if (computedReportHash && contentHash !== computedReportHash) {
+    throw new Error(
+      `ContentHash mismatch when issuing humanApprovalToken for report "${reportId}".`,
+    );
+  }
   const ttlMs =
     typeof input.ttlMs === 'number' && Number.isFinite(input.ttlMs) && input.ttlMs > 0
       ? input.ttlMs
       : DEFAULT_HUMAN_APPROVAL_TOKEN_TTL_MS;
+  const now = Date.now();
   const token = `hat_${randomBytes(24).toString('hex')}`;
-  state.humanApprovalTokens.set(token, {
-    token,
+  const tokenHash = sha256Hex(token);
+  state.humanApprovalTokens.set(tokenHash, {
+    tokenHash,
     reportId,
+    contentHash,
     issuedTo,
-    expiresAt: Date.now() + ttlMs,
-    used: false,
+    issuedAt: now,
+    expiresAt: now + ttlMs,
+    usedAt: null,
   });
   persistGovernanceState(state);
   return token;
 }
 
+export function validateHumanApprovalToken(
+  state: StudioRuntimeState,
+  input: { token: string | undefined; reportId: string; contentHash: string; decidedBy: string },
+): HumanApprovalTokenRecord | null {
+  const token = input.token?.trim();
+  if (!token) return null;
+  const expectedContentHash = input.contentHash?.trim();
+  if (!expectedContentHash) return null;
+  syncGovernanceStateFromDisk(state);
+  const tokenHash = sha256Hex(token);
+  const record = state.humanApprovalTokens.get(tokenHash);
+  if (!record) return null;
+  if (record.usedAt !== null) return null;
+  if (Date.now() > record.expiresAt) return null;
+  if (record.reportId !== input.reportId) return null;
+  if (!record.contentHash || record.contentHash !== expectedContentHash) return null;
+  if (normalizeActorId(record.issuedTo) !== normalizeActorId(input.decidedBy)) {
+    return null;
+  }
+  return record;
+}
+
 export function consumeHumanApprovalToken(
   state: StudioRuntimeState,
-  input: { token: string | undefined; reportId: string; decidedBy: string },
+  input: { token: string | undefined; reportId: string; contentHash?: string; decidedBy: string },
 ): boolean {
-  const token = input.token?.trim();
-  if (!token) return false;
   syncGovernanceStateFromDisk(state);
-  const record = state.humanApprovalTokens.get(token);
+  const existingReport = state.approvalReports.get(input.reportId);
+  const expectedContentHash =
+    input.contentHash?.trim() ||
+    (existingReport ? (existingReport.contentHash ?? computeReportContentHash(existingReport)) : '');
+  const record = validateHumanApprovalToken(state, {
+    token: input.token,
+    reportId: input.reportId,
+    contentHash: expectedContentHash,
+    decidedBy: input.decidedBy,
+  });
   if (!record) return false;
-  if (record.used) return false;
-  if (Date.now() > record.expiresAt) return false;
-  if (record.reportId !== input.reportId) return false;
-  if (normalizeActorId(record.issuedTo) !== normalizeActorId(input.decidedBy)) {
-    return false;
-  }
-  record.used = true;
+  record.usedAt = Date.now();
   persistGovernanceState(state);
   return true;
 }

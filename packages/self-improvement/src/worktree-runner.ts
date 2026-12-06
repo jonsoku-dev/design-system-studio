@@ -397,6 +397,56 @@ function buildCrossLocaleMatrix(
   });
 }
 
+function collectObservedWorktreeDirtyPaths(worktreeDir: string): string[] {
+  const observed = new Set<string>();
+  const addPath = (raw: string): void => {
+    const cleaned = raw.replace(/\\/g, '/').trim().replace(/^\.\//, '');
+    if (cleaned) observed.add(cleaned);
+  };
+
+  // git status --porcelain -z -uall reports all modified, deleted, renamed, copied, and untracked files
+  const porcelainZ = execFileSync(
+    'git',
+    ['-c', 'core.hooksPath=/dev/null', 'status', '--porcelain', '-z', '-uall'],
+    {
+      cwd: worktreeDir,
+      encoding: 'utf8',
+      stdio: 'pipe',
+    },
+  );
+  const tokens = porcelainZ.split('\0');
+  for (let i = 0; i < tokens.length; i += 1) {
+    const entry = tokens[i];
+    if (!entry || entry.length < 4) continue;
+    const statusXy = entry.slice(0, 2);
+    const filePath = entry.slice(3);
+    addPath(filePath);
+    // For renames (R) or copies (C), the next NUL-delimited token is the original source path
+    if (statusXy.includes('R') || statusXy.includes('C')) {
+      const origPath = tokens[i + 1];
+      if (origPath) addPath(origPath);
+      i += 1;
+    }
+  }
+
+  // Also check git diff --name-only (unstaged & staged) as defense in depth
+  for (const diffArgs of [
+    ['-c', 'core.hooksPath=/dev/null', 'diff', '--name-only'],
+    ['-c', 'core.hooksPath=/dev/null', 'diff', '--cached', '--name-only'],
+  ]) {
+    const diffOut = execFileSync('git', diffArgs, {
+      cwd: worktreeDir,
+      encoding: 'utf8',
+      stdio: 'pipe',
+    });
+    for (const line of diffOut.split(/\r?\n/)) {
+      addPath(line);
+    }
+  }
+
+  return [...observed].sort((a, b) => a.localeCompare(b));
+}
+
 export function runIsolatedWorktreeExperiment(
   options: IsolatedWorktreeExperimentOptions,
 ): WorktreeExperimentResult {
@@ -453,11 +503,16 @@ export function runIsolatedWorktreeExperiment(
   let cleanedUp = false;
 
   try {
-    execFileSync('git', ['worktree', 'add', '--detach', tmpWorktree, 'HEAD'], {
-      cwd: repoDir,
-      encoding: 'utf8',
-      stdio: 'pipe',
-    });
+    // L5: Disable repository git hooks during isolated worktree checkout/operations
+    execFileSync(
+      'git',
+      ['-c', 'core.hooksPath=/dev/null', 'worktree', 'add', '--detach', tmpWorktree, 'HEAD'],
+      {
+        cwd: repoDir,
+        encoding: 'utf8',
+        stdio: 'pipe',
+      },
+    );
     worktreeAdded = true;
 
     writeFileInsideWorktree(tmpWorktree, normalizedReproTest.path, normalizedReproTest.content);
@@ -512,6 +567,18 @@ export function runIsolatedWorktreeExperiment(
     }
     const durationMs = Math.max(0, Date.now() - startMs);
 
+    // M9: Post-execution worktree tamper check — collect ALL dirty/untracked/renamed paths
+    // produced during test execution, merge into touchedPaths, and re-run tamper guards.
+    const dirtyPaths = collectObservedWorktreeDirtyPaths(tmpWorktree);
+    const observedTouchedPaths = [...new Set([...touchedPaths, ...dirtyPaths])].sort((a, b) =>
+      a.localeCompare(b),
+    );
+    assertNoProtectedWorktreeBuildPaths(observedTouchedPaths);
+    assertNoGovernanceTampering({
+      touchedPaths: observedTouchedPaths,
+      targetKinds: options.targetKinds,
+    });
+
     const testResult: WorktreeTestExecutionResult = {
       command: [...options.testCommand],
       exitCode,
@@ -523,36 +590,44 @@ export function runIsolatedWorktreeExperiment(
       durationMs,
     };
 
-    const gitStatusShort = execFileSync('git', ['status', '--short'], {
-      cwd: tmpWorktree,
-      encoding: 'utf8',
-      stdio: 'pipe',
-    }).trim();
-
-    // Mark new files intent-to-add inside the disposable worktree so git diff & --numstat cover them
-    try {
-      execFileSync('git', ['add', '-N', '--', ...touchedPaths], {
+    const gitStatusShort = execFileSync(
+      'git',
+      ['-c', 'core.hooksPath=/dev/null', 'status', '--short'],
+      {
         cwd: tmpWorktree,
         encoding: 'utf8',
         stdio: 'pipe',
-      });
+      },
+    ).trim();
+
+    // Mark new files intent-to-add inside the disposable worktree so git diff & --numstat cover them
+    try {
+      execFileSync(
+        'git',
+        ['-c', 'core.hooksPath=/dev/null', 'add', '-N', '--', ...observedTouchedPaths],
+        {
+          cwd: tmpWorktree,
+          encoding: 'utf8',
+          stdio: 'pipe',
+        },
+      );
     } catch {
       // Best effort for untracked files
     }
 
-    const gitDiff = execFileSync('git', ['diff'], {
+    const gitDiff = execFileSync('git', ['-c', 'core.hooksPath=/dev/null', 'diff'], {
       cwd: tmpWorktree,
       encoding: 'utf8',
       stdio: 'pipe',
     });
 
-    const numstat = execFileSync('git', ['diff', '--numstat'], {
+    const numstat = execFileSync('git', ['-c', 'core.hooksPath=/dev/null', 'diff', '--numstat'], {
       cwd: tmpWorktree,
       encoding: 'utf8',
       stdio: 'pipe',
     });
 
-    const diffSummary = parseNumstat(numstat, touchedPaths);
+    const diffSummary = parseNumstat(numstat, observedTouchedPaths);
     const locales = options.localesToCheck ?? DEFAULT_LOCALES;
     const crossLocaleMatrix = buildCrossLocaleMatrix(
       locales,
@@ -717,7 +792,7 @@ export function runIsolatedWorktreeExperiment(
       executed,
       syntaxValidated,
       executionMode,
-      touchedPaths,
+      touchedPaths: observedTouchedPaths,
       testResult,
       gitStatusShort,
       gitDiff,
@@ -732,10 +807,14 @@ export function runIsolatedWorktreeExperiment(
   } finally {
     if (worktreeAdded) {
       try {
-        execFileSync('git', ['worktree', 'remove', '--force', tmpWorktree], {
-          cwd: repoDir,
-          stdio: 'ignore',
-        });
+        execFileSync(
+          'git',
+          ['-c', 'core.hooksPath=/dev/null', 'worktree', 'remove', '--force', tmpWorktree],
+          {
+            cwd: repoDir,
+            stdio: 'ignore',
+          },
+        );
       } catch {
         // Fallback to rmSync + prune below
       }
@@ -746,7 +825,7 @@ export function runIsolatedWorktreeExperiment(
       // Ignore cleanup errors
     }
     try {
-      execFileSync('git', ['worktree', 'prune'], {
+      execFileSync('git', ['-c', 'core.hooksPath=/dev/null', 'worktree', 'prune'], {
         cwd: repoDir,
         stdio: 'ignore',
       });

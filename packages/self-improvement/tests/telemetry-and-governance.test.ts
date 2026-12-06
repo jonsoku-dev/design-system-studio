@@ -303,23 +303,77 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
     expect(scrubbedM6).not.toContain('wJalrXUtnFEMI');
     expect(scrubbedM6).not.toContain('github_pat_11ABCDEF');
     expect(scrubbedM6).not.toContain('glpat-AbCdEf1234');
+
+    // M7: Structured JSON/escaped-JSON/YAML named secrets & Korean foreigner registration numbers (5-8) + sk-ant-
+    const m7Samples = [
+      '{"DB_PASSWORD":"super_json_pw_99"}',
+      '{\\"DB_PASSWORD\\":\\"escaped_json_pw_88\\"}',
+      'DB_PASSWORD: yaml_secret_value_77',
+      'AWS_SECRET_ACCESS_KEY: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+      '{"AWS_SECRET_ACCESS_KEY":"aws_json_secret_66"}',
+      '{"API_KEY":"my_api_key_55","SECRET_KEY":"my_sec_44","ACCESS_TOKEN":"acc_tok_33","PRIVATE_KEY":"priv_22"}',
+      'Foreigner reg 900101-5123456 and 950505-6234567 and 010203-7123456 and 020304-8123456',
+      'Unhyphenated foreigner reg 9001015123456',
+      'Anthropic key sk-ant-api03-abcdefgh12345678',
+    ];
+    for (const sample of m7Samples) {
+      expect(() => assertPrivacySafeExport({ summary: sample })).toThrow(PrivacyViolationError);
+    }
+    const scrubbedM7 = scrubSensitiveText(m7Samples.join(' | '));
+    expect(scrubbedM7).not.toContain('super_json_pw_99');
+    expect(scrubbedM7).not.toContain('escaped_json_pw_88');
+    expect(scrubbedM7).not.toContain('yaml_secret_value_77');
+    expect(scrubbedM7).not.toContain('aws_json_secret_66');
+    expect(scrubbedM7).not.toContain('my_api_key_55');
+    expect(scrubbedM7).not.toContain('my_sec_44');
+    expect(scrubbedM7).not.toContain('acc_tok_33');
+    expect(scrubbedM7).not.toContain('priv_22');
+    expect(scrubbedM7).not.toContain('900101-5123456');
+    expect(scrubbedM7).not.toContain('950505-6234567');
+    expect(scrubbedM7).not.toContain('010203-7123456');
+    expect(scrubbedM7).not.toContain('020304-8123456');
+    expect(scrubbedM7).not.toContain('9001015123456');
+    expect(scrubbedM7).not.toContain('sk-ant-api03');
   });
 
-  it('distinguishes human names like "Aiko Tanaka" from AI/automation IDs (L4) and protects MCP/Studio/publisher security boundaries (L5)', () => {
-    // L4: Clean token boundaries prevent false rejection of human names containing "ai"
+  it('distinguishes human names like "Claude Martin" and "Aiko Tanaka" from AI/automation IDs (L1/L4) and protects expanded security boundaries (M9/L5)', () => {
+    // L1 + L4: Clean token boundaries allow real multi-word human names like "Claude Martin" and "Aiko Tanaka"
+    expect(isNonHumanApproverId('Claude Martin')).toBe(false);
     expect(isNonHumanApproverId('Aiko Tanaka')).toBe(false);
     expect(isNonHumanApproverId('Saito Kenji')).toBe(false);
     expect(isNonHumanApproverId('Alice Kim')).toBe(false);
     expect(isNonHumanApproverId('design-director')).toBe(false);
 
     for (const nonHuman of [
+      'gpt-oss',
+      'gpt-turbo',
       'gpt-5-worker',
       'gpt-4',
+      'dependabot[bot]',
+      'github-actions[bot]',
+      'opus-5-5',
+      'grok-4',
       'gemini-bot',
+      'gemini-2.5',
+      'sonnet-4',
+      'claude',
+      'claude-code',
       'claude-opus',
+      'claude-opus-5-5',
+      'codex',
+      'codex-cli',
       'codex-agent',
+      'antigravity',
+      'copilot',
+      'cursor',
+      'automation',
+      'assistant',
+      'orchestrator',
       'worker-1',
       'system',
+      'bot',
+      'agent',
+      'ai-agent',
       'ai-reviewer',
       'ai',
       '',
@@ -327,13 +381,21 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       expect(isNonHumanApproverId(nonHuman)).toBe(true);
     }
 
-    // L5: Protected security boundary paths across mcp-server, design-intelligence, and studio-app
+    // M9 + L5: Protected security boundary paths across self-improvement, mcp-server, studio-app, packager, scripts, and agent docs
     for (const protectedPath of [
       'packages/mcp-server/src/state.ts',
       'packages/mcp-server/src/cli.ts',
+      'packages/mcp-server/src/server.ts',
+      'packages/mcp-server/src/runtime-paths.ts',
+      'packages/self-improvement/src/cohort-runner.ts',
+      'packages/self-improvement/src/scheduler.ts',
+      'packages/plugin-packager/src/leak-scanner.ts',
       'packages/design-intelligence/src/npm-publisher.ts',
       'packages/studio-app/src/server.ts',
       'packages/studio-app/src/state-store.ts',
+      'scripts/verify-all.mjs',
+      'AGENTS.md',
+      'CLAUDE.md',
     ]) {
       expect(() =>
         assertNoGovernanceTampering({ touchedPaths: [protectedPath] }),
@@ -528,6 +590,18 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
           approverId: 'auto-bot',
         },
         isHumanApprover: false,
+      }),
+    ).toThrow(SeparationOfPowersError);
+
+    // Carbon R4 LOW addendum: Non-human approverId MUST be rejected even when isHumanApprover: true is passed directly
+    expect(() =>
+      assertSeparationOfPowers({
+        action: 'major_feature_addition',
+        actors: {
+          ...validIsolatedActors,
+          approverId: 'gpt-5-worker',
+        },
+        isHumanApprover: true,
       }),
     ).toThrow(SeparationOfPowersError);
 

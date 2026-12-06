@@ -58,7 +58,7 @@ export const STUDIO_CLIENT_JS = String.raw`
     if (meta && meta.getAttribute('content')) {
       return meta.getAttribute('content');
     }
-    return (state.bootstrap && state.bootstrap.studioSessionToken) || '';
+    return '';
   }
 
   async function apiFetch(url, options) {
@@ -70,6 +70,7 @@ export const STUDIO_CLIENT_JS = String.raw`
     }
     const res = await fetch(url, {
       ...opts,
+      credentials: 'same-origin',
       headers,
     });
     const text = await res.text();
@@ -1580,7 +1581,7 @@ export const STUDIO_CLIENT_JS = String.raw`
         const nextStatus = btn.getAttribute('data-decide-status');
         const decidedBy = 'studio-operator';
         let humanApprovalToken;
-        if (nextStatus === 'approved') {
+        if (nextStatus === 'approved' || nextStatus === 'rejected') {
           const issued = await apiFetch('/api/approvals/issue-token', {
             method: 'POST',
             body: JSON.stringify({ reportId, issuedTo: decidedBy }),

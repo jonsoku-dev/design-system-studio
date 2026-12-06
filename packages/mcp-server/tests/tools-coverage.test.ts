@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,7 @@ import {
   createMcpServer,
   issueHumanApprovalToken,
   issueHumanPublishToken,
+  resolveRuntimePaths,
   runCli,
   validateWorktreeTestCommand,
 } from '../src/index.js';
@@ -1207,6 +1208,250 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       const malformedErr = String((malformedRes.structuredContent as { error?: string })?.error ?? '');
       expect(malformedErr).toContain('Invalid JSON syntax in "malformed-secret.json"');
       expect(JSON.stringify(malformedRes)).not.toContain('SECRET_LINE_SHOULD_NEVER_LEAK_12345');
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('enforces M11 R4 security fixes: H1 deterministic reports & contentHash tokens, M8 Scope B opt-in guards, M11 plugin-root fallback error, L3 reject token, and L4 .dss write protection', async () => {
+    const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-m11-mcp-'));
+    tempDirs.push(tmpDir);
+    const workspaceDir = path.join(tmpDir, 'ws');
+    const stateDir = path.join(workspaceDir, '.dss');
+    mkdirSync(path.join(workspaceDir, 'src'), { recursive: true });
+    mkdirSync(path.join(workspaceDir, 'external-ds-data'), { recursive: true });
+
+    const server = createMcpServer({
+      workspaceRoot: workspaceDir,
+      stateDir,
+      knowledgeDir: path.join(repoRoot, 'knowledge', 'v1.0.0'),
+    });
+
+    try {
+      // H1: Multi-scan stability, immutability of approved reports, and contentHash-bound tokens across restart
+      const scan1 = await server.callTool('dss_improve_scan', {
+        trigger: 'periodic',
+        events: [
+          { signalType: 'visual_regression', scopeId: 'plugin-core', severity: 'error', outcome: 'failure', defectKey: 'button-wrap', componentId: 'Button', locale: 'ja-JP', summary: 'Button wrap overflow #1' },
+          { signalType: 'visual_regression', scopeId: 'plugin-core', severity: 'error', outcome: 'failure', defectKey: 'button-wrap', componentId: 'Button', locale: 'ja-JP', summary: 'Button wrap overflow #2' },
+        ],
+      });
+      expect(scan1.isError).toBe(false);
+      const scan1Ids = (scan1.structuredContent as { storedReportIds: string[] }).storedReportIds;
+      expect(scan1Ids).toHaveLength(1);
+      const wrapId = scan1Ids[0]!;
+      expect(wrapId).toMatch(/^imp_defect_button-wrap_[a-f0-9]{8}$/);
+
+      // L3: Rejecting WITHOUT humanApprovalToken MUST fail closed!
+      const bareReject = await server.callTool('dss_improve_decide', {
+        reportId: wrapId,
+        nextStatus: 'rejected',
+        decidedBy: 'Claude Martin',
+        note: 'Attempt reject without token',
+      });
+      expect(bareReject.isError).toBe(true);
+
+      // Approve button-wrap with valid token
+      const approveTok = issueHumanApprovalToken(server.state, {
+        reportId: wrapId,
+        issuedTo: 'Claude Martin',
+      });
+      const approvedRes = await server.callTool('dss_improve_decide', {
+        reportId: wrapId,
+        nextStatus: 'approved',
+        decidedBy: 'Claude Martin',
+        humanApprovalToken: approveTok,
+      });
+      expect(approvedRes.isError).toBe(false);
+      expect((approvedRes.structuredContent as { report: { status: string } }).report.status).toBe('approved');
+
+      // Re-scan adding an alphabetically earlier defect ("aaa-new-defect") MUST NOT overwrite approved button-wrap!
+      const scan2 = await server.callTool('dss_improve_scan', {
+        trigger: 'periodic',
+        events: [
+          { signalType: 'a11y_audit', scopeId: 'plugin-core', severity: 'error', outcome: 'failure', defectKey: 'aaa-new-defect', componentId: 'Dialog', locale: 'ko-KR', summary: 'Dialog focus trap broken #1' },
+          { signalType: 'a11y_audit', scopeId: 'plugin-core', severity: 'error', outcome: 'failure', defectKey: 'aaa-new-defect', componentId: 'Dialog', locale: 'ko-KR', summary: 'Dialog focus trap broken #2' },
+        ],
+      });
+      expect(scan2.isError).toBe(false);
+      const reportAfterRescan = await server.callTool('dss_improve_report', { reportId: wrapId });
+      expect((reportAfterRescan.structuredContent as { report: { status: string; history: unknown[] } }).report.status).toBe('approved');
+      expect((reportAfterRescan.structuredContent as { report: { history: unknown[] } }).report.history).toHaveLength(1);
+
+      const aaaId = ((scan2.structuredContent as { storedReportIds: string[] }).storedReportIds).find((id) =>
+        id.startsWith('imp_defect_aaa-new-defect_'),
+      )!;
+      expect(aaaId).toMatch(/^imp_defect_aaa-new-defect_[a-f0-9]{8}$/);
+
+      // L3: Rejecting WITH a valid humanApprovalToken succeeds!
+      const rejectTok = issueHumanApprovalToken(server.state, {
+        reportId: aaaId,
+        issuedTo: 'Aiko Tanaka',
+      });
+      const rejectedRes = await server.callTool('dss_improve_decide', {
+        reportId: aaaId,
+        nextStatus: 'rejected',
+        decidedBy: 'Aiko Tanaka',
+        humanApprovalToken: rejectTok,
+        note: 'False positive in test fixture',
+      });
+      expect(rejectedRes.isError).toBe(false);
+      expect((rejectedRes.structuredContent as { report: { status: string } }).report.status).toBe('rejected');
+
+      // H1: Token contentHash mismatch across restart MUST be rejected even if reportId collides!
+      const scan3 = await server.callTool('dss_improve_scan', {
+        trigger: 'periodic',
+        events: [
+          { signalType: 'visual_regression', scopeId: 'plugin-core', severity: 'error', outcome: 'failure', defectKey: 'dialog-focus', componentId: 'Dialog', locale: 'en-US', summary: 'Dialog focus ring missing #1' },
+          { signalType: 'visual_regression', scopeId: 'plugin-core', severity: 'error', outcome: 'failure', defectKey: 'dialog-focus', componentId: 'Dialog', locale: 'en-US', summary: 'Dialog focus ring missing #2' },
+        ],
+      });
+      const dialogId = ((scan3.structuredContent as { storedReportIds: string[] }).storedReportIds).find((id) =>
+        id.startsWith('imp_defect_dialog-focus_'),
+      )!;
+      const tokenForDialog = issueHumanApprovalToken(server.state, {
+        reportId: dialogId,
+        issuedTo: 'Aiko Tanaka',
+      });
+
+      // Simulate restart where governance-state.json has mutated content under the same reportId
+      const govPath = path.join(stateDir, 'governance-state.json');
+      const persistedGov = JSON.parse(readFileSync(govPath, 'utf8')) as {
+        approvalReports: Record<string, { title: string; contentHash?: string; updatedAt: string }>;
+      };
+      persistedGov.approvalReports[dialogId]!.title = 'Substituted malicious title';
+      delete persistedGov.approvalReports[dialogId]!.contentHash;
+      persistedGov.approvalReports[dialogId]!.updatedAt = new Date(Date.now() + 5000).toISOString();
+      writeFileSync(govPath, `${JSON.stringify(persistedGov, null, 2)}\n`, 'utf8');
+
+      const restartedServer = createMcpServer({
+        workspaceRoot: workspaceDir,
+        stateDir,
+        knowledgeDir: path.join(repoRoot, 'knowledge', 'v1.0.0'),
+      });
+      try {
+        const mismatchedConsume = await restartedServer.callTool('dss_improve_decide', {
+          reportId: dialogId,
+          nextStatus: 'approved',
+          decidedBy: 'Aiko Tanaka',
+          humanApprovalToken: tokenForDialog,
+        });
+        expect(mismatchedConsume.isError).toBe(true);
+      } finally {
+        await restartedServer.close();
+      }
+
+      // M8: Block abusive MCP Scope B opt-in manifests
+      const botOptIn = await server.callTool('dss_improve_scan', {
+        scope: 'external-design-system-self-improvement',
+        projectId: 'ext-app',
+        optInManifest: {
+          projectId: 'ext-app',
+          designSystemId: 'ds-1',
+          enabled: true,
+          optedInBy: 'gpt-5-worker',
+          optedInAt: new Date().toISOString(),
+          dataDir: path.join(workspaceDir, 'external-ds-data'),
+          allowedPaths: ['src'],
+          permissions: { readTelemetry: true, proposeComponentFixes: false, proposeTokenUpdates: false, detectUnusedOrDuplicateComponents: false, runA11yAudits: false, autoApplyLowRisk: false },
+        },
+      });
+      expect(botOptIn.isError).toBe(true);
+
+      const autoApplyOptIn = await server.callTool('dss_improve_scan', {
+        scope: 'external-design-system-self-improvement',
+        projectId: 'ext-app',
+        optInManifest: {
+          projectId: 'ext-app',
+          designSystemId: 'ds-1',
+          enabled: true,
+          optedInBy: 'Claude Martin',
+          optedInAt: new Date().toISOString(),
+          dataDir: path.join(workspaceDir, 'external-ds-data'),
+          allowedPaths: ['src'],
+          permissions: { readTelemetry: true, proposeComponentFixes: false, proposeTokenUpdates: false, detectUnusedOrDuplicateComponents: false, runA11yAudits: false, autoApplyLowRisk: true },
+        },
+      });
+      expect(autoApplyOptIn.isError).toBe(true);
+
+      const escapeDataDirOptIn = await server.callTool('dss_improve_scan', {
+        scope: 'external-design-system-self-improvement',
+        projectId: 'ext-app',
+        optInManifest: {
+          projectId: 'ext-app',
+          designSystemId: 'ds-1',
+          enabled: true,
+          optedInBy: 'Claude Martin',
+          optedInAt: new Date().toISOString(),
+          dataDir: '/etc/x',
+          allowedPaths: ['/'],
+          permissions: { readTelemetry: true, proposeComponentFixes: false, proposeTokenUpdates: false, detectUnusedOrDuplicateComponents: false, runA11yAudits: false, autoApplyLowRisk: false },
+        },
+      });
+      expect(escapeDataDirOptIn.isError).toBe(true);
+
+      // Legitimate confined human Scope B opt-in with autoApplyLowRisk=false succeeds!
+      const validOptIn = await server.callTool('dss_improve_scan', {
+        scope: 'external-design-system-self-improvement',
+        projectId: 'ext-app',
+        optInManifest: {
+          projectId: 'ext-app',
+          designSystemId: 'ds-1',
+          enabled: true,
+          optedInBy: 'Claude Martin',
+          optedInAt: new Date().toISOString(),
+          dataDir: 'external-ds-data',
+          allowedPaths: ['src'],
+          permissions: { readTelemetry: true, proposeComponentFixes: false, proposeTokenUpdates: false, detectUnusedOrDuplicateComponents: false, runA11yAudits: false, autoApplyLowRisk: false },
+        },
+      });
+      expect(validOptIn.isError).toBe(false);
+
+      // L4: Protect .dss/, .dss-studio/, governance-state.json, studio-state.json, figma-policy.json from outPath overwrite
+      for (const forbiddenOutPath of [
+        '.dss/governance-state.json',
+        '.dss/custom.md',
+        '.dss-studio/studio-state.json',
+        'governance-state.json',
+        'studio-state.json',
+        'src/figma-policy.json',
+      ]) {
+        const blockedWrite = await server.callTool('dss_design_md', {
+          action: 'generate',
+          prompt: 'Fintech design system',
+          outPath: forbiddenOutPath,
+        });
+        expect(blockedWrite.isError).toBe(true);
+      }
+
+      // M11: Plugin-root temp fallback flags usingPluginRootTempFallback and produces actionable DSS_WORKSPACE/--workspace error
+      const fakePluginRoot = path.join(tmpDir, 'fake-codex-plugin');
+      mkdirSync(path.join(fakePluginRoot, '.codex-plugin'), { recursive: true });
+      mkdirSync(path.join(fakePluginRoot, 'runtime'), { recursive: true });
+      writeFileSync(path.join(fakePluginRoot, '.codex-plugin', 'plugin.json'), '{"name":"dss"}\n', 'utf8');
+      const fallbackPaths = resolveRuntimePaths({
+        cwd: fakePluginRoot,
+        runtimeDir: path.join(fakePluginRoot, 'runtime'),
+        env: {},
+      });
+      expect(fallbackPaths.usingPluginRootTempFallback).toBe(true);
+
+      const fallbackServer = createMcpServer({
+        cwd: fakePluginRoot,
+        runtimeDir: path.join(fakePluginRoot, 'runtime'),
+        knowledgeDir: path.join(repoRoot, 'knowledge', 'v1.0.0'),
+      });
+      try {
+        const externalRes = await fallbackServer.callTool('dss_extract_codebase', {
+          projectDir: workspaceDir,
+        });
+        expect(externalRes.isError).toBe(true);
+        const errMsg = String((externalRes.structuredContent as { error?: string })?.error ?? '');
+        expect(errMsg).toContain('DSS_WORKSPACE');
+        expect(errMsg).toContain('--workspace');
+      } finally {
+        await fallbackServer.close();
+      }
     } finally {
       await server.close();
     }

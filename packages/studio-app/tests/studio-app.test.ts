@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -122,6 +123,63 @@ function ensureWorkspaceWithProjectGraph(): { workspaceRoot: string; knowledgeDi
     workspaceRoot: fixtureWorkspace,
     knowledgeDir: existsSync(knowledgeDir) ? knowledgeDir : undefined,
   };
+}
+
+async function fetchStudioSessionHeaders(baseUrl: string): Promise<{
+  cookieHeader: string;
+  cookieSecret: string;
+  headerNonce: string;
+  headers: Record<string, string>;
+}> {
+  const res = await fetch(`${baseUrl}/`);
+  expect(res.status).toBe(200);
+  const html = await res.text();
+  const setCookie = res.headers.get('set-cookie') ?? '';
+  const cookieMatch = /dss_studio_session=([^;]+)/.exec(setCookie);
+  const nonceMatch = /<meta name="dss-studio-session" content="([^"]+)"/.exec(html);
+  expect(cookieMatch?.[1]).toBeTruthy();
+  expect(nonceMatch?.[1]).toBeTruthy();
+  expect(setCookie).toContain('HttpOnly');
+  expect(setCookie).toContain('SameSite=Strict');
+  const cookieSecret = cookieMatch![1]!;
+  const headerNonce = nonceMatch![1]!;
+  const cookieHeader = `dss_studio_session=${cookieSecret}`;
+  return {
+    cookieHeader,
+    cookieSecret,
+    headerNonce,
+    headers: {
+      Cookie: cookieHeader,
+      'X-DSS-Studio-Session': headerNonce,
+    },
+  };
+}
+
+function makeTestDefectTelemetry(defectKey = 'ja-jp-line-break-overflow', summary = 'Observed button wrap overflow') {
+  return [
+    {
+      signalType: 'visual_regression' as const,
+      scopeId: 'plugin-core',
+      severity: 'error' as const,
+      outcome: 'failure' as const,
+      locale: 'ja-JP',
+      componentId: 'Button',
+      defectKey,
+      summary: `${summary} #1`,
+      tags: ['ja-JP', 'typography', 'line-break'],
+    },
+    {
+      signalType: 'visual_regression' as const,
+      scopeId: 'plugin-core',
+      severity: 'error' as const,
+      outcome: 'failure' as const,
+      locale: 'ja-JP',
+      componentId: 'Button',
+      defectKey,
+      summary: `${summary} #2`,
+      tags: ['ja-JP', 'typography', 'line-break'],
+    },
+  ];
 }
 
 async function requestJson<T = Record<string, unknown>>(
@@ -641,7 +699,31 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(auditPass.status).toBe(200);
     expect(auditPass.data.report.compliant).toBe(true);
 
-    // 5. Self-Improvement scan -> Approval decision (H7 mandatory token) -> M10 live cohort metrics -> Q67 external opt-in
+    // 5. Self-Improvement scan -> Approval decision (H7/L8 mandatory token + session) -> M10 honest empty telemetry & cohort -> Q67 external opt-in
+    const session = await fetchStudioSessionHeaders(server.url);
+
+    // M10: Scanning fresh Studio state with zero telemetry events returns 0 defects and 0 fabricated reports!
+    const emptyScanRes = await requestJson<{
+      reports: Array<{ id: string; status: string }>;
+      loopResult: { defectsFound: unknown[] };
+      cohortComparison: { primarySuccess: { met: boolean } } | null;
+    }>(server.url, '/api/self-improvement/scan', {
+      method: 'POST',
+      body: { trigger: 'periodic' },
+    });
+    expect(emptyScanRes.status).toBe(200);
+    expect(emptyScanRes.data.loopResult.defectsFound).toEqual([]);
+    expect(emptyScanRes.data.reports).toEqual([]);
+    expect(emptyScanRes.data.cohortComparison).toBeNull();
+
+    // Ingest real telemetry via POST /api/telemetry, then scan to produce deterministic approval report
+    const telRes = await requestJson<{ recorded: number }>(server.url, '/api/telemetry', {
+      method: 'POST',
+      body: { events: makeTestDefectTelemetry() },
+    });
+    expect(telRes.status).toBe(200);
+    expect(telRes.data.recorded).toBe(2);
+
     const scanRes = await requestJson<{
       reports: Array<{ id: string; status: string }>;
       cohortComparison: { primarySuccess: { met: boolean } } | null;
@@ -729,12 +811,13 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(bareApprove.status).toBe(403);
     expect(bareApprove.data.code).toBe('HUMAN_APPROVAL_REQUIRED');
 
-    // Issue single-use humanApprovalToken -> decide succeeds
+    // Issue single-use humanApprovalToken (with L8 session cookie + header nonce) -> decide succeeds
     const issuedApproval = await requestJson<{ token: string }>(
       server.url,
       '/api/approvals/issue-token',
       {
         method: 'POST',
+        headers: session.headers,
         body: { reportId: firstReportId, issuedTo: 'design-director' },
       },
     );
@@ -1121,11 +1204,15 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       }),
     ).rejects.toThrow(/non-loopback host/i);
 
-    // HIGH #2 & Carbon R2 #2: /api/approvals/issue-token + Studio human approval channel
+    // HIGH #2, Carbon R2 #2 & L8: /api/approvals/issue-token + Studio human approval channel
+    const h1Session = await fetchStudioSessionHeaders(server.url);
     const scanForToken = await requestJson<{ reports: Array<{ id: string }> }>(
       server.url,
       '/api/self-improvement/scan',
-      { method: 'POST', body: { trigger: 'periodic' } },
+      {
+        method: 'POST',
+        body: { trigger: 'periodic', extraTelemetry: makeTestDefectTelemetry('btn-focus-ring') },
+      },
     );
     expect(scanForToken.status).toBe(200);
     const targetReportId = scanForToken.data.reports[0]!.id;
@@ -1136,6 +1223,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       '/api/approvals/issue-token',
       {
         method: 'POST',
+        headers: h1Session.headers,
         body: { reportId: targetReportId, issuedTo: 'claude-agent' },
       },
     );
@@ -1158,6 +1246,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       '/api/approvals/issue-token',
       {
         method: 'POST',
+        headers: h1Session.headers,
         body: { reportId: targetReportId, issuedTo: 'design-director' },
       },
     );
@@ -1459,17 +1548,30 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(refusedPub.status).toBe(403);
     expect(refusedPub.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
 
-    // Automation actor refused on /api/npm/issue-publish-token
+    // Automation actor refused on /api/npm/issue-publish-token (with valid L8 session headers)
+    const npmSession = await fetchStudioSessionHeaders(server.url);
     const botTokRes = await requestJson<{ code: string }>(
       server.url,
       '/api/npm/issue-publish-token',
       {
         method: 'POST',
+        headers: npmSession.headers,
         body: { bundleDir, issuedTo: 'claude-bot' },
       },
     );
     expect(botTokRes.status).toBe(403);
     expect(botTokRes.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+
+    // L8: Spoofing Origin without session cookie + header on /api/npm/issue-publish-token MUST fail with 403
+    const spoofedNpmTok = await requestJson<{ error?: string }>(
+      server.url,
+      '/api/npm/issue-publish-token',
+      {
+        method: 'POST',
+        body: { bundleDir, packageName: '@studio-demo/ledger-ui', issuedTo: 'design-director' },
+      },
+    );
+    expect(spoofedNpmTok.status).toBe(403);
 
     // 7. Human operator issues token -> dry-run verified flow (defaults dryRun: true)
     const tokRes = await requestJson<{ token: string; issuedTo: string }>(
@@ -1477,6 +1579,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       '/api/npm/issue-publish-token',
       {
         method: 'POST',
+        headers: npmSession.headers,
         body: { bundleDir, packageName: '@studio-demo/ledger-ui', issuedTo: 'design-director' },
       },
     );
@@ -1549,17 +1652,16 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       stateDir: sharedStateDir,
     });
 
-    // L8: Startup + GET / + GET /api/state MUST create 0 stray files in emptyProjDir and sharedStateDir!
-    const htmlResp = await fetch(`${server.url}/`);
-    expect(htmlResp.status).toBe(200);
-    const html = await htmlResp.text();
-    const metaMatch = /<meta name="dss-studio-session" content="([^"]+)"/.exec(html);
-    expect(metaMatch?.[1]).toBeTruthy();
-    const sessionToken = metaMatch![1]!;
+    // L8: Startup + GET / + GET /api/state MUST create 0 stray files in emptyProjDir and sharedStateDir,
+    // and /api/state MUST NEVER expose session secrets!
+    const lazySession = await fetchStudioSessionHeaders(server.url);
+    const sessionToken = lazySession.headerNonce;
 
     const stateRes = await requestJson<StudioBootstrapPayload>(server.url, '/api/state');
     expect(stateRes.status).toBe(200);
-    expect(stateRes.data.studioSessionToken).toBe(sessionToken);
+    expect(stateRes.data.studioSessionToken).toBeUndefined();
+    expect(JSON.stringify(stateRes.data)).not.toContain(lazySession.cookieSecret);
+    expect(JSON.stringify(stateRes.data)).not.toContain(lazySession.headerNonce);
     expect(stateRes.data.approvals.cohortSnapshots).toEqual([]);
     expect(stateRes.data.approvals.cohortComparison).toBeNull();
     expect(readdirSync(emptyProjDir)).toEqual([]);
@@ -1612,25 +1714,137 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       expect(anonRes.status).toBe(403);
     }
 
-    // H7: Valid X-DSS-Studio-Session header (without Origin) succeeds and persists token to shared governance-state.json
-    const sessionTokRes = await requestJson<{ token: string }>(
+    // L8: Spoofed Origin alone, header alone (without cookie), or cookie alone (without header) MUST return 403!
+    const spoofedOriginOnly = await requestJson(server.url, '/api/approvals/issue-token', {
+      method: 'POST',
+      body: { reportId: sharedReportId, issuedTo: 'Aiko Tanaka' },
+    });
+    expect(spoofedOriginOnly.status).toBe(403);
+
+    const headerOnly = await requestJson(server.url, '/api/approvals/issue-token', {
+      method: 'POST',
+      omitOrigin: true,
+      headers: { 'X-DSS-Studio-Session': sessionToken },
+      body: { reportId: sharedReportId, issuedTo: 'Aiko Tanaka' },
+    });
+    expect(headerOnly.status).toBe(403);
+
+    const cookieOnly = await requestJson(server.url, '/api/approvals/issue-token', {
+      method: 'POST',
+      headers: { Cookie: lazySession.cookieHeader },
+      body: { reportId: sharedReportId, issuedTo: 'Aiko Tanaka' },
+    });
+    expect(cookieOnly.status).toBe(403);
+
+    // L8 + H1: Valid dss_studio_session cookie + X-DSS-Studio-Session header succeeds and persists hashed token + contentHash!
+    const sessionTokRes = await requestJson<{ token: string; contentHash: string }>(
       server.url,
       '/api/approvals/issue-token',
       {
         method: 'POST',
-        omitOrigin: true,
-        headers: { 'X-DSS-Studio-Session': sessionToken },
+        headers: lazySession.headers,
         body: { reportId: sharedReportId, issuedTo: 'Aiko Tanaka' },
       },
     );
     expect(sessionTokRes.status).toBe(200);
     expect(sessionTokRes.data.token).toMatch(/^hat_/);
+    expect(sessionTokRes.data.contentHash).toMatch(/^[a-f0-9]{64}$/);
+    const expectedTokenHash = createHash('sha256').update(sessionTokRes.data.token).digest('hex');
     const persistedGov = JSON.parse(
       readFileSync(path.join(sharedStateDir, 'governance-state.json'), 'utf8'),
-    ) as { humanApprovalTokens: Record<string, { reportId: string }> };
-    expect(persistedGov.humanApprovalTokens[sessionTokRes.data.token]?.reportId).toBe(
-      sharedReportId,
+    ) as {
+      humanApprovalTokens: Record<
+        string,
+        { tokenHash: string; reportId: string; contentHash: string; usedAt: number | null }
+      >;
+    };
+    expect(persistedGov.humanApprovalTokens[expectedTokenHash]?.reportId).toBe(sharedReportId);
+    expect(persistedGov.humanApprovalTokens[expectedTokenHash]?.contentHash).toBe(
+      sessionTokRes.data.contentHash,
     );
+    expect(persistedGov.humanApprovalTokens[sessionTokRes.data.token]).toBeUndefined();
+
+    // L3: Terminal 'rejected' transition in Studio requires a valid humanApprovalToken
+    const bareRejectRes = await requestJson<{ code: string }>(
+      server.url,
+      '/api/self-improvement/decide',
+      {
+        method: 'POST',
+        body: { reportId: sharedReportId, nextStatus: 'rejected', decidedBy: 'Aiko Tanaka' },
+      },
+    );
+    expect(bareRejectRes.status).toBe(403);
+    expect(bareRejectRes.data.code).toBe('HUMAN_APPROVAL_REQUIRED');
+
+    const validRejectRes = await requestJson<{ report: { status: string } }>(
+      server.url,
+      '/api/self-improvement/decide',
+      {
+        method: 'POST',
+        body: {
+          reportId: sharedReportId,
+          nextStatus: 'rejected',
+          decidedBy: 'Aiko Tanaka',
+          humanApprovalToken: sessionTokRes.data.token,
+        },
+      },
+    );
+    expect(validRejectRes.status).toBe(200);
+    expect(validRejectRes.data.report.status).toBe('rejected');
+
+    // H1: Re-scanning with an earlier-sorted defect ("aaa-studio-defect") in Studio preserves all prior reports and never overwrites decided ones!
+    const multiScan1 = await requestJson<{ reports: Array<{ id: string; status: string }> }>(
+      server.url,
+      '/api/self-improvement/scan',
+      {
+        method: 'POST',
+        body: {
+          trigger: 'periodic',
+          extraTelemetry: makeTestDefectTelemetry('studio-button-wrap', 'Wrap defect'),
+        },
+      },
+    );
+    expect(multiScan1.status).toBe(200);
+    const wrapRep = multiScan1.data.reports.find((r) => r.id.startsWith('imp_defect_studio-button-wrap_'))!;
+    expect(wrapRep).toBeTruthy();
+
+    const wrapTok = await requestJson<{ token: string }>(server.url, '/api/approvals/issue-token', {
+      method: 'POST',
+      headers: lazySession.headers,
+      body: { reportId: wrapRep.id, issuedTo: 'Claude Martin' },
+    });
+    expect(wrapTok.status).toBe(200);
+    const wrapApproved = await requestJson<{ report: { status: string } }>(
+      server.url,
+      '/api/self-improvement/decide',
+      {
+        method: 'POST',
+        body: {
+          reportId: wrapRep.id,
+          nextStatus: 'approved',
+          decidedBy: 'Claude Martin',
+          humanApprovalToken: wrapTok.data.token,
+        },
+      },
+    );
+    expect(wrapApproved.status).toBe(200);
+
+    const multiScan2 = await requestJson<{ reports: Array<{ id: string; status: string }> }>(
+      server.url,
+      '/api/self-improvement/scan',
+      {
+        method: 'POST',
+        body: {
+          trigger: 'periodic',
+          extraTelemetry: makeTestDefectTelemetry('aaa-studio-defect', 'Earlier defect'),
+        },
+      },
+    );
+    expect(multiScan2.status).toBe(200);
+    expect(multiScan2.data.reports.find((r) => r.id === wrapRep.id)?.status).toBe('approved');
+    expect(
+      multiScan2.data.reports.find((r) => r.id.startsWith('imp_defect_aaa-studio-defect_'))?.status,
+    ).toBe('pending');
 
     // Carbon R3 #1: Symlinked baseDir inside workspace pointing outside workspaceRoot MUST throw 403 ReferencePathTraversalError!
     const outsideTarget = createTempProjectDir('dss-symlink-outside-');

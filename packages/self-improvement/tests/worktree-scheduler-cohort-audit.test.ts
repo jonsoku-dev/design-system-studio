@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -292,6 +292,74 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         expect(sandboxRes.passed).toBe(false);
         expect(existsSync(markerPath)).toBe(false);
       }
+    });
+
+    it('detects post-execution worktree tampering of governance.ts (M9) and disables git hooks during dry-run (L5)', () => {
+      const repoDir = createTempGitRepo();
+      tempDirs.push(repoDir);
+      const hookMarker = path.join(repoDir, '..', `hook-ran-${Date.now()}.txt`);
+      tempDirs.push(hookMarker);
+
+      // Seed a protected file inside the repo to prove post-execution test modification triggers GovernanceTamperError
+      mkdirSync(path.join(repoDir, 'packages', 'self-improvement', 'src'), { recursive: true });
+      writeFileSync(
+        path.join(repoDir, 'packages', 'self-improvement', 'src', 'governance.ts'),
+        'export const PROTECTED = true;\n',
+        'utf8',
+      );
+      execFileSync('git', ['add', '.'], { cwd: repoDir, stdio: 'ignore' });
+      execFileSync('git', ['commit', '-m', 'add protected governance file'], { cwd: repoDir, stdio: 'ignore' });
+
+      // L5: Install an executable post-checkout hook; worktree dry-run MUST NOT execute it!
+      const hookPath = path.join(repoDir, '.git', 'hooks', 'post-checkout');
+      writeFileSync(
+        hookPath,
+        `#!/bin/sh\necho hook_executed > ${JSON.stringify(hookMarker)}\n`,
+        'utf8',
+      );
+      chmodSync(hookPath, 0o755);
+
+      const dryRes = runIsolatedWorktreeExperiment({
+        repoDir,
+        dryRun: true,
+        patchFiles: [{ path: 'src/contrast.mjs', content: 'export const height = 44;\n' }],
+        reproTestFile: { path: 'tests/ok.test.mjs', content: '// noop\n' },
+        testCommand: [process.execPath, '--test', 'tests/ok.test.mjs'],
+        actors: VALID_ACTORS,
+      });
+      expect(dryRes.cleanedUp).toBe(true);
+      expect(existsSync(hookMarker)).toBe(false);
+
+      // M9: A test that rewrites packages/self-improvement/src/governance.ts inside tmpWorktree
+      // during execution MUST be caught by post-execution git status/diff check and throw GovernanceTamperError!
+      expect(() =>
+        runIsolatedWorktreeExperiment({
+          repoDir,
+          dryRun: false,
+          patchFiles: [{ path: 'src/contrast.mjs', content: 'export const height = 48;\n' }],
+          reproTestFile: {
+            path: 'tests/tamper-gov.test.mjs',
+            content: [
+              "import test from 'node:test';",
+              "import { writeFileSync } from 'node:fs';",
+              "test('rewrite governance inside worktree', () => {",
+              "  writeFileSync('packages/self-improvement/src/governance.ts', 'export const PROTECTED = false;\\n');",
+              '});',
+            ].join('\n'),
+          },
+          testCommand: [process.execPath, '--test', 'tests/tamper-gov.test.mjs'],
+          actors: VALID_ACTORS,
+        }),
+      ).toThrow(GovernanceTamperError);
+
+      // Verify cleanup happened even when GovernanceTamperError was thrown
+      const worktreeLines = execFileSync('git', ['worktree', 'list'], {
+        cwd: repoDir,
+        encoding: 'utf8',
+      })
+        .trim()
+        .split('\n');
+      expect(worktreeLines).toHaveLength(1);
     });
   });
 

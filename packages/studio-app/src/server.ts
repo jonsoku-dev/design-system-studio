@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import {
   createServer,
   type IncomingMessage,
@@ -55,13 +55,39 @@ function sendJson(res: ServerResponse, statusCode: number, body: unknown): void 
   res.end(payload);
 }
 
-function sendHtml(res: ServerResponse, statusCode: number, html: string): void {
+function sendHtml(
+  res: ServerResponse,
+  statusCode: number,
+  html: string,
+  extraHeaders?: Record<string, string>,
+): void {
   res.writeHead(statusCode, {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',
     'Content-Length': Buffer.byteLength(html),
+    ...(extraHeaders ?? {}),
   });
   res.end(html);
+}
+
+function parseCookies(cookieHeader: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!cookieHeader) return out;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const name = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (name) out[name] = val;
+  }
+  return out;
+}
+
+function safeTokenEquals(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length || a.length === 0) return false;
+  return timingSafeEqual(a, b);
 }
 
 async function readJsonBody<T extends Record<string, unknown>>(
@@ -224,7 +250,14 @@ export async function startStudioServer(
     npmCommandRunner: options.npmCommandRunner,
   });
 
-  const studioSessionToken = randomBytes(24).toString('hex');
+  // L8: Per-session HttpOnly cookie secret + HTML meta header nonce, delivered ONLY on GET /
+  // and NEVER exposed via /api/state or SSE.
+  const sessionCookieSecret = randomBytes(24).toString('hex');
+  const sessionHeaderNonce = randomBytes(24).toString('hex');
+  const TOKEN_MINTING_ENDPOINTS = new Set([
+    '/api/approvals/issue-token',
+    '/api/npm/issue-publish-token',
+  ]);
   const SENSITIVE_STUDIO_ENDPOINTS = new Set([
     '/api/approvals/issue-token',
     '/api/self-improvement/decide',
@@ -302,12 +335,31 @@ export async function startStudioServer(
       }
     }
 
-    // H7: Sensitive human approval & npm publish endpoints require either a validated
-    // same-origin Origin/Referer header OR the per-session X-DSS-Studio-Session nonce.
-    if (STATE_CHANGING_METHODS.has(method) && SENSITIVE_STUDIO_ENDPOINTS.has(pathname)) {
+    // L8 + H7: Token-minting endpoints strictly require BOTH the HttpOnly dss_studio_session
+    // cookie AND the X-DSS-Studio-Session header nonce delivered exclusively on GET /.
+    if (STATE_CHANGING_METHODS.has(method) && TOKEN_MINTING_ENDPOINTS.has(pathname)) {
+      const rawSessionHeader = req.headers['x-dss-studio-session'];
+      const headerVal = Array.isArray(rawSessionHeader)
+        ? (rawSessionHeader[0] ?? '').trim()
+        : (rawSessionHeader ?? '').trim();
+      const cookies = parseCookies(req.headers.cookie);
+      const cookieVal = (cookies['dss_studio_session'] ?? '').trim();
+      const hasValidHeader = safeTokenEquals(headerVal, sessionHeaderNonce);
+      const hasValidCookie = safeTokenEquals(cookieVal, sessionCookieSecret);
+      if (!hasValidHeader || !hasValidCookie) {
+        throw new HttpBoundaryError(
+          403,
+          `Forbidden: "${pathname}" requires both a valid dss_studio_session cookie and X-DSS-Studio-Session header from an active Studio UI session.`,
+        );
+      }
+    } else if (STATE_CHANGING_METHODS.has(method) && SENSITIVE_STUDIO_ENDPOINTS.has(pathname)) {
+      // H7: Other sensitive endpoints require either a validated same-origin Origin/Referer
+      // header OR the per-session X-DSS-Studio-Session nonce.
       const rawSession = req.headers['x-dss-studio-session'];
-      const sessionVal = Array.isArray(rawSession) ? (rawSession[0] ?? '') : (rawSession ?? '');
-      const hasValidSession = sessionVal.trim() === studioSessionToken;
+      const sessionVal = Array.isArray(rawSession)
+        ? (rawSession[0] ?? '').trim()
+        : (rawSession ?? '').trim();
+      const hasValidSession = safeTokenEquals(sessionVal, sessionHeaderNonce);
       if (!hasValidSameOrigin && !hasValidSession) {
         throw new HttpBoundaryError(
           403,
@@ -331,7 +383,7 @@ export async function startStudioServer(
     }
   };
 
-  const htmlPage = renderStudioHtml({ sessionToken: studioSessionToken });
+  const htmlPage = renderStudioHtml({ sessionToken: sessionHeaderNonce });
   const sseClients = new Set<ServerResponse>();
 
   const unsubscribe = store.subscribe((event: StudioSseEvent) => {
@@ -364,9 +416,11 @@ export async function startStudioServer(
 
       validateRequestBoundary(req, method, pathname);
 
-      // 1. UI Shell
+      // 1. UI Shell (L8: Set HttpOnly SameSite=Strict session cookie + meta nonce ONLY here)
       if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
-        sendHtml(res, 200, htmlPage);
+        sendHtml(res, 200, htmlPage, {
+          'Set-Cookie': `dss_studio_session=${sessionCookieSecret}; HttpOnly; SameSite=Strict; Path=/`,
+        });
         return;
       }
 
@@ -394,13 +448,10 @@ export async function startStudioServer(
         return;
       }
 
-      // 3. Bootstrap State
+      // 3. Bootstrap State (L8: NEVER expose session secrets in /api/state)
       if (method === 'GET' && pathname === '/api/state') {
         store.reloadFromDiskIfChanged();
-        sendJson(res, 200, {
-          ...store.getBootstrapState(),
-          studioSessionToken,
-        });
+        sendJson(res, 200, store.getBootstrapState());
         return;
       }
 
@@ -543,6 +594,28 @@ export async function startStudioServer(
       }
 
       // 9. Self-Improvement Loop, Approvals & Q67 External Opt-In
+      if (method === 'POST' && pathname === '/api/telemetry') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const rawEvents = Array.isArray(body['events'])
+          ? body['events']
+          : body['event'] && typeof body['event'] === 'object'
+            ? [body['event']]
+            : typeof body['signalType'] === 'string' && typeof body['summary'] === 'string'
+              ? [body]
+              : null;
+        if (!rawEvents || rawEvents.length === 0) {
+          throw new HttpBoundaryError(
+            400,
+            'POST /api/telemetry requires "events" (non-empty array) or a telemetry event with "signalType" and "summary".',
+          );
+        }
+        const result = store.recordTelemetry(
+          rawEvents as Parameters<StudioStateStore['recordTelemetry']>[0],
+        );
+        sendJson(res, 200, result);
+        return;
+      }
+
       if (method === 'POST' && pathname === '/api/self-improvement/scan') {
         const body = await readJsonBody<Record<string, unknown>>(req);
         const result = store.runSelfImprovementScan(
@@ -786,7 +859,7 @@ export async function startStudioServer(
     url,
     port: boundPort,
     host,
-    sessionToken: studioSessionToken,
+    sessionToken: sessionHeaderNonce,
     getStateSummary: () => store.getStateSummary(),
     close: async () => {
       if (closed) return;
