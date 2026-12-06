@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from 'node:child_process';
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -926,41 +927,168 @@ createRoot(document.getElementById('upstream-root')!).render(<App />);
         'packages/core/src/Button/index.ts',
         'packages/core/src/Dialog/index.ts',
         'packages/core/src/TabList/index.ts',
+        'packages/core/src/reset.css',
       ],
       hasDialog: true,
       hasTabs: true,
       buildNotes:
-        'Attempted isolated esbuild compilation + Chrome execution directly from upstream packages/core/src/{Button,Dialog,TabList}/index.ts with @stylexjs/stylex installed in temp sandbox.',
-      createPlugin(repoDir) {
-        const pkgMap = scanWorkspacePackages([path.join(repoDir, 'packages')]);
+        'Copied read-only upstream Astryx repo into isolated temp copy and executed official upstream build scripts: `node scripts/generate-i18n-runtime.mjs`, `node packages/core/scripts/build-pseudo-locale.mjs`, `@astryxdesign/core` Babel+StyleX `build:esm` (`packages/core/babel.config.json`), and `node scripts/build-css.mjs` (`packages/core/dist/astryx.css`), then bundled compiled upstream `packages/core/dist/{Button,Dialog,TabList}/index.js` + `packages/core/src/reset.css` + `packages/core/dist/astryx.css` with zero hand-written stubs.',
+      prepareUpstreamCopy(repoDir, tempRoot, sandboxDir) {
+        const workDir = path.join(sandboxDir, 'astryx-upstream-copy');
+        cpSync(repoDir, workDir, {
+          recursive: true,
+          filter: (srcPath) => {
+            const rel = path.relative(repoDir, srcPath);
+            if (!rel) return true;
+            const segs = rel.split(path.sep);
+            return !segs.includes('.git') && !segs.includes('node_modules');
+          },
+        });
+
+        const sandboxNodeModules = path.join(sandboxDir, 'node_modules');
+        const env = {
+          ...process.env,
+          NODE_PATH: sandboxNodeModules,
+        };
+        const completedSteps = [];
+
+        const runOfficialStep = (label, cmd, args, cwd, timeoutMs = 120_000) => {
+          const res = spawnSync(cmd, args, {
+            cwd,
+            env,
+            encoding: 'utf8',
+            timeout: timeoutMs,
+          });
+          if (res.status !== 0) {
+            const rawErr = (res.stderr || res.stdout || `exit code ${res.status}`).trim();
+            const prefix =
+              completedSteps.length > 0
+                ? `Official upstream pre-build succeeded for [${completedSteps.join(', ')}], then failed at ${label}: `
+                : `Official upstream pre-build failed at ${label}: `;
+            return {
+              ok: false,
+              workDir,
+              reason: `${prefix}${rawErr}`,
+            };
+          }
+          completedSteps.push(label);
+          return {
+            ok: true,
+            stdout: (res.stdout || '').trim(),
+          };
+        };
+
+        const step1 = runOfficialStep(
+          'node scripts/generate-i18n-runtime.mjs',
+          'node',
+          ['scripts/generate-i18n-runtime.mjs'],
+          workDir,
+          90_000,
+        );
+        if (!step1.ok) return step1;
+
+        const step2 = runOfficialStep(
+          'node packages/core/scripts/build-pseudo-locale.mjs',
+          'node',
+          ['packages/core/scripts/build-pseudo-locale.mjs'],
+          workDir,
+          60_000,
+        );
+        if (!step2.ok) return step2;
+
+        const babelBin = path.join(sandboxNodeModules, '.bin', 'babel');
+        const step3 = runOfficialStep(
+          'packages/core babel build:esm (babel.config.json + @stylexjs/babel-plugin)',
+          babelBin,
+          [
+            'src',
+            '--out-dir',
+            'dist',
+            '--extensions',
+            '.ts,.tsx',
+            '--out-file-extension',
+            '.js',
+            '--ignore',
+            '**/*.test.ts,**/*.test.tsx,**/__tests__/**,**/*.perf.test.*,**/*.doc.mjs,**/*.d.ts,**/*.css,**/*.css.d.ts',
+            '--config-file',
+            './babel.config.json',
+          ],
+          path.join(workDir, 'packages', 'core'),
+          120_000,
+        );
+        if (!step3.ok) return step3;
+
+        const step4 = runOfficialStep(
+          'node scripts/build-css.mjs',
+          'node',
+          ['scripts/build-css.mjs'],
+          workDir,
+          120_000,
+        );
+        if (!step4.ok) return step4;
+
+        const builtCss = path.join(workDir, 'packages', 'core', 'dist', 'astryx.css');
+        if (!existsSync(builtCss)) {
+          return {
+            ok: false,
+            workDir,
+            reason: `Official upstream pre-build succeeded for [${completedSteps.join(', ')}], but expected packages/core/dist/astryx.css was not produced.`,
+          };
+        }
+
+        console.log(
+          `  [PREBUILD OK] astryx: ${step1.stdout}; ${step2.stdout}; ${step4.stdout.replace(/\s+/g, ' ')}`,
+        );
+        return {
+          ok: true,
+          effectiveRepoDir: workDir,
+        };
+      },
+      createPlugin(effectiveRepoDir) {
+        const pkgMap = scanWorkspacePackages([path.join(effectiveRepoDir, 'packages')]);
         return createMonorepoResolvePlugin('astryx-workspace', pkgMap);
       },
-      renderHarnessSource(repoDir) {
-        const pBtn = JSON.stringify(path.join(repoDir, 'packages/core/src/Button/index.ts'));
-        const pDialog = JSON.stringify(path.join(repoDir, 'packages/core/src/Dialog/index.ts'));
-        const pTabs = JSON.stringify(path.join(repoDir, 'packages/core/src/TabList/index.ts'));
+      renderHarnessSource(effectiveRepoDir) {
+        const pResetCss = JSON.stringify(path.join(effectiveRepoDir, 'packages/core/src/reset.css'));
+        const pAstryxCss = JSON.stringify(path.join(effectiveRepoDir, 'packages/core/dist/astryx.css'));
+        const pBtn = JSON.stringify(path.join(effectiveRepoDir, 'packages/core/dist/Button/index.js'));
+        const pDialog = JSON.stringify(path.join(effectiveRepoDir, 'packages/core/dist/Dialog/index.js'));
+        const pTabs = JSON.stringify(path.join(effectiveRepoDir, 'packages/core/dist/TabList/index.js'));
         return `import * as React from 'react';
 import { createRoot } from 'react-dom/client';
+import ${pResetCss};
+import ${pAstryxCss};
 import { Button } from ${pBtn};
-import { Dialog } from ${pDialog};
+import { Dialog, DialogHeader } from ${pDialog};
 import { TabList, Tab } from ${pTabs};
 
 function App() {
   const [open, setOpen] = React.useState(false);
+  const [tab, setTab] = React.useState('overview');
   return (
     <main className="bench-shell">
       <h1>Astryx — Real Upstream Source</h1>
       <div className="bench-row">
-        <Button id="btn-primary" label="Primary Action" />
-        <Button id="btn-open-dialog" label="Open Upstream Dialog" onClick={() => setOpen(true)} />
+        <Button id="btn-primary" variant="primary" label="Primary Action" />
+        <Button id="btn-open-dialog" variant="secondary" label="Open Upstream Dialog" onClick={() => setOpen(true)} />
       </div>
-      <Dialog isOpen={open} onClose={() => setOpen(false)} title="Astryx Dialog">
-        <p>Astryx dialog content</p>
+      <Dialog id="upstream-dialog" isOpen={open} onOpenChange={setOpen}>
+        <DialogHeader title="Astryx Dialog" onOpenChange={setOpen} />
+        <div style={{ padding: '12px 0' }}>
+          <p>Dialog rendered directly from upstream Astryx Core built with official i18n, Babel/StyleX, and CSS scripts.</p>
+          <Button id="btn-close-dialog" variant="secondary" label="Close" onClick={() => setOpen(false)} />
+        </div>
       </Dialog>
-      <TabList aria-label="Astryx Tabs">
-        <Tab id="tab-0" label="Overview" />
-        <Tab id="tab-1" label="Tokens" />
+      <TabList value={tab} onChange={setTab} role="tablist" aria-label="Astryx Tabs" hasDivider>
+        <Tab id="tab-0" value="overview" label="Overview" panelId="panel-0" />
+        <Tab id="tab-1" value="tokens" label="Tokens" panelId="panel-1" />
       </TabList>
+      <div id="panel-0" role="tabpanel" className="bench-panel" hidden={tab !== 'overview'}>
+        Overview panel content rendered with Astryx TabList.
+      </div>
+      <div id="panel-1" role="tabpanel" className="bench-panel" hidden={tab !== 'tokens'}>
+        Tokens panel content rendered with Astryx TabList.
+      </div>
     </main>
   );
 }
@@ -1284,8 +1412,16 @@ async function run() {
         'embla-carousel-react',
         'embla-carousel-auto-height',
         'unicode-segmenter',
-        '@stylexjs/stylex',
+        '@stylexjs/stylex@^0.19.1',
+        '@stylexjs/babel-plugin@^0.19.1',
         'intl-messageformat',
+        'prettier@^3.9.10',
+        'typescript@^6.0.3',
+        '@babel/cli@^7.29.7',
+        '@babel/core@^7.29.7',
+        '@babel/preset-react@^7.29.7',
+        '@babel/preset-typescript@^7.29.7',
+        'fast-glob@^3.3.0',
       ];
 
       const installRes = spawnSync(
@@ -1366,8 +1502,47 @@ async function run() {
           continue;
         }
 
+        let effectiveRepoDir = repoDir;
+        if (typeof spec.prepareUpstreamCopy === 'function') {
+          const prep = spec.prepareUpstreamCopy(repoDir, tempRoot, sandboxDir);
+          if (!prep.ok) {
+            const msg = sanitizeText(prep.reason, [
+              tempRoot,
+              wsInfo.workspaceDir,
+              repoDir,
+              prep.workDir,
+            ]).slice(0, 420);
+            console.log(`  [PREBUILD UNVERIFIED] ${spec.libraryId}: ${msg}`);
+            permittedItems.push({
+              libraryId: spec.libraryId,
+              libraryName: reg.name,
+              category: reg.category,
+              evidenceType: 'unverified-upstream-build',
+              redistributable: true,
+              executed: false,
+              upstreamCommit: commitSha,
+              licenseSpdx: lic.spdxId,
+              compiledUpstreamEntries: [],
+              attemptedUpstreamEntries: [...spec.entries],
+              unverifiedReason: msg,
+              bundleSizeBytes: null,
+              domNodeCount: null,
+              interactiveControlCount: null,
+              ariaRolesPresent: [],
+              keyboardChecks: null,
+              minComputedContrastRatio: null,
+              desktopOverflowPx: null,
+              mobileOverflowPx: null,
+              avgFrameMs: null,
+              consoleErrors: [],
+            });
+            continue;
+          }
+          effectiveRepoDir = prep.effectiveRepoDir;
+        }
+
         const harnessPath = path.join(sandboxDir, `harness-${spec.libraryId}.tsx`);
-        writeFileSync(harnessPath, spec.renderHarnessSource(repoDir), 'utf8');
+        writeFileSync(harnessPath, spec.renderHarnessSource(effectiveRepoDir), 'utf8');
         const outJsPath = path.join(distDir, `${spec.libraryId}.js`);
         const outCssPath = path.join(distDir, `${spec.libraryId}.css`);
 
@@ -1385,7 +1560,7 @@ async function run() {
             define: {
               'process.env.NODE_ENV': '"production"',
             },
-            plugins: [spec.createPlugin(repoDir)],
+            plugins: [spec.createPlugin(effectiveRepoDir)],
             logLevel: 'silent',
             ...(spec.esbuildOptions || {}),
           });
@@ -1421,7 +1596,7 @@ async function run() {
             reg,
             lic,
             commitSha,
-            repoDir,
+            repoDir: effectiveRepoDir,
             bundleSizeBytes,
           });
           console.log(
@@ -1446,6 +1621,7 @@ async function run() {
             tempRoot,
             wsInfo.workspaceDir,
             repoDir,
+            effectiveRepoDir,
           ]).slice(0, 360);
           console.log(`  [BUILD UNVERIFIED] ${spec.libraryId}: ${msg}`);
           permittedItems.push({

@@ -1,12 +1,12 @@
 # OSS Pattern Runtime Benchmarks (Two-Track Evidence, Headless Chrome CDP)
 
-> Generated: `2026-12-06T14:13:41.095Z` · Viewports: `1440x900` (desktop) & `390x844` (mobile) · Track 1 Upstream Executed: `6/7` · Track 2 Clean-Room Control: `7/7` · Restricted Unexecuted: `2`
+> Generated: `2026-12-06T14:27:58.541Z` · Viewports: `1440x900` (desktop) & `390x844` (mobile) · Track 1 Upstream Executed: `7/7` · Track 2 Clean-Room Control: `7/7` · Restricted Unexecuted: `2`
 
 This report strictly separates **real upstream OSS source component execution** (compiled in an isolated temporary sandbox from cloned MIT/Apache-2.0 repositories and executed in headless Chrome CDP) from **clean-room reconstructed behavioral specimens** (Studio-authored control HTML models) and **restricted proprietary references** (metadata-only, never downloaded or executed). Zero upstream OSS source code or local workspace paths are shipped inside release `.zip` archives.
 
 ## 1. Real Upstream OSS Source Execution & Build Results (Permitted MIT / Apache-2.0)
 
-- **Execution Mode**: `live-upstream-build` (benchmark workspace available=`true`, executed=`6/7`, unverified=`1/7`).
+- **Execution Mode**: `live-upstream-build` (benchmark workspace available=`true`, executed=`7/7`, unverified=`0/7`).
 - **Strict Non-Fallback Policy**: Any permitted OSS library that cannot compile or execute cleanly in isolation is recorded honestly as `unverified-upstream-build` (`executed: false`) with its exact technical reason — clean-room code is never substituted.
 
 | Library | Commit | SPDX | Upstream Component Entries | Evidence Type | Bundle Bytes | DOM Nodes | Interactive | ARIA Roles | Keyboard Checks | Min Contrast | Overflow (D/M) | Avg Frame | Status |
@@ -17,7 +17,7 @@ This report strictly separates **real upstream OSS source component execution** 
 | MUI Material UI (`material-ui`) | `eb5ec306` | `MIT` | `packages/mui-material/src/Button/index.js`, `packages/mui-material/src/Dialog/index.js`, `packages/mui-material/src/DialogTitle/index.js`, `packages/mui-material/src/DialogContent/index.js`, `packages/mui-material/src/DialogActions/index.js`, `packages/mui-material/src/Tabs/index.js`, `packages/mui-material/src/Tab/index.js` | `real-upstream-source-build` | 1200660 | 15 | 4 | 5 | Tab:PASS, Dialog:PASS, Tabs:PASS | 4.40:1 | 0px / 0px | 16.67ms | EXECUTED |
 | Magic UI (`magicui`) | `2ef69696` | `MIT` | `apps/www/registry/magicui/shimmer-button.tsx`, `apps/www/registry/magicui/interactive-hover-button.tsx`, `apps/www/registry/magicui/ripple-button.tsx`, `apps/www/registry/magicui/hero-video-dialog.tsx` | `real-upstream-source-build` | 1154107 | 31 | 4 | 1 | Tab:PASS, Dialog:FAIL | 17.06:1 | 0px / 0px | 16.67ms | EXECUTED |
 | SEED Design (Karrot / Daangn) (`seed-design`) | `cfadc7d7` | `Apache-2.0` | `packages/react/src/components/ActionButton/index.ts`, `packages/react/src/components/Dialog/index.ts`, `packages/react/src/components/Tabs/index.ts`, `packages/css/all.css` | `real-upstream-source-build` | 1439229 | 13 | 4 | 4 | Tab:PASS, Dialog:PASS, Tabs:PASS | 2.94:1 | 0px / 0px | 16.67ms | EXECUTED |
-| Astryx (`astryx`) | `74e274b4` | `MIT` | `packages/core/src/Button/index.ts`, `packages/core/src/Dialog/index.ts`, `packages/core/src/TabList/index.ts` | `unverified-upstream-build` | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | UNVERIFIED |
+| Astryx (`astryx`) | `74e274b4` | `MIT` | `packages/core/src/Button/index.ts`, `packages/core/src/Dialog/index.ts`, `packages/core/src/TabList/index.ts`, `packages/core/src/reset.css` | `real-upstream-source-build` | 1760212 | 59 | 4 | 6 | Tab:PASS, Dialog:PASS, Tabs:PASS | 5.39:1 | 0px / 0px | 16.67ms | EXECUTED |
 
 ### Upstream Build & Execution Notes
 
@@ -27,7 +27,7 @@ This report strictly separates **real upstream OSS source component execution** 
 - **MUI Material UI** (`material-ui`, `real-upstream-source-build`): commit `eb5ec306519d879f57f56d2ee104a8ec395fc1b5`; consoleErrors=`0`; observed roles (`dialog, none, tab, tablist, tabpanel`). Compiled directly from upstream packages/mui-material/src/{Button,Dialog,Tabs,Tab} with esbuild workspace resolution across @mui/{material,system,utils,private-theming,styled-engine} and isolated temp @emotion/react, @emotion/styled, react-transition-group.
 - **Magic UI** (`magicui`, `real-upstream-source-build`): commit `2ef6969696aa8ddea19dbaf9a77536285e318694`; consoleErrors=`0`; observed roles (`button`). Compiled directly from upstream apps/www/registry/magicui/{shimmer-button,interactive-hover-button,ripple-button,hero-video-dialog}.tsx; aliased "@/lib/utils" to standard clsx+tailwind-merge helper (omitting Next.js site metadata helper) with isolated temp motion/react and lucide-react. Magic UI registry has no Tabs primitive (tabsArrowPassed=null).
 - **SEED Design (Karrot / Daangn)** (`seed-design`, `real-upstream-source-build`): commit `cfadc7d794762ae6b24305832a867e2324429f50`; consoleErrors=`0`; observed roles (`dialog, tab, tablist, tabpanel`). Compiled directly from upstream packages/react/src/components/{ActionButton,Dialog,Tabs}/index.ts and packages/css/all.css with esbuild workspace resolution across @seed-design/{react-*,css,dom-utils,react-scale-feedback} and isolated temp @radix-ui/* peer utilities.
-- **Astryx** (`astryx`, `unverified-upstream-build`, `executed: false`): Isolated esbuild compilation failed: Build failed with 7 error(s): packages/core/src/Button/Button.tsx:98: Could not resolve "../i18n/generated-english/Button/Button.generated"; packages/core/src/Dialog/DialogHeader.tsx:37: Could not resolve "../i18n/generated-english/Dialog/DialogHeader.generated" (+5 more) Attempted entries: `packages/core/src/Button/index.ts`, `packages/core/src/Dialog/index.ts`, `packages/core/src/TabList/index.ts`.
+- **Astryx** (`astryx`, `real-upstream-source-build`): commit `74e274b4a394c3e71eb54a1921f358dc1c488183`; consoleErrors=`0`; observed roles (`img, none, status, tab, tablist, tabpanel`). Copied read-only upstream Astryx repo into isolated temp copy and executed official upstream build scripts: `node scripts/generate-i18n-runtime.mjs`, `node packages/core/scripts/build-pseudo-locale.mjs`, `@astryxdesign/core` Babel+StyleX `build:esm` (`packages/core/babel.config.json`), and `node scripts/build-css.mjs` (`packages/core/dist/astryx.css`), then bundled compiled upstream `packages/core/dist/{Button,Dialog,TabList}/index.js` + `packages/core/src/reset.css` + `packages/core/dist/astryx.css` with zero hand-written stubs.
 
 ## 2. Clean-Room Reconstructed Behavioral Specimens (Non-Upstream Control)
 
@@ -39,10 +39,10 @@ Live headless Google Chrome CDP runtime evaluation across 7 Studio-authored clea
 
 | Library | Category | Evidence Type | DOM Nodes | Interactive | ARIA Roles | Keyboard (Tab/Enter/Esc/Arrows) | Min Contrast | Overflow (D/M) | Min Tap | Avg Frame | Reduced Motion | Status |
 | :--- | :--- | :--- | ---: | ---: | ---: | :---: | ---: | :---: | ---: | ---: | :---: | :---: |
-| Radix UI Primitives (`radix-primitives`) | headless | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 7.58:1 | 0px / 0px | 44px | 16.66ms | PASS (0.01ms) | PASS |
+| Radix UI Primitives (`radix-primitives`) | headless | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 7.58:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
 | Headless UI (`headlessui`) | headless | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 6.70:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
-| shadcn/ui (`shadcn-ui`) | source-distribution | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 7.73:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
-| MUI Material UI (`material-ui`) | component | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 5.75:1 | 0px / 0px | 44px | 16.66ms | PASS (0.01ms) | PASS |
+| shadcn/ui (`shadcn-ui`) | source-distribution | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 7.73:1 | 0px / 0px | 44px | 16.66ms | PASS (0.01ms) | PASS |
+| MUI Material UI (`material-ui`) | component | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 5.75:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
 | Magic UI (`magicui`) | creative | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 5.47:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
 | SEED Design (Karrot / Daangn) (`seed-design`) | product | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 5.18:1 | 0px / 0px | 48px | 16.67ms | PASS (0.01ms) | PASS |
 | Astryx (`astryx`) | component | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 7.56:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
@@ -50,9 +50,9 @@ Live headless Google Chrome CDP runtime evaluation across 7 Studio-authored clea
 ### Clean-Room Control Notes
 
 - **Radix UI Primitives** (`radix-primitives`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
-- **Headless UI** (`headlessui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.70ms.
-- **shadcn/ui** (`shadcn-ui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.70ms.
-- **MUI Material UI** (`material-ui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.70ms.
+- **Headless UI** (`headlessui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
+- **shadcn/ui** (`shadcn-ui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
+- **MUI Material UI** (`material-ui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
 - **Magic UI** (`magicui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
 - **SEED Design (Karrot / Daangn)** (`seed-design`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
 - **Astryx** (`astryx`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
