@@ -113,9 +113,10 @@ describe('CLI subcommands & runtime path resolution', () => {
     }
   });
 
-  it('resolves bundled sibling ./knowledge/v1.0.0 cleanly from extracted plugin layout', () => {
+  it('resolves bundled sibling ./knowledge/v1.0.0 cleanly while separating pluginRuntimeDir from userWorkspaceRoot (HIGH #3)', () => {
     const tmpPluginDir = mkdtempSync(path.join(os.tmpdir(), 'dss-plugin-layout-'));
-    tempDirs.push(tmpPluginDir);
+    const userProjectDir = mkdtempSync(path.join(os.tmpdir(), 'dss-user-proj-'));
+    tempDirs.push(tmpPluginDir, userProjectDir);
     const runtimeDir = path.join(tmpPluginDir, 'runtime');
     const bundledKnowledge = path.join(runtimeDir, 'knowledge', 'v1.0.0');
     mkdirSync(bundledKnowledge, { recursive: true });
@@ -123,10 +124,13 @@ describe('CLI subcommands & runtime path resolution', () => {
 
     const resolved = resolveRuntimePaths({
       runtimeDir,
-      cwd: tmpPluginDir,
+      cwd: userProjectDir,
       env: {},
     });
     expect(resolved.knowledgeDir).toBe(bundledKnowledge);
+    // workspaceRoot MUST stay at userProjectDir, NEVER fall back to plugin runtimeDir!
+    expect(resolved.workspaceRoot).toBe(path.resolve(userProjectDir));
+    expect(resolved.stateDir).toBe(path.join(path.resolve(userProjectDir), '.dss'));
   });
 
   it('runs version and help via real node dist/cli-entry.js process', () => {
@@ -150,7 +154,7 @@ describe('CLI subcommands & runtime path resolution', () => {
     const stateDir = path.join(tmpDir, 'state');
 
     // 1. directions
-    const dirOut = path.join(tmpDir, 'dirs');
+    const dirOut = path.join(stateDir, 'dirs');
     const dirsRes = await captureCli([
       'directions',
       '--prompt',
@@ -170,7 +174,7 @@ describe('CLI subcommands & runtime path resolution', () => {
     expect(dirsJson.writtenFiles.length).toBeGreaterThanOrEqual(4);
 
     // 2. generate
-    const genOut = path.join(tmpDir, 'gen-ds');
+    const genOut = path.join(stateDir, 'gen-ds');
     const genRes = await captureCli([
       'generate',
       '--prompt',
@@ -198,7 +202,7 @@ describe('CLI subcommands & runtime path resolution', () => {
       'export function CustomCard() { return <div style={{ color: "#ff00aa", borderRadius: "14px" }} />; }\n',
       'utf8',
     );
-    const extractedSpecOut = path.join(tmpDir, 'extracted.spec.json');
+    const extractedSpecOut = path.join(stateDir, 'extracted.spec.json');
     const extractRes = await captureCli([
       'extract',
       '--project-dir',
@@ -317,9 +321,9 @@ describe('CLI subcommands & runtime path resolution', () => {
     expect(impScan.exitCode).toBe(0);
     expect(JSON.parse(impScan.stdout).stopReason).toBe('completed');
 
-    // 7. studio command with injected mock loader
+    // 7. studio command with injected mock loader (--once for fast non-blocking CLI test)
     const studioRes = await captureCli(
-      ['studio', '--port', '4444', '--workspace', repoRoot, '--state-dir', stateDir],
+      ['studio', '--port', '4444', '--once', '--workspace', repoRoot, '--state-dir', stateDir],
       {
         studioLoader: async () => ({
           startStudioServer: async (opts) => ({

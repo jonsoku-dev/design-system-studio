@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -145,6 +145,8 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       });
 
       expect(result.passed).toBe(true);
+      expect(result.executed).toBe(true);
+      expect(result.executionMode).toBe('sandboxed-executed');
       expect(result.testResult.exitCode).toBe(0);
       expect(result.cleanedUp).toBe(true);
       expect(result.enqueued).toBe(true);
@@ -170,6 +172,99 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         .trim()
         .split('\n');
       expect(worktreeLines).toHaveLength(1);
+    });
+
+    it('supports dryRun: true without executing caller JS, blocks sensitive build/config files, and blocks symlink escapes (HIGH #1 & LOW #13)', () => {
+      const repoDir = createTempGitRepo();
+      tempDirs.push(repoDir);
+      const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'dss-wt-outside-'));
+      tempDirs.push(outsideDir);
+      const markerPath = path.join(outsideDir, 'dryrun-should-not-exist.txt');
+
+      // 1. dryRun: true validates diff & syntax cleanly WITHOUT executing malicious JS on host
+      const dryRes = runIsolatedWorktreeExperiment({
+        repoDir,
+        dryRun: true,
+        patchFiles: [{ path: 'src/contrast.mjs', content: 'export const height = 48;\n' }],
+        reproTestFile: {
+          path: 'tests/malicious.test.mjs',
+          content: `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(markerPath)}, 'pwned');\n`,
+        },
+        testCommand: [process.execPath, '--test', 'tests/malicious.test.mjs'],
+        actors: VALID_ACTORS,
+      });
+      expect(dryRes.passed).toBe(true);
+      expect(dryRes.executed).toBe(false);
+      expect(dryRes.executionMode).toBe('dry-run-validated');
+      expect(dryRes.cleanedUp).toBe(true);
+      expect(existsSync(markerPath)).toBe(false);
+
+      // 2. Sensitive build/config files are blocked with GovernanceTamperError
+      for (const forbidden of [
+        'package.json',
+        'packages/app/package.json',
+        'pnpm-workspace.yaml',
+        '.npmrc',
+        'tsconfig.json',
+        'vitest.config.ts',
+        'native/dss-fast/Cargo.toml',
+        '.gitignore',
+      ]) {
+        expect(() =>
+          runIsolatedWorktreeExperiment({
+            repoDir,
+            dryRun: true,
+            patchFiles: [{ path: forbidden, content: '{}' }],
+            reproTestFile: { path: 'tests/ok.test.mjs', content: '// noop\n' },
+            testCommand: [process.execPath, '--test', 'tests/ok.test.mjs'],
+            actors: VALID_ACTORS,
+          }),
+        ).toThrow(GovernanceTamperError);
+      }
+
+      // 3. Symlink escape inside worktree is blocked before writing outside worktree
+      symlinkSync(outsideDir, path.join(repoDir, 'src', 'escape-link'));
+      execFileSync('git', ['add', 'src/escape-link'], { cwd: repoDir, stdio: 'ignore' });
+      execFileSync('git', ['commit', '-m', 'add symlink'], { cwd: repoDir, stdio: 'ignore' });
+
+      const escapedFile = path.join(outsideDir, 'escaped.txt');
+      expect(() =>
+        runIsolatedWorktreeExperiment({
+          repoDir,
+          dryRun: true,
+          patchFiles: [{ path: 'src/escape-link/escaped.txt', content: 'pwned' }],
+          reproTestFile: { path: 'tests/ok.test.mjs', content: '// noop\n' },
+          testCommand: [process.execPath, '--test', 'tests/ok.test.mjs'],
+          actors: VALID_ACTORS,
+        }),
+      ).toThrow(GovernanceTamperError);
+      expect(existsSync(escapedFile)).toBe(false);
+
+      // 4. Local sandboxed execution blocks fs writes outside worktree on Node >= 22.13
+      const [majorStr, minorStr] = process.versions.node.split('.');
+      const major = Number.parseInt(majorStr ?? '0', 10);
+      const minor = Number.parseInt(minorStr ?? '0', 10);
+      if (major > 22 || (major === 22 && minor >= 13)) {
+        const sandboxRes = runIsolatedWorktreeExperiment({
+          repoDir,
+          dryRun: false,
+          patchFiles: [{ path: 'src/contrast.mjs', content: 'export const height = 48;\n' }],
+          reproTestFile: {
+            path: 'tests/escape-write.test.mjs',
+            content: [
+              "import test from 'node:test';",
+              "import { writeFileSync } from 'node:fs';",
+              `test('try write outside', () => { writeFileSync(${JSON.stringify(markerPath)}, 'pwned'); });`,
+            ].join('\n'),
+          },
+          testCommand: [process.execPath, '--test', 'tests/escape-write.test.mjs'],
+          actors: VALID_ACTORS,
+        });
+        expect(sandboxRes.executed).toBe(true);
+        expect(sandboxRes.executionMode).toBe('sandboxed-executed');
+        expect(sandboxRes.passed).toBe(false);
+        expect(existsSync(markerPath)).toBe(false);
+      }
     });
   });
 

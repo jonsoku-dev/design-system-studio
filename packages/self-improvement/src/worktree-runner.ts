@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { GraphUrn } from '@dss/core-graph';
@@ -12,6 +12,7 @@ import {
 import {
   assertNoGovernanceTampering,
   assertSeparationOfPowers,
+  GovernanceTamperError,
   type GovernanceActorRecord,
 } from './governance.js';
 import type { CrossLocaleCheckRow, ProactiveDefectFinding } from './loop.js';
@@ -59,6 +60,12 @@ export interface IsolatedWorktreeExperimentOptions {
   localesToCheck?: readonly string[];
   timeoutMs?: number;
   env?: NodeJS.ProcessEnv;
+  /**
+   * When true, validates paths/symlinks/tamper rules, applies patches inside the isolated
+   * worktree, performs syntax/diff checks, and enqueues a pending Q62 ApprovalReport
+   * WITHOUT executing caller-supplied test code on the host.
+   */
+  dryRun?: boolean;
 }
 
 export interface WorktreeTestExecutionResult {
@@ -73,6 +80,8 @@ export interface WorktreeTestExecutionResult {
 export interface WorktreeExperimentResult {
   experimentId: string;
   passed: boolean;
+  executed: boolean;
+  executionMode: 'dry-run-validated' | 'sandboxed-executed';
   touchedPaths: string[];
   testResult: WorktreeTestExecutionResult;
   gitStatusShort: string;
@@ -87,6 +96,57 @@ export interface WorktreeExperimentResult {
 }
 
 const DEFAULT_LOCALES = ['ko-KR', 'ja-JP', 'en-US'] as const;
+
+const PROTECTED_WORKTREE_BUILD_PATTERNS: ReadonlyArray<{ pattern: RegExp; reason: string }> = [
+  {
+    pattern: /(^|\/)package\.json$/i,
+    reason: 'package.json cannot be modified by isolated worktree experiments.',
+  },
+  {
+    pattern: /(^|\/)(pnpm-workspace\.yaml|pnpm-lock\.yaml|package-lock\.json|yarn\.lock)$/i,
+    reason: 'Workspace/lockfile manifests cannot be modified by isolated worktree experiments.',
+  },
+  {
+    pattern: /(^|\/)\.npmrc$/i,
+    reason: '.npmrc cannot be modified by isolated worktree experiments.',
+  },
+  {
+    pattern: /(^|\/)tsconfig[^/]*\.json$/i,
+    reason: 'TypeScript configuration (tsconfig*.json) cannot be modified by isolated worktree experiments.',
+  },
+  {
+    pattern: /(^|\/)vitest\.config[^/]*$/i,
+    reason: 'Test runner configuration (vitest.config*) cannot be modified by isolated worktree experiments.',
+  },
+  {
+    pattern: /(^|\/)(\.cargo(\/|$)|cargo[^/]*)$/i,
+    reason: 'Cargo build manifests/configs cannot be modified by isolated worktree experiments.',
+  },
+  {
+    pattern: /(^|\/)\.git[^/]*(\/|$)/i,
+    reason: 'Git metadata and configuration (.git*) cannot be modified by isolated worktree experiments.',
+  },
+];
+
+function assertNoProtectedWorktreeBuildPaths(touchedPaths: readonly string[]): void {
+  const violations: Array<{ surface: 'path'; value: string; reason: string }> = [];
+  for (const rel of touchedPaths) {
+    for (const rule of PROTECTED_WORKTREE_BUILD_PATTERNS) {
+      if (rule.pattern.test(rel)) {
+        violations.push({ surface: 'path', value: rel, reason: rule.reason });
+        break;
+      }
+    }
+  }
+  if (violations.length > 0) {
+    throw new GovernanceTamperError(
+      `Worktree experiment blocked from modifying sensitive build/config paths: ${violations
+        .map((v) => `${v.value} (${v.reason})`)
+        .join('; ')}`,
+      violations,
+    );
+  }
+}
 
 function normalizeAndValidateRelPath(rawPath: string): string {
   const trimmed = rawPath.trim().replace(/\\/g, '/');
@@ -109,15 +169,159 @@ function normalizeAndValidateRelPath(rawPath: string): string {
   return normalized;
 }
 
-function writeFileInsideWorktree(worktreeDir: string, relPath: string, content: string): void {
-  const resolvedWorktree = path.resolve(worktreeDir);
-  const targetPath = path.resolve(resolvedWorktree, relPath);
-  const relCheck = path.relative(resolvedWorktree, targetPath);
+function assertCanonicalPathInsideWorktree(
+  realWorktree: string,
+  candidatePath: string,
+  relPath: string,
+): void {
+  const relCheck = path.relative(realWorktree, candidatePath);
   if (relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
-    throw new Error(`Path escape detected for "${relPath}".`);
+    throw new GovernanceTamperError(
+      `Symlink or path escape detected for "${relPath}" outside isolated worktree.`,
+      [
+        {
+          surface: 'path',
+          value: relPath,
+          reason: 'Resolved canonical path escapes isolated worktree boundary.',
+        },
+      ],
+    );
   }
+}
+
+function writeFileInsideWorktree(worktreeDir: string, relPath: string, content: string): void {
+  const realWorktree = realpathSync(worktreeDir);
+  const targetPath = path.resolve(realWorktree, relPath);
+  assertCanonicalPathInsideWorktree(realWorktree, targetPath, relPath);
+
+  // Inspect every existing ancestor and target segment via lstatSync/realpathSync
+  // so symlinks (including dangling symlinks) cannot escape the worktree boundary.
+  let current = realWorktree;
+  for (const segment of relPath.split('/')) {
+    current = path.join(current, segment);
+    let stat;
+    try {
+      stat = lstatSync(current);
+    } catch {
+      break;
+    }
+    if (stat.isSymbolicLink()) {
+      let resolvedLink: string;
+      try {
+        resolvedLink = realpathSync(current);
+      } catch {
+        throw new GovernanceTamperError(
+          `Dangling symlink rejected inside isolated worktree for "${relPath}".`,
+          [
+            {
+              surface: 'path',
+              value: relPath,
+              reason: 'Dangling symlink inside isolated worktree is not permitted.',
+            },
+          ],
+        );
+      }
+      assertCanonicalPathInsideWorktree(realWorktree, resolvedLink, relPath);
+    }
+  }
+
   mkdirSync(path.dirname(targetPath), { recursive: true });
+  const realParent = realpathSync(path.dirname(targetPath));
+  assertCanonicalPathInsideWorktree(realWorktree, realParent, relPath);
+
+  try {
+    const existingTarget = lstatSync(targetPath);
+    if (existingTarget.isSymbolicLink()) {
+      const resolvedTarget = realpathSync(targetPath);
+      assertCanonicalPathInsideWorktree(realWorktree, resolvedTarget, relPath);
+    }
+  } catch (err) {
+    if (err instanceof GovernanceTamperError) throw err;
+  }
+
   writeFileSync(targetPath, content, 'utf8');
+  const realWritten = realpathSync(targetPath);
+  assertCanonicalPathInsideWorktree(realWorktree, realWritten, relPath);
+}
+
+function buildSanitizedExecutionEnv(overrideEnv?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  if (overrideEnv) {
+    return overrideEnv;
+  }
+  return {
+    PATH: process.env['PATH'] ?? '/usr/bin:/bin',
+    NODE_ENV: 'test',
+    LC_ALL: 'C',
+    TZ: 'UTC',
+  };
+}
+
+function supportsStableNodePermissionModel(): boolean {
+  const [majorStr, minorStr] = process.versions.node.split('.');
+  const major = Number.parseInt(majorStr ?? '0', 10);
+  const minor = Number.parseInt(minorStr ?? '0', 10);
+  return major > 22 || (major === 22 && minor >= 13);
+}
+
+function buildSandboxedTestCommand(
+  testCommand: readonly string[],
+  realWorktree: string,
+): { cmd: string; args: string[] } {
+  const [cmd, ...cmdArgs] = testCommand as [string, ...string[]];
+  const isNodeBinary = cmd === process.execPath || cmd === 'node';
+  if (
+    isNodeBinary &&
+    cmdArgs[0] === '--test' &&
+    supportsStableNodePermissionModel()
+  ) {
+    return {
+      cmd: process.execPath,
+      args: [
+        '--permission',
+        `--allow-fs-read=${realWorktree}`,
+        `--allow-fs-write=${realWorktree}`,
+        '--test',
+        '--test-isolation=none',
+        ...cmdArgs.slice(1),
+      ],
+    };
+  }
+  return { cmd, args: cmdArgs };
+}
+
+function validateDryRunSyntax(
+  realWorktree: string,
+  files: ReadonlyArray<{ path: string; content: string }>,
+  sanitizedEnv: NodeJS.ProcessEnv,
+): { passed: boolean; stderr: string } {
+  const errors: string[] = [];
+  for (const file of files) {
+    const ext = path.extname(file.path).toLowerCase();
+    if (ext === '.json') {
+      try {
+        JSON.parse(file.content);
+      } catch (err) {
+        errors.push(`${file.path}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      continue;
+    }
+    if (ext === '.js' || ext === '.mjs' || ext === '.cjs') {
+      const targetPath = path.resolve(realWorktree, file.path);
+      assertCanonicalPathInsideWorktree(realWorktree, realpathSync(targetPath), file.path);
+      const check = spawnSync(process.execPath, ['--check', file.path], {
+        cwd: realWorktree,
+        encoding: 'utf8',
+        timeout: 10_000,
+        env: sanitizedEnv,
+      });
+      if (check.status !== 0 || check.error) {
+        errors.push(
+          `${file.path}: ${(check.stderr || check.error?.message || 'Syntax check failed').trim()}`,
+        );
+      }
+    }
+  }
+  return { passed: errors.length === 0, stderr: errors.join('\n') };
 }
 
 function parseNumstat(numstatOutput: string, fallbackFiles: string[]): CodeDiffSummary {
@@ -205,6 +409,8 @@ export function runIsolatedWorktreeExperiment(
     ...new Set([...normalizedPatches.map((f) => f.path), normalizedReproTest.path]),
   ].sort((a, b) => a.localeCompare(b));
 
+  assertNoProtectedWorktreeBuildPaths(touchedPaths);
+
   assertNoGovernanceTampering({
     touchedPaths,
     targetKinds: options.targetKinds,
@@ -246,22 +452,48 @@ export function runIsolatedWorktreeExperiment(
       writeFileInsideWorktree(tmpWorktree, patch.path, patch.content);
     }
 
-    const startMs = Date.now();
-    const [cmd, ...cmdArgs] = options.testCommand;
-    const spawnRes = spawnSync(cmd!, cmdArgs, {
-      cwd: tmpWorktree,
-      encoding: 'utf8',
-      timeout: options.timeoutMs ?? 30_000,
-      env: options.env ?? process.env,
-    });
-    const durationMs = Math.max(0, Date.now() - startMs);
+    const realWorktree = realpathSync(tmpWorktree);
+    const sanitizedEnv = buildSanitizedExecutionEnv(options.env);
+    const isDryRun = options.dryRun === true;
+    const executionMode: WorktreeExperimentResult['executionMode'] = isDryRun
+      ? 'dry-run-validated'
+      : 'sandboxed-executed';
+    const executed = !isDryRun;
 
-    const exitCode =
-      typeof spawnRes.status === 'number' ? spawnRes.status : spawnRes.error ? 1 : 1;
-    const stdout = spawnRes.stdout ?? '';
-    const stderr =
-      (spawnRes.stderr ?? '') + (spawnRes.error ? `\n${spawnRes.error.message}` : '');
-    const passed = exitCode === 0 && !spawnRes.error;
+    const startMs = Date.now();
+    let exitCode: number;
+    let stdout: string;
+    let stderr: string;
+    let passed: boolean;
+
+    if (isDryRun) {
+      const syntaxRes = validateDryRunSyntax(
+        realWorktree,
+        [normalizedReproTest, ...normalizedPatches],
+        sanitizedEnv,
+      );
+      passed = syntaxRes.passed;
+      exitCode = passed ? 0 : 1;
+      stdout = passed
+        ? 'dry-run-validated: host code execution skipped; isolated worktree diff and syntax validated.'
+        : '';
+      stderr = syntaxRes.stderr;
+    } else {
+      const { cmd, args } = buildSandboxedTestCommand(options.testCommand, realWorktree);
+      const spawnRes = spawnSync(cmd, args, {
+        cwd: realWorktree,
+        encoding: 'utf8',
+        timeout: options.timeoutMs ?? 30_000,
+        env: sanitizedEnv,
+      });
+      exitCode =
+        typeof spawnRes.status === 'number' ? spawnRes.status : spawnRes.error ? 1 : 1;
+      stdout = spawnRes.stdout ?? '';
+      stderr =
+        (spawnRes.stderr ?? '') + (spawnRes.error ? `\n${spawnRes.error.message}` : '');
+      passed = exitCode === 0 && !spawnRes.error;
+    }
+    const durationMs = Math.max(0, Date.now() - startMs);
 
     const testResult: WorktreeTestExecutionResult = {
       command: [...options.testCommand],
@@ -396,6 +628,8 @@ export function runIsolatedWorktreeExperiment(
     return {
       experimentId,
       passed: passed && crossLocaleSafe,
+      executed,
+      executionMode,
       touchedPaths,
       testResult,
       gitStatusShort,

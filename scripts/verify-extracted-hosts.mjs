@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -48,10 +48,11 @@ function runCmd(cmd, args, options = {}) {
 }
 
 class StdioMcpClient {
-  constructor(scriptPath, cwd, env = process.env) {
+  constructor(scriptPath, cwd, env = process.env, passWorkspaceFlag = true) {
     this.scriptPath = scriptPath;
     this.cwd = cwd;
     this.env = env;
+    this.passWorkspaceFlag = passWorkspaceFlag;
     this.proc = null;
     this.nextId = 1;
     this.pending = new Map();
@@ -62,7 +63,10 @@ class StdioMcpClient {
   }
 
   start() {
-    this.proc = spawn(process.execPath, [this.scriptPath, '--workspace', this.cwd], {
+    const spawnArgs = this.passWorkspaceFlag
+      ? [this.scriptPath, '--workspace', this.cwd]
+      : [this.scriptPath];
+    this.proc = spawn(process.execPath, spawnArgs, {
       cwd: this.cwd,
       env: this.env,
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -413,9 +417,11 @@ async function run() {
       mkdirSync(emptyCwd, { recursive: true });
       mkdirSync(isolatedStudioStateDir, { recursive: true });
 
-      const cliScript = path.join(extDir, 'runtime', 'cli.mjs');
-      const mcpScript = path.join(extDir, 'runtime', 'mcp-server.mjs');
-      const studioScript = path.join(extDir, 'runtime', 'studio-server.mjs');
+      const runtimeDir = path.join(extDir, 'runtime');
+      const runtimeEntriesBefore = readdirSync(runtimeDir).sort();
+      const cliScript = path.join(runtimeDir, 'cli.mjs');
+      const mcpScript = path.join(runtimeDir, 'mcp-server.mjs');
+      const studioScript = path.join(runtimeDir, 'studio-server.mjs');
 
       // 1) cli.mjs --help
       const helpRes = runCmd(process.execPath, [cliScript, '--help'], { cwd: emptyCwd });
@@ -423,16 +429,32 @@ async function run() {
       assert(helpRes.stdout.includes('Commands:'), `${hostLabel} cli.mjs --help missing Commands: output`);
       assert(!/unknown command/i.test(helpRes.stderr), `${hostLabel} cli.mjs --help emitted Unknown command stderr: ${helpRes.stderr}`);
       assert(readdirSync(emptyCwd).length === 0, `${hostLabel} cli.mjs --help polluted empty cwd: ${JSON.stringify(readdirSync(emptyCwd))}`);
+      assert(
+        JSON.stringify(readdirSync(runtimeDir).sort()) === JSON.stringify(runtimeEntriesBefore),
+        `${hostLabel} cli.mjs --help wrote stray files into <extracted>/runtime/`,
+      );
 
-      // 2) cli.mjs version
+      // 2) cli.mjs version & directions WITHOUT --workspace (HIGH #3)
       const verRes = runCmd(process.execPath, [cliScript, 'version'], { cwd: emptyCwd });
       assert(verRes.exitCode === 0, `${hostLabel} cli.mjs version failed (${verRes.exitCode}): ${verRes.stderr}`);
       assert(verRes.stdout.trim() === 'design-system-studio 1.0.0', `${hostLabel} cli.mjs version unexpected stdout: ${JSON.stringify(verRes.stdout)}`);
       assert(!/unknown command/i.test(verRes.stderr), `${hostLabel} cli.mjs version emitted Unknown command stderr: ${verRes.stderr}`);
       assert(readdirSync(emptyCwd).length === 0, `${hostLabel} cli.mjs version polluted empty cwd: ${JSON.stringify(readdirSync(emptyCwd))}`);
 
-      // 3) mcp-server.mjs (initialize + tools/list) with byte-0 strict JSON-RPC check
-      const emptyMcp = new StdioMcpClient(mcpScript, emptyCwd);
+      const dirsNoWsRes = runCmd(
+        process.execPath,
+        [cliScript, 'directions', '--prompt', 'Korean fintech mobile app', '--locale', 'ko-KR'],
+        { cwd: emptyCwd },
+      );
+      assert(dirsNoWsRes.exitCode === 0, `${hostLabel} cli.mjs directions (no --workspace) failed: ${dirsNoWsRes.stderr}`);
+      assert(readdirSync(emptyCwd).length === 0, `${hostLabel} cli.mjs directions polluted empty cwd`);
+      assert(
+        JSON.stringify(readdirSync(runtimeDir).sort()) === JSON.stringify(runtimeEntriesBefore),
+        `${hostLabel} cli.mjs directions wrote stray files into <extracted>/runtime/`,
+      );
+
+      // 3) mcp-server.mjs WITHOUT --workspace (initialize + tools/list + dss_studio_status + dss_graph_status) with byte-0 JSON-RPC check
+      const emptyMcp = new StdioMcpClient(mcpScript, emptyCwd, process.env, false);
       emptyMcp.start();
       try {
         const initRes = await emptyMcp.request('initialize', {
@@ -442,14 +464,97 @@ async function run() {
         assert(initRes.serverInfo?.name === 'design-system-studio', `${hostLabel} empty-cwd MCP serverInfo mismatch`);
         const toolsRes = await emptyMcp.request('tools/list');
         assert(toolsRes.tools.length === 42, `${hostLabel} empty-cwd MCP expected 42 tools, got ${toolsRes.tools.length}`);
+
+        const stRes = await emptyMcp.callTool('dss_studio_status', {});
+        assert(!stRes.isError, `${hostLabel} empty-cwd dss_studio_status failed`);
+        assert(
+          realpathSync(stRes.structuredContent.workspaceRoot) === realpathSync(emptyCwd),
+          `${hostLabel} workspaceRoot must stay at user cwd (${emptyCwd}), got ${stRes.structuredContent.workspaceRoot}`,
+        );
+
+        const gRes = await emptyMcp.callTool('dss_graph_status', {});
+        assert(!gRes.isError, `${hostLabel} empty-cwd dss_graph_status failed`);
+        assert(
+          (gRes.structuredContent.counts?.byScope?.knowledge ?? 0) >= 90,
+          `${hostLabel} expected >= 90 knowledge nodes from bundled knowledge-graph.json, got ${gRes.structuredContent.counts?.byScope?.knowledge}`,
+        );
+        assert(
+          Array.isArray(gRes.structuredContent.loadWarnings) && gRes.structuredContent.loadWarnings.length === 0,
+          `${hostLabel} expected 0 loadWarnings on bundled knowledge-graph.json, got ${JSON.stringify(gRes.structuredContent.loadWarnings)}`,
+        );
+
         emptyMcp.assertCleanFraming();
         assert(emptyMcp.rawStdout.startsWith('{'), `${hostLabel} mcp-server.mjs stdout must start with '{' at byte 0, got: ${JSON.stringify(emptyMcp.rawStdout.slice(0, 80))}`);
       } finally {
         await emptyMcp.close();
       }
       assert(readdirSync(emptyCwd).length === 0, `${hostLabel} mcp-server.mjs polluted empty cwd: ${JSON.stringify(readdirSync(emptyCwd))}`);
+      assert(
+        JSON.stringify(readdirSync(runtimeDir).sort()) === JSON.stringify(runtimeEntriesBefore),
+        `${hostLabel} mcp-server.mjs wrote stray files into <extracted>/runtime/`,
+      );
 
-      // 4) studio-server.mjs (direct execution no-op + startStudioServer in empty cwd)
+      // 4) cli.mjs studio live keep-alive + HTTP 200 workbench check + clean SIGTERM shutdown (HIGH #4)
+      const cliStudioDir = path.join(tempRoot, `cli-studio-${hostLabel}`);
+      mkdirSync(cliStudioDir, { recursive: true });
+      await new Promise((resolve, reject) => {
+        const proc = spawn(
+          process.execPath,
+          [cliScript, 'studio', '--port', '0', '--host', '127.0.0.1', '--project-dir', cliStudioDir],
+          { cwd: cliStudioDir, stdio: ['ignore', 'pipe', 'pipe'] },
+        );
+        let stdoutBuf = '';
+        let stderrBuf = '';
+        let verified = false;
+        const timer = setTimeout(() => {
+          proc.kill('SIGKILL');
+          reject(new Error(`${hostLabel} cli.mjs studio timed out. stdout=${stdoutBuf}\nstderr=${stderrBuf}`));
+        }, 20_000);
+        proc.stderr.on('data', (chunk) => { stderrBuf += chunk.toString('utf8'); });
+        proc.stdout.on('data', async (chunk) => {
+          stdoutBuf += chunk.toString('utf8');
+          const nlIdx = stdoutBuf.indexOf('\n');
+          if (!verified && nlIdx !== -1) {
+            verified = true;
+            try {
+              const firstLine = stdoutBuf.slice(0, nlIdx).trim();
+              const info = JSON.parse(firstLine);
+              assert(info.status === 'running' && typeof info.url === 'string', `${hostLabel} cli.mjs studio unexpected JSON: ${firstLine}`);
+              const resp = await fetch(info.url);
+              const html = await resp.text();
+              assert(resp.status === 200, `${hostLabel} cli.mjs studio GET / returned ${resp.status}`);
+              assert(html.includes('data-studio-workbench="true"'), `${hostLabel} cli.mjs studio HTML missing data-studio-workbench="true"`);
+              proc.kill('SIGTERM');
+            } catch (err) {
+              clearTimeout(timer);
+              proc.kill('SIGKILL');
+              reject(err);
+            }
+          }
+        });
+        proc.once('error', (err) => {
+          clearTimeout(timer);
+          reject(err);
+        });
+        proc.once('exit', (code) => {
+          clearTimeout(timer);
+          if (!verified) {
+            reject(new Error(`${hostLabel} cli.mjs studio exited prematurely with code ${code}. stdout=${stdoutBuf}\nstderr=${stderrBuf}`));
+            return;
+          }
+          if (code !== 0) {
+            reject(new Error(`${hostLabel} cli.mjs studio expected exit 0 after SIGTERM, got ${code}. stderr=${stderrBuf}`));
+            return;
+          }
+          resolve();
+        });
+      });
+      assert(
+        JSON.stringify(readdirSync(runtimeDir).sort()) === JSON.stringify(runtimeEntriesBefore),
+        `${hostLabel} cli.mjs studio wrote stray files into <extracted>/runtime/`,
+      );
+
+      // 5) studio-server.mjs (direct execution no-op + startStudioServer in empty cwd)
       const studioDirect = runCmd(process.execPath, [studioScript], { cwd: emptyCwd });
       assert(studioDirect.exitCode === 0, `${hostLabel} direct node studio-server.mjs failed (${studioDirect.exitCode}): ${studioDirect.stderr}`);
       assert(studioDirect.stdout === '', `${hostLabel} direct node studio-server.mjs emitted unexpected stdout: ${studioDirect.stdout}`);
@@ -559,14 +664,14 @@ async function run() {
       const graphRes = await claudeMcp.callTool('dss_graph_query', { query: '검증되지 않은 기능만 보여줘' });
       assert(!graphRes.isError && Boolean(graphRes.structuredContent.answer), 'Expected graph query answer');
 
-      // Figma sync: 1) default deny-all refusal; 2) authorized conflict merge
+      // Figma sync: 1) default deny-all refusal; 2) caller-forged inline policy over MCP ALSO refused (LOW #14)
       const figmaDenied = await claudeMcp.callTool('dss_figma_sync', {
         mode: 'plan',
         fileKey: 'figma-demo-key',
       });
       assert(figmaDenied.isError === true, 'Expected default deny-all Figma sync to refuse');
 
-      const figmaAllowed = await claudeMcp.callTool('dss_figma_sync', {
+      const figmaForgedDenied = await claudeMcp.callTool('dss_figma_sync', {
         mode: 'live-sync',
         policy: {
           allowedFileKeys: ['figma-demo-key'],
@@ -601,22 +706,10 @@ async function run() {
             },
           },
         },
-        concurrentProposals: [
-          {
-            propertyPath: 'tokens.radius.md',
-            change: {
-              channel: 'code',
-              actor: 'dev-1',
-              value: '10px',
-              timestamp: '2026-12-06T00:00:01Z',
-              rationale: 'Concurrent code update',
-            },
-          },
-        ],
       });
-      assert(!figmaAllowed.isError && figmaAllowed.structuredContent.mergeResult.conflicts.length >= 1, `Expected authorized Figma live-sync to detect conflict, got: ${JSON.stringify(figmaAllowed)}`);
+      assert(figmaForgedDenied.isError === true, 'Expected caller-forged inline Figma policy over MCP to be refused');
 
-      // Self-improvement scan & decide
+      // Self-improvement scan & decide (HIGH #2: bare MCP approval refused without out-of-band human token)
       const impScan = await claudeMcp.callTool('dss_improve_scan', {
         trigger: 'periodic',
         events: [
@@ -627,18 +720,18 @@ async function run() {
       });
       assert(!impScan.isError && impScan.structuredContent.storedReportIds.length >= 1, 'Expected approval report from dss_improve_scan');
       const reportId = impScan.structuredContent.storedReportIds[0];
-      const impDecide = await claudeMcp.callTool('dss_improve_decide', {
+      const impBareApprove = await claudeMcp.callTool('dss_improve_decide', {
         reportId,
         nextStatus: 'approved',
-        decidedBy: 'host-verifier',
-        note: 'Verified in clean extracted host test',
+        decidedBy: 'Alice',
+        note: 'Bare MCP impersonation attempt without human token',
       });
-      assert(!impDecide.isError && impDecide.structuredContent.report.status === 'approved', 'Expected approved status');
+      assert(impBareApprove.isError === true, 'Expected bare MCP dss_improve_decide approved with "Alice" to be refused');
       report.sectionB_standaloneNodeBundle.claude.mcpChecks.push(
-        `dss_audit_project + dss_graph_query + dss_figma_sync (refusal + authorized conflict) + dss_improve_scan + dss_improve_decide`,
+        `dss_audit_project + dss_graph_query + dss_figma_sync (deny-all + forged-policy refusal) + dss_improve_scan + dss_improve_decide (bare MCP approval refused)`,
       );
 
-      // Studio start from extracted runtime/studio-server.mjs
+      // Studio start from extracted runtime/studio-server.mjs + real human browser channel approval & Figma permissions
       const studioStart = await claudeMcp.callTool('dss_studio_start', { host: '127.0.0.1', port: 0, projectDir: claudeProjDir });
       assert(!studioStart.isError && studioStart.structuredContent.status === 'running', `Expected Studio running, got ${JSON.stringify(studioStart)}`);
       const studioUrl = studioStart.structuredContent.url;
@@ -647,8 +740,44 @@ async function run() {
       assert(htmlResp.status === 200 && stateResp.status === 200, 'Expected HTTP 200 on Studio / and /api/state');
       const stateJson = await stateResp.json();
       assert(stateJson.knowledge?.sourceCount === 9, `Expected 9 bundled knowledge sources in extracted Studio, got ${stateJson.knowledge?.sourceCount}`);
+
+      // Verify human approval channel via Studio HTTP (/api/self-improvement/scan -> /api/approvals/issue-token -> /api/self-improvement/decide)
+      const studioScanResp = await fetch(`${studioUrl}/api/self-improvement/scan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: studioUrl },
+        body: JSON.stringify({ trigger: 'periodic' }),
+      });
+      assert(studioScanResp.status === 200, `Expected 200 on Studio /api/self-improvement/scan, got ${studioScanResp.status}`);
+      const studioScanJson = await studioScanResp.json();
+      assert(studioScanJson.reports?.length >= 1, 'Expected at least 1 report from Studio scan');
+      const studioReportId = studioScanJson.reports[0].id;
+
+      const studioTokResp = await fetch(`${studioUrl}/api/approvals/issue-token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: studioUrl },
+        body: JSON.stringify({ reportId: studioReportId, issuedTo: 'host-verifier' }),
+      });
+      assert(studioTokResp.status === 200, `Expected 200 on Studio /api/approvals/issue-token, got ${studioTokResp.status}`);
+      const studioTokJson = await studioTokResp.json();
+      assert(typeof studioTokJson.token === 'string' && studioTokJson.token.startsWith('hat_'), 'Expected hat_ human approval token');
+
+      const studioDecideResp = await fetch(`${studioUrl}/api/self-improvement/decide`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: studioUrl },
+        body: JSON.stringify({
+          reportId: studioReportId,
+          nextStatus: 'approved',
+          decidedBy: 'host-verifier',
+          humanApprovalToken: studioTokJson.token,
+          note: 'Approved via Studio human browser channel',
+        }),
+      });
+      assert(studioDecideResp.status === 200, `Expected 200 on Studio /api/self-improvement/decide, got ${studioDecideResp.status}`);
+      const studioDecideJson = await studioDecideResp.json();
+      assert(studioDecideJson.report?.status === 'approved', 'Expected Studio report status=approved');
+
       report.sectionB_standaloneNodeBundle.claude.studioHttpChecks.push(
-        `dss_studio_start loaded sibling ./studio-server.mjs at ${studioUrl} -> GET / (200), GET /api/state (200, 9 knowledge sources)`,
+        `dss_studio_start loaded sibling ./studio-server.mjs at ${studioUrl} -> GET / (200), GET /api/state (200, 9 knowledge sources), human approval via /api/approvals/issue-token + /api/self-improvement/decide (200)`,
       );
       claudeMcp.assertCleanFraming();
       console.log('  [PASS] Claude extracted standalone MCP server & sibling studio-server.mjs verified end-to-end!');

@@ -213,6 +213,9 @@ describe('Q53 LiveChangeWatcher', () => {
     expect(gitScan!.affectedUrns).toContain(buttonUrn);
     expect(gitScan!.impactReport.affectedDocs).toContain(docUrn);
 
+    // Immediate next scanOnce() must NOT emit a spurious source-file 'added' event for the git-diff file
+    expect(watcher.scanOnce()).toBeNull();
+
     // Direct Figma readback / Studio edit channel ingestion
     const figmaEvt = watcher.ingestChannelChange({
       channel: 'figma-readback',
@@ -273,6 +276,49 @@ describe('Q53 LiveChangeWatcher', () => {
     expect(scan2).not.toBeNull();
     expect(
       scan2!.events.some((e) => e.sourcePath === 'tokens/themes/dark.json' && e.kind === 'modified'),
+    ).toBe(true);
+  });
+
+  it('handles async fs.watch post-start mkdirSync("tokens/themes") without EISDIR crash and watches files inside it', async () => {
+    const repoDir = initTempGitRepo();
+    cleanupDirs.push(repoDir);
+    const { store } = createSampleStore();
+
+    const watcher = new LiveChangeWatcher({
+      rootDir: repoDir,
+      graphStore: store,
+      watchPaths: ['tokens'],
+      useFsWatch: true,
+      debounceMs: 25,
+      pollIntervalMs: 0,
+      maxWatchedDirs: 8,
+    });
+    activeWatchers.push(watcher);
+
+    const events: LiveWatchEvent[] = [];
+    watcher.onEvent((evt) => events.push(evt));
+
+    const beforeStatus = watcher.start();
+    const initialDirs = beforeStatus.watchedDirsCount;
+
+    // Create a brand-new subdirectory AFTER start() and let fs.watch debounce fire (previously crashed with EISDIR)
+    const themesDir = path.join(repoDir, 'tokens', 'themes');
+    mkdirSync(themesDir, { recursive: true });
+    await new Promise((r) => setTimeout(r, 120));
+
+    // Now write a file inside the newly created directory and verify watcher detects it without crashing
+    writeFileSync(path.join(themesDir, 'accent.json'), '{"accent":"#0EA5E9"}\n', 'utf8');
+    const deadline = Date.now() + 1500;
+    while (
+      !events.some((ev) => ev.events.some((e) => e.sourcePath === 'tokens/themes/accent.json')) &&
+      Date.now() < deadline
+    ) {
+      await new Promise((r) => setTimeout(r, 30));
+    }
+
+    expect(watcher.getStatus().watchedDirsCount).toBeGreaterThan(initialDirs);
+    expect(
+      events.some((ev) => ev.events.some((e) => e.sourcePath === 'tokens/themes/accent.json')),
     ).toBe(true);
   });
 });

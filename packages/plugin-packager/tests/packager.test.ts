@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -169,6 +169,13 @@ describe('@dss/plugin-packager', () => {
   it('executes bundled runtime/{cli,mcp-server,studio-server}.mjs in empty temp cwds with zero side effects and byte-0 JSON-RPC stdout', async () => {
     const bundleDir = makeTempDir('dss-bundled-c1-');
     await bundlePluginRuntimes({ workspaceRoot, outDir: bundleDir });
+    // Simulate extracted plugin WITH bundled runtime/knowledge/v1.0.0/catalog.json & knowledge-graph.json (HIGH #3 & #5)
+    cpSync(
+      path.join(workspaceRoot, 'knowledge', 'v1.0.0'),
+      path.join(bundleDir, 'runtime', 'knowledge', 'v1.0.0'),
+      { recursive: true },
+    );
+    const runtimeSnapshotBefore = readdirSync(path.join(bundleDir, 'runtime')).sort();
 
     const cliScript = path.join(bundleDir, 'runtime', 'cli.mjs');
     const mcpScript = path.join(bundleDir, 'runtime', 'mcp-server.mjs');
@@ -177,7 +184,7 @@ describe('@dss/plugin-packager', () => {
     const emptyCwd = makeTempDir('dss-empty-cwd-');
     const studioStateDir = makeTempDir('dss-empty-studio-state-');
 
-    // 1. cli.mjs --help and version
+    // 1. cli.mjs --help, version, and directions WITHOUT --workspace
     const helpRes = spawnSync(process.execPath, [cliScript, '--help'], {
       cwd: emptyCwd,
       encoding: 'utf8',
@@ -187,6 +194,7 @@ describe('@dss/plugin-packager', () => {
     expect(helpRes.stdout).toContain('Commands:');
     expect(helpRes.stderr).not.toMatch(/unknown command/i);
     expect(readdirSync(emptyCwd)).toEqual([]);
+    expect(readdirSync(path.join(bundleDir, 'runtime')).sort()).toEqual(runtimeSnapshotBefore);
 
     const verRes = spawnSync(process.execPath, [cliScript, 'version'], {
       cwd: emptyCwd,
@@ -197,11 +205,26 @@ describe('@dss/plugin-packager', () => {
     expect(verRes.stdout.trim()).toBe('design-system-studio 1.0.0');
     expect(verRes.stderr).not.toMatch(/unknown command/i);
     expect(readdirSync(emptyCwd)).toEqual([]);
+    expect(readdirSync(path.join(bundleDir, 'runtime')).sort()).toEqual(runtimeSnapshotBefore);
 
-    // 2. mcp-server.mjs raw JSON-RPC over stdio (initialize + tools/list)
+    const dirsRes = spawnSync(
+      process.execPath,
+      [cliScript, 'directions', '--prompt', 'Korean fintech app', '--locale', 'ko-KR'],
+      {
+        cwd: emptyCwd,
+        encoding: 'utf8',
+        timeout: 20_000,
+      },
+    );
+    expect(dirsRes.status).toBe(0);
+    expect(JSON.parse(dirsRes.stdout).directions).toHaveLength(3);
+    expect(readdirSync(emptyCwd)).toEqual([]);
+    expect(readdirSync(path.join(bundleDir, 'runtime')).sort()).toEqual(runtimeSnapshotBefore);
+
+    // 2. mcp-server.mjs raw JSON-RPC over stdio WITHOUT --workspace (initialize + tools/list + dss_graph_status + dss_studio_status)
     const mcpResult = await new Promise<{ stdout: string; stderr: string; exitCode: number | null }>(
       (resolve, reject) => {
-        const proc = spawn(process.execPath, [mcpScript, '--workspace', emptyCwd], {
+        const proc = spawn(process.execPath, [mcpScript], {
           cwd: emptyCwd,
           stdio: ['pipe', 'pipe', 'pipe'],
         });
@@ -220,7 +243,7 @@ describe('@dss/plugin-packager', () => {
           stdout += chunk.toString('utf8');
           const lines = stdout.split('\n').filter((line) => line.trim().length > 0);
           responses = lines.length;
-          if (responses >= 2) {
+          if (responses >= 4) {
             proc.stdin.end();
           }
         });
@@ -239,6 +262,12 @@ describe('@dss/plugin-packager', () => {
         proc.stdin.write(
           `${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })}\n`,
         );
+        proc.stdin.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'dss_studio_status', arguments: {} } })}\n`,
+        );
+        proc.stdin.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'dss_graph_status', arguments: {} } })}\n`,
+        );
       },
     );
 
@@ -247,12 +276,35 @@ describe('@dss/plugin-packager', () => {
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line.length > 0);
-    expect(jsonLines.length).toBe(2);
+    expect(jsonLines.length).toBe(4);
     const initResp = JSON.parse(jsonLines[0]!) as { result?: { serverInfo?: { name?: string } } };
     const toolsResp = JSON.parse(jsonLines[1]!) as { result?: { tools?: unknown[] } };
+    const studioStatusResp = JSON.parse(jsonLines[2]!) as {
+      result?: { structuredContent?: { workspaceRoot?: string; knowledgeDir?: string } };
+    };
+    const graphStatusResp = JSON.parse(jsonLines[3]!) as {
+      result?: {
+        structuredContent?: {
+          loadWarnings?: string[];
+          counts?: { byScope?: { knowledge?: number } };
+        };
+      };
+    };
     expect(initResp.result?.serverInfo?.name).toBe('design-system-studio');
     expect(toolsResp.result?.tools?.length).toBe(42);
+    // HIGH #3: workspaceRoot resolves to user emptyCwd (NOT plugin bundleDir/runtime), while knowledgeDir resolves from plugin runtime
+    expect(realpathSync(studioStatusResp.result?.structuredContent?.workspaceRoot ?? '')).toBe(
+      realpathSync(emptyCwd),
+    );
+    expect(realpathSync(studioStatusResp.result?.structuredContent?.knowledgeDir ?? '')).toBe(
+      realpathSync(path.join(bundleDir, 'runtime', 'knowledge', 'v1.0.0')),
+    );
+    // HIGH #5: single-scope knowledge-graph.json loads >= 90 nodes with 0 loadWarnings
+    expect(graphStatusResp.result?.structuredContent?.counts?.byScope?.knowledge).toBeGreaterThanOrEqual(90);
+    expect(graphStatusResp.result?.structuredContent?.loadWarnings).toEqual([]);
+    // Zero stray files created in BOTH emptyCwd and plugin runtime/
     expect(readdirSync(emptyCwd)).toEqual([]);
+    expect(readdirSync(path.join(bundleDir, 'runtime')).sort()).toEqual(runtimeSnapshotBefore);
 
     // 3. studio-server.mjs direct execution no-op + startStudioServer import
     const studioDirect = spawnSync(process.execPath, [studioScript], {

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -119,7 +119,51 @@ import {
   type TelemetryEvent,
   type WorktreeFilePatch,
 } from '@dss/self-improvement';
-import type { StudioRuntimeState } from './state.js';
+import {
+  consumeHumanApprovalToken,
+  type StudioRuntimeState,
+} from './state.js';
+
+function canonicalizePath(targetPath: string): string {
+  const resolved = path.resolve(targetPath);
+  const tail: string[] = [];
+  let current = resolved;
+  while (!existsSync(current)) {
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    tail.unshift(path.basename(current));
+    current = parent;
+  }
+  const base = existsSync(current) ? realpathSync(current) : current;
+  return tail.length > 0 ? path.join(base, ...tail) : base;
+}
+
+function isPathInsideRoot(candidate: string, root: string): boolean {
+  const resolvedRoot = path.resolve(root);
+  const resolvedCandidate = path.resolve(candidate);
+  const rel = path.relative(resolvedRoot, resolvedCandidate);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+    return false;
+  }
+  const realRoot = canonicalizePath(resolvedRoot);
+  const realCandidate = canonicalizePath(resolvedCandidate);
+  const realRel = path.relative(realRoot, realCandidate);
+  return !realRel.startsWith('..') && !path.isAbsolute(realRel);
+}
+
+export function resolveSafeOutputPath(
+  rawPath: string,
+  state: StudioRuntimeState,
+): string {
+  const candidate = path.resolve(state.paths.workspaceRoot, rawPath);
+  if (
+    !isPathInsideRoot(candidate, state.paths.workspaceRoot) &&
+    !isPathInsideRoot(candidate, state.paths.stateDir)
+  ) {
+    throw new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
+  }
+  return candidate;
+}
 
 const SHELL_METACHAR_PATTERN = /[;&|`$<>\\()\r\n\0]/;
 const SAFE_RELATIVE_TEST_PATH_PATTERN = /^[A-Za-z0-9._/@+-]+$/;
@@ -205,7 +249,9 @@ function getWatcherForState(
   state: StudioRuntimeState,
   options?: { rootDir?: string; watchPaths?: string[]; includeGitDiff?: boolean },
 ): LiveChangeWatcher {
-  const rootDir = path.resolve(options?.rootDir ?? state.paths.workspaceRoot);
+  const rootDir = options?.rootDir
+    ? resolveSafeOutputPath(options.rootDir, state)
+    : path.resolve(state.paths.workspaceRoot);
   const watchPaths = (options?.watchPaths ?? []).map((p) => p.trim()).filter(Boolean);
   const includeGitDiff = options?.includeGitDiff ?? true;
   const cacheKey = `${rootDir}|${[...watchPaths].sort().join(',')}|${includeGitDiff ? 'git' : 'nogit'}`;
@@ -237,8 +283,9 @@ function getSchedulerForState(
   historyPathOverride?: string,
 ): TriggerScheduler {
   if (historyPathOverride) {
+    const safeHistoryPath = resolveSafeOutputPath(historyPathOverride, state);
     return new TriggerScheduler({
-      historyPath: historyPathOverride,
+      historyPath: safeHistoryPath,
       loop: state.improvementLoop,
       telemetryStore: state.telemetryStore,
       failureStore: state.failureStore,
@@ -483,7 +530,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const writtenFiles: string[] = [];
         const outDirArg = asString(args['outDir']);
         if (outDirArg) {
-          const outDir = path.resolve(state.paths.workspaceRoot, outDirArg);
+          const outDir = resolveSafeOutputPath(outDirArg, state);
           mkdirSync(outDir, { recursive: true });
           for (const c of candidates) {
             const file = path.join(outDir, `${c.id}.html`);
@@ -691,7 +738,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
 
         const outDirArg = asString(args['outDir']);
         const outDir = outDirArg
-          ? path.resolve(state.paths.workspaceRoot, outDirArg)
+          ? resolveSafeOutputPath(outDirArg, state)
           : path.join(state.paths.stateDir, 'generated', slugify(brief.projectId));
 
         const report = generateDesignSystemBundle(
@@ -760,7 +807,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const outPathArg = asString(args['outPath']);
         let writtenPath: string | undefined;
         if (outPathArg) {
-          writtenPath = path.resolve(state.paths.workspaceRoot, outPathArg);
+          writtenPath = resolveSafeOutputPath(outPathArg, state);
           mkdirSync(path.dirname(writtenPath), { recursive: true });
           writeFileSync(writtenPath, `${JSON.stringify(report.draftSpec, null, 2)}\n`, 'utf8');
         }
@@ -1597,6 +1644,9 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           scope,
           search: asString(args['search']),
         });
+        const projectCount = state.graphStore.listNodes({ scope: 'project' }).length;
+        const knowledgeCount = state.graphStore.listNodes({ scope: 'knowledge' }).length;
+        const designSystemCount = state.graphStore.listNodes({ scope: 'design-system' }).length;
         return {
           graphPath: state.paths.graphPath,
           bundleVersion: state.graphStore.getBundleVersion(),
@@ -1604,6 +1654,14 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             project: state.graphStore.getScopeVersion('project'),
             knowledge: state.graphStore.getScopeVersion('knowledge'),
             'design-system': state.graphStore.getScopeVersion('design-system'),
+          },
+          counts: {
+            totalNodes: projectCount + knowledgeCount + designSystemCount,
+            byScope: {
+              project: projectCount,
+              knowledge: knowledgeCount,
+              'design-system': designSystemCount,
+            },
           },
           loadWarnings: [...state.loadWarnings],
           summary,
@@ -1706,12 +1764,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       definition: {
         name: 'dss_figma_sync',
         description:
-          'Permission-gated Figma Flow 1.5.1 integration: build native edit plans, ingest live-change-sync batches, or reconcile offline disconnects. Defaults to strict deny-all policy unless explicit policy grants permission.',
+          'Permission-gated Figma Flow 1.5.1 integration: build native edit plans, ingest live-change-sync batches, or reconcile offline disconnects. Strictly bound to server-configured FigmaPermissionPolicy (defaults to deny-all; caller-forged inline policy over MCP is ignored).',
         inputSchema: {
           type: 'object',
           properties: {
             mode: { type: 'string', enum: ['plan', 'live-sync', 'offline-reconcile'] },
-            policy: { type: 'object', description: 'Explicit FigmaPermissionPolicy (defaults to deny-all).' },
             spec: { type: 'object' },
             specPath: { type: 'string' },
             fileKey: { type: 'string' },
@@ -1728,9 +1785,20 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
       handler: (args, state) => {
         const mode = asString(args['mode']) ?? 'plan';
-        const policy: FigmaPermissionPolicy =
-          (asRecord(args['policy']) as unknown as FigmaPermissionPolicy | undefined) ??
-          DEFAULT_RESTRICTIVE_FIGMA_POLICY;
+        // Never honor caller-forged args.policy over MCP; always bind to server-side state.figmaPolicy
+        const rawPolicy = state.figmaPolicy ?? DEFAULT_RESTRICTIVE_FIGMA_POLICY;
+        const policy: FigmaPermissionPolicy = {
+          readEnabled: rawPolicy.readEnabled === true,
+          writeEnabled: rawPolicy.writeEnabled === true,
+          liveSyncEnabled: rawPolicy.liveSyncEnabled === true,
+          allowedFileKeys: Array.isArray(rawPolicy.allowedFileKeys)
+            ? rawPolicy.allowedFileKeys.filter((k): k is string => typeof k === 'string')
+            : [],
+          allowedOperations: Array.isArray(rawPolicy.allowedOperations)
+            ? [...rawPolicy.allowedOperations]
+            : [],
+          includeTextOptIn: rawPolicy.includeTextOptIn === true,
+        };
         const spec = resolveSpec(args, state);
 
         if (mode === 'plan') {
@@ -2189,17 +2257,21 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       definition: {
         name: 'dss_improve_decide',
         description:
-          'Apply a Q62 user decision (approved, needs_improvement, on_hold, rejected, discussing, pending) to a Self-Improvement ApprovalReport with strict transition validation.',
+          'Apply a Q62 user decision (approved, needs_improvement, on_hold, rejected, discussing, pending) to a Self-Improvement ApprovalReport with strict transition validation. Approving requires an out-of-band server-issued single-use humanApprovalToken bound to reportId and decidedBy.',
         inputSchema: {
           type: 'object',
           properties: {
             reportId: { type: 'string' },
-            report: { type: 'object', description: 'Optional inline ApprovalReport if not stored in session.' },
+            report: { type: 'object', description: 'Optional inline ApprovalReport (rejected for "approved" transitions).' },
             nextStatus: {
               type: 'string',
               enum: ['pending', 'approved', 'needs_improvement', 'on_hold', 'rejected', 'discussing'],
             },
             decidedBy: { type: 'string' },
+            humanApprovalToken: {
+              type: 'string',
+              description: 'Single-use out-of-band human approval token required for nextStatus="approved".',
+            },
             note: { type: 'string' },
           },
           required: ['nextStatus', 'decidedBy'],
@@ -2207,25 +2279,43 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
       handler: (args, state) => {
         const reportId = asString(args['reportId']);
-        const existing =
-          (reportId ? state.approvalReports.get(reportId) : undefined) ??
-          (asRecord(args['report']) as unknown as ApprovalReport | undefined);
-        if (!existing) {
-          throw new Error(`ApprovalReport not found${reportId ? `: "${reportId}"` : ''}.`);
-        }
         const nextStatus = asString(args['nextStatus']) as ApprovalReportStatus | undefined;
         const decidedBy = asString(args['decidedBy']);
         if (!nextStatus || !decidedBy) {
           throw new Error('dss_improve_decide requires "nextStatus" and "decidedBy".');
         }
+
+        if (nextStatus === 'approved' && args['report'] !== undefined) {
+          throw new SeparationOfPowersError(
+            'HUMAN_APPROVAL_REQUIRED',
+            'Caller-forged inline "report" objects cannot be approved over MCP; report must exist in server session state (Q62/Q64).',
+            { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy },
+          );
+        }
+
+        const existing =
+          nextStatus === 'approved'
+            ? reportId
+              ? state.approvalReports.get(reportId)
+              : undefined
+            : (reportId ? state.approvalReports.get(reportId) : undefined) ??
+              (asRecord(args['report']) as unknown as ApprovalReport | undefined);
+
+        if (!existing) {
+          throw new Error(`ApprovalReport not found${reportId ? `: "${reportId}"` : ''}.`);
+        }
+
+        let isHumanApprover = false;
         if (nextStatus === 'approved') {
+          const fallbackActors: GovernanceActorRecord = existing.actors
+            ? { ...existing.actors, approverId: decidedBy }
+            : { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy };
+
           if (isNonHumanApproverId(decidedBy)) {
             throw new SeparationOfPowersError(
               'HUMAN_APPROVAL_REQUIRED',
               `Non-human/automation actor "${decidedBy}" cannot approve report "${existing.id}" over MCP; explicit human approval is required (Q61/Q64).`,
-              existing.actors
-                ? { ...existing.actors, approverId: decidedBy }
-                : { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy },
+              fallbackActors,
             );
           }
           if (existing.actors) {
@@ -2241,15 +2331,31 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
               throw new SeparationOfPowersError(
                 'SELF_APPROVAL_FORBIDDEN',
                 `Actor "${decidedBy}" cannot self-approve report "${existing.id}" after acting as proposer/implementer/evaluator (Q64).`,
-                { ...existing.actors, approverId: decidedBy },
+                fallbackActors,
               );
             }
           }
+
+          const tokenValid = consumeHumanApprovalToken(state, {
+            token: asString(args['humanApprovalToken']),
+            reportId: existing.id,
+            decidedBy,
+          });
+          if (!tokenValid) {
+            throw new SeparationOfPowersError(
+              'HUMAN_APPROVAL_REQUIRED',
+              `Approving report "${existing.id}" over MCP requires a valid, unused out-of-band humanApprovalToken bound to reportId and decidedBy (Q61/Q64).`,
+              fallbackActors,
+            );
+          }
+          isHumanApprover = true;
         }
+
         const updated = applyApprovalDecision(existing, {
           nextStatus,
           decidedBy,
           note: asString(args['note']),
+          isHumanApprover,
         });
         state.approvalReports.set(updated.id, updated);
         return {
@@ -2574,7 +2680,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         },
       },
       handler: (args, state) => {
-        const repoDir = asString(args['repoDir']) ?? state.paths.workspaceRoot;
+        const repoDirArg = asString(args['repoDir']);
+        const repoDir = repoDirArg
+          ? resolveSafeOutputPath(repoDirArg, state)
+          : state.paths.workspaceRoot;
         const rawPatches = Array.isArray(args['patchFiles']) ? args['patchFiles'] : [];
         const patchFiles: WorktreeFilePatch[] = rawPatches.map((entry) => {
           const rec = asRecord(entry);
@@ -2599,6 +2708,12 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         }
 
         const enqueue = asBoolean(args['enqueueApprovalReport']) ?? true;
+        // Over MCP, ALWAYS force dryRun: true (validate diff + syntax + Q62 staging without
+        // executing arbitrary caller JS on host) unless explicit local operator opt-in env
+        // DSS_ALLOW_MCP_WORKTREE_EXEC=1 AND allowUnsafeExec: true are both set.
+        const allowHostExec =
+          process.env['DSS_ALLOW_MCP_WORKTREE_EXEC'] === '1' &&
+          asBoolean(args['allowUnsafeExec']) === true;
         // Never honor caller-supplied isHumanApprover: true over MCP; force false so Q62 report stays pending separate human approval.
         return runIsolatedWorktreeExperiment({
           repoDir,
@@ -2609,6 +2724,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           approvalQueue: enqueue ? state.approvalReports : undefined,
           preApprovedPolicyId: asString(args['preApprovedPolicyId']),
           isHumanApprover: false,
+          dryRun: !allowHostExec,
           targetKinds: asStringArray(args['targetKinds']),
           title: asString(args['title']),
           summary: asString(args['summary']),
@@ -2647,9 +2763,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           throw new Error('dss_cohort_eval requires "taskSetId", "versions", and "tasks".');
         }
 
-        const historyFilePath =
-          asString(args['historyFilePath']) ??
-          path.join(state.paths.stateDir, 'self-improvement', 'cohort-history.json');
+        const historyFilePathArg = asString(args['historyFilePath']);
+        const historyFilePath = historyFilePathArg
+          ? resolveSafeOutputPath(historyFilePathArg, state)
+          : path.join(state.paths.stateDir, 'self-improvement', 'cohort-history.json');
 
         return await runMultiVersionCohortEvaluation({
           taskSetId,
@@ -2684,10 +2801,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           },
         },
       },
-      handler: (args) => {
+      handler: (args, state) => {
         let loaded: Record<string, unknown> = {};
-        const inputJsonPath = asString(args['inputJsonPath']);
-        if (inputJsonPath) {
+        const inputJsonPathArg = asString(args['inputJsonPath']);
+        if (inputJsonPathArg) {
+          const inputJsonPath = resolveSafeOutputPath(inputJsonPathArg, state);
           if (!existsSync(inputJsonPath)) {
             throw new Error(`Governance audit input JSON not found: "${inputJsonPath}".`);
           }
@@ -2782,15 +2900,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         let baseDir = state.paths.workspaceRoot;
         const baseDirArg = asString(args['baseDir']);
         if (baseDirArg) {
-          const candidateBase = path.resolve(baseDirArg);
-          const relWs = path.relative(state.paths.workspaceRoot, candidateBase);
-          const relState = path.relative(state.paths.stateDir, candidateBase);
-          const insideWs = !relWs.startsWith('..') && !path.isAbsolute(relWs);
-          const insideState = !relState.startsWith('..') && !path.isAbsolute(relState);
-          if (!insideWs && !insideState) {
-            throw new ReferencePathTraversalError(baseDirArg, state.paths.workspaceRoot);
-          }
-          baseDir = candidateBase;
+          baseDir = resolveSafeOutputPath(baseDirArg, state);
         }
 
         const results = await ingestReferences(references, {

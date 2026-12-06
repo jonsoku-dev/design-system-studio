@@ -120,19 +120,49 @@ const CREDENTIAL_VALUE_PATTERNS: RegExp[] = [
   /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,
   /-----BEGIN\s+(RSA|EC|OPENSSH|DSA|PGP)?\s*PRIVATE KEY-----/,
   /\bAKIA[0-9A-Z]{16}\b/,
-  /\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|figma[_-]?token|secret[_-]?key)\s*[:=]\s*["']?[^\s"'`,;)}\]]+["']?/i,
+  /\b(?:client[_-]?secret|password|passwd|secret[_-]?key|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token)\s*[:=]\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
+  /["'](?:client[_-]?secret|password|passwd|secret[_-]?key|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token|token)["']\s*:\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
 ];
 
 const EMAIL_PATTERN =
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?=$|[^A-Za-z0-9.-]|_)/;
 const PHONE_PATTERN =
-  /(?:(?:\+|00)\d{1,3}[\s.-]\(?\d{1,4}\)?[\s.-]\d{3,4}[\s.-]\d{4}\b|(?:(?:\+|00)\d{1,3}[\s.-]?|\b1[\s.-])?(?:\(\d{2,4}\)|\b0\d{1,3}|\b[2-9]\d{2})[\s.-]\d{3,4}[\s.-]\d{4}\b)/;
-const KOREAN_RRN_PATTERN = /\b\d{6}-[1-4]\d{6}\b/;
+  /(?:(?:\+|00)\d{1,3}[\s.-]\(?\d{1,4}\)?[\s.-]\d{3,4}[\s.-]\d{4}\b|(?:(?:\+|00)\d{1,3}[\s.-]?|\b1[\s.-])?(?:\(\d{2,4}\)|\b0\d{1,3}|\b[2-9]\d{2})[\s.-]\d{3,4}[\s.-]\d{4}\b|\b010\d{8}\b)/;
+const KOREAN_RRN_HYPHEN_PATTERN = /\b\d{6}-[1-4]\d{6}\b/;
+const KOREAN_RRN_UNHYPHEN_CANDIDATE_PATTERN = /\b(\d{2})(\d{2})(\d{2})([1-4]\d{6})\b/g;
 const FORMATTED_CARD_PATTERN = /\b(?:\d{4}[\s-]){3}\d{4}\b/;
 const CANDIDATE_CARD_SPAN_PATTERN = /\b(?:\d[\s-]?){13,19}\b/g;
 // Character-class slashes avoid embedding literal machine-path substrings in bundled artifacts.
 const LOCAL_MACHINE_PATH_PATTERN =
-  /(?:[/]Users[/]|[/]home[/]|[/]private[/]var[/]|[A-Za-z]:\\{1,2}[Uu]sers\\{1,2})[^\s"'`,;)}\]]+/;
+  /(?:[/]Users[/]|[/]home[/]|[/]root[/]|[/]private[/]var[/]|[/]var[/]folders[/]|[A-Za-z]:(?:\\{1,2}|[/])[Uu]sers(?:\\{1,2}|[/]))[^\s"'`,;)}\]]+/;
+
+function isValidRrnDate(mmStr: string, ddStr: string): boolean {
+  const mm = Number.parseInt(mmStr, 10);
+  const dd = Number.parseInt(ddStr, 10);
+  return mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31;
+}
+
+function containsKoreanRrn(value: string): boolean {
+  if (KOREAN_RRN_HYPHEN_PATTERN.test(value)) return true;
+  KOREAN_RRN_UNHYPHEN_CANDIDATE_PATTERN.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = KOREAN_RRN_UNHYPHEN_CANDIDATE_PATTERN.exec(value)) !== null) {
+    if (isValidRrnDate(match[2]!, match[3]!)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function scrubKoreanRrns(value: string): string {
+  let out = value.replace(new RegExp(KOREAN_RRN_HYPHEN_PATTERN.source, 'g'), '[REDACTED_RRN]');
+  out = out.replace(
+    new RegExp(KOREAN_RRN_UNHYPHEN_CANDIDATE_PATTERN.source, 'g'),
+    (matched, _yy: string, mm: string, dd: string) =>
+      isValidRrnDate(mm, dd) ? '[REDACTED_RRN]' : matched,
+  );
+  return out;
+}
 
 function isValidLuhn(digits: string): boolean {
   if (digits.length < 13 || digits.length > 19 || !/^\d+$/.test(digits)) {
@@ -176,7 +206,7 @@ function scrubPaymentCardNumbers(value: string): string {
 
 const PII_VALUE_PATTERNS: Array<{ test: (value: string) => boolean; detail: string }> = [
   { test: (v) => EMAIL_PATTERN.test(v), detail: 'String contains an email address (PII).' },
-  { test: (v) => KOREAN_RRN_PATTERN.test(v), detail: 'String contains a Korean resident registration number (PII).' },
+  { test: (v) => containsKoreanRrn(v), detail: 'String contains a Korean resident registration number (PII).' },
   { test: (v) => containsLuhnCardNumber(v), detail: 'String contains a payment card number (PII).' },
   { test: (v) => LOCAL_MACHINE_PATH_PATTERN.test(v), detail: 'String contains a local user machine path (PII).' },
   { test: (v) => PHONE_PATTERN.test(v), detail: 'String contains a phone number (PII).' },
@@ -196,7 +226,7 @@ export function scrubSensitiveText(value: string): string {
     scrubbed = scrubbed.replace(new RegExp(pattern.source, flags), '[REDACTED_SECRET]');
   }
   scrubbed = scrubbed.replace(new RegExp(LOCAL_MACHINE_PATH_PATTERN.source, 'g'), '[REDACTED_PATH]');
-  scrubbed = scrubbed.replace(new RegExp(KOREAN_RRN_PATTERN.source, 'g'), '[REDACTED_RRN]');
+  scrubbed = scrubKoreanRrns(scrubbed);
   scrubbed = scrubPaymentCardNumbers(scrubbed);
   scrubbed = scrubbed.replace(new RegExp(EMAIL_PATTERN.source, 'g'), '[REDACTED_EMAIL]');
   scrubbed = scrubbed.replace(new RegExp(PHONE_PATTERN.source, 'g'), '[REDACTED_PHONE]');

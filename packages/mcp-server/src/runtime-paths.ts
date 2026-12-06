@@ -45,13 +45,14 @@ function getDefaultRuntimeDir(): string {
   return path.dirname(fileURLToPath(import.meta.url));
 }
 
-function findNearestWorkspaceRoot(startDir: string): string | null {
+function findNearestUserWorkspaceRoot(startDir: string): string | null {
   let current = path.resolve(startDir);
   for (let depth = 0; depth < 8; depth += 1) {
-    const hasKnowledge = existsSync(path.join(current, 'knowledge', 'v1.0.0', 'catalog.json'));
     const hasGraph = existsSync(path.join(current, 'graph', 'project-graph.json'));
     const hasWorkspaceYaml = existsSync(path.join(current, 'pnpm-workspace.yaml'));
-    if (hasKnowledge || hasGraph || hasWorkspaceYaml) {
+    const hasGit = existsSync(path.join(current, '.git'));
+    const hasStudioConfig = existsSync(path.join(current, '.dss-studio.json'));
+    if (hasGraph || hasWorkspaceYaml || hasGit || hasStudioConfig) {
       return current;
     }
     const parent = path.dirname(current);
@@ -76,11 +77,12 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const runtimeDir = path.resolve(options.runtimeDir ?? getDefaultRuntimeDir());
 
+  // Strictly separate user workspace root from pluginRuntimeDir:
+  // never fall back to runtimeDir or match bundled runtime/knowledge/v1.0.0 as a user workspace.
   const workspaceRoot = path.resolve(
     options.workspaceRoot ??
       env['DSS_WORKSPACE'] ??
-      findNearestWorkspaceRoot(cwd) ??
-      findNearestWorkspaceRoot(runtimeDir) ??
+      findNearestUserWorkspaceRoot(cwd) ??
       cwd,
   );
 

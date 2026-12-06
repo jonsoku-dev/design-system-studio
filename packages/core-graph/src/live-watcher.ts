@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   ChangeDetector,
   captureFileSnapshot,
+  hashFile,
   type ChangeChannel,
   type ChangeEvent,
   type ChangeKind,
@@ -342,6 +343,12 @@ export class LiveChangeWatcher {
           const normalized = ge.sourcePath ? normalizeRelPath(ge.sourcePath) : '';
           if (normalized && !fileEventPaths.has(normalized)) {
             this.trackedPaths.add(normalized);
+            // Seed previousFileHashes so the immediate next scanOnce() does not emit a
+            // spurious source-file "added" event for this already-reported git-diff file.
+            const seededHash = hashFile(path.join(this.rootDir, normalized));
+            if (seededHash !== null) {
+              this.previousFileHashes[normalized] = seededHash;
+            }
             events.push(ge);
           }
         }
@@ -400,7 +407,11 @@ export class LiveChangeWatcher {
     this.debounceTimer = setTimeout(() => {
       this.debounceTimer = null;
       if (!this.running) return;
-      this.scanOnce('fs-watch');
+      try {
+        this.scanOnce('fs-watch');
+      } catch {
+        // Ignore transient filesystem errors during debounced fs.watch scan
+      }
     }, Math.max(0, this.debounceMs));
   }
 
@@ -431,7 +442,19 @@ export class LiveChangeWatcher {
             const fullPath = path.join(dir, filename);
             const rel = normalizeRelPath(path.relative(this.rootDir, fullPath));
             if (rel && !rel.startsWith('..')) {
-              this.trackedPaths.add(rel);
+              try {
+                const st = statSync(fullPath);
+                if (st.isFile()) {
+                  this.trackedPaths.add(rel);
+                } else if (st.isDirectory()) {
+                  // Never add directories to trackedPaths (would cause EISDIR on file read);
+                  // collect any files inside and attach child directory watchers cleanly.
+                  safeCollectFiles(this.rootDir, rel, this.trackedPaths);
+                  this.syncDirectoryWatchers();
+                }
+              } catch {
+                // Entry may have been deleted/renamed transiently; scanOnce handles deletions
+              }
             }
           }
           this.scheduleDebouncedScan();
@@ -464,7 +487,11 @@ export class LiveChangeWatcher {
     if (this.pollIntervalMs > 0) {
       this.pollTimer = setInterval(() => {
         if (!this.running) return;
-        this.scanOnce('poll');
+        try {
+          this.scanOnce('poll');
+        } catch {
+          // Ignore transient filesystem errors during poll scan
+        }
       }, this.pollIntervalMs);
     }
 

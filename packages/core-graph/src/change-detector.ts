@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { isGraphUrn, type GraphUrn } from './contracts.js';
 import type { TripleGraphStore } from './graph-store.js';
@@ -69,8 +69,13 @@ export function hashContent(content: string | Buffer): string {
 }
 
 export function hashFile(filePath: string): string | null {
-  if (!existsSync(filePath)) return null;
-  return hashContent(readFileSync(filePath));
+  try {
+    const stat = statSync(filePath);
+    if (!stat.isFile()) return null;
+    return hashContent(readFileSync(filePath));
+  } catch {
+    return null;
+  }
 }
 
 export function captureFileSnapshot(

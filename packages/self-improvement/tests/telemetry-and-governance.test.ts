@@ -248,6 +248,34 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
     expect(scrubbed).not.toContain('alice@example.com');
     expect(scrubbed).not.toContain('1234-5678');
     expect(scrubbed).not.toContain('tok_abcdef123456');
+
+    // LOW #10 & Carbon R2 #5: JSON secrets, client_secret, unhyphenated KR mobile/RRN, /root, /var/folders, C:/Users/
+    const extendedLeakText = [
+      'client_secret="oauth_top_secret_99"',
+      'password: "hunter2"',
+      '{"password":"p1","secret":"s1","token":"t1","apiKey":"k1"}',
+      'mobile 01012345678 and rrn 9001011234567',
+      'paths /root/.ssh/id_rsa /var/folders/ab/cd/T/tmp.txt C:/Users/bob/secret.txt',
+    ].join(' | ');
+    const extendedScrubbed = scrubSensitiveText(extendedLeakText);
+    expect(extendedScrubbed).not.toContain('oauth_top_secret_99');
+    expect(extendedScrubbed).not.toContain('hunter2');
+    expect(extendedScrubbed).not.toContain('"p1"');
+    expect(extendedScrubbed).not.toContain('"s1"');
+    expect(extendedScrubbed).not.toContain('"t1"');
+    expect(extendedScrubbed).not.toContain('"k1"');
+    expect(extendedScrubbed).not.toContain('01012345678');
+    expect(extendedScrubbed).not.toContain('9001011234567');
+    expect(extendedScrubbed).not.toContain('/root/.ssh');
+    expect(extendedScrubbed).not.toContain('/var/folders/');
+    expect(extendedScrubbed).not.toContain('C:/Users/bob');
+    expect(extendedScrubbed).toContain('[REDACTED_PHONE]');
+    expect(extendedScrubbed).toContain('[REDACTED_RRN]');
+    expect(extendedScrubbed).toContain('[REDACTED_PATH]');
+    expect(extendedScrubbed).toContain('[REDACTED_SECRET]');
+
+    // Non-calendar 13-digit numbers (invalid MM/DD) must NOT be false-flagged as unhyphenated RRN
+    expect(scrubSensitiveText('order id 9013451234567 ok')).toContain('9013451234567');
   });
 });
 
@@ -313,6 +341,11 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       'packages/self-improvement/src/loop.ts',
       'packages/self-improvement/src/index.ts',
       'packages/self-improvement/src/policy.ts',
+      'packages/self-improvement/src/runtime-audit.ts',
+      'packages/self-improvement/src/worktree-runner.ts',
+      'packages/self-improvement/src/telemetry.ts',
+      'packages/self-improvement/src/dual-scope.ts',
+      'packages/mcp-server/src/tools.ts',
       'packages/self-improvement/tests/telemetry-and-governance.test.ts',
       'packages/self-improvement/tests/loop-and-approval.test.ts',
       'packages/self-improvement/tests/tamper-guard.test.ts',

@@ -28,15 +28,21 @@ afterEach(() => {
 });
 
 describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
-  it('respects DSS_RUST_DISABLE toggle and resolves compiled release binary', () => {
+  const hasRustBinary = resolveRustBinaryPath() !== null;
+
+  it('respects DSS_RUST_DISABLE toggle and resolves compiled release binary when built', () => {
     expect(isRustDisabled({})).toBe(false);
     expect(isRustDisabled({ DSS_RUST_DISABLE: '0' })).toBe(false);
     expect(isRustDisabled({ DSS_RUST_DISABLE: '1' })).toBe(true);
     expect(isRustDisabled({ DSS_RUST_DISABLE: 'true' })).toBe(true);
 
     const resolved = resolveRustBinaryPath();
-    expect(resolved).not.toBeNull();
-    expect(resolved?.endsWith('dss-fast') || resolved?.endsWith('dss-fast.exe')).toBe(true);
+    if (hasRustBinary) {
+      expect(resolved).not.toBeNull();
+      expect(resolved?.endsWith('dss-fast') || resolved?.endsWith('dss-fast.exe')).toBe(true);
+    } else {
+      expect(resolved).toBeNull();
+    }
     expect(resolveRustBinaryPath({ binaryPath: '/nonexistent/path/to/dss-fast' })).toBeNull();
 
     // L1: Untrusted process.cwd()/native/dss-fast/... must never override package-relative lookup
@@ -85,7 +91,7 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
     ).toThrow(/could not be found/i);
   });
 
-  it('matches Rust and pure-JS 100% on empty directories', () => {
+  it.runIf(hasRustBinary)('matches Rust and pure-JS 100% on empty directories', () => {
     const dir = createTempDir('empty');
 
     const rustHash = batchHashDirectory(dir, { forceEngine: 'rust' });
@@ -112,7 +118,7 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
     });
   });
 
-  it('matches Rust and pure-JS 100% on nested Unicode corpus, binaries, leaks, secrets, and token audits', () => {
+  it.runIf(hasRustBinary)('matches Rust and pure-JS 100% on nested Unicode corpus, binaries, leaks, secrets, and token audits', () => {
     const dir = createTempDir('parity');
     mkdirSync(path.join(dir, 'src/컴포넌트/중첩'), { recursive: true });
     mkdirSync(path.join(dir, 'styles'), { recursive: true });
@@ -247,9 +253,15 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
     expect(rustAudit.findings.some((f) => f.rule === 'inline-untokenized-style')).toBe(true);
   });
 
-  it('throws on nonexistent root identically on both engines', () => {
+  it('throws on nonexistent root identically on available engines', () => {
     const missing = path.join(os.tmpdir(), 'dss-definitely-does-not-exist-987654');
-    expect(() => batchHashDirectory(missing, { forceEngine: 'rust' })).toThrow();
-    expect(() => batchHashDirectory(missing, { forceEngine: 'js' })).toThrow();
+    expect(() => batchHashDirectory(missing, { forceEngine: 'js' })).toThrow(
+      /ENOENT|no such file|does not exist|not a directory/i,
+    );
+    if (hasRustBinary) {
+      expect(() => batchHashDirectory(missing, { forceEngine: 'rust' })).toThrow(
+        /ENOENT|no such file|does not exist|not a directory|failed|invalid/i,
+      );
+    }
   });
 });

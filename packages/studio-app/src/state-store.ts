@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -89,8 +89,11 @@ import {
   DEFAULT_EXTERNAL_PROJECT_PERMISSIONS,
   DualScopeManager,
   SelfImprovementLoop,
+  SeparationOfPowersError,
   applyApprovalDecision,
   compareCohortMetrics,
+  isNonHumanApproverId,
+  normalizeActorId,
   type ApprovalReport,
   type CohortComparisonReport,
   type CohortMetricsSnapshot,
@@ -654,6 +657,10 @@ export class StudioStateStore {
   private lastWatchEvent: LiveWatchEvent | null = null;
   private readonly allowPrivateNetwork: boolean;
   private readonly loadWarnings: string[] = [];
+  private readonly humanApprovalTokens = new Map<
+    string,
+    { token: string; reportId: string; issuedTo: string; expiresAt: number; used: boolean }
+  >();
 
   constructor(options: {
     workspaceRoot: string;
@@ -2262,7 +2269,45 @@ export class StudioStateStore {
     };
   }
 
-  decideApprovalReport(input: SelfImprovementDecideInput): {
+  issueHumanApprovalToken(input: {
+    reportId: string;
+    issuedTo: string;
+    ttlMs?: number;
+  }): { token: string; reportId: string; issuedTo: string; expiresAt: number } {
+    const reportId = input.reportId.trim();
+    const issuedTo = input.issuedTo.trim();
+    const existing = this.state.approvalReports.find((r) => r.id === reportId);
+    if (!existing) {
+      throw new Error(`Approval report "${reportId}" not found.`);
+    }
+    if (!issuedTo || isNonHumanApproverId(issuedTo)) {
+      throw new SeparationOfPowersError(
+        'HUMAN_APPROVAL_REQUIRED',
+        `Cannot issue human approval token to non-human/automation actor "${issuedTo}".`,
+        existing.actors
+          ? { ...existing.actors, approverId: issuedTo }
+          : { proposerId: '', implementerId: '', evaluatorId: '', approverId: issuedTo },
+      );
+    }
+    const ttlMs =
+      typeof input.ttlMs === 'number' && Number.isFinite(input.ttlMs) && input.ttlMs > 0
+        ? input.ttlMs
+        : 10 * 60_000;
+    const token = `hat_${randomBytes(24).toString('hex')}`;
+    const expiresAt = Date.now() + ttlMs;
+    this.humanApprovalTokens.set(token, {
+      token,
+      reportId,
+      issuedTo,
+      expiresAt,
+      used: false,
+    });
+    return { token, reportId, issuedTo, expiresAt };
+  }
+
+  decideApprovalReport(
+    input: SelfImprovementDecideInput & { humanApprovalToken?: string },
+  ): {
     report: ApprovalReport;
     reports: ApprovalReport[];
   } {
@@ -2271,16 +2316,44 @@ export class StudioStateStore {
       throw new Error(`Approval report "${input.reportId}" not found.`);
     }
     const existing = this.state.approvalReports[idx]!;
+    const decidedBy = input.decidedBy?.trim() || 'studio-operator';
+
+    if (input.nextStatus === 'approved' && input.humanApprovalToken !== undefined) {
+      const tok = input.humanApprovalToken.trim();
+      const record = this.humanApprovalTokens.get(tok);
+      if (
+        !record ||
+        record.used ||
+        Date.now() > record.expiresAt ||
+        record.reportId !== existing.id ||
+        normalizeActorId(record.issuedTo) !== normalizeActorId(decidedBy)
+      ) {
+        throw new SeparationOfPowersError(
+          'HUMAN_APPROVAL_REQUIRED',
+          `Invalid, expired, or already-used humanApprovalToken for report "${existing.id}".`,
+          existing.actors
+            ? { ...existing.actors, approverId: decidedBy }
+            : { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy },
+        );
+      }
+      record.used = true;
+    }
+
+    // Studio HTTP workbench is the authenticated local human operator channel
+    // (protected by Host/Origin/Referer + exact JSON Content-Type guards);
+    // pass isHumanApprover: true while applyApprovalDecision still rejects
+    // non-human actor IDs and proposer/implementer/evaluator self-approval.
     const updated = applyApprovalDecision(existing, {
       nextStatus: input.nextStatus,
-      decidedBy: input.decidedBy?.trim() || 'studio-operator',
+      decidedBy,
       note: input.note,
+      isHumanApprover: true,
     });
 
     this.state.approvalReports[idx] = updated;
 
     this.pushHistory({
-      actor: input.decidedBy?.trim() || 'studio-operator',
+      actor: decidedBy,
       channel: 'studio',
       action: 'approval-decided',
       summary: `Approval report "${updated.title}" transitioned ${existing.status} -> ${updated.status}.`,

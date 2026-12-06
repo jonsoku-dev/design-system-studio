@@ -178,8 +178,12 @@ const PROTECTED_PATH_PATTERNS: ReadonlyArray<{
   reason: string;
 }> = Object.freeze([
   {
-    pattern: /(^|\/)packages\/self-improvement\/src\/(governance|approval-report|loop|index|policy)([^/]*)$/i,
-    reason: 'Core self-improvement governance, approval, loop, index, and policy modules are structurally protected (Q57/Q64).',
+    pattern: /(^|\/)packages\/self-improvement\/src\/(governance|approval-report|loop|index|policy|runtime-audit|worktree-runner|telemetry|dual-scope)([^/]*)$/i,
+    reason: 'Core self-improvement governance, approval, loop, audit, worktree, telemetry, dual-scope, index, and policy modules are structurally protected (Q57/Q64).',
+  },
+  {
+    pattern: /(^|\/)packages\/mcp-server\/src\/tools([^/]*)$/i,
+    reason: 'MCP tool security boundary (packages/mcp-server/src/tools.ts) is structurally protected (Q57/Q64).',
   },
   {
     pattern: /(^|\/)packages\/self-improvement\/tests\/.*(governance|approval|tamper).*/i,

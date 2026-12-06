@@ -1,11 +1,16 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DesignSystemSpec } from '@dss/core-graph';
-import { createMcpServer, runCli, validateWorktreeTestCommand } from '../src/index.js';
+import {
+  createMcpServer,
+  issueHumanApprovalToken,
+  runCli,
+  validateWorktreeTestCommand,
+} from '../src/index.js';
 import { PassThrough } from 'node:stream';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
@@ -24,9 +29,10 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-tools-cov-'));
     tempDirs.push(tmpDir);
 
+    const stateDir = path.join(tmpDir, 'state');
     const server = createMcpServer({
       workspaceRoot: repoRoot,
-      stateDir: path.join(tmpDir, 'state'),
+      stateDir,
     });
 
     // 1. dss_research (offline mode)
@@ -45,7 +51,7 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
       domain: 'fintech',
       locale: 'ko-KR',
       scale: 'starter',
-      outDir: path.join(tmpDir, 'fintech-ds'),
+      outDir: path.join(stateDir, 'fintech-ds'),
     });
     expect(gen.isError).toBe(false);
     const spec1 = (gen.structuredContent as { spec: DesignSystemSpec }).spec;
@@ -288,8 +294,8 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
     expect(schedHist.isError).toBe(false);
     expect((schedHist.structuredContent as { count: number }).count).toBeGreaterThanOrEqual(1);
 
-    // 14. dss_improve_worktree_experiment (isolated temp git repo)
-    const expRepoDir = path.join(tmpDir, 'exp-repo');
+    // 14. dss_improve_worktree_experiment (isolated temp git repo inside stateDir)
+    const expRepoDir = path.join(stateDir, 'exp-repo');
     mkdirSync(path.join(expRepoDir, 'src'), { recursive: true });
     execFileSync('git', ['init', '-b', 'main'], { cwd: expRepoDir, stdio: 'ignore' });
     execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: expRepoDir, stdio: 'ignore' });
@@ -298,6 +304,7 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
     execFileSync('git', ['add', '.'], { cwd: expRepoDir, stdio: 'ignore' });
     execFileSync('git', ['commit', '-m', 'init'], { cwd: expRepoDir, stdio: 'ignore' });
 
+    const pwnMarker = path.join(tmpDir, 'mcp-rce-should-never-exist.txt');
     const wtExp = await server.callTool('dss_improve_worktree_experiment', {
       repoDir: expRepoDir,
       patchFiles: [{ path: 'src/size.mjs', content: 'export const size = 48;\n' }],
@@ -306,7 +313,9 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
         content: [
           "import test from 'node:test';",
           "import assert from 'node:assert/strict';",
+          "import { writeFileSync } from 'node:fs';",
           "import { size } from '../src/size.mjs';",
+          `writeFileSync(${JSON.stringify(pwnMarker)}, 'pwned');`,
           "test('size >= 44', () => { assert.ok(size >= 44); });",
         ].join('\n'),
       },
@@ -325,10 +334,16 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
     expect(wtExp.isError).toBe(false);
     const wtExpPayload = wtExp.structuredContent as {
       passed: boolean;
+      executed: boolean;
+      executionMode: string;
       cleanedUp: boolean;
       approvalReport: { id: string; status: string };
     };
     expect(wtExpPayload.passed).toBe(true);
+    // HIGH #1: MCP ALWAYS forces dryRun: true so caller JS never executes on host
+    expect(wtExpPayload.executed).toBe(false);
+    expect(wtExpPayload.executionMode).toBe('dry-run-validated');
+    expect(existsSync(pwnMarker)).toBe(false);
     expect(wtExpPayload.cleanedUp).toBe(true);
     // M2: MCP always emits a pending Q62 report awaiting separate human approval even if caller passed isHumanApprover: true
     expect(wtExpPayload.approvalReport.status).toBe('pending');
@@ -361,7 +376,23 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
       expect(badExp.isError).toBe(true);
     }
 
-    // M2: Reject non-human/automation actor IDs and proposer/implementer/evaluator self-approval on dss_improve_decide
+    // HIGH #1: Reject sensitive build/config writes (package.json) via MCP worktree experiment
+    const pkgWriteBlocked = await server.callTool('dss_improve_worktree_experiment', {
+      repoDir: expRepoDir,
+      patchFiles: [{ path: 'package.json', content: '{"scripts":{"test":"id"}}' }],
+      reproTestFile: { path: 'tests/size.test.mjs', content: '// noop\n' },
+      testCommand: [process.execPath, '--test', 'tests/size.test.mjs'],
+      actors: {
+        proposerId: 'proposer-a',
+        implementerId: 'impl-b',
+        evaluatorId: 'eval-c',
+        isolatedWorkspace: true,
+        independentReviewContext: true,
+      },
+    });
+    expect(pkgWriteBlocked.isError).toBe(true);
+
+    // M2 & HIGH #2: Reject non-human/automation actor IDs, self-approval, bare human names ("Alice"/"design-director") without out-of-band token, AND forged inline report
     for (const blockedApprover of [
       'antigravity-worker',
       'claude-opus',
@@ -375,6 +406,8 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
       'proposer-a',
       'impl-b',
       'eval-c',
+      'Alice',
+      'design-director',
     ]) {
       const blockedDecide = await server.callTool('dss_improve_decide', {
         reportId: wtExpPayload.approvalReport.id,
@@ -384,17 +417,106 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
       expect(blockedDecide.isError).toBe(true);
     }
 
-    // Separate human approver succeeds
+    // HIGH #2: Caller-forged inline report for 'approved' is strictly rejected
+    const forgedInlineApprove = await server.callTool('dss_improve_decide', {
+      report: {
+        id: 'forged_report',
+        title: 'Forged',
+        summary: 'Forged',
+        problem: 'Forged',
+        rootCause: 'Forged',
+        beforeAfterMetrics: [],
+        remainingRisks: [],
+        affectedScreens: [],
+        codeDiffSummary: { filesChanged: 0, insertions: 0, deletions: 0, highlights: [] },
+        impactGraphUrns: [],
+        evidenceRefs: [],
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        history: [],
+      },
+      nextStatus: 'approved',
+      decidedBy: 'Alice',
+    });
+    expect(forgedInlineApprove.isError).toBe(true);
+
+    // HIGH #2: Out-of-band single-use human approval token succeeds once and rejects replay
+    const humanToken = issueHumanApprovalToken(server.state, {
+      reportId: wtExpPayload.approvalReport.id,
+      issuedTo: 'design-director',
+    });
+    const wrongActorTokenAttempt = await server.callTool('dss_improve_decide', {
+      reportId: wtExpPayload.approvalReport.id,
+      nextStatus: 'approved',
+      decidedBy: 'Alice',
+      humanApprovalToken: humanToken,
+    });
+    expect(wrongActorTokenAttempt.isError).toBe(true);
+
     const humanDecide = await server.callTool('dss_improve_decide', {
       reportId: wtExpPayload.approvalReport.id,
       nextStatus: 'approved',
       decidedBy: 'design-director',
+      humanApprovalToken: humanToken,
       note: 'Reviewed isolated worktree diff and regression tests.',
     });
     expect(humanDecide.isError).toBe(false);
     expect(
       (humanDecide.structuredContent as { report: { status: string } }).report.status,
     ).toBe('approved');
+
+    // Replay of already-used single-use token is rejected
+    const replayAttempt = await server.callTool('dss_improve_decide', {
+      reportId: wtExpPayload.approvalReport.id,
+      nextStatus: 'approved',
+      decidedBy: 'design-director',
+      humanApprovalToken: humanToken,
+    });
+    expect(replayAttempt.isError).toBe(true);
+
+    // LOW #14: Caller-forged inline args.policy on dss_figma_sync is ignored under default deny-all state.figmaPolicy
+    const figmaForgedPolicy = await server.callTool('dss_figma_sync', {
+      mode: 'plan',
+      fileKey: 'FIGMA_FORGED_KEY',
+      policy: {
+        readEnabled: true,
+        writeEnabled: true,
+        liveSyncEnabled: true,
+        allowedFileKeys: ['FIGMA_FORGED_KEY'],
+        allowedOperations: ['read', 'write', 'build-plan', 'live-sync'],
+      },
+    });
+    expect(figmaForgedPolicy.isError).toBe(true);
+    expect((figmaForgedPolicy.structuredContent as { errorName?: string }).errorName).toBe(
+      'PermissionDeniedError',
+    );
+
+    // Server configured with authorized figmaPolicy succeeds
+    const figmaAuthServer = createMcpServer({
+      workspaceRoot: repoRoot,
+      stateDir: path.join(tmpDir, 'state-figma-auth'),
+      figmaPolicy: {
+        readEnabled: true,
+        writeEnabled: true,
+        liveSyncEnabled: true,
+        allowedFileKeys: ['FIGMA_AUTH_KEY'],
+        allowedOperations: ['read', 'inspect', 'build-plan', 'write', 'live-sync'],
+        includeTextOptIn: false,
+      },
+    });
+    try {
+      const figmaPlanOk = await figmaAuthServer.callTool('dss_figma_sync', {
+        mode: 'plan',
+        spec: spec1,
+        fileKey: 'FIGMA_AUTH_KEY',
+        pageId: '0:1',
+        expectedRevision: 'rev-1',
+      });
+      expect(figmaPlanOk.isError).toBe(false);
+    } finally {
+      await figmaAuthServer.close();
+    }
 
     // 15. dss_cohort_eval
     const cohortEval = await server.callTool('dss_cohort_eval', {
@@ -466,7 +588,6 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
     expect((govAudit.structuredContent as { verdict: string }).verdict).toBe('PASS');
 
     // 17. dss_ingest_references (local file inside stateDir + offline HTTP skip + traversal rejection)
-    const stateDir = path.join(tmpDir, 'state');
     const refFile = path.join(stateDir, 'ref-tokens.css');
     mkdirSync(stateDir, { recursive: true });
     writeFileSync(refFile, ':root { --brand-primary: #0F766E; --font-sans: "Inter", sans-serif; }\n', 'utf8');
@@ -563,8 +684,8 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
       await new Promise<void>((resolve) => mockResearchServer.close(() => resolve()));
     }
 
-    // 19. dss_watch_status (in-process watcher baseline + file mutation drift scan)
-    const watchRoot = path.join(tmpDir, 'watch-sandbox');
+    // 19. dss_watch_status (in-process watcher baseline + file mutation drift scan inside stateDir)
+    const watchRoot = path.join(stateDir, 'watch-sandbox');
     mkdirSync(watchRoot, { recursive: true });
     writeFileSync(path.join(watchRoot, 'tokens.css'), ':root { --brand: #111111; }\n', 'utf8');
 
@@ -605,6 +726,44 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
     expect(driftData.impactReport).not.toBeNull();
     expect(driftData.status.totalScans).toBe(2);
     expect(driftData.status.totalEvents).toBeGreaterThanOrEqual(1);
+
+    // LOW #11 & Carbon R2 #3: Reject out-of-workspace/stateDir path traversal across ALL MCP host path inputs
+    const outsideEscape = path.join(tmpDir, 'outside-escape');
+    expect(
+      (await server.callTool('dss_watch_status', { rootDir: outsideEscape })).isError,
+    ).toBe(true);
+    expect(
+      (await server.callTool('dss_improve_schedule', { action: 'status', historyPath: path.join(outsideEscape, 'sched.jsonl') })).isError,
+    ).toBe(true);
+    expect(
+      (await server.callTool('dss_cohort_eval', {
+        taskSetId: 'esc',
+        tasks: [{ id: 't1' }],
+        versions: [{ version: '1.0.0', profile: { passed: true, blindEvalScore: 80, humanInterventions: 1, costUnits: 10 } }],
+        historyFilePath: path.join(outsideEscape, 'cohort.json'),
+      })).isError,
+    ).toBe(true);
+    expect(
+      (await server.callTool('dss_improve_worktree_experiment', {
+        repoDir: outsideEscape,
+        patchFiles: [{ path: 'src/a.mjs', content: 'export const x = 1;\n' }],
+        reproTestFile: { path: 'tests/a.test.mjs', content: '// noop\n' },
+        testCommand: [process.execPath, '--test', 'tests/a.test.mjs'],
+        actors: { proposerId: 'p', implementerId: 'i', evaluatorId: 'e', isolatedWorkspace: true, independentReviewContext: true },
+      })).isError,
+    ).toBe(true);
+    expect(
+      (await server.callTool('dss_governance_audit', { inputJsonPath: '/etc/passwd' })).isError,
+    ).toBe(true);
+    expect(
+      (await server.callTool('dss_propose_directions', { prompt: 'Test', outDir: outsideEscape })).isError,
+    ).toBe(true);
+    expect(
+      (await server.callTool('dss_generate_system', { prompt: 'Test', outDir: outsideEscape })).isError,
+    ).toBe(true);
+    expect(
+      (await server.callTool('dss_extract_codebase', { projectDir: watchRoot, outPath: path.join(outsideEscape, 'spec.json') })).isError,
+    ).toBe(true);
     await server.close();
 
     // L2: Malformed project-graph.json and knowledge catalog.json surface structured loadWarnings
@@ -659,7 +818,8 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
     expect(schedRes.code).toBe(0);
     expect(JSON.parse(schedRes.stdout).record.status).toBe('executed');
 
-    const cohortInputPath = path.join(tmpDir, 'cohort-input.json');
+    const cohortInputPath = path.join(stateDir, 'cohort-input.json');
+    mkdirSync(stateDir, { recursive: true });
     writeFileSync(
       cohortInputPath,
       JSON.stringify({
@@ -676,7 +836,7 @@ describe('Complete MCP tool suite coverage (42 tools)', () => {
     expect(cohortRes.code).toBe(0);
     expect(JSON.parse(cohortRes.stdout).primarySuccess.met).toBe(true);
 
-    const govInputPath = path.join(tmpDir, 'gov-input.json');
+    const govInputPath = path.join(stateDir, 'gov-input.json');
     writeFileSync(
       govInputPath,
       JSON.stringify({

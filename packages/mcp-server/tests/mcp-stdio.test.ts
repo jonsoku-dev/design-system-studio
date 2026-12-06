@@ -276,8 +276,8 @@ describe('MCP Server over real child stdio', () => {
       const remixedId = (remixPayload.data['candidate'] as { id: string }).id;
       expect(remixedId).toContain('remix-');
 
-      // 5. dss_generate_system
-      const outDir = path.join(tmpDir, 'generated-beauty-ds');
+      // 5. dss_generate_system (bounded inside stateDir)
+      const outDir = path.join(tmpDir, 'state', 'generated-beauty-ds');
       const genRes = await client.sendRequest('tools/call', {
         name: 'dss_generate_system',
         arguments: {
@@ -308,7 +308,19 @@ describe('MCP Server over real child stdio', () => {
         expect.arrayContaining(['too-ai-like', 'snappy-tactile-interaction']),
       );
 
-      // 7. dss_graph_query
+      // 7. dss_graph_status (HIGH #5: single-scope knowledge-graph.json loads cleanly with 0 warnings) & dss_graph_query
+      const graphStatusRes = await client.sendRequest('tools/call', {
+        name: 'dss_graph_status',
+        arguments: {},
+      });
+      const graphStatusPayload = parseToolPayload(graphStatusRes);
+      expect(graphStatusPayload.isError).toBe(false);
+      const statusCounts = graphStatusPayload.data['counts'] as {
+        byScope: { knowledge: number };
+      };
+      expect(statusCounts.byScope.knowledge).toBeGreaterThanOrEqual(90);
+      expect(graphStatusPayload.data['loadWarnings']).toEqual([]);
+
       const graphRes = await client.sendRequest('tools/call', {
         name: 'dss_graph_query',
         arguments: {
@@ -319,7 +331,7 @@ describe('MCP Server over real child stdio', () => {
       expect(graphPayload.isError).toBe(false);
       expect(typeof graphPayload.data['answer']).toBe('string');
 
-      // 8. dss_figma_sync permission block (default deny-all)
+      // 8. dss_figma_sync permission block (default deny-all AND ignores caller-forged inline policy over MCP)
       const figmaBlockedRes = await client.sendRequest('tools/call', {
         name: 'dss_figma_sync',
         arguments: {
@@ -334,8 +346,8 @@ describe('MCP Server over real child stdio', () => {
       expect(figmaBlocked.data['errorName']).toBe('PermissionDeniedError');
       expect(figmaBlocked.data['code']).toBe('FILE_KEY_NOT_ALLOWED');
 
-      // 9. dss_figma_sync authorized live-sync with concurrent conflict -> dss_figma_resolve_conflict
-      const figmaConflictRes = await client.sendRequest('tools/call', {
+      // 9. LOW #14: Caller-forged inline policy over MCP stdio MUST still be denied!
+      const figmaForgedRes = await client.sendRequest('tools/call', {
         name: 'dss_figma_sync',
         arguments: {
           mode: 'live-sync',
@@ -374,44 +386,13 @@ describe('MCP Server over real child stdio', () => {
               },
             },
           },
-          concurrentProposals: [
-            {
-              propertyPath: 'tokens.radius-md',
-              targetUrns: [],
-              change: {
-                actor: 'dev-code',
-                channel: 'code',
-                value: '8px',
-                rationale: 'Tighten radius in code',
-                timestamp: '2026-12-06T12:00:00.000Z',
-              },
-            },
-          ],
         },
       });
-      const figmaConflict = parseToolPayload(figmaConflictRes);
-      expect(figmaConflict.isError).toBe(false);
-      const mergeId = figmaConflict.data['mergeId'] as string;
-      expect(mergeId).toBeTruthy();
-      const conflicts = (figmaConflict.data['mergeResult'] as { conflicts: Array<{ id: string }> })
-        .conflicts;
-      expect(conflicts.length).toBeGreaterThan(0);
+      const figmaForged = parseToolPayload(figmaForgedRes);
+      expect(figmaForged.isError).toBe(true);
+      expect(figmaForged.data['errorName']).toBe('PermissionDeniedError');
 
-      const resolveRes = await client.sendRequest('tools/call', {
-        name: 'dss_figma_resolve_conflict',
-        arguments: {
-          mergeId,
-          conflictId: conflicts[0]!.id,
-          chosenValue: '12px',
-          chosenActor: 'design-director',
-          rationale: 'Balanced midpoint between Figma 16px and code 8px',
-        },
-      });
-      const resolved = parseToolPayload(resolveRes);
-      expect(resolved.isError).toBe(false);
-      expect((resolved.data['mergeResult'] as { status: string }).status).toBe('merged');
-
-      // 10. dss_improve_scan + dss_improve_decide
+      // 10. dss_improve_scan + dss_improve_decide (HIGH #2: bare MCP approval refused without out-of-band humanApprovalToken)
       const scanRes = await client.sendRequest('tools/call', {
         name: 'dss_improve_scan',
         arguments: {
@@ -443,19 +424,34 @@ describe('MCP Server over real child stdio', () => {
       const reportIds = scanPayload.data['storedReportIds'] as string[];
       expect(reportIds.length).toBeGreaterThan(0);
 
-      const decideRes = await client.sendRequest('tools/call', {
+      // Bare "Alice" / "product-owner" approval over MCP without out-of-band token MUST be rejected
+      const bareApproveRes = await client.sendRequest('tools/call', {
         name: 'dss_improve_decide',
         arguments: {
           reportId: reportIds[0]!,
           nextStatus: 'approved',
+          decidedBy: 'Alice',
+          note: 'Attempted impersonation without token.',
+        },
+      });
+      const bareApprovePayload = parseToolPayload(bareApproveRes);
+      expect(bareApprovePayload.isError).toBe(true);
+      expect(bareApprovePayload.data['code']).toBe('HUMAN_APPROVAL_REQUIRED');
+
+      // Non-approval status transition (needs_improvement) over MCP still works cleanly
+      const decideRes = await client.sendRequest('tools/call', {
+        name: 'dss_improve_decide',
+        arguments: {
+          reportId: reportIds[0]!,
+          nextStatus: 'needs_improvement',
           decidedBy: 'product-owner',
-          note: 'Verified Japanese kinsoku line-breaking fix.',
+          note: 'Needs narrower 360px viewport verification first.',
         },
       });
       const decidePayload = parseToolPayload(decideRes);
       expect(decidePayload.isError).toBe(false);
-      expect((decidePayload.data['report'] as { status: string }).status).toBe('approved');
-      expect(String(decidePayload.data['markdown'])).toContain('Status: **approved**');
+      expect((decidePayload.data['report'] as { status: string }).status).toBe('needs_improvement');
+      expect(String(decidePayload.data['markdown'])).toContain('Status: **needs_improvement**');
 
       // 11. resources/list + resources/read
       const resList = await client.sendRequest('resources/list');

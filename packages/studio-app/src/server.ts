@@ -19,6 +19,7 @@ import {
   InvalidApprovalTransitionError,
   ScopeIsolationError,
   ScopePermissionDeniedError,
+  SeparationOfPowersError,
 } from '@dss/self-improvement';
 import { StudioStateStore } from './state-store.js';
 import type {
@@ -166,6 +167,14 @@ function sendMappedError(res: ServerResponse, err: unknown): void {
     });
     return;
   }
+  if (err instanceof SeparationOfPowersError) {
+    sendJson(res, 403, {
+      error: err.message,
+      code: err.code,
+      name: err.name,
+    });
+    return;
+  }
   if (
     err instanceof ExternalProjectNotOptedInError ||
     err instanceof ScopePermissionDeniedError ||
@@ -180,10 +189,18 @@ function sendMappedError(res: ServerResponse, err: unknown): void {
   sendJson(res, status, { error: message });
 }
 
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+
 export async function startStudioServer(
-  options: StudioServerOptions,
+  options: StudioServerOptions & { allowNonLoopback?: boolean },
 ): Promise<StudioServerHandle> {
   const host = options.host ?? '127.0.0.1';
+  const normalizedRequestedHost = host.trim().toLowerCase();
+  if (!options.allowNonLoopback && !LOOPBACK_HOSTS.has(normalizedRequestedHost)) {
+    throw new Error(
+      `Refusing to bind Studio server to non-loopback host "${host}". Studio only listens on loopback (127.0.0.1, localhost, ::1) unless allowNonLoopback: true is explicitly passed.`,
+    );
+  }
   const requestedPort = options.port ?? 0;
 
   const store = new StudioStateStore({
@@ -263,9 +280,10 @@ export async function startStudioServer(
     if (STATE_CHANGING_METHODS.has(method) && pathname.startsWith('/api/')) {
       const rawContentType = req.headers['content-type'];
       const contentTypeVal = Array.isArray(rawContentType)
-        ? rawContentType.join('; ')
+        ? (rawContentType[0] ?? '')
         : (rawContentType ?? '');
-      if (!contentTypeVal.toLowerCase().includes('application/json')) {
+      const mediaType = contentTypeVal.split(';')[0]!.trim().toLowerCase();
+      if (mediaType !== 'application/json') {
         throw new HttpBoundaryError(
           415,
           `Unsupported Media Type "${contentTypeVal || '(missing)'}": POST/mutating /api/* endpoints require Content-Type: application/json.`,
@@ -492,12 +510,32 @@ export async function startStudioServer(
         return;
       }
 
+      if (method === 'POST' && pathname === '/api/approvals/issue-token') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        if (typeof body['reportId'] !== 'string' || !body['reportId'].trim()) {
+          throw new HttpBoundaryError(400, 'Field "reportId" must be a non-empty string.');
+        }
+        if (typeof body['issuedTo'] !== 'string' || !body['issuedTo'].trim()) {
+          throw new HttpBoundaryError(400, 'Field "issuedTo" must be a non-empty string.');
+        }
+        const ttlMs = typeof body['ttlMs'] === 'number' ? body['ttlMs'] : undefined;
+        const issued = store.issueHumanApprovalToken({
+          reportId: body['reportId'].trim(),
+          issuedTo: body['issuedTo'].trim(),
+          ttlMs,
+        });
+        sendJson(res, 200, issued);
+        return;
+      }
+
       if (method === 'POST' && pathname === '/api/self-improvement/decide') {
         const body = await readJsonBody<Record<string, unknown>>(req);
         if (typeof body['reportId'] !== 'string' || typeof body['nextStatus'] !== 'string') {
           throw new HttpBoundaryError(400, 'Fields "reportId" and "nextStatus" are required.');
         }
-        const result = store.decideApprovalReport(body as unknown as SelfImprovementDecideInput);
+        const result = store.decideApprovalReport(
+          body as unknown as SelfImprovementDecideInput & { humanApprovalToken?: string },
+        );
         sendJson(res, 200, result);
         return;
       }
