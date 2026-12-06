@@ -1440,6 +1440,7 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         cwd: fakePluginRoot,
         runtimeDir: path.join(fakePluginRoot, 'runtime'),
         knowledgeDir: path.join(repoRoot, 'knowledge', 'v1.0.0'),
+        env: {},
       });
       try {
         const externalRes = await fallbackServer.callTool('dss_extract_codebase', {

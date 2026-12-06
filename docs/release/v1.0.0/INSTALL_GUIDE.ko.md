@@ -10,8 +10,8 @@
 
 | 대상 호스트 | 아카이브 파일 | 크기 (bytes) | 포함 파일 수 | SHA-256 |
 | --- | --- | ---: | ---: | --- |
-| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 939,720 | 22 | `de38c4e83609e89cc4fa2e1c9383d0b64f49e91797028a1916be827e1a5b2946` |
-| Codex | `design-system-studio-codex-v1.0.0.zip` | 943,405 | 22 | `023553ade92213552c013a46e44238bcc3c154152f58425608d46c1195104549` |
+| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 967,845 | 22 | `d7d72a0e0b73989eaaa02d504b0534994bf54ca3673b2782b51b7290d515247e` |
+| Codex | `design-system-studio-codex-v1.0.0.zip` | 971,903 | 22 | `a546036bb2029f3d71148abac6abe705aaf5ee3069d6442cc7b4a524a1f1755b` |
 
 압축 해제 전 체크섬을 검증하세요:
 
@@ -55,6 +55,22 @@ unzip design-system-studio-codex-v1.0.0.zip -d ./design-system-studio-codex
 codex plugin marketplace add ./design-system-studio-codex
 codex plugin list
 codex plugin add design-system-studio@design-system-studio-local
+```
+
+### Codex MCP 필수 환경 변수 (`DSS_WORKSPACE`)
+Codex가 플러그인 루트에서 `.mcp.json`을 실행할 때 `DSS_WORKSPACE`는 **필수(Required)** 입니다. 미설정 시 플러그인 디렉터리 보호를 위해 임시 격리 샌드박스로 폴백되며 프로젝트 경로 접근이 거부됩니다.
+```json
+{
+  "mcpServers": {
+    "design-system-studio": {
+      "command": "node",
+      "args": ["./runtime/mcp-server.mjs"],
+      "env": {
+        "DSS_WORKSPACE": "/abs/path/to/your-project"
+      }
+    }
+  }
+}
 ```
 
 ---
