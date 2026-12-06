@@ -128,6 +128,20 @@ const DEFECT_SIGNAL_TYPES: ReadonlySet<TelemetrySignalType> = new Set([
 
 const DEFAULT_CROSS_LOCALES = ['ko-KR', 'ja-JP', 'en-US'] as const;
 
+function slugifyIdentityKey(raw: string): string {
+  const normalized = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32)
+    .replace(/-+$/g, '');
+  return normalized || 'item';
+}
+
+function shortIdentityHash(scopeId: string, key: string): string {
+  return createHash('sha256').update(`${scopeId}|${key}`).digest('hex').slice(0, 8);
+}
+
 export function huntRecurringDefects(
   events: readonly TelemetryEvent[],
   options?: {
@@ -162,13 +176,11 @@ export function huntRecurringDefects(
   }
 
   const findings: ProactiveDefectFinding[] = [];
-  let seq = 0;
 
   for (const [clusterKey, clusterEvents] of [...clusters.entries()].sort(([a], [b]) =>
     a.localeCompare(b),
   )) {
     if (clusterEvents.length < minOccurrences) continue;
-    seq += 1;
 
     const affectedLocales = [
       ...new Set(clusterEvents.map((e) => e.locale).filter((l): l is string => Boolean(l))),
@@ -180,7 +192,14 @@ export function huntRecurringDefects(
       ...new Set(clusterEvents.flatMap((e) => e.targetUrns ?? [])),
     ].sort((a, b) => a.localeCompare(b));
 
-    const slug = clusterKey.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+    const scopeKey = [
+      ...new Set(clusterEvents.map((e) => (e.scopeId ?? 'plugin').trim() || 'plugin')),
+    ]
+      .sort()
+      .join(',');
+    const slug = slugifyIdentityKey(clusterKey);
+    const idHash = shortIdentityHash(scopeKey, clusterKey);
+    const reportId = `imp_defect_${slug}_${idHash}`;
     const touchedPaths =
       affectedComponents.length > 0
         ? affectedComponents.map((c) => `packages/design-intelligence/src/components/${c}.ts`)
@@ -203,7 +222,7 @@ export function huntRecurringDefects(
         : `Recurring failure in "${clusterKey}" (${clusterEvents.length} occurrences) caused by unhandled edge case in layout/token resolution.`;
 
     const reproducibleTestSpec: ReproducibleTestSpec = {
-      id: `repro_${String(seq).padStart(3, '0')}_${slug}`,
+      id: `repro_${slug}_${idHash}`,
       title: `Reproduce ${clusterKey}`,
       locale: affectedLocales[0],
       steps: [
@@ -231,7 +250,7 @@ export function huntRecurringDefects(
     }
 
     const approvalReport = buildApprovalReport({
-      id: `imp_defect_${String(seq).padStart(3, '0')}`,
+      id: reportId,
       title: `Proactive Fix: ${clusterKey}`,
       summary: `Detected ${clusterEvents.length} recurring failures for "${clusterKey}" without waiting for user report (Q59).`,
       problem: clusterEvents.map((e) => e.summary).slice(0, 3).join(' | '),
@@ -271,7 +290,7 @@ export function huntRecurringDefects(
       impactGraphUrns: impactUrns,
       evidenceRefs: [
         {
-          id: `ev_${reproducibleTestSpec.id}`,
+          id: `ev_defect_${slug}_${idHash}`,
           kind: 'telemetry-cluster',
           summary: `Clustered ${clusterEvents.length} telemetry events (${clusterEvents.map((e) => e.id).join(', ')}).`,
           verifiedAt: nowIso,
@@ -350,11 +369,19 @@ export function exploreFeatureCandidates(
   }
 
   const candidates: FeatureCandidateFinding[] = [];
-  let seq = 0;
 
-  for (const [featureKey, reqEvents] of grouped.entries()) {
+  for (const [featureKey, reqEvents] of [...grouped.entries()].sort(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
     if (reqEvents.length < minFrequency) continue;
-    seq += 1;
+
+    const scopeKey = [
+      ...new Set(reqEvents.map((e) => (e.scopeId ?? 'plugin').trim() || 'plugin')),
+    ]
+      .sort()
+      .join(',');
+    const slug = slugifyIdentityKey(featureKey);
+    const idHash = shortIdentityHash(scopeKey, featureKey);
 
     const uniqueScopes = new Set(reqEvents.map((e) => e.scopeId)).size;
     const explicitImpact = reqEvents.reduce(
@@ -381,7 +408,7 @@ export function exploreFeatureCandidates(
 
     const approvalReport = altersDirection
       ? buildApprovalReport({
-          id: `imp_feat_${String(seq).padStart(3, '0')}`,
+          id: `imp_feat_${slug}_${idHash}`,
           title: `Feature Direction Discussion: ${featureKey}`,
           summary: `Mined ${reqEvents.length} repeated requests across ${uniqueScopes} scope(s); alters product direction/scope so user discussion is required before implementation (Q60).`,
           problem: `Users/agents repeatedly requested "${featureKey}" (${reqEvents.length} times).`,
@@ -406,7 +433,7 @@ export function exploreFeatureCandidates(
           impactGraphUrns: [...new Set(reqEvents.flatMap((e) => e.targetUrns ?? []))],
           evidenceRefs: [
             {
-              id: `ev_feat_${seq}`,
+              id: `ev_feat_${slug}_${idHash}`,
               kind: 'feature-demand-mining',
               summary: `Observed ${reqEvents.length} demand signals across ${uniqueScopes} project(s).`,
               verifiedAt: nowIso,

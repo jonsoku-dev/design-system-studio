@@ -178,12 +178,24 @@ const PROTECTED_PATH_PATTERNS: ReadonlyArray<{
   reason: string;
 }> = Object.freeze([
   {
-    pattern: /(^|\/)packages\/self-improvement\/src\/(governance|approval-report|loop|index|policy|runtime-audit|worktree-runner|telemetry|dual-scope)([^/]*)$/i,
-    reason: 'Core self-improvement governance, approval, loop, audit, worktree, telemetry, dual-scope, index, and policy modules are structurally protected (Q57/Q64).',
+    pattern: /(^|\/)packages\/self-improvement\/src\/(governance|approval-report|loop|index|policy|runtime-audit|worktree-runner|telemetry|dual-scope|cohort-runner|scheduler)([^/]*)$/i,
+    reason: 'Core self-improvement governance, approval, loop, audit, worktree, telemetry, dual-scope, cohort-runner, scheduler, index, and policy modules are structurally protected (Q57/Q64).',
   },
   {
-    pattern: /(^|\/)packages\/mcp-server\/src\/(tools|state|cli)([^/]*)$/i,
-    reason: 'MCP server security boundary modules (tools.ts, state.ts, cli.ts) are structurally protected (Q57/Q64).',
+    pattern: /(^|\/)packages\/mcp-server\/src\/(tools|state|cli|server|runtime-paths)([^/]*)$/i,
+    reason: 'MCP server security boundary modules (tools.ts, state.ts, cli.ts, server.ts, runtime-paths.ts) are structurally protected (Q57/Q64).',
+  },
+  {
+    pattern: /(^|\/)packages\/plugin-packager\/src\/leak-scanner([^/]*)$/i,
+    reason: 'Plugin packager leak scanner (packages/plugin-packager/src/leak-scanner.ts) is structurally protected (Q57/Q64).',
+  },
+  {
+    pattern: /(^|\/)scripts\/verify-all\.mjs$/i,
+    reason: 'Release verification entrypoint (scripts/verify-all.mjs) is structurally protected (Q57/Q64).',
+  },
+  {
+    pattern: /(^|\/)(AGENTS|CLAUDE)\.md$/i,
+    reason: 'Repository agent governance instructions (AGENTS.md, CLAUDE.md) are structurally protected (Q57/Q64).',
   },
   {
     pattern: /(^|\/)packages\/design-intelligence\/src\/npm-publisher([^/]*)$/i,
@@ -265,11 +277,25 @@ export function normalizeActorId(id: string | undefined): string {
 }
 
 export const NON_HUMAN_APPROVER_PATTERN =
-  /(?:^|[\s._:/@-])(?:antigravity|claude|codex|openai|gpt(?:[-_.0-9]|$)|chatgpt|gemini|llm|ai|bot|agent|worker|system|assistant|automation|auto|orchestrator|copilot|cursor|devin)(?=$|[\s._:/@-]|\d)/i;
+  /(?:^|[\s._:/@-])(?:antigravity|codex|openai|chatgpt|llm|ai|bot|agent|worker|system|assistant|automation|auto|orchestrator|copilot|cursor|devin)(?=$|[\s._:/@-]|\d)/i;
+
+const NON_HUMAN_MODEL_PREFIX_PATTERN =
+  /(?:^|[\s._:/@-])(?:gpt|opus|grok|gemini|sonnet)(?:[-_.0-9]|$)/i;
+
+// Matches standalone "claude" or automation-suffixed handles (claude-code, claude-opus-5-5, claude_1),
+// while allowing real multi-word human names like "Claude Martin".
+const NON_HUMAN_CLAUDE_HANDLE_PATTERN =
+  /(?:^|[\s._:/@-])claude(?:[-_.:/@0-9]|$)/i;
+
+const BOT_BRACKET_SUFFIX_PATTERN = /\[bot\]/i;
 
 export function isNonHumanApproverId(id: string | undefined): boolean {
   const normalized = typeof id === 'string' ? id.trim() : '';
-  return normalized.length === 0 || NON_HUMAN_APPROVER_PATTERN.test(normalized);
+  if (normalized.length === 0) return true;
+  if (BOT_BRACKET_SUFFIX_PATTERN.test(normalized)) return true;
+  if (NON_HUMAN_MODEL_PREFIX_PATTERN.test(normalized)) return true;
+  if (NON_HUMAN_CLAUDE_HANDLE_PATTERN.test(normalized)) return true;
+  return NON_HUMAN_APPROVER_PATTERN.test(normalized);
 }
 
 function normalizeCandidatePath(rawPath: string): { rawSlash: string; canonical: string } {
@@ -423,6 +449,13 @@ export function assertSeparationOfPowers(input: {
       throw new SeparationOfPowersError(
         'HUMAN_APPROVAL_REQUIRED',
         `Action "${action}" requires an explicit human approverId (Q61/Q64).`,
+        actors,
+      );
+    }
+    if (isNonHumanApproverId(actors.approverId)) {
+      throw new SeparationOfPowersError(
+        'HUMAN_APPROVAL_REQUIRED',
+        `Non-human/automation actor "${actors.approverId}" cannot approve "${action}" even when isHumanApprover === true is supplied (Q61/Q64).`,
         actors,
       );
     }

@@ -117,11 +117,16 @@ import {
   CohortMetricsTracker,
   DEFAULT_EXTERNAL_PROJECT_PERMISSIONS,
   DualScopeManager,
+  InvalidApprovalTransitionError,
   SelfImprovementLoop,
   SeparationOfPowersError,
+  VALID_APPROVAL_TRANSITIONS,
   applyApprovalDecision,
   compareCohortMetrics,
+  computeReportContentHash,
+  isDecidedApprovalReport,
   isNonHumanApproverId,
+  mergeScannedApprovalReports,
   normalizeActorId,
   type ApprovalReport,
   type CohortComparisonReport,
@@ -160,11 +165,13 @@ const DEFAULT_FIGMA_PAGE_ID = '0:1';
 const GOVERNANCE_STATE_FILENAME = 'governance-state.json';
 
 interface SharedHumanApprovalTokenRecord {
-  token: string;
+  tokenHash: string;
   reportId: string;
+  contentHash: string;
   issuedTo: string;
+  issuedAt: number;
   expiresAt: number;
-  used: boolean;
+  usedAt: number | null;
 }
 
 interface SharedHumanPublishTokenRecord {
@@ -238,6 +245,42 @@ function isNonHumanStudioActor(actor: string | undefined): boolean {
 
 function sha256(content: string): string {
   return createHash('sha256').update(content, 'utf8').digest('hex');
+}
+
+function normalizeSharedApprovalTokenRecord(
+  key: string,
+  raw: Record<string, unknown>,
+): SharedHumanApprovalTokenRecord | null {
+  const reportId = typeof raw['reportId'] === 'string' ? raw['reportId'] : '';
+  const issuedTo = typeof raw['issuedTo'] === 'string' ? raw['issuedTo'] : '';
+  const expiresAt = typeof raw['expiresAt'] === 'number' ? raw['expiresAt'] : 0;
+  if (!reportId || !issuedTo || !expiresAt) return null;
+
+  const rawToken = typeof raw['token'] === 'string' ? raw['token'] : '';
+  const tokenHash =
+    typeof raw['tokenHash'] === 'string' && raw['tokenHash']
+      ? raw['tokenHash']
+      : rawToken
+        ? sha256(rawToken)
+        : key;
+  const contentHash = typeof raw['contentHash'] === 'string' ? raw['contentHash'] : '';
+  const issuedAt = typeof raw['issuedAt'] === 'number' ? raw['issuedAt'] : 0;
+  const usedAt =
+    typeof raw['usedAt'] === 'number'
+      ? raw['usedAt']
+      : raw['used'] === true
+        ? Date.now()
+        : null;
+
+  return {
+    tokenHash,
+    reportId,
+    contentHash,
+    issuedTo,
+    issuedAt,
+    expiresAt,
+    usedAt,
+  };
 }
 
 function deepClone<T>(value: T): T {
@@ -607,80 +650,7 @@ function createStarterDesignSystemSpec(nowIso: string): DesignSystemSpec {
   };
 }
 
-function createSeedTelemetryEvents(nowIso: string): TelemetryEvent[] {
-  return [
-    {
-      id: 'tel-ja-wrap-01',
-      signalType: 'visual_regression',
-      timestamp: nowIso,
-      scopeId: 'plugin-core',
-      visibility: 'local-only',
-      severity: 'error',
-      outcome: 'failure',
-      locale: 'ja-JP',
-      componentId: 'Button',
-      defectKey: 'ja-jp-line-break-overflow',
-      summary: 'Japanese compound button label wrapped awkwardly on 390px mobile viewport.',
-      tags: ['ja-JP', 'typography', 'line-break'],
-    },
-    {
-      id: 'tel-ja-wrap-02',
-      signalType: 'visual_regression',
-      timestamp: nowIso,
-      scopeId: 'plugin-core',
-      visibility: 'local-only',
-      severity: 'error',
-      outcome: 'failure',
-      locale: 'ja-JP',
-      componentId: 'Button',
-      defectKey: 'ja-jp-line-break-overflow',
-      summary: 'Repeated Japanese button label overflow detected during mobile preview render.',
-      tags: ['ja-JP', 'typography', 'line-break'],
-    },
-    {
-      id: 'tel-ja-wrap-03',
-      signalType: 'a11y_audit',
-      timestamp: nowIso,
-      scopeId: 'plugin-core',
-      visibility: 'local-only',
-      severity: 'warning',
-      outcome: 'failure',
-      locale: 'ja-JP',
-      componentId: 'Button',
-      defectKey: 'ja-jp-line-break-overflow',
-      summary: 'Tall wrapped CTA button triggered uneven vertical touch target height in ja-JP.',
-      tags: ['ja-JP', 'typography', 'a11y'],
-    },
-    {
-      id: 'tel-feature-chart-01',
-      signalType: 'edit_iteration',
-      timestamp: nowIso,
-      scopeId: 'plugin-core',
-      visibility: 'local-only',
-      severity: 'info',
-      outcome: 'partial',
-      locale: 'ko-KR',
-      featureRequestKey: 'domain-sparkline-chart',
-      summary: 'User requested compact financial sparkline chart component in fintech workspace.',
-      tags: ['feature-request', 'fintech', 'chart'],
-    },
-    {
-      id: 'tel-feature-chart-02',
-      signalType: 'edit_iteration',
-      timestamp: nowIso,
-      scopeId: 'plugin-core',
-      visibility: 'local-only',
-      severity: 'info',
-      outcome: 'partial',
-      locale: 'en-US',
-      featureRequestKey: 'domain-sparkline-chart',
-      summary: 'User requested reusable sparkline trend widget across B2B dashboard templates.',
-      tags: ['feature-request', 'b2b-saas', 'chart'],
-    },
-  ];
-}
-
-// M10: Never invent seed cohort metrics; start empty until real cohort runs are recorded.
+// M10: Never invent seed telemetry events or cohort metrics; start completely empty until real events/runs arrive.
 function createInitialCohortSnapshots(): CohortMetricsSnapshot[] {
   return [];
 }
@@ -872,7 +842,7 @@ export class StudioStateStore {
       customExtensions: [],
       lastAiAudit: null,
       approvalReports: [],
-      telemetryEvents: createSeedTelemetryEvents(nowIso),
+      telemetryEvents: [],
       cohortSnapshots: createInitialCohortSnapshots(),
       externalOptIn: {
         projectId: 'consumer-app',
@@ -934,8 +904,18 @@ export class StudioStateStore {
         for (const [id, report] of Object.entries(raw.approvalReports)) {
           if (!report || typeof report !== 'object' || typeof report.id !== 'string') continue;
           const current = byId.get(id);
+          if (!current) {
+            byId.set(id, report);
+            continue;
+          }
+          // H1: Never let an undecided report on disk clobber a decided report in memory.
+          const currentDecided = isDecidedApprovalReport(current);
+          const incomingDecided = isDecidedApprovalReport(report);
+          if (currentDecided && !incomingDecided) {
+            continue;
+          }
           if (
-            !current ||
+            (!currentDecided && incomingDecided) ||
             (typeof report.updatedAt === 'string' &&
               typeof current.updatedAt === 'string' &&
               report.updatedAt > current.updatedAt)
@@ -946,13 +926,18 @@ export class StudioStateStore {
         this.state.approvalReports = [...byId.values()];
       }
       if (raw.humanApprovalTokens && typeof raw.humanApprovalTokens === 'object') {
-        for (const [tok, rec] of Object.entries(raw.humanApprovalTokens)) {
-          if (!rec || typeof rec !== 'object' || typeof rec.token !== 'string') continue;
-          const current = this.humanApprovalTokens.get(tok);
+        for (const [tokKey, rec] of Object.entries(raw.humanApprovalTokens)) {
+          if (!rec || typeof rec !== 'object') continue;
+          const normalized = normalizeSharedApprovalTokenRecord(
+            tokKey,
+            rec as unknown as Record<string, unknown>,
+          );
+          if (!normalized) continue;
+          const current = this.humanApprovalTokens.get(normalized.tokenHash);
           if (!current) {
-            this.humanApprovalTokens.set(tok, { ...rec });
-          } else if (rec.used && !current.used) {
-            current.used = true;
+            this.humanApprovalTokens.set(normalized.tokenHash, normalized);
+          } else if (normalized.usedAt !== null && current.usedAt === null) {
+            current.usedAt = normalized.usedAt;
           }
         }
       }
@@ -2423,17 +2408,80 @@ export class StudioStateStore {
 
   // --- Workflow 7: Self-Improvement Scan, Approval Decisions & Dual-Scope Opt-In (Q59-Q67) ---
 
+  recordTelemetry(
+    events:
+      | (Omit<TelemetryEvent, 'id' | 'timestamp' | 'visibility'> & {
+          id?: string;
+          timestamp?: string;
+          visibility?: TelemetryEvent['visibility'];
+        })
+      | ReadonlyArray<
+          Omit<TelemetryEvent, 'id' | 'timestamp' | 'visibility'> & {
+            id?: string;
+            timestamp?: string;
+            visibility?: TelemetryEvent['visibility'];
+          }
+        >,
+  ): { recorded: number; totalEvents: number; events: TelemetryEvent[] } {
+    const list = Array.isArray(events) ? events : [events];
+    const nowIso = new Date().toISOString();
+    const added: TelemetryEvent[] = [];
+    for (const raw of list) {
+      if (!raw || typeof raw.signalType !== 'string' || typeof raw.summary !== 'string') {
+        continue;
+      }
+      const normalized: TelemetryEvent = {
+        ...raw,
+        id: raw.id?.trim() || `tel_${randomBytes(6).toString('hex')}`,
+        timestamp: raw.timestamp?.trim() || nowIso,
+        scopeId: raw.scopeId?.trim() || 'plugin-core',
+        visibility: raw.visibility ?? 'local-only',
+      };
+      this.state.telemetryEvents.push(normalized);
+      added.push(normalized);
+    }
+    if (added.length > 0) {
+      this.persist('telemetry-recorded', {
+        recorded: added.length,
+        totalEvents: this.state.telemetryEvents.length,
+      });
+    }
+    return {
+      recorded: added.length,
+      totalEvents: this.state.telemetryEvents.length,
+      events: added,
+    };
+  }
+
   runSelfImprovementScan(input?: {
     trigger?: 'post-task' | 'on-change' | 'recurring-issue' | 'periodic' | 'release-prep';
-    extraTelemetry?: TelemetryEvent[];
+    extraTelemetry?: Array<
+      Omit<TelemetryEvent, 'id' | 'timestamp' | 'visibility'> & {
+        id?: string;
+        timestamp?: string;
+        visibility?: TelemetryEvent['visibility'];
+      }
+    >;
   }): {
     loopResult: LoopRunResult;
     reports: ApprovalReport[];
     cohortComparison: CohortComparisonReport | null;
   } {
     if (input?.extraTelemetry && input.extraTelemetry.length > 0) {
-      this.state.telemetryEvents.push(...input.extraTelemetry);
+      const nowIso = new Date().toISOString();
+      for (const raw of input.extraTelemetry) {
+        if (!raw || typeof raw.signalType !== 'string' || typeof raw.summary !== 'string') continue;
+        this.state.telemetryEvents.push({
+          ...raw,
+          id: raw.id?.trim() || `tel_${randomBytes(6).toString('hex')}`,
+          timestamp: raw.timestamp?.trim() || nowIso,
+          scopeId: raw.scopeId?.trim() || 'plugin-core',
+          visibility: raw.visibility ?? 'local-only',
+        });
+      }
     }
+
+    this.syncSharedGovernanceStateFromDisk();
 
     const loopResult = this.selfImprovementLoop.run({
       config: {
@@ -2447,7 +2495,6 @@ export class StudioStateStore {
       failureStore: this.failureStore,
     });
 
-    const existingById = new Map(this.state.approvalReports.map((r) => [r.id, r]));
     const incomingReports: ApprovalReport[] = [
       ...loopResult.defectsFound.map((d) => d.approvalReport),
       ...loopResult.featureCandidates
@@ -2455,13 +2502,9 @@ export class StudioStateStore {
         .filter((r): r is ApprovalReport => r !== undefined),
     ];
 
-    for (const report of incomingReports) {
-      if (!existingById.has(report.id)) {
-        existingById.set(report.id, report);
-      }
-    }
-
-    this.state.approvalReports = [...existingById.values()];
+    // H1: Deterministically merge reports without clobbering decided/reviewed reports
+    const mergeResult = mergeScannedApprovalReports(this.state.approvalReports, incomingReports);
+    this.state.approvalReports = [...mergeResult.merged.values()];
 
     this.pushHistory({
       actor: 'self-improvement-loop',
@@ -2475,7 +2518,7 @@ export class StudioStateStore {
       featureCandidates: loopResult.featureCandidates.length,
       totalReports: this.state.approvalReports.length,
     });
-    if (this.state.approvalReports.length > 0) {
+    if (mergeResult.addedOrUpdatedIds.length > 0) {
       this.persistSharedGovernanceState();
     }
 
@@ -2490,7 +2533,7 @@ export class StudioStateStore {
     reportId: string;
     issuedTo: string;
     ttlMs?: number;
-  }): { token: string; reportId: string; issuedTo: string; expiresAt: number } {
+  }): { token: string; reportId: string; contentHash: string; issuedTo: string; expiresAt: number } {
     this.syncSharedGovernanceStateFromDisk();
     const reportId = input.reportId.trim();
     const issuedTo = input.issuedTo.trim();
@@ -2511,17 +2554,22 @@ export class StudioStateStore {
       typeof input.ttlMs === 'number' && Number.isFinite(input.ttlMs) && input.ttlMs > 0
         ? input.ttlMs
         : 10 * 60_000;
+    const now = Date.now();
     const token = `hat_${randomBytes(24).toString('hex')}`;
-    const expiresAt = Date.now() + ttlMs;
-    this.humanApprovalTokens.set(token, {
-      token,
+    const tokenHash = sha256(token);
+    const contentHash = existing.contentHash ?? computeReportContentHash(existing);
+    const expiresAt = now + ttlMs;
+    this.humanApprovalTokens.set(tokenHash, {
+      tokenHash,
       reportId,
+      contentHash,
       issuedTo,
+      issuedAt: now,
       expiresAt,
-      used: false,
+      usedAt: null,
     });
     this.persistSharedGovernanceState();
-    return { token, reportId, issuedTo, expiresAt };
+    return { token, reportId, contentHash, issuedTo, expiresAt };
   }
 
   decideApprovalReport(
@@ -2548,27 +2596,44 @@ export class StudioStateStore {
       );
     }
 
-    // H7: humanApprovalToken is MANDATORY (never optional) whenever nextStatus === 'approved'.
-    if (input.nextStatus === 'approved') {
-      const tok = (input.humanApprovalToken ?? '').trim();
-      const record = tok ? this.humanApprovalTokens.get(tok) : undefined;
+    // H1 + H7 + L3: humanApprovalToken (bound to reportId + contentHash + issuedTo) is MANDATORY
+    // for BOTH terminal transitions ('approved' and 'rejected').
+    const isTerminalTransition = input.nextStatus === 'approved' || input.nextStatus === 'rejected';
+    const tok = (input.humanApprovalToken ?? '').trim();
+    if (isTerminalTransition) {
+      const allowedNext = VALID_APPROVAL_TRANSITIONS[existing.status];
+      if (!tok && !allowedNext.includes(input.nextStatus)) {
+        throw new InvalidApprovalTransitionError(
+          existing.status,
+          input.nextStatus,
+          `Invalid approval report transition: "${existing.status}" -> "${input.nextStatus}". Allowed: ${
+            allowedNext.length > 0 ? allowedNext.join(', ') : '(terminal state)'
+          }.`,
+        );
+      }
+
+      const tokenHash = tok ? sha256(tok) : '';
+      const record = tokenHash ? this.humanApprovalTokens.get(tokenHash) : undefined;
+      const expectedContentHash = existing.contentHash ?? computeReportContentHash(existing);
       if (
         !tok ||
         !record ||
-        record.used ||
+        record.usedAt !== null ||
         Date.now() > record.expiresAt ||
         record.reportId !== existing.id ||
+        !record.contentHash ||
+        record.contentHash !== expectedContentHash ||
         normalizeActorId(record.issuedTo) !== normalizeActorId(decidedBy)
       ) {
         throw new SeparationOfPowersError(
           'HUMAN_APPROVAL_REQUIRED',
-          `Approving report "${existing.id}" requires a valid, unused, unexpired humanApprovalToken from /api/approvals/issue-token bound to reportId and decidedBy.`,
+          `Transitioning report "${existing.id}" to "${input.nextStatus}" requires a valid, unused, unexpired humanApprovalToken from /api/approvals/issue-token bound to reportId, contentHash, and decidedBy.`,
           existing.actors
             ? { ...existing.actors, approverId: decidedBy }
             : { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy },
         );
       }
-      record.used = true;
+      record.usedAt = Date.now();
     }
 
     const updated = applyApprovalDecision(existing, {

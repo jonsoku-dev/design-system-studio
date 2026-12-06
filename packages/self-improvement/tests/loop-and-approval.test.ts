@@ -4,10 +4,12 @@ import {
   applyApprovalDecision,
   buildApprovalReport,
   checkPriorFailures,
+  computeReportContentHash,
   exploreFeatureCandidates,
   GovernanceTamperError,
   huntRecurringDefects,
   InvalidApprovalTransitionError,
+  mergeScannedApprovalReports,
   renderApprovalReportMarkdown,
   SelfImprovementLoop,
   SeparationOfPowersError,
@@ -574,5 +576,135 @@ describe('Approval Report State Machine (Q62)', () => {
     ).toThrow(GovernanceTamperError);
     expect(stepRolledBack).toBe(true);
     expect(loopRolledBack).toBe(true);
+  });
+
+  it('assigns deterministic content-hashed report IDs and preserves decided reports across re-scans and reordered defects (H1)', () => {
+    const makeDefectEvents = (defectKey: string, summaryPrefix: string, scopeId = 'plugin-core'): TelemetryEvent[] => [
+      {
+        id: `ev_${defectKey}_1`,
+        signalType: 'visual_regression',
+        timestamp: '2026-12-06T09:00:00Z',
+        scopeId,
+        visibility: 'local-only',
+        severity: 'error',
+        outcome: 'failure',
+        locale: 'ja-JP',
+        componentId: 'Button',
+        defectKey,
+        summary: `${summaryPrefix} #1`,
+      },
+      {
+        id: `ev_${defectKey}_2`,
+        signalType: 'visual_regression',
+        timestamp: '2026-12-06T09:05:00Z',
+        scopeId,
+        visibility: 'local-only',
+        severity: 'error',
+        outcome: 'failure',
+        locale: 'ja-JP',
+        componentId: 'Button',
+        defectKey,
+        summary: `${summaryPrefix} #2`,
+      },
+    ];
+
+    const firstScan = huntRecurringDefects(makeDefectEvents('button-wrap', 'Wrap overflow'), {
+      nowIso: '2026-12-06T10:00:00Z',
+    });
+    expect(firstScan).toHaveLength(1);
+    const wrapReport = firstScan[0]!.approvalReport;
+    expect(wrapReport.id).toMatch(/^imp_defect_button-wrap_[a-f0-9]{8}$/);
+    expect(wrapReport.contentHash).toBe(computeReportContentHash(wrapReport));
+    expect(wrapReport.evidenceRefs[0]!.id).toMatch(/^ev_defect_button-wrap_[a-f0-9]{8}$/);
+
+    // Feature direction discussion report also uses deterministic slug + hash ID
+    const featEvents: TelemetryEvent[] = [
+      {
+        id: 'fe_1',
+        signalType: 'edit_iteration',
+        timestamp: '2026-12-06T09:00:00Z',
+        scopeId: 'plugin-core',
+        visibility: 'local-only',
+        severity: 'info',
+        outcome: 'partial',
+        featureRequestKey: '3d-engine-viewer',
+        summary: 'Add 3D engine viewer',
+      },
+      {
+        id: 'fe_2',
+        signalType: 'edit_iteration',
+        timestamp: '2026-12-06T09:01:00Z',
+        scopeId: 'plugin-core',
+        visibility: 'local-only',
+        severity: 'info',
+        outcome: 'partial',
+        featureRequestKey: '3d-engine-viewer',
+        summary: 'Add 3D engine viewer again',
+      },
+    ];
+    const featFindings = exploreFeatureCandidates(featEvents, { nowIso: '2026-12-06T10:00:00Z' });
+    expect(featFindings[0]!.approvalReport?.id).toMatch(/^imp_feat_3d-engine-viewer_[a-f0-9]{8}$/);
+    expect(featFindings[0]!.approvalReport?.evidenceRefs[0]!.id).toMatch(
+      /^ev_feat_3d-engine-viewer_[a-f0-9]{8}$/,
+    );
+
+    // Approve button-wrap
+    const approvedWrap = applyApprovalDecision(wrapReport, {
+      nextStatus: 'approved',
+      decidedBy: 'Aiko Tanaka',
+      isHumanApprover: true,
+      note: 'Approved wrap fix',
+    });
+
+    // Adding an alphabetically earlier defect ("aaa-new-defect") MUST NOT shift button-wrap's ID
+    // and MUST NOT overwrite approvedWrap back to pending!
+    const reorderedScan = huntRecurringDefects(
+      [
+        ...makeDefectEvents('aaa-new-defect', 'New defect'),
+        ...makeDefectEvents('button-wrap', 'Wrap overflow'),
+      ],
+      { nowIso: '2026-12-06T11:00:00Z' },
+    );
+    expect(reorderedScan).toHaveLength(2);
+    const aaaReport = reorderedScan.find((f) => f.clusterKey === 'aaa-new-defect')!.approvalReport;
+    const rescannedWrap = reorderedScan.find((f) => f.clusterKey === 'button-wrap')!.approvalReport;
+    expect(aaaReport.id).toMatch(/^imp_defect_aaa-new-defect_[a-f0-9]{8}$/);
+    expect(rescannedWrap.id).toBe(wrapReport.id);
+
+    const merged1 = mergeScannedApprovalReports(
+      [approvedWrap],
+      [aaaReport, rescannedWrap],
+    );
+    expect(merged1.merged.size).toBe(2);
+    expect(merged1.merged.get(approvedWrap.id)?.status).toBe('approved');
+    expect(merged1.merged.get(approvedWrap.id)?.history).toHaveLength(1);
+    expect(merged1.merged.get(aaaReport.id)?.status).toBe('pending');
+
+    // If same base ID recurs after terminal decision WITH DIFFERENT contentHash, allocate
+    // content-qualified ID while preserving the prior terminal report intact!
+    const mutatedWrapScan = huntRecurringDefects(
+      makeDefectEvents('button-wrap', 'Brand new root cause symptom'),
+      { nowIso: '2026-12-06T12:00:00Z' },
+    );
+    const mutatedWrap = mutatedWrapScan[0]!.approvalReport;
+    expect(mutatedWrap.id).toBe(approvedWrap.id);
+    expect(mutatedWrap.contentHash).not.toBe(approvedWrap.contentHash);
+
+    const merged2 = mergeScannedApprovalReports(merged1.merged, [mutatedWrap]);
+    const expectedQualifiedId = `${mutatedWrap.id}_${mutatedWrap.contentHash!.slice(0, 8)}`;
+    expect(merged2.merged.get(approvedWrap.id)?.status).toBe('approved');
+    expect(merged2.merged.get(approvedWrap.id)?.history).toHaveLength(1);
+    expect(merged2.merged.get(expectedQualifiedId)?.status).toBe('pending');
+    expect(merged2.merged.get(expectedQualifiedId)?.contentHash).toBe(mutatedWrap.contentHash);
+
+    // Non-terminal on_hold report is also NEVER overwritten on rescan
+    const heldAaa = applyApprovalDecision(aaaReport, {
+      nextStatus: 'on_hold',
+      decidedBy: 'Claude Martin',
+      note: 'Holding for review',
+    });
+    const merged3 = mergeScannedApprovalReports([heldAaa], [aaaReport]);
+    expect(merged3.merged.get(aaaReport.id)?.status).toBe('on_hold');
+    expect(merged3.merged.get(aaaReport.id)?.history).toHaveLength(1);
   });
 });

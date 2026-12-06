@@ -110,8 +110,11 @@ import {
   applyApprovalDecision,
   auditOrcaRunGovernance,
   compareCohortMetrics,
+  computeReportContentHash,
   DEFAULT_COORDINATOR_NAME,
+  InvalidApprovalTransitionError,
   isNonHumanApproverId,
+  mergeScannedApprovalReports,
   normalizeActorId,
   renderApprovalReportMarkdown,
   renderGovernanceAuditMarkdown,
@@ -120,6 +123,7 @@ import {
   SCHEDULER_TRIGGERS,
   SeparationOfPowersError,
   TriggerScheduler,
+  VALID_APPROVAL_TRANSITIONS,
   type ApprovalReport,
   type ApprovalReportStatus,
   type CohortEvaluationTask,
@@ -167,6 +171,12 @@ function isPathInsideRoot(candidate: string, root: string): boolean {
   return !realRel.startsWith('..') && !path.isAbsolute(realRel);
 }
 
+const PROTECTED_INTERNAL_STATE_FILES = new Set([
+  'governance-state.json',
+  'studio-state.json',
+  'figma-policy.json',
+]);
+
 export function resolveSafeInputPath(
   rawPath: string,
   state: StudioRuntimeState,
@@ -175,7 +185,13 @@ export function resolveSafeInputPath(
   const candidate = path.resolve(state.paths.workspaceRoot, rawPath);
   const allowedRoots = [state.paths.workspaceRoot, state.paths.stateDir, ...extraAllowedRoots];
   if (!allowedRoots.some((root) => isPathInsideRoot(candidate, root))) {
-    throw new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
+    const err = new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
+    if (state.paths.usingPluginRootTempFallback) {
+      err.message =
+        `Path traversal rejected: "${rawPath}" escapes isolated plugin-root temp sandbox "${state.paths.workspaceRoot}". ` +
+        `MCP launched from the plugin install directory without a target project root; set DSS_WORKSPACE=/abs/path/to/your-project (or pass --workspace <dir>) to access project files.`;
+    }
+    throw err;
   }
   return canonicalizePath(candidate);
 }
@@ -184,7 +200,24 @@ export function resolveSafeOutputPath(
   rawPath: string,
   state: StudioRuntimeState,
 ): string {
-  return resolveSafeInputPath(rawPath, state);
+  const canonical = resolveSafeInputPath(rawPath, state);
+  const posixCanonical = canonical.replace(/\\/g, '/');
+  const posixRaw = rawPath.replace(/\\/g, '/');
+  const baseName = path.basename(canonical).toLowerCase();
+  const insideWorkspaceInternalDir =
+    isPathInsideRoot(canonical, path.join(state.paths.workspaceRoot, '.dss')) ||
+    isPathInsideRoot(canonical, path.join(state.paths.workspaceRoot, '.dss-studio'));
+  if (
+    insideWorkspaceInternalDir ||
+    /(^|\/)\.dss(-studio)?(\/|$)/i.test(posixCanonical) ||
+    /(^|\/)\.dss(-studio)?(\/|$)/i.test(posixRaw) ||
+    PROTECTED_INTERNAL_STATE_FILES.has(baseName)
+  ) {
+    const err = new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
+    err.message = `Path write rejected: "${rawPath}" targets protected internal state directory (.dss/.dss-studio) or state file ("${baseName}").`;
+    throw err;
+  }
+  return canonical;
 }
 
 function readJsonFileSafe<T>(filePath: string, label = 'JSON file'): T {
@@ -2173,7 +2206,52 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       handler: (args, state) => {
         const optInArg = asRecord(args['optInManifest']) as unknown as ExternalProjectOptIn | undefined;
         if (optInArg) {
-          state.dualScopeManager.optInExternalProject(optInArg);
+          // M8: Strictly validate Scope B optInManifest over MCP before registration:
+          // - require non-empty human optedInBy (reject bots/LLMs/agents)
+          // - reject autoApplyLowRisk === true over MCP
+          // - canonicalize & confine dataDir and every allowedPaths entry inside workspace/stateDir
+          const optedInBy = typeof optInArg.optedInBy === 'string' ? optInArg.optedInBy.trim() : '';
+          if (!optedInBy || isNonHumanApproverId(optedInBy)) {
+            throw new SeparationOfPowersError(
+              'HUMAN_APPROVAL_REQUIRED',
+              `MCP Scope B optInManifest requires an explicit human "optedInBy" actor; rejected "${String(optInArg.optedInBy ?? '')}" (Q61/Q67).`,
+              { proposerId: '', implementerId: '', evaluatorId: '', approverId: optedInBy },
+            );
+          }
+          if (optInArg.permissions?.autoApplyLowRisk === true) {
+            throw new SeparationOfPowersError(
+              'HUMAN_APPROVAL_REQUIRED',
+              'MCP Scope B optInManifest cannot set permissions.autoApplyLowRisk=true; auto-apply must remain false over MCP (Q61/Q67).',
+              { proposerId: '', implementerId: '', evaluatorId: '', approverId: optedInBy },
+            );
+          }
+          const rawDataDir = typeof optInArg.dataDir === 'string' ? optInArg.dataDir.trim() : '';
+          if (!rawDataDir) {
+            throw new Error('MCP Scope B optInManifest requires a non-empty "dataDir" inside workspaceRoot/stateDir.');
+          }
+          const confinedDataDir = resolveSafeOutputPath(rawDataDir, state);
+
+          if (!Array.isArray(optInArg.allowedPaths) || optInArg.allowedPaths.length === 0) {
+            throw new Error('MCP Scope B optInManifest requires a non-empty "allowedPaths" array confined to workspaceRoot/stateDir.');
+          }
+          const confinedAllowedPaths: string[] = [];
+          for (const rawAllowed of optInArg.allowedPaths) {
+            if (typeof rawAllowed !== 'string' || !rawAllowed.trim()) {
+              throw new Error('MCP Scope B optInManifest "allowedPaths" entries must be non-empty strings.');
+            }
+            confinedAllowedPaths.push(resolveSafeOutputPath(rawAllowed.trim(), state));
+          }
+
+          state.dualScopeManager.optInExternalProject({
+            ...optInArg,
+            optedInBy,
+            dataDir: confinedDataDir,
+            allowedPaths: confinedAllowedPaths,
+            permissions: {
+              ...optInArg.permissions,
+              autoApplyLowRisk: false,
+            },
+          });
         }
 
         const scope = (asString(args['scope']) ?? 'plugin-self-improvement') as SelfImprovementScopeKind;
@@ -2216,18 +2294,22 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           failureStore: state.failureStore,
         });
 
-        const storedReportIds: string[] = [];
-        for (const defect of runResult.defectsFound) {
-          state.approvalReports.set(defect.approvalReport.id, defect.approvalReport);
-          storedReportIds.push(defect.approvalReport.id);
+        // H1: Sync shared governance state first and merge deterministically without
+        // ever overwriting decided (approved/rejected/on_hold/reviewed) reports.
+        syncGovernanceStateFromDisk(state);
+        const incomingReports: ApprovalReport[] = [
+          ...runResult.defectsFound.map((d) => d.approvalReport),
+          ...runResult.featureCandidates
+            .map((c) => c.approvalReport)
+            .filter((r): r is ApprovalReport => r !== undefined),
+        ];
+        const mergeResult = mergeScannedApprovalReports(state.approvalReports, incomingReports);
+        state.approvalReports.clear();
+        for (const [id, report] of mergeResult.merged.entries()) {
+          state.approvalReports.set(id, report);
         }
-        for (const candidate of runResult.featureCandidates) {
-          if (candidate.approvalReport) {
-            state.approvalReports.set(candidate.approvalReport.id, candidate.approvalReport);
-            storedReportIds.push(candidate.approvalReport.id);
-          }
-        }
-        if (storedReportIds.length > 0) {
+        const storedReportIds = mergeResult.storedReportIds;
+        if (mergeResult.addedOrUpdatedIds.length > 0) {
           persistGovernanceState(state);
         }
 
@@ -2293,7 +2375,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       definition: {
         name: 'dss_improve_decide',
         description:
-          'Apply a Q62 user decision (approved, needs_improvement, on_hold, rejected, discussing, pending) to a Self-Improvement ApprovalReport with strict transition validation. Approving requires an out-of-band server-issued single-use humanApprovalToken bound to reportId and decidedBy.',
+          'Apply a Q62 user decision (approved, needs_improvement, on_hold, rejected, discussing, pending) to a Self-Improvement ApprovalReport with strict transition validation. Terminal transitions ("approved" and "rejected") require an out-of-band server-issued single-use humanApprovalToken bound to reportId, contentHash, and decidedBy.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -2305,7 +2387,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             decidedBy: { type: 'string' },
             humanApprovalToken: {
               type: 'string',
-              description: 'Single-use out-of-band human approval token required for nextStatus="approved".',
+              description: 'Single-use out-of-band human approval token required for terminal transitions ("approved" and "rejected").',
             },
             note: { type: 'string' },
           },
@@ -2353,9 +2435,13 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           );
         }
 
+        const isTerminalTransition = nextStatus === 'approved' || nextStatus === 'rejected';
+        const providedToken = asString(args['humanApprovalToken']);
+        const expectedContentHash = existing.contentHash ?? computeReportContentHash(existing);
+
         let isHumanApprover = false;
-        if (nextStatus === 'approved') {
-          if (existing.actors) {
+        if (isTerminalTransition) {
+          if (nextStatus === 'approved' && existing.actors) {
             const normalizedDecider = normalizeActorId(decidedBy);
             const proposerId = normalizeActorId(existing.actors.proposerId);
             const implementerId = normalizeActorId(existing.actors.implementerId);
@@ -2373,15 +2459,29 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             }
           }
 
+          // Reject invalid transitions before consuming a fresh token, while still
+          // rejecting missing/replayed/mismatched tokens with SeparationOfPowersError (L3 + H1).
+          const allowedNext = VALID_APPROVAL_TRANSITIONS[existing.status];
+          if (!providedToken && !allowedNext.includes(nextStatus)) {
+            throw new InvalidApprovalTransitionError(
+              existing.status,
+              nextStatus,
+              `Invalid approval report transition: "${existing.status}" -> "${nextStatus}". Allowed: ${
+                allowedNext.length > 0 ? allowedNext.join(', ') : '(terminal state)'
+              }.`,
+            );
+          }
+
           const tokenValid = consumeHumanApprovalToken(state, {
-            token: asString(args['humanApprovalToken']),
+            token: providedToken,
             reportId: existing.id,
+            contentHash: expectedContentHash,
             decidedBy,
           });
           if (!tokenValid) {
             throw new SeparationOfPowersError(
               'HUMAN_APPROVAL_REQUIRED',
-              `Approving report "${existing.id}" over MCP requires a valid, unused out-of-band humanApprovalToken bound to reportId and decidedBy (Q61/Q64).`,
+              `Transitioning report "${existing.id}" to terminal status "${nextStatus}" over MCP requires a valid, unused out-of-band humanApprovalToken bound to reportId, contentHash, and decidedBy (Q61/Q64).`,
               fallbackActors,
             );
           }
@@ -2645,22 +2745,24 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             note: asString(args['note']),
           });
 
-          const storedReportIds: string[] = [];
+          let storedReportIds: string[] = [];
           if (out.loopResult) {
-            for (const defect of out.loopResult.defectsFound) {
-              state.approvalReports.set(defect.approvalReport.id, defect.approvalReport);
-              storedReportIds.push(defect.approvalReport.id);
+            syncGovernanceStateFromDisk(state);
+            const incomingReports: ApprovalReport[] = [
+              ...out.loopResult.defectsFound.map((d) => d.approvalReport),
+              ...out.loopResult.featureCandidates
+                .map((c) => c.approvalReport)
+                .filter((r): r is ApprovalReport => r !== undefined),
+            ];
+            const mergeResult = mergeScannedApprovalReports(state.approvalReports, incomingReports);
+            state.approvalReports.clear();
+            for (const [id, report] of mergeResult.merged.entries()) {
+              state.approvalReports.set(id, report);
             }
-            for (const cand of out.loopResult.featureCandidates) {
-              if (cand.approvalReport) {
-                state.approvalReports.set(cand.approvalReport.id, cand.approvalReport);
-                storedReportIds.push(cand.approvalReport.id);
-              }
+            storedReportIds = mergeResult.storedReportIds;
+            if (mergeResult.addedOrUpdatedIds.length > 0) {
+              persistGovernanceState(state);
             }
-          }
-
-          if (storedReportIds.length > 0) {
-            persistGovernanceState(state);
           }
 
           return {

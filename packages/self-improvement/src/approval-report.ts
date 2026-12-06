@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { GraphUrn } from '@dss/core-graph';
 import {
   assertSeparationOfPowers,
@@ -53,6 +54,7 @@ export interface ApprovalTransitionEntry {
 
 export interface ApprovalReport {
   id: string;
+  contentHash?: string;
   title: string;
   summary: string;
   problem: string;
@@ -150,6 +152,157 @@ export const VALID_APPROVAL_TRANSITIONS: Readonly<
   rejected: Object.freeze([] as const),
 });
 
+export type ReportContentHashInput = Pick<
+  ApprovalReport,
+  | 'title'
+  | 'summary'
+  | 'problem'
+  | 'rootCause'
+  | 'codeDiffSummary'
+  | 'affectedScreens'
+  | 'impactGraphUrns'
+>;
+
+function canonicalizeForHash(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => canonicalizeForHash(item));
+  }
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b));
+    return Object.fromEntries(entries.map(([k, v]) => [k, canonicalizeForHash(v)]));
+  }
+  return value;
+}
+
+export function computeReportContentHash(report: ReportContentHashInput): string {
+  const canonicalPayload = canonicalizeForHash({
+    title: report.title,
+    summary: report.summary,
+    problem: report.problem,
+    rootCause: report.rootCause,
+    codeDiffSummary: {
+      filesChanged: report.codeDiffSummary.filesChanged,
+      insertions: report.codeDiffSummary.insertions,
+      deletions: report.codeDiffSummary.deletions,
+      highlights: [...report.codeDiffSummary.highlights],
+    },
+    affectedScreens: [...report.affectedScreens],
+    impactGraphUrns: [...new Set(report.impactGraphUrns)].sort((a, b) => a.localeCompare(b)),
+  });
+  return createHash('sha256').update(JSON.stringify(canonicalPayload)).digest('hex');
+}
+
+export function isTerminalApprovalStatus(status: ApprovalReportStatus): boolean {
+  return status === 'approved' || status === 'rejected';
+}
+
+export function isDecidedApprovalReport(report: ApprovalReport): boolean {
+  return (
+    report.status === 'approved' ||
+    report.status === 'rejected' ||
+    report.status === 'on_hold' ||
+    (Array.isArray(report.history) && report.history.length > 0)
+  );
+}
+
+export interface MergeScannedApprovalReportsResult {
+  merged: Map<string, ApprovalReport>;
+  storedReportIds: string[];
+  addedOrUpdatedIds: string[];
+}
+
+/**
+ * Merges incoming scan-generated ApprovalReports into existing state without ever
+ * clobbering decided (`approved`, `rejected`, `on_hold`, or reviewed) reports (H1).
+ *
+ * - Same ID + decided + identical contentHash -> keeps existing decided report untouched.
+ * - Same ID + terminal (`approved`/`rejected`) + different contentHash -> allocates
+ *   a content-qualified ID (`${id}_${newHash.slice(0, 8)}`) while preserving the prior
+ *   terminal report intact.
+ * - Same ID + non-terminal decided (`on_hold` or existing review history) -> never overwrites.
+ */
+export function mergeScannedApprovalReports(
+  existing: ReadonlyMap<string, ApprovalReport> | readonly ApprovalReport[],
+  incoming: readonly ApprovalReport[],
+): MergeScannedApprovalReportsResult {
+  const merged = new Map<string, ApprovalReport>();
+  const existingList: Iterable<ApprovalReport> =
+    existing instanceof Map
+      ? existing.values()
+      : (existing as readonly ApprovalReport[]);
+  for (const report of existingList) {
+    merged.set(report.id, report);
+  }
+
+  const storedReportIds: string[] = [];
+  const addedOrUpdatedIds: string[] = [];
+
+  for (const rawReport of incoming) {
+    const incomingHash = rawReport.contentHash ?? computeReportContentHash(rawReport);
+    const report: ApprovalReport = rawReport.contentHash
+      ? rawReport
+      : { ...rawReport, contentHash: incomingHash };
+
+    const prev = merged.get(report.id);
+    if (!prev) {
+      merged.set(report.id, report);
+      storedReportIds.push(report.id);
+      addedOrUpdatedIds.push(report.id);
+      continue;
+    }
+
+    const prevHash = prev.contentHash ?? computeReportContentHash(prev);
+    if (isDecidedApprovalReport(prev)) {
+      if (prevHash === incomingHash) {
+        // Identical content for an already-decided report: preserve intact.
+        storedReportIds.push(prev.id);
+        continue;
+      }
+
+      if (isTerminalApprovalStatus(prev.status)) {
+        // Prior terminal report had different content: allocate content-qualified ID
+        // so the prior terminal report stays untouched.
+        const qualifiedId = `${report.id}_${incomingHash.slice(0, 8)}`;
+        const existingQualified = merged.get(qualifiedId);
+        if (!existingQualified) {
+          const qualifiedReport: ApprovalReport = {
+            ...report,
+            id: qualifiedId,
+          };
+          merged.set(qualifiedId, qualifiedReport);
+          storedReportIds.push(qualifiedId);
+          addedOrUpdatedIds.push(qualifiedId);
+        } else {
+          storedReportIds.push(existingQualified.id);
+        }
+        continue;
+      }
+
+      // Non-terminal decided report (on_hold or existing human review history): never overwrite.
+      storedReportIds.push(prev.id);
+      continue;
+    }
+
+    // Existing report is undecided (pending/discussing with empty history)
+    if (prevHash === incomingHash) {
+      // Ensure contentHash is populated on legacy records without churning timestamps
+      if (!prev.contentHash) {
+        merged.set(prev.id, { ...prev, contentHash: prevHash });
+        addedOrUpdatedIds.push(prev.id);
+      }
+      storedReportIds.push(prev.id);
+    } else {
+      merged.set(report.id, report);
+      storedReportIds.push(report.id);
+      addedOrUpdatedIds.push(report.id);
+    }
+  }
+
+  return { merged, storedReportIds, addedOrUpdatedIds };
+}
+
 export function buildApprovalReport(input: BuildApprovalReportInput): ApprovalReport {
   for (const field of ['id', 'title', 'summary', 'problem', 'rootCause'] as const) {
     if (!input[field] || !input[field].trim()) {
@@ -167,20 +320,36 @@ export function buildApprovalReport(input: BuildApprovalReportInput): ApprovalRe
   const status: ApprovalReportStatus =
     input.initialStatus ?? (input.requiresDiscussion ? 'discussing' : 'pending');
 
+  const normalizedAffectedScreens = [...input.affectedScreens];
+  const normalizedCodeDiffSummary: CodeDiffSummary = {
+    ...input.codeDiffSummary,
+    highlights: [...input.codeDiffSummary.highlights],
+  };
+  const normalizedImpactGraphUrns = [...new Set(input.impactGraphUrns)].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  const contentHash = computeReportContentHash({
+    title: input.title,
+    summary: input.summary,
+    problem: input.problem,
+    rootCause: input.rootCause,
+    codeDiffSummary: normalizedCodeDiffSummary,
+    affectedScreens: normalizedAffectedScreens,
+    impactGraphUrns: normalizedImpactGraphUrns,
+  });
+
   return {
     id: input.id,
+    contentHash,
     title: input.title,
     summary: input.summary,
     problem: input.problem,
     rootCause: input.rootCause,
     beforeAfterMetrics: input.beforeAfterMetrics.map((m) => ({ ...m })),
     remainingRisks: [...input.remainingRisks],
-    affectedScreens: [...input.affectedScreens],
-    codeDiffSummary: {
-      ...input.codeDiffSummary,
-      highlights: [...input.codeDiffSummary.highlights],
-    },
-    impactGraphUrns: [...new Set(input.impactGraphUrns)].sort((a, b) => a.localeCompare(b)),
+    affectedScreens: normalizedAffectedScreens,
+    codeDiffSummary: normalizedCodeDiffSummary,
+    impactGraphUrns: normalizedImpactGraphUrns,
     evidenceRefs: input.evidenceRefs.map((e) => ({ ...e })),
     status,
     requiresDiscussion: input.requiresDiscussion,
@@ -286,8 +455,11 @@ export function applyApprovalDecision(
     note: decision.note,
   };
 
+  const contentHash = report.contentHash ?? computeReportContentHash(report);
+
   return {
     ...report,
+    contentHash,
     status: decision.nextStatus,
     updatedAt: decidedAt,
     history: [...report.history, entry],

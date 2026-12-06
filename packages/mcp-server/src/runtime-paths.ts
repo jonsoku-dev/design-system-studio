@@ -32,6 +32,7 @@ export interface ResolvedRuntimePaths {
   knowledgeDir: string;
   graphPath: string;
   stateDir: string;
+  usingPluginRootTempFallback: boolean;
   warnings: string[];
 }
 
@@ -144,6 +145,7 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
   // Never let workspaceRoot or stateDir resolve to a plugin install root.
   const cwdIsPluginRoot = isPluginInstallDirectory(cwd, runtimeDir);
   let workspaceRoot: string;
+  let usingPluginRootTempFallback = false;
 
   if (options.workspaceRoot) {
     const explicitWs = path.resolve(options.workspaceRoot);
@@ -156,8 +158,9 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
         );
       } else {
         workspaceRoot = path.join(os.tmpdir(), `dss-mcp-session-${process.pid}`);
+        usingPluginRootTempFallback = true;
         warnings.push(
-          `workspaceRoot cannot be the plugin install directory; using isolated temp sandbox "${workspaceRoot}". Set DSS_WORKSPACE to your project directory.`,
+          `workspaceRoot cannot be the plugin install directory; using isolated temp sandbox "${workspaceRoot}". Set DSS_WORKSPACE (or --workspace) to your project directory.`,
         );
       }
     } else {
@@ -174,6 +177,7 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
       );
     } else {
       workspaceRoot = path.join(os.tmpdir(), `dss-mcp-session-${process.pid}`);
+      usingPluginRootTempFallback = true;
       warnings.push(
         `cwd is the plugin install directory; workspaceRoot cannot be the plugin install directory. Using isolated temp sandbox "${workspaceRoot}". Set DSS_WORKSPACE (or --workspace) to your project directory.`,
       );
@@ -220,6 +224,7 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
     knowledgeDir,
     graphPath,
     stateDir,
+    usingPluginRootTempFallback,
     warnings,
   };
 }

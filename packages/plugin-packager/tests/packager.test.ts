@@ -471,5 +471,17 @@ describe('@dss/plugin-packager', () => {
     expect(codexEntries).toContain('runtime/knowledge/v1.0.0/catalog.json');
     expect(codexEntries).toContain('LICENSE');
     expect(codexEntries).toContain('VERSION');
+
+    // M11: Both plugins/codex/INSTALL_CODEX.ko.md and generated INSTALL_GUIDE.ko.md clearly state
+    // DSS_WORKSPACE is Required with an exact copy-paste snippet.
+    const installCodexMd = readFileSync(
+      path.join(workspaceRoot, 'plugins', 'codex', 'INSTALL_CODEX.ko.md'),
+      'utf8',
+    );
+    expect(installCodexMd).toContain('필수(Required)');
+    expect(installCodexMd).toContain('"DSS_WORKSPACE": "/abs/path/to/your-project"');
+    const releaseGuideMd = readFileSync(path.join(outDir, 'INSTALL_GUIDE.ko.md'), 'utf8');
+    expect(releaseGuideMd).toContain('필수(Required)');
+    expect(releaseGuideMd).toContain('"DSS_WORKSPACE": "/abs/path/to/your-project"');
   }, 60_000);
 });

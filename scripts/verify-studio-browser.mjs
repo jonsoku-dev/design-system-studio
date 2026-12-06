@@ -630,10 +630,55 @@ async function run() {
     // TAB 7: Self-Improvement & Approvals
     // =========================================================================
     await cdp.evaluate(`document.querySelector('[data-testid="tab-approvals"]').click()`);
+    // M10: Fresh empty Studio workspace MUST yield 0 fabricated reports before real telemetry is ingested
+    await cdp.evaluate(`document.querySelector('[data-testid="btn-improve-scan"]').click()`);
+    const emptyScanCount = await cdp.evaluate(`(async () => {
+      await new Promise((r) => setTimeout(r, 250));
+      return document.querySelectorAll('#approval-reports-list .approval-card').length;
+    })()`);
+    assert(emptyScanCount === 0, `Expected 0 fabricated approval reports on empty workspace scan (M10), got ${emptyScanCount}`);
+
+    // Ingest real test telemetry events via POST /api/telemetry, then trigger scan via UI button
+    await cdp.evaluate(`(async () => {
+      const nonce = document.querySelector('meta[name="dss-studio-session"]')?.getAttribute('content') || '';
+      const res = await fetch('/api/telemetry', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-DSS-Studio-Session': nonce },
+        body: JSON.stringify({
+          events: [
+            {
+              signalType: 'visual_regression',
+              scopeId: 'plugin-core',
+              severity: 'error',
+              outcome: 'failure',
+              locale: 'ja-JP',
+              componentId: 'Button',
+              defectKey: 'ja-jp-line-break-overflow',
+              summary: 'Observed mobile Japanese CTA overflow in Studio E2E run #1.',
+              tags: ['ja-JP', 'typography', 'line-break'],
+            },
+            {
+              signalType: 'visual_regression',
+              scopeId: 'plugin-core',
+              severity: 'error',
+              outcome: 'failure',
+              locale: 'ja-JP',
+              componentId: 'Button',
+              defectKey: 'ja-jp-line-break-overflow',
+              summary: 'Observed mobile Japanese CTA overflow in Studio E2E run #2.',
+              tags: ['ja-JP', 'typography', 'line-break'],
+            },
+          ],
+        }),
+      });
+      if (!res.ok) throw new Error('POST /api/telemetry failed: ' + res.status);
+    })()`);
+
     await cdp.evaluate(`document.querySelector('[data-testid="btn-improve-scan"]').click()`);
     const reportCount = await cdp.waitFor(
       `document.querySelectorAll('#approval-reports-list .approval-card').length`,
-      'Approval reports rendered after scan',
+      'Approval reports rendered after ingesting real telemetry and scanning',
     );
     const hasTableAndRisks = await cdp.evaluate(`(() => {
       const el = document.getElementById('approval-reports-list');
@@ -658,7 +703,7 @@ async function run() {
     await cdp.evaluate(`document.querySelector('#approval-reports-list [data-decide-status="approved"]').click()`);
     await cdp.waitFor(
       `document.querySelector('#approval-reports-list .badge-status-approved') !== null`,
-      'Approval report transitioned to approved via /api/approvals/issue-token + X-DSS-Studio-Session',
+      'Approval report transitioned to approved via /api/approvals/issue-token + session cookie & X-DSS-Studio-Session',
     );
 
     // Toggle Q67 External Opt-In

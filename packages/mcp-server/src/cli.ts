@@ -431,13 +431,13 @@ export async function runCli(
             options.isInteractiveTty ?? isInteractiveTtyPair(options.stdin ?? process.stdin, stdout);
           if (
             !humanApprovalToken &&
-            nextStatus === 'approved' &&
+            (nextStatus === 'approved' || nextStatus === 'rejected') &&
             reportId &&
             !isNonHumanApproverId(decidedBy) &&
             isTty
           ) {
             const confirmed = await promptInteractiveYes(
-              `Confirm human approval of report "${reportId}" as "${decidedBy}"? Type "yes" to proceed: `,
+              `Confirm human decision "${nextStatus}" for report "${reportId}" as "${decidedBy}"? Type "yes" to proceed: `,
               options.stdin ?? process.stdin,
               stderr,
               options.interactiveConfirm,

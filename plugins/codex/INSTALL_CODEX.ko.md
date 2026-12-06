@@ -40,10 +40,28 @@ codex plugin list
 
 `.codex-plugin/plugin.json`의 `"mcpServers": "./.mcp.json"` 설정을 통해 Codex가 `./runtime/mcp-server.mjs`를 stdio JSON-RPC 2.0 MCP 서버로 실행합니다.
 
-필요 시 다음 환경 변수로 경로를 지정할 수 있습니다.
-- `DSS_WORKSPACE`: 대상 프로젝트 루트 경로
-- `DSS_KNOWLEDGE_DIR`: 벤치마크 지식 디렉터리 경로 (기본값: 번들 내 `./knowledge/v1.0.0`)
-- `DSS_STATE_DIR`: 로컬 상태·이력·자가개선 저장 경로 (기본값: `<workspace>/.dss`)
+> **중요 (필수 설정 — `DSS_WORKSPACE`)**: Codex가 플러그인 설치 루트에서 `.mcp.json`을 실행할 때 `DSS_WORKSPACE`가 설정되지 않으면 플러그인 디렉터리 오염을 방지하기 위해 프로세스별 임시 격리 샌드박스로 폴백되며, 프로젝트 외부 경로 접근이 거부됩니다. 대상 프로젝트에서 MCP 도구를 사용하려면 **`DSS_WORKSPACE`를 필수로 지정**하세요.
+
+`.mcp.json` (또는 Codex MCP 서버 설정)에 아래와 같이 `"env"` 블록을 추가하여 프로젝트 절대 경로를 지정합니다:
+
+```json
+{
+  "mcpServers": {
+    "design-system-studio": {
+      "command": "node",
+      "args": ["./runtime/mcp-server.mjs"],
+      "env": {
+        "DSS_WORKSPACE": "/abs/path/to/your-project"
+      }
+    }
+  }
+}
+```
+
+환경 변수 안내:
+- `DSS_WORKSPACE` (**필수(Required)**, 플러그인 루트에서 Codex MCP 실행 시): 대상 프로젝트 루트 절대 경로 (미지정 시 임시 샌드박스로 폴백되며 외부 경로 거부; CLI 사용 시 `--workspace <dir>`로도 지정 가능)
+- `DSS_KNOWLEDGE_DIR` (선택): 벤치마크 지식 디렉터리 경로 (기본값: 번들 내 `./knowledge/v1.0.0`)
+- `DSS_STATE_DIR` (선택): 로컬 상태·이력·자가개선 저장 경로 (기본값: `<workspace>/.dss`)
 
 ### 제공되는 48개 MCP 도구
 
