@@ -1875,13 +1875,39 @@ const GENERIC_IDENTIFIER_STOPWORDS = new Set([
   'ui',
   'kit',
   'ds',
+  'of',
+  'to',
+  'in',
+  'on',
+  'at',
+  'by',
+  'or',
+  'is',
+  'as',
+  'an',
+  'we',
+  'us',
+  'it',
+  'no',
+  'be',
+  'do',
+  'so',
+  'up',
+  'if',
+  'my',
+  'id',
+  '디자인',
+  '시스템',
+  '컴포넌트',
+  '토큰',
+  '라이브러리',
 ]);
 
 const VENDOR_CLASS_PREFIX_REGEX =
   /^(?:mui|chakra|ant|shadcn|radix|seed|tds|lds|dss|mantine|arco|primer|carbon|fluent|polaris|spectrum)(?:[-_A-Z]|$)/i;
 
 const VENDOR_DATA_ATTR_REGEX =
-  /\sdata-(?:system-id|direction-id|archetype|mui[a-z0-9-]*|chakra[a-z0-9-]*|ant[a-z0-9-]*|shadcn[a-z0-9-]*|radix[a-z0-9-]*|seed[a-z0-9-]*|tds[a-z0-9-]*|lds[a-z0-9-]*|dss[a-z0-9-]*|brand[a-z0-9-]*|vendor[a-z0-9-]*)=(?:"[^"]*"|'[^']*')/gi;
+  /\sdata-(?:system-id|direction-id|archetype|mui[a-z0-9-]*|chakra[a-z0-9-]*|ant[a-z0-9-]*|shadcn[a-z0-9-]*|radix[a-z0-9-]*|seed[a-z0-9-]*|tds[a-z0-9-]*|lds[a-z0-9-]*|dss[a-z0-9-]*|brand[a-z0-9-]*|vendor[a-z0-9-]*)=(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi;
 
 const VENDOR_DOC_OR_CDN_URL_REGEX =
   /https?:\/\/[^\s"'<>)]*(?:mui\.com|material-ui|chakra-ui|radix-ui|ant\.design|ant-design|shadcn|mantine\.dev|arco\.design|primer\.style|carbondesignsystem\.com|polaris\.shopify\.com|spectrum\.adobe\.com|fluent2\.microsoft\.design|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|esm\.sh)[^\s"'<>)]*/gi;
@@ -1893,21 +1919,29 @@ export function scrubHtmlAttribution(
 ): string {
   const lowerIdents = identifiers
     .map((id) => id.trim().toLowerCase())
-    .filter((id) => id.length >= 3);
+    .filter((id) => id.length >= 2);
 
   let scrubbed = html
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/\sstyle=(?:"[^"]*"|'[^']*')/gi, '')
-    .replace(/\sdata-system-id=(?:"[^"]*"|'[^']*')/gi, ` data-blind-label="${blindLabel}"`)
+    .replace(/\sstyle=(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi, '')
+    .replace(
+      /\sdata-system-id=(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi,
+      ` data-blind-label="${blindLabel}"`,
+    )
     .replace(VENDOR_DATA_ATTR_REGEX, '');
 
-  // Scrub vendor prefixes & candidate brand slugs from both class="..." and class='...' attributes
+  // Scrub vendor prefixes & candidate brand slugs from class="...", class='...', and unquoted class=... attributes
   scrubbed = scrubbed.replace(
-    /\bclass=(?:"([^"]*)"|'([^']*)')/gi,
-    (_full, doubleClasses: string | undefined, singleClasses: string | undefined) => {
-      const rawClasses = doubleClasses ?? singleClasses ?? '';
+    /\s?\bclass=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi,
+    (
+      _full,
+      doubleClasses: string | undefined,
+      singleClasses: string | undefined,
+      unquotedClasses: string | undefined,
+    ) => {
+      const rawClasses = doubleClasses ?? singleClasses ?? unquotedClasses ?? '';
       const kept = rawClasses
         .split(/\s+/)
         .map((cls) => cls.trim())
@@ -1925,16 +1959,50 @@ export function scrubHtmlAttribution(
           }
           return true;
         });
-      return kept.length > 0 ? `class="${kept.join(' ')}"` : '';
+      return kept.length > 0 ? ` class="${kept.join(' ')}"` : '';
     },
   );
 
-  // Scrub any remaining data-*="..." or data-*='...' attribute whose name/value leaks a candidate identifier
+  // Scrub vendor-prefixed or candidate-brand id attributes (quoted and unquoted)
   scrubbed = scrubbed.replace(
-    /\s(data-[a-z0-9-]+)=(?:"([^"]*)"|'([^']*)')/gi,
-    (full, attrName: string, doubleVal: string | undefined, singleVal: string | undefined) => {
+    /\s?\bid=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi,
+    (
+      full,
+      doubleVal: string | undefined,
+      singleVal: string | undefined,
+      unquotedVal: string | undefined,
+    ) => {
+      const rawId = (doubleVal ?? singleVal ?? unquotedVal ?? '').trim();
+      if (!rawId) return full;
+      const lowerId = rawId.toLowerCase();
+      if (
+        VENDOR_CLASS_PREFIX_REGEX.test(rawId) ||
+        lowerIdents.some(
+          (ident) =>
+            lowerId === ident ||
+            lowerId.startsWith(`${ident}-`) ||
+            lowerId.startsWith(`${ident}_`) ||
+            (ident.length >= 3 && lowerId.includes(ident)),
+        )
+      ) {
+        return '';
+      }
+      return full;
+    },
+  );
+
+  // Scrub any remaining data-*="..." / data-*='...' / data-*=... attribute whose name/value leaks a candidate identifier
+  scrubbed = scrubbed.replace(
+    /\s(data-[a-z0-9-]+)=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi,
+    (
+      full,
+      attrName: string,
+      doubleVal: string | undefined,
+      singleVal: string | undefined,
+      unquotedVal: string | undefined,
+    ) => {
       if (attrName.toLowerCase() === 'data-blind-label') return full;
-      const attrVal = doubleVal ?? singleVal ?? '';
+      const attrVal = doubleVal ?? singleVal ?? unquotedVal ?? '';
       const lowerAttr = `${attrName} ${attrVal}`.toLowerCase();
       if (lowerIdents.some((ident) => lowerAttr.includes(ident))) {
         return '';
@@ -1953,9 +2021,9 @@ export function scrubHtmlAttribution(
 function normalizeHtmlForContentHash(candidate: BlindComparisonCandidate): string {
   const identifiers = collectBrandIdentifiers(candidate);
   const scrubbed = scrubHtmlAttribution(candidate.renderedHtml, identifiers, '[SOURCE]')
-    .replace(/\sdata-blind-label=(?:"[^"]*"|'[^']*')/gi, '')
-    .replace(/\sclass=(?:"[^"]*"|'[^']*')/gi, '')
-    .replace(/\sstyle=(?:"[^"]*"|'[^']*')/gi, '')
+    .replace(/\sdata-blind-label=(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi, '')
+    .replace(/\sclass=(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi, '')
+    .replace(/\sstyle=(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi, '')
     .replace(/='([^']*)'/g, '="$1"');
   return scrubbed.replace(/\s+/g, ' ').trim();
 }
@@ -1971,13 +2039,15 @@ function collectBrandIdentifiers(candidate: BlindComparisonCandidate): string[] 
   for (const raw of rawValues) {
     const trimmed = raw.trim();
     if (trimmed.length >= 2) {
-      identifiers.add(trimmed);
+      if (!GENERIC_IDENTIFIER_STOPWORDS.has(trimmed.toLowerCase())) {
+        identifiers.add(trimmed);
+      }
       const slug = slugify(trimmed);
       if (slug.length >= 2 && !GENERIC_IDENTIFIER_STOPWORDS.has(slug)) {
         identifiers.add(slug);
       }
-      for (const part of trimmed.toLowerCase().split(/[^a-z0-9]+/)) {
-        if (part.length >= 3 && !GENERIC_IDENTIFIER_STOPWORDS.has(part)) {
+      for (const part of trimmed.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
+        if (part.length >= 2 && !GENERIC_IDENTIFIER_STOPWORDS.has(part)) {
           identifiers.add(part);
         }
       }
@@ -2012,8 +2082,12 @@ function stripBrandTokenPrefix(tokenText: string, identifiers: readonly string[]
 function scrubTextAttribution(text: string, identifiers: readonly string[], blindLabel: string): string {
   let output = text;
   for (const ident of identifiers) {
-    if (ident.length >= 3) {
-      output = output.replace(new RegExp(escapeRegExp(ident), 'gi'), blindLabel);
+    if (ident.length < 2) continue;
+    const escaped = escapeRegExp(ident);
+    if (ident.length === 2 && /^[a-z0-9]{2}$/i.test(ident)) {
+      output = output.replace(new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'gi'), blindLabel);
+    } else {
+      output = output.replace(new RegExp(escaped, 'giu'), blindLabel);
     }
   }
   return output;

@@ -10,6 +10,7 @@ import {
   HttpImageGenerationProvider,
   LocalRasterSvgImageProvider,
   ReferencePathTraversalError,
+  ReferenceSecretFileError,
   ReferenceSizeLimitError,
   ReferenceSsrfError,
   assertSafeHttpTarget,
@@ -442,6 +443,10 @@ describe('Q13 real reference ingester', () => {
         'Proxy-Authorization': 'Basic dXNlcjpwYXNz',
         'X-Custom-Secret': 'top-secret',
         'X-User-Password': 'hunter2',
+        'X-Session-Id': 'sess_999999',
+        'X-Credential': 'cred_888888',
+        'X-My-Cookie': 'cookie_777',
+        'X-Pass-Header': 'pass_666',
         'X-Custom-Safe': 'preserved-value',
       },
     });
@@ -457,6 +462,10 @@ describe('Q13 real reference ingester', () => {
     expect(capturedOrigin2Headers['proxy-authorization']).toBeUndefined();
     expect(capturedOrigin2Headers['x-custom-secret']).toBeUndefined();
     expect(capturedOrigin2Headers['x-user-password']).toBeUndefined();
+    expect(capturedOrigin2Headers['x-session-id']).toBeUndefined();
+    expect(capturedOrigin2Headers['x-credential']).toBeUndefined();
+    expect(capturedOrigin2Headers['x-my-cookie']).toBeUndefined();
+    expect(capturedOrigin2Headers['x-pass-header']).toBeUndefined();
     expect(capturedOrigin2Headers['x-custom-safe']).toBe('preserved-value');
 
     // 2. Pinned DNS lookup prevents TOCTOU DNS rebinding (dnsLookupFn called once; Host header preserved)
@@ -509,6 +518,46 @@ describe('Q13 real reference ingester', () => {
         maxBytes: 1024,
       }),
     ).rejects.toThrow(ReferenceSizeLimitError);
+  });
+
+  it('R5 M7 regression: rejects secret dotfiles/keyfiles by default and never echoes raw contents or secrets from malformed JSON/text', async () => {
+    const dir = makeTempDir('dss-r5-m7-secrets-');
+    const secretVal = `${'sk_live_'}${'99SuperSecretTokenValue'}`;
+
+    // 1. Secret dotfiles and keyfiles MUST be rejected by default before reading
+    const secretFiles = ['.env', '.env.local', '.env.json', '.npmrc', 'tls.pem', 'server.key', 'id_rsa', 'id_ed25519'];
+    for (const fileName of secretFiles) {
+      writeFileSync(path.join(dir, fileName), `SECRET=${secretVal}\n`, 'utf8');
+      await expect(ingestReference(fileName, { baseDir: dir })).rejects.toThrow(ReferenceSecretFileError);
+      try {
+        await ingestReference(fileName, { baseDir: dir });
+      } catch (err) {
+        expect(String(err)).not.toContain(secretVal);
+      }
+    }
+
+    // 2. Malformed JSON file containing a secret MUST NOT echo raw file content or secret into title/excerpts
+    writeFileSync(
+      path.join(dir, 'broken.json'),
+      `{ "primary": "#1D4ED8", "apiKey": "${secretVal}"`,
+      'utf8',
+    );
+    const brokenJsonRes = await ingestReference('broken.json', { baseDir: dir });
+    expect(brokenJsonRes.status).toBe('ingested');
+    const serializedJsonRes = JSON.stringify(brokenJsonRes);
+    expect(serializedJsonRes).not.toContain(secretVal);
+    expect(brokenJsonRes.extractedSignals.title).toBe('broken.json');
+    expect(brokenJsonRes.extractedSignals.colors).toContain('#1D4ED8');
+
+    // 3. Plain text file containing a secret line MUST NOT echo secret into title or textExcerpts
+    writeFileSync(
+      path.join(dir, 'notes.txt'),
+      `API_KEY=${secretVal}\nClean heading for fintech UI\n`,
+      'utf8',
+    );
+    const txtRes = await ingestReference('notes.txt', { baseDir: dir });
+    expect(txtRes.status).toBe('ingested');
+    expect(JSON.stringify(txtRes)).not.toContain(secretVal);
   });
 });
 

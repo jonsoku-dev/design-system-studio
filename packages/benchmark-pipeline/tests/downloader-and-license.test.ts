@@ -480,4 +480,83 @@ describe('license inspector', () => {
     expect(readmeNcRepoRes.classification).toBe('restricted-reference-only');
     expect(readmeNcRepoRes.redistributionAllowed).toBe(false);
   });
+
+  it('R5 H5 + M12 regression: fails closed on English, Korean, and Japanese commercial/competing/evaluation/redistribution riders while keeping standard MIT/Apache/BSD-3 permissive', () => {
+    const root = createTempDir();
+
+    const mitBoilerplate =
+      'MIT License\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software, without restriction.\n';
+    const riders = [
+      'This software may not be used for commercial purposes.',
+      'You may not sell or redistribute the components as part of a UI library.',
+      'You may not create a competing product using this software.',
+      'Use of this library is limited to evaluation purposes.',
+      'Licensed for internal use only.',
+      'Licensed for academic use only.',
+      'Production deployment requires a commercial license.',
+      'Hosted usage requires a paid license.',
+      'This package cannot be used commercially.',
+      'This release excludes commercial use.',
+      'Distributed under a source-available license.',
+      'Licensed under the Business Source License (BSL-1.1).',
+      'Licensed under Elastic License 2.0.',
+      'Licensed under the Server Side Public License (SSPL).',
+      'Licensed under Functional Source License (FSL-1.1).',
+      'Do not redistribute without written approval.',
+      '비상업적 용도로만 사용할 수 있습니다.',
+      '본 소프트웨어는 상업적 이용 금지 조항이 적용됩니다.',
+      '상업적 목적으로 사용할 수 없습니다.',
+      '상업적 이용은 금지됩니다.',
+      '재배포를 금지합니다.',
+      '영리 목적으로 이용할 수 없다.',
+      '본 라이선스는 평가 목적으로만 허용됩니다.',
+      '무단 재배포 금지.',
+      '本ソフトウェアは非商用利用に限られます。',
+      '商用利用禁止。',
+      '商用目的での利用を禁止します。',
+      '商用利用はできません。',
+      '営利目的禁止。',
+      '営利目的での使用は禁止。',
+      '再配布禁止。',
+      '再配布は禁止。',
+    ];
+
+    for (let i = 0; i < riders.length; i += 1) {
+      const rider = riders[i]!;
+      const fullText = `${mitBoilerplate}\nAdditional condition: ${rider}\n`;
+
+      const detected = detectLicenseFromText(fullText);
+      expect(detected?.permissive, `Expected detectLicenseFromText permissive=false for: ${rider}`).toBe(
+        false,
+      );
+
+      const triaged = triageLicenseCompliance({
+        name: `rider-${i}`,
+        licenseField: 'MIT',
+        licenseText: fullText,
+      });
+      expect(triaged.category, `Expected non-permissive category for: ${rider}`).not.toBe('mit-permissive');
+      expect(triaged.redistributionAllowed).toBe(false);
+      expect(triaged.commercialSaaSAllowed).toBe(false);
+      expect(triaged.selfHostedKitResaleAllowed).toBe(false);
+
+      const repoDir = path.join(root, `rider-repo-${i}`);
+      mkdirSync(repoDir, { recursive: true });
+      writeFileSync(path.join(repoDir, 'LICENSE'), fullText, 'utf8');
+      writeFileSync(path.join(repoDir, 'package.json'), JSON.stringify({ name: `rider-${i}`, license: 'MIT' }));
+      const inspected = inspectRepoLicense(SAMPLE_TARGET, repoDir);
+      expect(inspected.redistributionAllowed).toBe(false);
+      expect(inspected.classification).toBe('restricted-reference-only');
+    }
+
+    // Standard verbatim permissive licenses (including Apache-2.0 and BSD-3 endorse clause) MUST remain permissive
+    const apacheText =
+      'Apache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/LICENSE-2.0\nYou may not use this file except in compliance with the License.\n';
+    const bsd3Text =
+      'BSD 3-Clause License\nRedistribution and use in source and binary forms, with or without modification, are permitted.\nNeither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.\n';
+    expect(detectLicenseFromText(apacheText)?.permissive).toBe(true);
+    expect(detectLicenseFromText(bsd3Text)?.permissive).toBe(true);
+    expect(triageLicenseCompliance({ name: 'apache-kit', licenseField: 'Apache-2.0', licenseText: apacheText }).category).toBe('mit-permissive');
+    expect(triageLicenseCompliance({ name: 'bsd3-kit', licenseField: 'BSD-3-Clause', licenseText: bsd3Text }).category).toBe('mit-permissive');
+  });
 });

@@ -1540,13 +1540,13 @@ function normalizeAuditScope(raw: string): string {
 }
 
 function doesWaiverScopeMatch(waiverScope: string, auditScope: string): boolean {
-  const normAudit = normalizeAuditScope(auditScope);
-  if (!normAudit) return true;
   const normWaiver = normalizeAuditScope(waiverScope);
   if (!normWaiver) return false;
   if (normWaiver === '*' || normWaiver === '**' || normWaiver === 'all' || normWaiver === 'global') {
     return true;
   }
+  const normAudit = normalizeAuditScope(auditScope);
+  if (!normAudit) return false;
   if (normWaiver === normAudit) return true;
   if (normWaiver.includes('*')) {
     const escaped = normWaiver
@@ -1660,10 +1660,12 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
       });
       continue;
     }
-    if (auditScope && !doesWaiverScopeMatch(waiver.scope, auditScope)) {
+    if (!doesWaiverScopeMatch(waiver.scope, auditScope)) {
       rejectedWaivers.push({
         waiver,
-        reason: `Waiver for ${waiver.ruleId} scoped to "${waiver.scope}" does not match target scope "${auditScope}".`,
+        reason: auditScope
+          ? `Waiver for ${waiver.ruleId} scoped to "${waiver.scope}" does not match target scope "${auditScope}".`
+          : `Waiver for ${waiver.ruleId} scoped to "${waiver.scope}" cannot apply when audit scope/target is omitted (use a global/wildcard scope or pass matching scope/target).`,
       });
       continue;
     }
@@ -1937,9 +1939,29 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
   const evalEvidence = (id: string): { status: AntiSlopCheckStatus; detail: string } => {
     const override = input.evidence?.checkOverrides?.[id];
     if (override) {
+      const requestedStatus = String(override.status ?? '').toUpperCase();
+      if (requestedStatus === 'WAIVED') {
+        const matchingWaiver = validWaiversByRule.get(id.toUpperCase());
+        if (!matchingWaiver) {
+          return {
+            status: 'FAIL',
+            detail: `Evidence override requested WAIVED for ${id} without a matching valid non-expired scope-matched waiver.`,
+          };
+        }
+        return {
+          status: 'UNVERIFIED',
+          detail: override.note ?? `Evidence override requested WAIVED for ${id}.`,
+        };
+      }
+      if (requestedStatus !== 'PASS' && requestedStatus !== 'N/A' && requestedStatus !== 'FAIL') {
+        return {
+          status: 'FAIL',
+          detail: `Unsupported evidence override status "${requestedStatus}" for ${id}.`,
+        };
+      }
       return {
-        status: override.status,
-        detail: override.note ?? `Evidence override recorded as ${override.status}.`,
+        status: requestedStatus as AntiSlopCheckStatus,
+        detail: override.note ?? `Evidence override recorded as ${requestedStatus}.`,
       };
     }
 
@@ -2044,16 +2066,18 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
   const automatedPassRate =
     automatedChecks.length > 0 ? Number(((automatedPassed / automatedChecks.length) * 100).toFixed(1)) : 0;
 
+  const hasWaivedChecks = counts.waived > 0 || activeWaivers.length > 0;
+
   let verdict: AntiSlopVerdict;
   if (counts.fail > 0) {
     verdict = 'FAIL';
-  } else if (strict && activeWaivers.length > 0) {
+  } else if (strict && hasWaivedChecks) {
     verdict = 'FAIL';
   } else if (counts.unverified > 0) {
     verdict = 'INCOMPLETE';
   } else if (!designMdStatus.valid) {
     verdict = 'FAIL';
-  } else if (activeWaivers.length > 0) {
+  } else if (hasWaivedChecks) {
     verdict = 'PASS WITH WAIVERS';
   } else {
     verdict = 'PASS';
@@ -2348,17 +2372,17 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
   const remotePatterns: Array<{ regex: RegExp; detail: string }> = [
     {
       regex:
-        /(?:curl|wget)[^\n|]*\|\s*(?:sudo\s+)?(?:env\s+)?(?:sh|bash|zsh|dash|ksh|node|nodejs|python3?|ruby|perl|php|deno|bun)\b/i,
+        /(?:curl|wget)[^\n]*?\|\s*(?:sudo\s+)?(?:(?:\/[^\s|]*\/)?env\s+(?:-\S+\s+)*)?(?:\/[^\s|]*\/)?(?:sh|bash|zsh|dash|ksh|node|nodejs|python3?|ruby|perl|php|deno|bun)\b/i,
       detail: 'Pipes remote network script directly into a local shell or script interpreter.',
     },
     {
       regex:
-        /(?:^|[\s`'"(;&|])(?:ba|z|da|k)?sh\s+-[a-z]*c\s+["'`]?\s*(?:\$\(|`)\s*(?:curl|wget)\b/i,
+        /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?(?:ba|z|da|k)?sh\s+-[a-z]*c\s+["'`]?\s*(?:\$\(|`)\s*(?:curl|wget)\b/i,
       detail: 'Executes remote network script via shell -c command substitution.',
     },
     {
       regex:
-        /(?:(?:^|[\s`'"(;&|])\.\s+|\b(?:bash|sh|zsh|source)\s+)<\(\s*(?:curl|wget)\b[\s\S]{0,400}?\)/i,
+        /(?:(?:^|[\s`'"(;&|])\.\s+|\b(?:\/[^\s`'"(;&|]*\/)?(?:bash|sh|zsh|source)\s+)<\(\s*(?:curl|wget)\b[\s\S]{0,400}?\)/i,
       detail: 'Executes remote script via shell process substitution (<(curl/wget)).',
     },
     {
@@ -2372,11 +2396,16 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
     },
     {
       regex:
-        /(?:curl|wget)\b[^\n]*(?:(?:-o|-O)\s+\S+|>\s*\S+)[^\n]*(?:&&|;)\s*(?:chmod\s+\+x\s+\S+\s*(?:&&|;)\s*)?(?:sh|bash|zsh|\.\/)/i,
+        /\b(?:iex|Invoke-Expression)\s*(?:\(|\s+)[\s\S]{0,60}?\b(?:irm|iwr|Invoke-RestMethod|Invoke-WebRequest)\b/i,
+      detail: 'Executes remote PowerShell download directly via Invoke-Expression (iex (irm ...)).',
+    },
+    {
+      regex:
+        /(?:curl|wget)\b[^\n]*(?:(?:-o|-O|--output)\s*=?\s*\S+|>\s*\S+)[^\n]*(?:&&|;|\r?\n[\s\r\n]*)(?:chmod\s+(?:\+x|[0-7]{3,4})\s+\S+\s*(?:&&|;|\r?\n[\s\r\n]*))?(?:(?:\/[^\s`'"(;&|]*\/)?(?:sh|bash|zsh|dash|ksh)\s+|\.\/)/i,
       detail: 'Downloads a remote script to disk and immediately executes it in a shell.',
     },
     {
-      regex: /(?:curl|wget)\b[^\n]*(?:&&|;)\s*(?:sh|bash|zsh|node|python3?|ruby|perl)\b/i,
+      regex: /(?:curl|wget)\b[^\n]*(?:&&|;)\s*(?:(?:\/[^\s`'"(;&|]*\/)?(?:sh|bash|zsh|node|python3?|ruby|perl))\b/i,
       detail: 'Chains remote download directly into shell/script execution.',
     },
     {
@@ -2402,14 +2431,25 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
     }
   }
 
-  const unpinnedPkgMatch = joinedText.match(
-    /\b(?:npx\s+(?:-y|--yes)|npm\s+exec(?:\s+(?:-y|--yes))?|pnpm\s+dlx|pnpx|bunx)(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)/i,
-  );
+  const unpinnedPkgPatterns: RegExp[] = [
+    /\bnpx\s+(?:(?:-y|--yes)(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)|(?:(?:--package(?:=|\s+)\S+|-p\s+\S+)\s+)+(?:-y|--yes)(?:\s+\S+)?)/i,
+    /\bnpm\s+(?:exec|x)(?:\s+(?:-y|--yes))?(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)/i,
+    /\b(?:pnpm\s+dlx|yarn\s+dlx|pnpx|bunx|uvx|pipx\s+run)(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)/i,
+  ];
+  let unpinnedPkgMatch: RegExpMatchArray | null = null;
+  for (const rx of unpinnedPkgPatterns) {
+    const m = joinedText.match(rx);
+    if (m) {
+      unpinnedPkgMatch = m;
+      break;
+    }
+  }
   if (unpinnedPkgMatch) {
     findings.push({
       code: 'UNPINNED_REMOTE_EXECUTION',
       severity: 'high',
-      detail: 'Executes unpinned remote package automatically via npx -y / npm exec / pnpm dlx / pnpx / bunx.',
+      detail:
+        'Executes unpinned remote package automatically via npx -y / npm exec|x / pnpm dlx / yarn dlx / pnpx / bunx / uvx / pipx run.',
       excerpt: unpinnedPkgMatch[0].slice(0, 140),
     });
   }
@@ -2427,7 +2467,7 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
   }
 
   const shellMatch = joinedText.match(
-    /(?:blender\s+--(?:background|python)|child_process|execSync|os\.system|subprocess\.run|sudo\s+|rm\s+-rf|(?:^|[\s`'"(;&|])(?:ba|z)?sh\s+-c\b)/i,
+    /(?:blender\s+--(?:background|python)|child_process|execSync|os\.system|subprocess\.run|sudo\s+|rm\s+-rf|(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?(?:ba|z|da|k)?sh\s+-[a-z]*c\b)/i,
   );
   if (shellMatch) {
     findings.push({

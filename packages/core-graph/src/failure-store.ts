@@ -82,6 +82,22 @@ function cleanExtractedValue(raw: string): string {
   return cleaned.trim().toLowerCase();
 }
 
+function parseVersionTuple(raw: string): number[] | null {
+  const cleaned = raw.trim().replace(/^['"`v]+|['"`]+$/gi, '');
+  if (!/^\d+(?:\.\d+)*$/.test(cleaned)) return null;
+  return cleaned.split('.').map((seg) => Number.parseInt(seg, 10));
+}
+
+function compareVersionTuples(a: number[], b: number[]): number {
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const av = a[i] ?? 0;
+    const bv = b[i] ?? 0;
+    if (av !== bv) return av > bv ? 1 : -1;
+  }
+  return 0;
+}
+
 const CLAUSE_NEGATION_REGEX =
   /(?:!==?|\b(?:not|except|unless|without|isn't|isnt|aren't|arent)\b|(?:아닌|아니면|아니어야|아닐|제외|않을|않으면|않는|않고))/iu;
 
@@ -95,7 +111,7 @@ function extractNegatedValuesForKey(clauseLower: string, keyLower: string): stri
       'giu',
     ),
     new RegExp(
-      `\\b(?:unless|except|without)\\s+(?:when\\s+)?${escapedKey}(?:\\s*(?:===?|==|=|:|is|are)\\s*|\\s+)([^\\s,;)]+)`,
+      `\\b(?:not|unless|except|without)\\s+(?:when\\s+)?${escapedKey}(?:\\s*(?:===?|==|=|:|is|are)\\s*|\\s+)([^\\s,;)]+)`,
       'giu',
     ),
     new RegExp(
@@ -115,6 +131,43 @@ function extractNegatedValuesForKey(clauseLower: string, keyLower: string): stri
   return [...values];
 }
 
+function evaluateRelationalComparisonsForKey(
+  clauseLower: string,
+  keyLower: string,
+  valLower: string,
+): 'matched' | 'unmatched' | null {
+  const escapedKey = escapeRegExp(keyLower);
+  const relRegex = new RegExp(
+    `(?:^|[\\s(,;!])(?:${escapedKey})(?:[이가은는])?\\s*(>=|<=|>|<)\\s*['"\`]?([^\\s,;)'"\`]+)['"\`]?`,
+    'giu',
+  );
+  const matches = [...clauseLower.matchAll(relRegex)];
+  if (matches.length === 0) return null;
+
+  const actualTuple = parseVersionTuple(valLower);
+  if (!actualTuple) return 'unmatched';
+
+  for (const m of matches) {
+    const op = m[1];
+    const rhsRaw = m[2] ? cleanExtractedValue(m[2]) : '';
+    const rhsTuple = parseVersionTuple(rhsRaw);
+    if (!rhsTuple) return 'unmatched';
+    const cmp = compareVersionTuples(actualTuple, rhsTuple);
+    const ok =
+      op === '>'
+        ? cmp > 0
+        : op === '>='
+          ? cmp >= 0
+          : op === '<'
+            ? cmp < 0
+            : op === '<='
+              ? cmp <= 0
+              : false;
+    if (!ok) return 'unmatched';
+  }
+  return 'matched';
+}
+
 function evaluateClauseForKey(
   clauseLower: string,
   keyLower: string,
@@ -126,6 +179,14 @@ function evaluateClauseForKey(
 
   const escapedKey = escapeRegExp(keyLower);
   const escapedVal = escapeRegExp(valLower);
+
+  const relResult = evaluateRelationalComparisonsForKey(clauseLower, keyLower, valLower);
+  if (relResult !== null) {
+    if (CLAUSE_NEGATION_REGEX.test(clauseLower)) {
+      return relResult === 'matched' ? 'negated' : 'matched';
+    }
+    return relResult;
+  }
 
   if (CLAUSE_NEGATION_REGEX.test(clauseLower)) {
     const negatedValues = extractNegatedValuesForKey(clauseLower, keyLower);
@@ -144,6 +205,16 @@ function evaluateClauseForKey(
   );
   if (directMatchRegex.test(clauseLower)) {
     return 'matched';
+  }
+
+  // If the clause has an explicit equality/colon operator for this key with a DIFFERENT value,
+  // do not fall through to loose substring matching.
+  const explicitOpForKeyRegex = new RegExp(
+    `${escapedKey}(?:[이가은는])?\\s*(?:===?|==|=|:|\\bis\\b)\\s*['"\`]?([^\\s,;)'"\`]+)`,
+    'iu',
+  );
+  if (explicitOpForKeyRegex.test(clauseLower)) {
+    return 'unmatched';
   }
 
   if (valLower.length >= 2 && containsValueToken(clauseLower, valLower)) {
@@ -173,7 +244,7 @@ function clauseHasExplicitConstraint(clauseLower: string, keyLower: string): boo
 }
 
 const EXPLICIT_CONDITION_KEY_REGEX =
-  /(?:^|[\s(,;\n])([a-z][a-z0-9_.-]*)\s*(?:===?|!==?|>=|<=|=|:(?!\/\/))/gi;
+  /(?:^|[\s(,;\n!])([a-z][a-z0-9_.-]*)\s*(?:===?|!==?|>=|<=|>|<|=|:(?!\/\/))/gi;
 const RESERVED_CONDITION_KEYWORDS = new Set([
   'and',
   'or',
@@ -204,23 +275,26 @@ type RetryExprToken =
   | { type: 'rparen' }
   | { type: 'or' }
   | { type: 'and' }
+  | { type: 'not' }
   | { type: 'atom'; text: string };
 
 type RetryExprNode =
   | { type: 'atom'; text: string }
+  | { type: 'not'; operand: RetryExprNode }
   | { type: 'and'; left: RetryExprNode; right: RetryExprNode }
   | { type: 'or'; left: RetryExprNode; right: RetryExprNode };
 
 type RetryExprEval = {
   hasKeys: boolean;
   matched: boolean;
+  missingKeys: boolean;
   reasons: string[];
 };
 
 function tokenizeRetryCondition(conditionLower: string): RetryExprToken[] {
   const tokens: RetryExprToken[] = [];
   const tokenRegex =
-    /\(|\)|[,;\n]+|(?<=^|[\s(),;\n])(?:or|또는)(?=$|[\s(),;\n])|(?<=^|[\s(),;\n])(?:and|그리고)(?=$|[\s(),;\n])/giu;
+    /(?<=^|[\s(,;\n])(?:(?:not|unless|except|without)(?:\s+when)?|!)\s*(?=\()|\(|\)|[,;\n]+|(?<=^|[\s(),;\n])(?:or|또는)(?=$|[\s(),;\n])|(?<=^|[\s(),;\n])(?:and|그리고)(?=$|[\s(),;\n])/giu;
   let lastIndex = 0;
 
   const pushAtom = (raw: string): void => {
@@ -236,13 +310,22 @@ function tokenizeRetryCondition(conditionLower: string): RetryExprToken[] {
       pushAtom(conditionLower.slice(lastIndex, index));
     }
     const raw = match[0];
-    const lower = raw.toLowerCase();
+    const trimmed = raw.trim().toLowerCase();
     if (raw === '(') {
       tokens.push({ type: 'lparen' });
     } else if (raw === ')') {
       tokens.push({ type: 'rparen' });
-    } else if (lower === 'or' || raw === '또는') {
+    } else if (trimmed === 'or' || trimmed === '또는') {
       tokens.push({ type: 'or' });
+    } else if (
+      trimmed === '!' ||
+      trimmed === 'not' ||
+      trimmed === 'unless' ||
+      trimmed === 'except' ||
+      trimmed === 'without' ||
+      /^(?:not|unless|except|without)\s+when$/.test(trimmed)
+    ) {
+      tokens.push({ type: 'not' });
     } else {
       tokens.push({ type: 'and' });
     }
@@ -283,14 +366,14 @@ function parseRetryConditionAst(conditionLower: string): RetryExprNode | null {
   };
 
   const parseAnd = (): RetryExprNode | null => {
-    let left = parsePrimary();
+    let left = parseUnary();
     while (true) {
       const next = peek();
       if (!next || next.type === 'or' || next.type === 'rparen') break;
       if (next.type === 'and') {
         consume();
       }
-      const right = parsePrimary();
+      const right = parseUnary();
       if (!left) {
         left = right;
       } else if (right) {
@@ -300,12 +383,24 @@ function parseRetryConditionAst(conditionLower: string): RetryExprNode | null {
     return left;
   };
 
+  const parseUnary = (): RetryExprNode | null => {
+    if (peek()?.type === 'not') {
+      consume();
+      const operand = parseUnary();
+      return operand ? { type: 'not', operand } : null;
+    }
+    return parsePrimary();
+  };
+
   const parsePrimary = (): RetryExprNode | null => {
     while (peek()?.type === 'rparen') {
       consume();
     }
     const next = peek();
     if (!next) return null;
+    if (next.type === 'not') {
+      return parseUnary();
+    }
     if (next.type === 'lparen') {
       consume();
       const inner = parseOr();
@@ -580,6 +675,7 @@ export class FailureStore {
 
         const evaluateAtom = (clause: string): RetryExprEval => {
           let clauseBlocked = false;
+          let missingKeys = false;
           let referencedClauseKeyCount = 0;
           let satisfiedClauseKeyCount = 0;
           const clauseReasons: string[] = [];
@@ -594,6 +690,7 @@ export class FailureStore {
               currentEnvLookup.has(keyLower);
             if (!hasCurrent) {
               clauseBlocked = true;
+              missingKeys = true;
               break;
             }
 
@@ -635,12 +732,13 @@ export class FailureStore {
           }
 
           if (referencedClauseKeyCount === 0) {
-            return { hasKeys: false, matched: false, reasons: [] };
+            return { hasKeys: false, matched: false, missingKeys: false, reasons: [] };
           }
           const matched = !clauseBlocked && satisfiedClauseKeyCount === referencedClauseKeyCount;
           return {
             hasKeys: true,
             matched,
+            missingKeys,
             reasons: matched ? dedupeStrings(clauseReasons) : [],
           };
         };
@@ -649,11 +747,29 @@ export class FailureStore {
           if (node.type === 'atom') {
             return evaluateAtom(node.text);
           }
+          if (node.type === 'not') {
+            const inner = evaluateNode(node.operand);
+            if (!inner.hasKeys) {
+              return { hasKeys: false, matched: false, missingKeys: false, reasons: [] };
+            }
+            if (inner.missingKeys) {
+              return { hasKeys: true, matched: false, missingKeys: true, reasons: [] };
+            }
+            if (inner.matched) {
+              return { hasKeys: true, matched: false, missingKeys: false, reasons: [] };
+            }
+            return {
+              hasKeys: true,
+              matched: true,
+              missingKeys: false,
+              reasons: ['Negated retry condition satisfied'],
+            };
+          }
           const left = evaluateNode(node.left);
           const right = evaluateNode(node.right);
           if (node.type === 'and') {
             if (!left.hasKeys && !right.hasKeys) {
-              return { hasKeys: false, matched: false, reasons: [] };
+              return { hasKeys: false, matched: false, missingKeys: false, reasons: [] };
             }
             if (!left.hasKeys) return right;
             if (!right.hasKeys) return left;
@@ -661,10 +777,16 @@ export class FailureStore {
               return {
                 hasKeys: true,
                 matched: true,
+                missingKeys: false,
                 reasons: dedupeStrings([...left.reasons, ...right.reasons]),
               };
             }
-            return { hasKeys: true, matched: false, reasons: [] };
+            return {
+              hasKeys: true,
+              matched: false,
+              missingKeys: left.missingKeys || right.missingKeys,
+              reasons: [],
+            };
           }
           // OR
           const hasKeys = left.hasKeys || right.hasKeys;
@@ -674,13 +796,19 @@ export class FailureStore {
             return {
               hasKeys: true,
               matched: true,
+              missingKeys: false,
               reasons: dedupeStrings([
                 ...(leftOk ? left.reasons : []),
                 ...(rightOk ? right.reasons : []),
               ]),
             };
           }
-          return { hasKeys, matched: false, reasons: [] };
+          return {
+            hasKeys,
+            matched: false,
+            missingKeys: (left.hasKeys && left.missingKeys) || (right.hasKeys && right.missingKeys),
+            reasons: [],
+          };
         };
 
         if (ast) {

@@ -821,4 +821,84 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     ]);
     expect(fullyApproved.effectiveSpec.tokens.find((t) => t.id === 'color.accent')).toBeUndefined();
   });
+
+  it('R5 M1 regression: evaluates real semver relational comparisons (>, >=, <, <=) and prefix group negation (not/unless/! (...))', () => {
+    const store = new FailureStore();
+    const baseInput = {
+      scope: 'design-system' as const,
+      targetUrns: [],
+      category: 'general-defect' as const,
+      problem: 'React compatibility regression',
+      hypothesis: 'Requires specific semver range',
+      attempt: 'Ran React compatibility verification',
+      diff: '+ version guard',
+      failedCheck: 'react-version-gate',
+      cause: 'Version mismatch',
+    };
+
+    const gtRec = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'react > 18.2.0',
+      environmentContext: { react: '18.2.0' },
+    });
+    const gteRec = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'react >= 19.0.0',
+      environmentContext: { react: '18.3.0' },
+    });
+    const notGroupRec = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'not (react=18)',
+      environmentContext: { react: '18' },
+    });
+    const unlessGroupRec = store.recordFailure({
+      ...baseInput,
+      retryCondition: 'unless (react=18)',
+      environmentContext: { react: '18' },
+    });
+    const bangGroupRec = store.recordFailure({
+      ...baseInput,
+      retryCondition: '!(react=18 or vue=3)',
+      environmentContext: { react: '18', vue: '3' },
+    });
+
+    // Missing react key MUST NOT satisfy not/unless/(...) or relational comparisons
+    const missingEnv = store.evaluateRetryConditions({ node: '22' });
+    expect(missingEnv.newlyEligible).toHaveLength(0);
+
+    // react=18 blocks not (react=18), unless (react=18), !(react=18 or vue=3), and relational >= / >
+    const at18 = store.evaluateRetryConditions({ react: '18', vue: '4' });
+    expect(at18.newlyEligible).toHaveLength(0);
+
+    // react=18.2.0 MUST stay blocked for "react > 18.2.0" (and react >= 19.0.0), while unlocking not/unless (react=18)
+    const at182 = store.evaluateRetryConditions({ react: '18.2.0', vue: '4' });
+    expect(at182.newlyEligible.map((e) => e.record.id).sort()).toEqual(
+      [notGroupRec.id, unlessGroupRec.id, bangGroupRec.id].sort(),
+    );
+    expect(at182.stillBlocked.map((r) => r.id).sort()).toEqual([gtRec.id, gteRec.id].sort());
+
+    // react=18.3.0 satisfies "react > 18.2.0" while keeping "react >= 19.0.0" blocked
+    const at183 = store.evaluateRetryConditions({ react: '18.3.0' });
+    expect(at183.newlyEligible.map((e) => e.record.id)).toEqual([gtRec.id]);
+    expect(at183.stillBlocked.map((r) => r.id)).toEqual([gteRec.id]);
+
+    // react=19.1.0 satisfies "react >= 19.0.0"
+    const at191 = store.evaluateRetryConditions({ react: '19.1.0' });
+    expect(at191.newlyEligible.map((e) => e.record.id)).toEqual([gteRec.id]);
+    expect(at191.stillBlocked).toHaveLength(0);
+
+    // Numeric semver comparison (18.10.0 > 18.2.0) and <= / < operators
+    const store2 = new FailureStore();
+    const numericGt = store2.recordFailure({
+      ...baseInput,
+      retryCondition: 'react > 18.2.0 and node <= 22.10.0',
+      environmentContext: { react: '18.2.0', node: '23.0.0' },
+    });
+    expect(store2.evaluateRetryConditions({ react: '18.10.0', node: '22.11.0' }).newlyEligible).toHaveLength(
+      0,
+    );
+    expect(
+      store2.evaluateRetryConditions({ react: '18.10.0', node: '22.10.0' }).newlyEligible.map((e) => e.record.id),
+    ).toEqual([numericGt.id]);
+  });
 });

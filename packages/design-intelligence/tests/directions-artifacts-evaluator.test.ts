@@ -1164,4 +1164,69 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       ],
     );
   });
+
+  it('R5 M6 regression: scrubs short (>=2 chars) ASCII/CJK brand names ("토스", "토스 디자인 시스템", "LG") and unquoted HTML attributes', () => {
+    const outDir = makeTempDir('dss-r5-m6-');
+    const baseSpec = generateDesignSystemBundle(
+      {
+        brief: {
+          projectId: 'm6-blind-base',
+          prompt: 'Korean fintech mobile banking system',
+          domain: 'fintech',
+          locale: 'ko-KR',
+        },
+      },
+      outDir,
+    ).spec;
+
+    const tossSpec: DesignSystemSpec = {
+      ...baseSpec,
+      id: 'toss-ds',
+      name: '토스 디자인 시스템',
+      principles: ['토스 디자인 시스템 기반 초간편 송금 UX', '토스 스타일 카드 대비'],
+    };
+    const lgSpec: DesignSystemSpec = {
+      ...baseSpec,
+      id: 'lg-ds',
+      name: 'LG Design System',
+      principles: ['LG enterprise clarity', 'LG hardware precision'],
+    };
+
+    runBlindComparison(
+      [
+        {
+          id: 'cand-toss',
+          sourceAttribution: '토스 디자인 시스템',
+          viewport: '1440x900',
+          spec: tossSpec,
+          renderedHtml:
+            '<main><button class=mui-btn id=mui-modal data-brand=toss>토스 디자인 시스템 / 토스 송금</button></main>',
+        },
+        {
+          id: 'cand-lg',
+          sourceAttribution: 'LG',
+          viewport: '1440x900',
+          spec: lgSpec,
+          renderedHtml:
+            '<main><button class=mui-btn id=mui-modal data-brand=lg>LG / LG 송금</button></main>',
+        },
+      ],
+      [
+        {
+          id: 'm6-unicode-unquoted-verifier',
+          evaluatorType: 'ai',
+          scoreCandidate: (view) => {
+            const combined = `${view.renderedHtml}\n${JSON.stringify(view.spec)}`;
+            expect(combined).not.toContain('토스');
+            expect(combined).not.toContain('토스 디자인 시스템');
+            expect(combined).not.toMatch(/(?<![A-Za-z0-9])LG(?![A-Za-z0-9])/);
+            expect(view.renderedHtml).not.toContain('mui-btn');
+            expect(view.renderedHtml).not.toContain('mui-modal');
+            expect(view.renderedHtml).not.toContain('data-brand');
+            return { score: 88 };
+          },
+        },
+      ],
+    );
+  });
 });
