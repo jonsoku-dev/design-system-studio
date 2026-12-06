@@ -1,0 +1,2725 @@
+{
+  "scope": "project.interviews",
+  "version": 1,
+  "date": "2026-12-06",
+  "canonical": "Markdown",
+  "snapshot": true,
+  "thread": "01a24afc-fb79-78e2-8d74-0c78ba7259b4",
+  "files": {
+    "README.md": "7bbbd2dc1c84f25ff99a6ab1edcd079bb0d8b82122bb7ab54b8ebc2c1b04c879",
+    "round-1.md": "79c68b25deb18c96daa3eeb75fee873bb9e52fc0c119dae4031fec2c6f7d9da7",
+    "round-2.md": "caa51dc6b6936223ab2126489e29cff0ca83d1c2e721b3dd3ad47fb23355d4aa",
+    "round-3.md": "9439bbad160dd8c99f2f770080bc0d225505c742bc778bb4c3a8bac14854e43d",
+    "round-4.md": "96bdb8a0a7207258104cccaf0eba2ed1657e2f07a5eb73bad0da32d131932558",
+    "users.md": "756314cd193f73568db34bd666ccd816508b5098deb6d8ec4606da7870532b89"
+  },
+  "nodes": [
+    {
+      "id": "U0",
+      "type": "user_message",
+      "location": "users.md#u0",
+      "message_id": "01a24afd-04d7-7362-9c8c-1c3b62b93235",
+      "sha256": "1dc953f2421ebf4bc5d0927d374d8f1ad5749e27dd8243b9fb9ddd078511d5ab"
+    },
+    {
+      "id": "U1",
+      "type": "user_message",
+      "location": "users.md#u1",
+      "message_id": "01a24b00-8afa-7482-b14b-1527f6abdbe1",
+      "sha256": "1e62c5f92305bd7e82f58c1ce99362507710ce3d7f767f36c58538660aa6b7fe"
+    },
+    {
+      "id": "U2",
+      "type": "user_message",
+      "location": "users.md#u2",
+      "message_id": "01a24b03-9745-7a61-a544-16e0f2a8a079",
+      "sha256": "58aa7a67866c2a0bc4517a7828298ea9d1eac38a86e9b4ba724b6061600a871d"
+    },
+    {
+      "id": "U3",
+      "type": "user_message",
+      "location": "users.md#u3",
+      "message_id": "01a24b06-79e9-71b0-a960-427768a1b886",
+      "sha256": "9a9c8d93886ead5adcdaf6056692d3e4c2bb9971185208cd8efd959f9030e7eb"
+    },
+    {
+      "id": "U4",
+      "type": "user_message",
+      "location": "users.md#u4",
+      "message_id": "01a24b06-fcb5-71c2-ae24-d59d5be1e5d2",
+      "sha256": "4debc60613526cada2fa661d12c164c95ee912e4b25a6e9d1f669f551a976d2d"
+    },
+    {
+      "id": "U5",
+      "type": "user_message",
+      "location": "users.md#u5",
+      "message_id": "01a24b09-573d-7353-904a-f2db23582522",
+      "sha256": "01796b1422cb2ea59d55135c33ceefd9676f344f9dba74a7b0e776ab21e5c6da"
+    },
+    {
+      "id": "P01",
+      "type": "directive",
+      "location": "README.md#p01",
+      "title": "변경 추적",
+      "status": "confirmed"
+    },
+    {
+      "id": "P02",
+      "type": "directive",
+      "location": "README.md#p02",
+      "title": "자가개선",
+      "status": "confirmed"
+    },
+    {
+      "id": "P03",
+      "type": "directive",
+      "location": "README.md#p03",
+      "title": "인터뷰 기록",
+      "status": "confirmed"
+    },
+    {
+      "id": "P04",
+      "type": "directive",
+      "location": "README.md#p04",
+      "title": "Orca 오케스트레이션",
+      "status": "confirmed"
+    },
+    {
+      "id": "P05",
+      "type": "directive",
+      "location": "README.md#p05",
+      "title": "개발 전담",
+      "status": "confirmed"
+    },
+    {
+      "id": "P06",
+      "type": "directive",
+      "location": "README.md#p06",
+      "title": "다른 모델의 역할",
+      "status": "confirmed"
+    },
+    {
+      "id": "R1",
+      "type": "interview_round",
+      "location": "round-1.md",
+      "message_id": "msg_0ddc17899b45ae19016b153ee7240487d0bb82bd9af51ee417",
+      "sha256": "10624216618e2d2cf459cb0c9592a9ec42fba5692a37c0df9f53f638ca2ec716"
+    },
+    {
+      "id": "Q01",
+      "type": "decision",
+      "location": "README.md#d01",
+      "title": "산출물",
+      "question": "round-1.md#q01",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q02",
+      "type": "decision",
+      "location": "README.md#d02",
+      "title": "주요 사용자",
+      "question": "round-1.md#q02",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q03",
+      "type": "decision",
+      "location": "README.md#d03",
+      "title": "유형과 조합",
+      "question": "round-1.md#q03",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q04",
+      "type": "decision",
+      "location": "README.md#d04",
+      "title": "시작점",
+      "question": "round-1.md#q04",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q05",
+      "type": "decision",
+      "location": "README.md#d05",
+      "title": "AI의 주도권",
+      "question": "round-1.md#q05",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q06",
+      "type": "decision",
+      "location": "README.md#d06",
+      "title": "학습 범위",
+      "question": "round-1.md#q06",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q07",
+      "type": "decision",
+      "location": "README.md#d07",
+      "title": "독창성",
+      "question": "round-1.md#q07",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q08",
+      "type": "decision",
+      "location": "README.md#d08",
+      "title": "운영 수명주기",
+      "question": "round-1.md#q08",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q09",
+      "type": "decision",
+      "location": "README.md#d09",
+      "title": "독립성과 연동",
+      "question": "round-1.md#q09",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q10",
+      "type": "decision",
+      "location": "README.md#d10",
+      "title": "완성도",
+      "question": "round-1.md#q10",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "R2",
+      "type": "interview_round",
+      "location": "round-2.md",
+      "message_id": "msg_0ddc17899b45ae19016b153fb094b887d09c15405313e68475",
+      "sha256": "252fb6cd9c82fb437f76f27dd9c932996ab84537fd3ee476f317a06746e58722"
+    },
+    {
+      "id": "Q11",
+      "type": "decision",
+      "location": "README.md#d11",
+      "title": "입력 구체성",
+      "question": "round-2.md#q11",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q12",
+      "type": "decision",
+      "location": "README.md#d12",
+      "title": "인터뷰 방식",
+      "question": "round-2.md#q12",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q13",
+      "type": "decision",
+      "location": "README.md#d13",
+      "title": "참조 자료",
+      "question": "round-2.md#q13",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q14",
+      "type": "decision",
+      "location": "README.md#d14",
+      "title": "자동 조사",
+      "question": "round-2.md#q14",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q15",
+      "type": "decision",
+      "location": "README.md#d15",
+      "title": "방향 비교",
+      "question": "round-2.md#q15",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q16",
+      "type": "decision",
+      "location": "README.md#d16",
+      "title": "후보 조합",
+      "question": "round-2.md#q16",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q17",
+      "type": "decision",
+      "location": "README.md#d17",
+      "title": "감성 피드백",
+      "question": "round-2.md#q17",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q18",
+      "type": "decision",
+      "location": "README.md#d18",
+      "title": "취향 관리",
+      "question": "round-2.md#q18",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q19",
+      "type": "decision",
+      "location": "README.md#d19",
+      "title": "컴포넌트 구성",
+      "question": "round-2.md#q19",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q20",
+      "type": "decision",
+      "location": "README.md#d20",
+      "title": "규모",
+      "question": "round-2.md#q20",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q21",
+      "type": "decision",
+      "location": "README.md#d21",
+      "title": "브랜드 생성",
+      "question": "round-2.md#q21",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q22",
+      "type": "decision",
+      "location": "README.md#d22",
+      "title": "문서 사이트",
+      "question": "round-2.md#q22",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q23",
+      "type": "decision",
+      "location": "README.md#d23",
+      "title": "로컬 Studio",
+      "question": "round-2.md#q23",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q24",
+      "type": "decision",
+      "location": "README.md#d24",
+      "title": "직접 편집",
+      "question": "round-2.md#q24",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q25",
+      "type": "decision",
+      "location": "README.md#d25",
+      "title": "공유와 상속",
+      "question": "round-2.md#q25",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q26",
+      "type": "decision",
+      "location": "README.md#d26",
+      "title": "AI의 사용 흐름",
+      "question": "round-2.md#q26",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q27",
+      "type": "decision",
+      "location": "README.md#d27",
+      "title": "누락된 요소",
+      "question": "round-2.md#q27",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q28",
+      "type": "decision",
+      "location": "README.md#d28",
+      "title": "디자인 원본",
+      "question": "round-2.md#q28",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "R3",
+      "type": "interview_round",
+      "location": "round-3.md",
+      "message_id": "msg_0ddc17899b45ae19016b15406ce52887d09844034b03c36806",
+      "sha256": "19b08ec83865f96bbe626021548b0f0e3dce67919529e723552729c850465029"
+    },
+    {
+      "id": "Q29",
+      "type": "decision",
+      "location": "README.md#d29",
+      "title": "디자인 평가",
+      "question": "round-3.md#q29",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q30",
+      "type": "decision",
+      "location": "README.md#d30",
+      "title": "우선순위",
+      "question": "round-3.md#q30",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q31",
+      "type": "decision",
+      "location": "README.md#d31",
+      "title": "획일성 검토",
+      "question": "round-3.md#q31",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q32",
+      "type": "decision",
+      "location": "README.md#d32",
+      "title": "결정 근거",
+      "question": "round-3.md#q32",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q33",
+      "type": "decision",
+      "location": "README.md#d33",
+      "title": "유사도",
+      "question": "round-3.md#q33",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q34",
+      "type": "decision",
+      "location": "README.md#d34",
+      "title": "스타일 확장",
+      "question": "round-3.md#q34",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q35",
+      "type": "decision",
+      "location": "README.md#d35",
+      "title": "문화와 시장",
+      "question": "round-3.md#q35",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q36",
+      "type": "decision",
+      "location": "README.md#d36",
+      "title": "타이포그래피",
+      "question": "round-3.md#q36",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q37",
+      "type": "decision",
+      "location": "README.md#d37",
+      "title": "그래픽 자산",
+      "question": "round-3.md#q37",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q38",
+      "type": "decision",
+      "location": "README.md#d38",
+      "title": "모션",
+      "question": "round-3.md#q38",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q39",
+      "type": "decision",
+      "location": "README.md#d39",
+      "title": "UX Writing",
+      "question": "round-3.md#q39",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q40",
+      "type": "decision",
+      "location": "README.md#d40",
+      "title": "벤치마크 범위",
+      "question": "round-3.md#q40",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q41",
+      "type": "decision",
+      "location": "README.md#d41",
+      "title": "소스 분석",
+      "question": "round-3.md#q41",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q42",
+      "type": "decision",
+      "location": "README.md#d42",
+      "title": "교차 비교",
+      "question": "round-3.md#q42",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q43",
+      "type": "decision",
+      "location": "README.md#d43",
+      "title": "지식 구조",
+      "question": "round-3.md#q43",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q44",
+      "type": "decision",
+      "location": "README.md#d44",
+      "title": "원본 분리",
+      "question": "round-3.md#q44",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q45",
+      "type": "decision",
+      "location": "README.md#d45",
+      "title": "사용자 정의 학습",
+      "question": "round-3.md#q45",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q46",
+      "type": "decision",
+      "location": "README.md#d46",
+      "title": "지식 갱신",
+      "question": "round-3.md#q46",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q47",
+      "type": "decision",
+      "location": "README.md#d47",
+      "title": "평가 독립성",
+      "question": "round-3.md#q47",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q48",
+      "type": "decision",
+      "location": "README.md#d48",
+      "title": "자동 디자인 개선",
+      "question": "round-3.md#q48",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q49",
+      "type": "decision",
+      "location": "README.md#d49",
+      "title": "블라인드 비교",
+      "question": "round-3.md#q49",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q50",
+      "type": "decision",
+      "location": "README.md#d50",
+      "title": "실패에서 학습",
+      "question": "round-3.md#q50",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "R4",
+      "type": "interview_round",
+      "location": "round-4.md",
+      "message_id": "msg_0ddc17899b45ae19016b15414a733487d0bf714fe8f0a4faba",
+      "sha256": "0a285c73c582372a8a6ef0e2adc6a711289729f83281a7284dcbdb7265e33c87"
+    },
+    {
+      "id": "Q51",
+      "type": "decision",
+      "location": "README.md#d51",
+      "title": "세 가지 그래프",
+      "question": "round-4.md#q51",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q52",
+      "type": "decision",
+      "location": "README.md#d52",
+      "title": "추적 단위",
+      "question": "round-4.md#q52",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q53",
+      "type": "decision",
+      "location": "README.md#d53",
+      "title": "변경 감지",
+      "question": "round-4.md#q53",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q54",
+      "type": "decision",
+      "location": "README.md#d54",
+      "title": "영향 전파",
+      "question": "round-4.md#q54",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q55",
+      "type": "decision",
+      "location": "README.md#d55",
+      "title": "불일치 관리",
+      "question": "round-4.md#q55",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q56",
+      "type": "decision",
+      "location": "README.md#d56",
+      "title": "그래프 탐색",
+      "question": "round-4.md#q56",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q57",
+      "type": "decision",
+      "location": "README.md#d57",
+      "title": "개선 대상",
+      "question": "round-4.md#q57",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q58",
+      "type": "decision",
+      "location": "README.md#d58",
+      "title": "학습 데이터",
+      "question": "round-4.md#q58",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q59",
+      "type": "decision",
+      "location": "README.md#d59",
+      "title": "선제적 수정",
+      "question": "round-4.md#q59",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q60",
+      "type": "decision",
+      "location": "README.md#d60",
+      "title": "기능 발굴",
+      "question": "round-4.md#q60",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q61",
+      "type": "decision",
+      "location": "README.md#d61",
+      "title": "실행과 승인",
+      "question": "round-4.md#q61",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q62",
+      "type": "decision",
+      "location": "README.md#d62",
+      "title": "승인 보고서",
+      "question": "round-4.md#q62",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q63",
+      "type": "decision",
+      "location": "README.md#d63",
+      "title": "실행 조건",
+      "question": "round-4.md#q63",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q64",
+      "type": "decision",
+      "location": "README.md#d64",
+      "title": "검증 독립성",
+      "question": "round-4.md#q64",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q65",
+      "type": "decision",
+      "location": "README.md#d65",
+      "title": "실패 기록",
+      "question": "round-4.md#q65",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q66",
+      "type": "decision",
+      "location": "README.md#d66",
+      "title": "장기 평가",
+      "question": "round-4.md#q66",
+      "status": "accepted",
+      "implementation": "unverified"
+    },
+    {
+      "id": "Q67",
+      "type": "decision",
+      "location": "README.md#d67",
+      "title": "적용 범위",
+      "question": "round-4.md#q67",
+      "status": "accepted",
+      "implementation": "unverified"
+    }
+  ],
+  "edges": [
+    {
+      "source": "P01",
+      "relation": "stated_in",
+      "target": "U3"
+    },
+    {
+      "source": "P01",
+      "relation": "governs",
+      "target": "Q28"
+    },
+    {
+      "source": "P01",
+      "relation": "governs",
+      "target": "Q51"
+    },
+    {
+      "source": "P01",
+      "relation": "governs",
+      "target": "Q52"
+    },
+    {
+      "source": "P01",
+      "relation": "governs",
+      "target": "Q53"
+    },
+    {
+      "source": "P01",
+      "relation": "governs",
+      "target": "Q54"
+    },
+    {
+      "source": "P01",
+      "relation": "governs",
+      "target": "Q55"
+    },
+    {
+      "source": "P01",
+      "relation": "governs",
+      "target": "Q56"
+    },
+    {
+      "source": "P02",
+      "relation": "stated_in",
+      "target": "U4"
+    },
+    {
+      "source": "P02",
+      "relation": "governs",
+      "target": "Q48"
+    },
+    {
+      "source": "P02",
+      "relation": "governs",
+      "target": "Q57"
+    },
+    {
+      "source": "P02",
+      "relation": "governs",
+      "target": "Q58"
+    },
+    {
+      "source": "P02",
+      "relation": "governs",
+      "target": "Q59"
+    },
+    {
+      "source": "P02",
+      "relation": "governs",
+      "target": "Q60"
+    },
+    {
+      "source": "P02",
+      "relation": "governs",
+      "target": "Q61"
+    },
+    {
+      "source": "P02",
+      "relation": "governs",
+      "target": "Q62"
+    },
+    {
+      "source": "P02",
+      "relation": "governs",
+      "target": "Q63"
+    },
+    {
+      "source": "P02",
+      "relation": "governs",
+      "target": "Q64"
+    },
+    {
+      "source": "P02",
+      "relation": "governs",
+      "target": "Q65"
+    },
+    {
+      "source": "P02",
+      "relation": "governs",
+      "target": "Q66"
+    },
+    {
+      "source": "P02",
+      "relation": "governs",
+      "target": "Q67"
+    },
+    {
+      "source": "P03",
+      "relation": "stated_in",
+      "target": "U5"
+    },
+    {
+      "source": "P03",
+      "relation": "governs",
+      "target": "Q32"
+    },
+    {
+      "source": "P03",
+      "relation": "governs",
+      "target": "Q51"
+    },
+    {
+      "source": "P03",
+      "relation": "governs",
+      "target": "Q52"
+    },
+    {
+      "source": "P03",
+      "relation": "governs",
+      "target": "Q54"
+    },
+    {
+      "source": "P03",
+      "relation": "governs",
+      "target": "Q55"
+    },
+    {
+      "source": "P03",
+      "relation": "governs",
+      "target": "Q56"
+    },
+    {
+      "source": "P04",
+      "relation": "stated_in",
+      "target": "U5"
+    },
+    {
+      "source": "P04",
+      "relation": "governs",
+      "target": "Q47"
+    },
+    {
+      "source": "P04",
+      "relation": "governs",
+      "target": "Q57"
+    },
+    {
+      "source": "P04",
+      "relation": "governs",
+      "target": "Q61"
+    },
+    {
+      "source": "P04",
+      "relation": "governs",
+      "target": "Q64"
+    },
+    {
+      "source": "P05",
+      "relation": "stated_in",
+      "target": "U5"
+    },
+    {
+      "source": "P05",
+      "relation": "governs",
+      "target": "Q47"
+    },
+    {
+      "source": "P05",
+      "relation": "governs",
+      "target": "Q57"
+    },
+    {
+      "source": "P05",
+      "relation": "governs",
+      "target": "Q59"
+    },
+    {
+      "source": "P05",
+      "relation": "governs",
+      "target": "Q60"
+    },
+    {
+      "source": "P05",
+      "relation": "governs",
+      "target": "Q64"
+    },
+    {
+      "source": "P06",
+      "relation": "stated_in",
+      "target": "U5"
+    },
+    {
+      "source": "P06",
+      "relation": "governs",
+      "target": "Q47"
+    },
+    {
+      "source": "P06",
+      "relation": "governs",
+      "target": "Q49"
+    },
+    {
+      "source": "P06",
+      "relation": "governs",
+      "target": "Q61"
+    },
+    {
+      "source": "P06",
+      "relation": "governs",
+      "target": "Q64"
+    },
+    {
+      "source": "R1",
+      "relation": "approved_by",
+      "target": "U1"
+    },
+    {
+      "source": "R1",
+      "relation": "requested_by",
+      "target": "U0"
+    },
+    {
+      "source": "Q01",
+      "relation": "part_of",
+      "target": "R1"
+    },
+    {
+      "source": "Q01",
+      "relation": "approved_by",
+      "target": "U1"
+    },
+    {
+      "source": "Q01",
+      "relation": "see_also",
+      "target": "Q09"
+    },
+    {
+      "source": "Q01",
+      "relation": "see_also",
+      "target": "Q19"
+    },
+    {
+      "source": "Q01",
+      "relation": "see_also",
+      "target": "Q22"
+    },
+    {
+      "source": "Q01",
+      "relation": "see_also",
+      "target": "Q26"
+    },
+    {
+      "source": "Q01",
+      "relation": "see_also",
+      "target": "Q28"
+    },
+    {
+      "source": "Q02",
+      "relation": "part_of",
+      "target": "R1"
+    },
+    {
+      "source": "Q02",
+      "relation": "approved_by",
+      "target": "U1"
+    },
+    {
+      "source": "Q02",
+      "relation": "see_also",
+      "target": "Q05"
+    },
+    {
+      "source": "Q02",
+      "relation": "see_also",
+      "target": "Q12"
+    },
+    {
+      "source": "Q02",
+      "relation": "see_also",
+      "target": "Q26"
+    },
+    {
+      "source": "Q03",
+      "relation": "part_of",
+      "target": "R1"
+    },
+    {
+      "source": "Q03",
+      "relation": "approved_by",
+      "target": "U1"
+    },
+    {
+      "source": "Q03",
+      "relation": "see_also",
+      "target": "Q19"
+    },
+    {
+      "source": "Q03",
+      "relation": "see_also",
+      "target": "Q34"
+    },
+    {
+      "source": "Q03",
+      "relation": "see_also",
+      "target": "Q40"
+    },
+    {
+      "source": "Q04",
+      "relation": "part_of",
+      "target": "R1"
+    },
+    {
+      "source": "Q04",
+      "relation": "approved_by",
+      "target": "U1"
+    },
+    {
+      "source": "Q04",
+      "relation": "see_also",
+      "target": "Q11"
+    },
+    {
+      "source": "Q04",
+      "relation": "see_also",
+      "target": "Q13"
+    },
+    {
+      "source": "Q04",
+      "relation": "see_also",
+      "target": "Q28"
+    },
+    {
+      "source": "Q05",
+      "relation": "part_of",
+      "target": "R1"
+    },
+    {
+      "source": "Q05",
+      "relation": "approved_by",
+      "target": "U1"
+    },
+    {
+      "source": "Q05",
+      "relation": "see_also",
+      "target": "Q12"
+    },
+    {
+      "source": "Q05",
+      "relation": "see_also",
+      "target": "Q15"
+    },
+    {
+      "source": "Q06",
+      "relation": "part_of",
+      "target": "R1"
+    },
+    {
+      "source": "Q06",
+      "relation": "approved_by",
+      "target": "U1"
+    },
+    {
+      "source": "Q06",
+      "relation": "see_also",
+      "target": "Q40"
+    },
+    {
+      "source": "Q06",
+      "relation": "see_also",
+      "target": "Q41"
+    },
+    {
+      "source": "Q06",
+      "relation": "see_also",
+      "target": "Q43"
+    },
+    {
+      "source": "Q06",
+      "relation": "see_also",
+      "target": "Q44"
+    },
+    {
+      "source": "Q06",
+      "relation": "see_also",
+      "target": "Q45"
+    },
+    {
+      "source": "Q07",
+      "relation": "part_of",
+      "target": "R1"
+    },
+    {
+      "source": "Q07",
+      "relation": "approved_by",
+      "target": "U1"
+    },
+    {
+      "source": "Q07",
+      "relation": "see_also",
+      "target": "Q21"
+    },
+    {
+      "source": "Q07",
+      "relation": "see_also",
+      "target": "Q31"
+    },
+    {
+      "source": "Q07",
+      "relation": "see_also",
+      "target": "Q33"
+    },
+    {
+      "source": "Q08",
+      "relation": "part_of",
+      "target": "R1"
+    },
+    {
+      "source": "Q08",
+      "relation": "approved_by",
+      "target": "U1"
+    },
+    {
+      "source": "Q08",
+      "relation": "see_also",
+      "target": "Q25"
+    },
+    {
+      "source": "Q08",
+      "relation": "see_also",
+      "target": "Q46"
+    },
+    {
+      "source": "Q08",
+      "relation": "see_also",
+      "target": "Q54"
+    },
+    {
+      "source": "Q08",
+      "relation": "see_also",
+      "target": "Q67"
+    },
+    {
+      "source": "Q09",
+      "relation": "part_of",
+      "target": "R1"
+    },
+    {
+      "source": "Q09",
+      "relation": "approved_by",
+      "target": "U1"
+    },
+    {
+      "source": "Q09",
+      "relation": "see_also",
+      "target": "Q26"
+    },
+    {
+      "source": "Q09",
+      "relation": "see_also",
+      "target": "Q27"
+    },
+    {
+      "source": "Q09",
+      "relation": "see_also",
+      "target": "Q28"
+    },
+    {
+      "source": "Q09",
+      "relation": "see_also",
+      "target": "Q51"
+    },
+    {
+      "source": "Q10",
+      "relation": "part_of",
+      "target": "R1"
+    },
+    {
+      "source": "Q10",
+      "relation": "approved_by",
+      "target": "U1"
+    },
+    {
+      "source": "Q10",
+      "relation": "see_also",
+      "target": "Q29"
+    },
+    {
+      "source": "Q10",
+      "relation": "see_also",
+      "target": "Q49"
+    },
+    {
+      "source": "Q10",
+      "relation": "see_also",
+      "target": "Q66"
+    },
+    {
+      "source": "R2",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "R2",
+      "relation": "requested_by",
+      "target": "U1"
+    },
+    {
+      "source": "Q11",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q11",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q11",
+      "relation": "see_also",
+      "target": "Q12"
+    },
+    {
+      "source": "Q11",
+      "relation": "see_also",
+      "target": "Q13"
+    },
+    {
+      "source": "Q11",
+      "relation": "see_also",
+      "target": "Q17"
+    },
+    {
+      "source": "Q12",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q12",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q12",
+      "relation": "see_also",
+      "target": "Q05"
+    },
+    {
+      "source": "Q12",
+      "relation": "see_also",
+      "target": "Q15"
+    },
+    {
+      "source": "Q13",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q13",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q13",
+      "relation": "see_also",
+      "target": "Q14"
+    },
+    {
+      "source": "Q13",
+      "relation": "see_also",
+      "target": "Q18"
+    },
+    {
+      "source": "Q13",
+      "relation": "see_also",
+      "target": "Q45"
+    },
+    {
+      "source": "Q14",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q14",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q14",
+      "relation": "see_also",
+      "target": "Q35"
+    },
+    {
+      "source": "Q14",
+      "relation": "see_also",
+      "target": "Q40"
+    },
+    {
+      "source": "Q14",
+      "relation": "see_also",
+      "target": "Q43"
+    },
+    {
+      "source": "Q15",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q15",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q15",
+      "relation": "see_also",
+      "target": "Q16"
+    },
+    {
+      "source": "Q15",
+      "relation": "see_also",
+      "target": "Q29"
+    },
+    {
+      "source": "Q15",
+      "relation": "see_also",
+      "target": "Q33"
+    },
+    {
+      "source": "Q16",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q16",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q16",
+      "relation": "see_also",
+      "target": "Q15"
+    },
+    {
+      "source": "Q16",
+      "relation": "see_also",
+      "target": "Q17"
+    },
+    {
+      "source": "Q16",
+      "relation": "see_also",
+      "target": "Q24"
+    },
+    {
+      "source": "Q17",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q17",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q17",
+      "relation": "see_also",
+      "target": "Q16"
+    },
+    {
+      "source": "Q17",
+      "relation": "see_also",
+      "target": "Q32"
+    },
+    {
+      "source": "Q17",
+      "relation": "see_also",
+      "target": "Q50"
+    },
+    {
+      "source": "Q18",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q18",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q18",
+      "relation": "see_also",
+      "target": "Q33"
+    },
+    {
+      "source": "Q18",
+      "relation": "see_also",
+      "target": "Q45"
+    },
+    {
+      "source": "Q18",
+      "relation": "see_also",
+      "target": "Q58"
+    },
+    {
+      "source": "Q19",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q19",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q19",
+      "relation": "see_also",
+      "target": "Q03"
+    },
+    {
+      "source": "Q19",
+      "relation": "see_also",
+      "target": "Q20"
+    },
+    {
+      "source": "Q19",
+      "relation": "see_also",
+      "target": "Q27"
+    },
+    {
+      "source": "Q20",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q20",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q20",
+      "relation": "see_also",
+      "target": "Q19"
+    },
+    {
+      "source": "Q20",
+      "relation": "see_also",
+      "target": "Q40"
+    },
+    {
+      "source": "Q21",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q21",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q21",
+      "relation": "see_also",
+      "target": "Q07"
+    },
+    {
+      "source": "Q21",
+      "relation": "see_also",
+      "target": "Q37"
+    },
+    {
+      "source": "Q21",
+      "relation": "see_also",
+      "target": "Q38"
+    },
+    {
+      "source": "Q21",
+      "relation": "see_also",
+      "target": "Q39"
+    },
+    {
+      "source": "Q22",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q22",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q22",
+      "relation": "see_also",
+      "target": "Q01"
+    },
+    {
+      "source": "Q22",
+      "relation": "see_also",
+      "target": "Q23"
+    },
+    {
+      "source": "Q22",
+      "relation": "see_also",
+      "target": "Q55"
+    },
+    {
+      "source": "Q23",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q23",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q23",
+      "relation": "see_also",
+      "target": "Q22"
+    },
+    {
+      "source": "Q23",
+      "relation": "see_also",
+      "target": "Q24"
+    },
+    {
+      "source": "Q23",
+      "relation": "see_also",
+      "target": "Q56"
+    },
+    {
+      "source": "Q24",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q24",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q24",
+      "relation": "see_also",
+      "target": "Q23"
+    },
+    {
+      "source": "Q24",
+      "relation": "see_also",
+      "target": "Q28"
+    },
+    {
+      "source": "Q24",
+      "relation": "see_also",
+      "target": "Q53"
+    },
+    {
+      "source": "Q25",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q25",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q25",
+      "relation": "see_also",
+      "target": "Q28"
+    },
+    {
+      "source": "Q25",
+      "relation": "see_also",
+      "target": "Q46"
+    },
+    {
+      "source": "Q25",
+      "relation": "see_also",
+      "target": "Q54"
+    },
+    {
+      "source": "Q26",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q26",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q26",
+      "relation": "see_also",
+      "target": "Q09"
+    },
+    {
+      "source": "Q26",
+      "relation": "see_also",
+      "target": "Q27"
+    },
+    {
+      "source": "Q26",
+      "relation": "see_also",
+      "target": "Q55"
+    },
+    {
+      "source": "Q27",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q27",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q27",
+      "relation": "see_also",
+      "target": "Q19"
+    },
+    {
+      "source": "Q27",
+      "relation": "see_also",
+      "target": "Q26"
+    },
+    {
+      "source": "Q27",
+      "relation": "see_also",
+      "target": "Q61"
+    },
+    {
+      "source": "Q28",
+      "relation": "part_of",
+      "target": "R2"
+    },
+    {
+      "source": "Q28",
+      "relation": "approved_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q28",
+      "relation": "see_also",
+      "target": "Q24"
+    },
+    {
+      "source": "Q28",
+      "relation": "see_also",
+      "target": "Q51"
+    },
+    {
+      "source": "Q28",
+      "relation": "see_also",
+      "target": "Q53"
+    },
+    {
+      "source": "Q28",
+      "relation": "see_also",
+      "target": "Q54"
+    },
+    {
+      "source": "R3",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "R3",
+      "relation": "requested_by",
+      "target": "U2"
+    },
+    {
+      "source": "Q29",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q29",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q29",
+      "relation": "see_also",
+      "target": "Q30"
+    },
+    {
+      "source": "Q29",
+      "relation": "see_also",
+      "target": "Q47"
+    },
+    {
+      "source": "Q29",
+      "relation": "see_also",
+      "target": "Q49"
+    },
+    {
+      "source": "Q30",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q30",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q30",
+      "relation": "see_also",
+      "target": "Q29"
+    },
+    {
+      "source": "Q30",
+      "relation": "see_also",
+      "target": "Q31"
+    },
+    {
+      "source": "Q31",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q31",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q31",
+      "relation": "see_also",
+      "target": "Q07"
+    },
+    {
+      "source": "Q31",
+      "relation": "see_also",
+      "target": "Q33"
+    },
+    {
+      "source": "Q31",
+      "relation": "see_also",
+      "target": "Q34"
+    },
+    {
+      "source": "Q32",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q32",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q32",
+      "relation": "see_also",
+      "target": "Q43"
+    },
+    {
+      "source": "Q32",
+      "relation": "see_also",
+      "target": "Q52"
+    },
+    {
+      "source": "Q32",
+      "relation": "see_also",
+      "target": "Q56"
+    },
+    {
+      "source": "Q33",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q33",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q33",
+      "relation": "see_also",
+      "target": "Q07"
+    },
+    {
+      "source": "Q33",
+      "relation": "see_also",
+      "target": "Q18"
+    },
+    {
+      "source": "Q33",
+      "relation": "see_also",
+      "target": "Q49"
+    },
+    {
+      "source": "Q34",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q34",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q34",
+      "relation": "see_also",
+      "target": "Q03"
+    },
+    {
+      "source": "Q34",
+      "relation": "see_also",
+      "target": "Q35"
+    },
+    {
+      "source": "Q35",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q35",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q35",
+      "relation": "see_also",
+      "target": "Q14"
+    },
+    {
+      "source": "Q35",
+      "relation": "see_also",
+      "target": "Q36"
+    },
+    {
+      "source": "Q35",
+      "relation": "see_also",
+      "target": "Q39"
+    },
+    {
+      "source": "Q36",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q36",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q36",
+      "relation": "see_also",
+      "target": "Q15"
+    },
+    {
+      "source": "Q36",
+      "relation": "see_also",
+      "target": "Q35"
+    },
+    {
+      "source": "Q36",
+      "relation": "see_also",
+      "target": "Q49"
+    },
+    {
+      "source": "Q37",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q37",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q37",
+      "relation": "see_also",
+      "target": "Q21"
+    },
+    {
+      "source": "Q37",
+      "relation": "see_also",
+      "target": "Q34"
+    },
+    {
+      "source": "Q38",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q38",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q38",
+      "relation": "see_also",
+      "target": "Q24"
+    },
+    {
+      "source": "Q38",
+      "relation": "see_also",
+      "target": "Q29"
+    },
+    {
+      "source": "Q38",
+      "relation": "see_also",
+      "target": "Q30"
+    },
+    {
+      "source": "Q39",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q39",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q39",
+      "relation": "see_also",
+      "target": "Q21"
+    },
+    {
+      "source": "Q39",
+      "relation": "see_also",
+      "target": "Q26"
+    },
+    {
+      "source": "Q39",
+      "relation": "see_also",
+      "target": "Q35"
+    },
+    {
+      "source": "Q40",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q40",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q40",
+      "relation": "see_also",
+      "target": "Q06"
+    },
+    {
+      "source": "Q40",
+      "relation": "see_also",
+      "target": "Q41"
+    },
+    {
+      "source": "Q40",
+      "relation": "see_also",
+      "target": "Q44"
+    },
+    {
+      "source": "Q41",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q41",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q41",
+      "relation": "see_also",
+      "target": "Q40"
+    },
+    {
+      "source": "Q41",
+      "relation": "see_also",
+      "target": "Q42"
+    },
+    {
+      "source": "Q41",
+      "relation": "see_also",
+      "target": "Q43"
+    },
+    {
+      "source": "Q42",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q42",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q42",
+      "relation": "see_also",
+      "target": "Q19"
+    },
+    {
+      "source": "Q42",
+      "relation": "see_also",
+      "target": "Q41"
+    },
+    {
+      "source": "Q42",
+      "relation": "see_also",
+      "target": "Q43"
+    },
+    {
+      "source": "Q43",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q43",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q43",
+      "relation": "see_also",
+      "target": "Q32"
+    },
+    {
+      "source": "Q43",
+      "relation": "see_also",
+      "target": "Q44"
+    },
+    {
+      "source": "Q43",
+      "relation": "see_also",
+      "target": "Q51"
+    },
+    {
+      "source": "Q44",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q44",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q44",
+      "relation": "see_also",
+      "target": "Q06"
+    },
+    {
+      "source": "Q44",
+      "relation": "see_also",
+      "target": "Q40"
+    },
+    {
+      "source": "Q44",
+      "relation": "see_also",
+      "target": "Q45"
+    },
+    {
+      "source": "Q45",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q45",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q45",
+      "relation": "see_also",
+      "target": "Q13"
+    },
+    {
+      "source": "Q45",
+      "relation": "see_also",
+      "target": "Q18"
+    },
+    {
+      "source": "Q45",
+      "relation": "see_also",
+      "target": "Q58"
+    },
+    {
+      "source": "Q46",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q46",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q46",
+      "relation": "see_also",
+      "target": "Q25"
+    },
+    {
+      "source": "Q46",
+      "relation": "see_also",
+      "target": "Q43"
+    },
+    {
+      "source": "Q46",
+      "relation": "see_also",
+      "target": "Q54"
+    },
+    {
+      "source": "Q47",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q47",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q47",
+      "relation": "see_also",
+      "target": "Q29"
+    },
+    {
+      "source": "Q47",
+      "relation": "see_also",
+      "target": "Q48"
+    },
+    {
+      "source": "Q47",
+      "relation": "see_also",
+      "target": "Q64"
+    },
+    {
+      "source": "Q48",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q48",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q48",
+      "relation": "see_also",
+      "target": "Q47"
+    },
+    {
+      "source": "Q48",
+      "relation": "see_also",
+      "target": "Q49"
+    },
+    {
+      "source": "Q48",
+      "relation": "see_also",
+      "target": "Q59"
+    },
+    {
+      "source": "Q48",
+      "relation": "see_also",
+      "target": "Q66"
+    },
+    {
+      "source": "Q49",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q49",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q49",
+      "relation": "see_also",
+      "target": "Q10"
+    },
+    {
+      "source": "Q49",
+      "relation": "see_also",
+      "target": "Q29"
+    },
+    {
+      "source": "Q49",
+      "relation": "see_also",
+      "target": "Q64"
+    },
+    {
+      "source": "Q50",
+      "relation": "part_of",
+      "target": "R3"
+    },
+    {
+      "source": "Q50",
+      "relation": "approved_by",
+      "target": "U3"
+    },
+    {
+      "source": "Q50",
+      "relation": "see_also",
+      "target": "Q18"
+    },
+    {
+      "source": "Q50",
+      "relation": "see_also",
+      "target": "Q58"
+    },
+    {
+      "source": "Q50",
+      "relation": "see_also",
+      "target": "Q65"
+    },
+    {
+      "source": "R4",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "R4",
+      "relation": "requested_by",
+      "target": "U3"
+    },
+    {
+      "source": "R4",
+      "relation": "requested_by",
+      "target": "U4"
+    },
+    {
+      "source": "Q51",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q51",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q51",
+      "relation": "see_also",
+      "target": "Q28"
+    },
+    {
+      "source": "Q51",
+      "relation": "see_also",
+      "target": "Q43"
+    },
+    {
+      "source": "Q51",
+      "relation": "see_also",
+      "target": "Q52"
+    },
+    {
+      "source": "Q51",
+      "relation": "see_also",
+      "target": "Q56"
+    },
+    {
+      "source": "Q52",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q52",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q52",
+      "relation": "see_also",
+      "target": "Q32"
+    },
+    {
+      "source": "Q52",
+      "relation": "see_also",
+      "target": "Q51"
+    },
+    {
+      "source": "Q52",
+      "relation": "see_also",
+      "target": "Q54"
+    },
+    {
+      "source": "Q52",
+      "relation": "see_also",
+      "target": "Q55"
+    },
+    {
+      "source": "Q53",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q53",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q53",
+      "relation": "see_also",
+      "target": "Q28"
+    },
+    {
+      "source": "Q53",
+      "relation": "see_also",
+      "target": "Q54"
+    },
+    {
+      "source": "Q53",
+      "relation": "see_also",
+      "target": "Q63"
+    },
+    {
+      "source": "Q54",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q54",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q54",
+      "relation": "see_also",
+      "target": "Q25"
+    },
+    {
+      "source": "Q54",
+      "relation": "see_also",
+      "target": "Q53"
+    },
+    {
+      "source": "Q54",
+      "relation": "see_also",
+      "target": "Q55"
+    },
+    {
+      "source": "Q54",
+      "relation": "see_also",
+      "target": "Q61"
+    },
+    {
+      "source": "Q55",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q55",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q55",
+      "relation": "see_also",
+      "target": "Q22"
+    },
+    {
+      "source": "Q55",
+      "relation": "see_also",
+      "target": "Q52"
+    },
+    {
+      "source": "Q55",
+      "relation": "see_also",
+      "target": "Q54"
+    },
+    {
+      "source": "Q56",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q56",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q56",
+      "relation": "see_also",
+      "target": "Q23"
+    },
+    {
+      "source": "Q56",
+      "relation": "see_also",
+      "target": "Q51"
+    },
+    {
+      "source": "Q56",
+      "relation": "see_also",
+      "target": "Q55"
+    },
+    {
+      "source": "Q57",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q57",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q57",
+      "relation": "see_also",
+      "target": "Q48"
+    },
+    {
+      "source": "Q57",
+      "relation": "see_also",
+      "target": "Q61"
+    },
+    {
+      "source": "Q57",
+      "relation": "see_also",
+      "target": "Q64"
+    },
+    {
+      "source": "Q57",
+      "relation": "see_also",
+      "target": "Q67"
+    },
+    {
+      "source": "Q58",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q58",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q58",
+      "relation": "see_also",
+      "target": "Q18"
+    },
+    {
+      "source": "Q58",
+      "relation": "see_also",
+      "target": "Q45"
+    },
+    {
+      "source": "Q58",
+      "relation": "see_also",
+      "target": "Q50"
+    },
+    {
+      "source": "Q58",
+      "relation": "see_also",
+      "target": "Q66"
+    },
+    {
+      "source": "Q59",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q59",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q59",
+      "relation": "see_also",
+      "target": "Q58"
+    },
+    {
+      "source": "Q59",
+      "relation": "see_also",
+      "target": "Q62"
+    },
+    {
+      "source": "Q59",
+      "relation": "see_also",
+      "target": "Q64"
+    },
+    {
+      "source": "Q60",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q60",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q60",
+      "relation": "see_also",
+      "target": "Q27"
+    },
+    {
+      "source": "Q60",
+      "relation": "see_also",
+      "target": "Q58"
+    },
+    {
+      "source": "Q60",
+      "relation": "see_also",
+      "target": "Q61"
+    },
+    {
+      "source": "Q61",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q61",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q61",
+      "relation": "see_also",
+      "target": "Q57"
+    },
+    {
+      "source": "Q61",
+      "relation": "see_also",
+      "target": "Q62"
+    },
+    {
+      "source": "Q61",
+      "relation": "see_also",
+      "target": "Q64"
+    },
+    {
+      "source": "Q61",
+      "relation": "see_also",
+      "target": "Q67"
+    },
+    {
+      "source": "Q62",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q62",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q62",
+      "relation": "see_also",
+      "target": "Q54"
+    },
+    {
+      "source": "Q62",
+      "relation": "see_also",
+      "target": "Q59"
+    },
+    {
+      "source": "Q62",
+      "relation": "see_also",
+      "target": "Q61"
+    },
+    {
+      "source": "Q63",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q63",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q63",
+      "relation": "see_also",
+      "target": "Q48"
+    },
+    {
+      "source": "Q63",
+      "relation": "see_also",
+      "target": "Q53"
+    },
+    {
+      "source": "Q63",
+      "relation": "see_also",
+      "target": "Q59"
+    },
+    {
+      "source": "Q64",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q64",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q64",
+      "relation": "see_also",
+      "target": "Q47"
+    },
+    {
+      "source": "Q64",
+      "relation": "see_also",
+      "target": "Q49"
+    },
+    {
+      "source": "Q64",
+      "relation": "see_also",
+      "target": "Q61"
+    },
+    {
+      "source": "Q65",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q65",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q65",
+      "relation": "see_also",
+      "target": "Q43"
+    },
+    {
+      "source": "Q65",
+      "relation": "see_also",
+      "target": "Q50"
+    },
+    {
+      "source": "Q65",
+      "relation": "see_also",
+      "target": "Q59"
+    },
+    {
+      "source": "Q66",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q66",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q66",
+      "relation": "see_also",
+      "target": "Q10"
+    },
+    {
+      "source": "Q66",
+      "relation": "see_also",
+      "target": "Q48"
+    },
+    {
+      "source": "Q66",
+      "relation": "see_also",
+      "target": "Q58"
+    },
+    {
+      "source": "Q66",
+      "relation": "see_also",
+      "target": "Q64"
+    },
+    {
+      "source": "Q67",
+      "relation": "part_of",
+      "target": "R4"
+    },
+    {
+      "source": "Q67",
+      "relation": "approved_by",
+      "target": "U5"
+    },
+    {
+      "source": "Q67",
+      "relation": "see_also",
+      "target": "Q08"
+    },
+    {
+      "source": "Q67",
+      "relation": "see_also",
+      "target": "Q57"
+    },
+    {
+      "source": "Q67",
+      "relation": "see_also",
+      "target": "Q61"
+    }
+  ]
+}
