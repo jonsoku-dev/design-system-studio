@@ -15,7 +15,7 @@ import {
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '..', '..', '..');
-const cliDistPath = path.resolve(testDir, '..', 'dist', 'cli.js');
+const cliDistPath = path.resolve(testDir, '..', 'dist', 'cli-entry.js');
 const mcpEntryDistPath = path.resolve(testDir, '..', 'dist', 'mcp-entry.js');
 
 interface StdioRpcClient {

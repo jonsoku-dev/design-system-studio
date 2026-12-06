@@ -37,7 +37,7 @@ const RUNTIME_TARGETS: ReadonlyArray<{
   },
   {
     relativePath: 'runtime/cli.mjs',
-    entryPoint: 'packages/mcp-server/src/cli.ts',
+    entryPoint: 'packages/mcp-server/src/cli-entry.ts',
     external: ['@dss/studio-app'],
   },
   {

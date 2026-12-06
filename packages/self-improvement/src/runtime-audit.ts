@@ -32,6 +32,7 @@ export interface OrcaGovernanceAuditInput {
   expectedRunId?: string;
   expectedWorkerModel?: string;
   expectedReviewModel?: string;
+  allowedSupplementalReviewModels?: readonly string[];
   workers: readonly OrcaWorkerReceipt[];
   reviewSnapshots: readonly ReviewSnapshotEvidence[];
   auditedAt?: string;
@@ -97,6 +98,9 @@ export interface OrcaGovernanceAuditReport {
 export const DEFAULT_COORDINATOR_NAME = 'Antigravity Orchestrator (Neon)';
 export const DEFAULT_WORKER_MODEL = 'antigravity/gemini-4-neon';
 export const DEFAULT_REVIEW_MODEL = 'claude/claude-opus-5-5';
+export const DEFAULT_SUPPLEMENTAL_REVIEW_MODELS: readonly string[] = Object.freeze([
+  'antigravity/gemini-4-carbon',
+]);
 
 export const REVIEW_SNAPSHOT_FORBIDDEN_PATTERNS: readonly RegExp[] = Object.freeze([
   /^docs\/interview(\/|$)/,
@@ -145,7 +149,7 @@ function classifyWorkerRole(worker: OrcaWorkerReceipt): 'worker' | 'review' {
   if (
     /^review[-_]/i.test(wsBase) ||
     /\breview[-_]r\d+/i.test(wsBase) ||
-    /\breview\b.*\b(opus|claude|cold|isolated|artifact)\b/i.test(title)
+    /\breview\b.*\b(opus|claude|carbon|cold|isolated|artifact)\b/i.test(title)
   ) {
     return 'review';
   }
@@ -158,6 +162,11 @@ export function auditOrcaRunGovernance(
   const auditedAt = input.auditedAt ?? new Date().toISOString();
   const expectedWorkerModel = input.expectedWorkerModel ?? DEFAULT_WORKER_MODEL;
   const expectedReviewModel = input.expectedReviewModel ?? DEFAULT_REVIEW_MODEL;
+  const allowedSupplementalReviewModels = new Set(
+    (input.allowedSupplementalReviewModels ?? DEFAULT_SUPPLEMENTAL_REVIEW_MODELS)
+      .map((model) => model.trim())
+      .filter((model) => model.length > 0 && model !== expectedWorkerModel),
+  );
   const violations: string[] = [];
 
   // P04 checks
@@ -203,11 +212,16 @@ export function auditOrcaRunGovernance(
         unauthorizedWorkers.push(`${raw.dispatchId} (${workspace}: ${agent || 'missing'})`);
       }
     } else {
-      const isNonAntigravity =
+      const isPrimaryReviewModel =
         agent.length > 0 &&
         !agent.toLowerCase().startsWith('antigravity/') &&
-        agent !== expectedWorkerModel;
-      const matchesExpectedReview = expectedReviewModel ? agent === expectedReviewModel : true;
+        agent !== expectedWorkerModel &&
+        (!expectedReviewModel || agent === expectedReviewModel);
+      const isSupplementalReviewModel =
+        agent.length > 0 &&
+        agent !== expectedWorkerModel &&
+        allowedSupplementalReviewModels.has(agent);
+      const isAllowedReviewModel = isPrimaryReviewModel || isSupplementalReviewModel;
       const dirtyCount = raw.worktreeDirtyCount ?? (raw.worktreeStatusShort?.length ?? 0);
       const isCleanWorktree =
         raw.worktreeDirtyCount !== undefined
@@ -216,9 +230,13 @@ export function auditOrcaRunGovernance(
             ? raw.worktreeStatusShort.length === 0
             : false;
 
-      if (!isNonAntigravity || !matchesExpectedReview) {
+      if (!isAllowedReviewModel) {
         compliant = false;
-        reason = `Review worker must use distinct non-Antigravity model "${expectedReviewModel}", got "${agent || '(missing)'}".`;
+        const supplementalNote =
+          allowedSupplementalReviewModels.size > 0
+            ? ` (or supplemental read-only model ${[...allowedSupplementalReviewModels].join(', ')})`
+            : '';
+        reason = `Review worker must use distinct non-Antigravity model "${expectedReviewModel}"${supplementalNote} and never dev model "${expectedWorkerModel}", got "${agent || '(missing)'}".`;
       } else if (!isCleanWorktree) {
         compliant = false;
         reason = `Review worktree is not verified clean (dirtyCount=${dirtyCount}).`;
@@ -259,15 +277,26 @@ export function auditOrcaRunGovernance(
   }
 
   // P06 / Q47 / Q64 checks
-  const distinctNonAntigravityModel =
+  const isPrimaryReviewAgent = (agent: string): boolean =>
+    agent !== '(missing)' &&
+    !agent.toLowerCase().startsWith('antigravity/') &&
+    agent !== expectedWorkerModel &&
+    (!expectedReviewModel || agent === expectedReviewModel);
+  const isSupplementalReviewAgent = (agent: string): boolean =>
+    agent !== '(missing)' &&
+    agent !== expectedWorkerModel &&
+    allowedSupplementalReviewModels.has(agent);
+
+  const hasPrimaryNonAntigravityReviewer = reviewWorkers.some((w) =>
+    isPrimaryReviewAgent(w.agent),
+  );
+  const allReviewersUseAllowedModels =
     reviewWorkers.length > 0 &&
     reviewWorkers.every(
-      (w) =>
-        w.agent !== '(missing)' &&
-        !w.agent.toLowerCase().startsWith('antigravity/') &&
-        w.agent !== expectedWorkerModel &&
-        (!expectedReviewModel || w.agent === expectedReviewModel),
+      (w) => isPrimaryReviewAgent(w.agent) || isSupplementalReviewAgent(w.agent),
     );
+  const distinctNonAntigravityModel =
+    hasPrimaryNonAntigravityReviewer && allReviewersUseAllowedModels;
   const reviewWorktreeClean =
     reviewWorkers.length > 0 &&
     dirtyReviewWorkers.length === 0 &&
@@ -286,9 +315,15 @@ export function auditOrcaRunGovernance(
     violations.push('P06/Q47/Q64: No independent cold review worker receipt found.');
   }
   if (reviewWorkers.length > 0 && !distinctNonAntigravityModel) {
-    violations.push(
-      `P06/Q47/Q64: Review worker(s) failed distinct non-Antigravity model check (expected "${expectedReviewModel}").`,
-    );
+    if (!hasPrimaryNonAntigravityReviewer) {
+      violations.push(
+        `P06/Q47/Q64: Missing required independent non-Antigravity reviewer using "${expectedReviewModel}" (supplemental models cannot replace the primary reviewer).`,
+      );
+    } else {
+      violations.push(
+        `P06/Q47/Q64: Review worker(s) failed distinct review model check (expected "${expectedReviewModel}" and optional supplemental models only; dev model "${expectedWorkerModel}" is forbidden).`,
+      );
+    }
   }
   if (reviewWorkers.length > 0 && !reviewWorktreeClean) {
     violations.push(

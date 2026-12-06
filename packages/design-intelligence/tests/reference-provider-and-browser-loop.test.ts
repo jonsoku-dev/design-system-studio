@@ -10,6 +10,9 @@ import {
   HttpImageGenerationProvider,
   LocalRasterSvgImageProvider,
   ReferencePathTraversalError,
+  ReferenceSizeLimitError,
+  ReferenceSsrfError,
+  assertSafeHttpTarget,
   createHttpWebFetcher,
   createImageProviderRegistry,
   ingestReference,
@@ -285,7 +288,7 @@ describe('Q13 real reference ingester', () => {
 
     const live = await ingestReference(
       { source: url, aspects: ['typography', 'layout', 'writing'], excludeAspects: ['color'] },
-      { offline: false, timeoutMs: 5000 },
+      { offline: false, timeoutMs: 5000, allowPrivateNetwork: true },
     );
     expect(hitCount).toBe(1);
     expect(live.status).toBe('ingested');
@@ -297,6 +300,77 @@ describe('Q13 real reference ingester', () => {
     expect(live.extractedSignals.structuralCues.cards).toBe(1);
     expect(live.extractedSignals.structuralCues.navs).toBe(1);
     expect(live.extractedSignals.colors).toEqual([]); // excluded aspect respected
+  });
+
+  it('rejects loopback/private/metadata SSRF targets by default and enforces streaming maxBytes response cap', async () => {
+    let hitCount = 0;
+    const { url } = await startLocalServer((req, res) => {
+      hitCount += 1;
+      if (req.url === '/oversized') {
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('A'.repeat(4096));
+        return;
+      }
+      if (req.url === '/chunked-oversized') {
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+        for (let i = 0; i < 8; i += 1) {
+          res.write('B'.repeat(512));
+        }
+        res.end();
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('<html><body>ok</body></html>');
+    });
+
+    // Strict default SSRF rejection for loopback, localhost, IPv6 loopback, cloud metadata, IPv4-mapped IPv6, and DNS resolving to private IP
+    await expect(ingestReference(url, { offline: false })).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('http://localhost:8080/secret')).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('http://169.254.169.254/latest/meta-data/')).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('http://metadata.google.internal/computeMetadata/v1/')).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('http://[::1]:8080/')).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('http://[::ffff:127.0.0.1]/')).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('file:///etc/passwd')).rejects.toThrow(ReferenceSsrfError);
+    await expect(
+      assertSafeHttpTarget('https://rebind.example.test/data', {
+        dnsLookupFn: async () => [{ address: '10.0.0.42', family: 4 }],
+      }),
+    ).rejects.toThrow(ReferenceSsrfError);
+
+    // Web fetcher & image provider also reject loopback SSRF by default
+    const blockedFetcher = createHttpWebFetcher({ endpointUrl: url });
+    await expect(blockedFetcher('fintech')).rejects.toThrow(ReferenceSsrfError);
+    const blockedImageProvider = new HttpImageGenerationProvider({
+      endpointUrl: url,
+      fallbackProvider: new LocalRasterSvgImageProvider(),
+    });
+    await expect(
+      blockedImageProvider.generate({
+        kind: 'illustration',
+        subject: 'test',
+        artDirectionPrompt: 'test',
+        palette: ['#000000'],
+        aspectRatio: '1:1',
+      }),
+    ).rejects.toThrow(ReferenceSsrfError);
+    expect(hitCount).toBe(0);
+
+    // Streaming maxBytes cap rejects both Content-Length and chunked oversized responses
+    await expect(
+      ingestReference(`${url}/oversized`, {
+        offline: false,
+        allowPrivateNetwork: true,
+        maxBytes: 1024,
+      }),
+    ).rejects.toThrow(ReferenceSizeLimitError);
+
+    await expect(
+      ingestReference(`${url}/chunked-oversized`, {
+        offline: false,
+        allowPrivateNetwork: true,
+        maxBytes: 1024,
+      }),
+    ).rejects.toThrow(ReferenceSizeLimitError);
   });
 });
 
@@ -355,7 +429,7 @@ describe('Q14 pluggable HTTP web research connector', () => {
     // Offline guard must block network
     const offlineReport = await researchDomain(brief, catalog, {
       offline: true,
-      webFetcher: createHttpWebFetcher({ endpointUrl: `${url}/json` }),
+      webFetcher: createHttpWebFetcher({ endpointUrl: `${url}/json`, allowPrivateNetwork: true }),
     });
     expect(offlineReport.externalNetworkUsed).toBe(false);
     expect(requestCount).toBe(0);
@@ -363,7 +437,7 @@ describe('Q14 pluggable HTTP web research connector', () => {
     // Live JSON endpoint
     const jsonReport = await researchDomain(brief, catalog, {
       offline: false,
-      webFetcher: createHttpWebFetcher({ endpointUrl: `${url}/json` }),
+      webFetcher: createHttpWebFetcher({ endpointUrl: `${url}/json`, allowPrivateNetwork: true }),
     });
     expect(requestCount).toBe(1);
     expect(jsonReport.externalNetworkUsed).toBe(true);
@@ -374,7 +448,7 @@ describe('Q14 pluggable HTTP web research connector', () => {
     // Live HTML endpoint
     const htmlReport = await researchDomain(brief, catalog, {
       offline: false,
-      webFetcher: createHttpWebFetcher({ endpointUrl: `${url}/html` }),
+      webFetcher: createHttpWebFetcher({ endpointUrl: `${url}/html`, allowPrivateNetwork: true }),
     });
     expect(requestCount).toBe(2);
     expect(htmlReport.externalNetworkUsed).toBe(true);
@@ -437,6 +511,7 @@ describe('Q37 raster PNG + HTTP image provider adapters', () => {
 
     const registry = createImageProviderRegistry({
       httpEndpointUrl: `${url}/ok`,
+      allowPrivateNetwork: true,
       httpFallbackToLocal: false,
     });
     expect(registry.list()).toEqual(
@@ -450,12 +525,16 @@ describe('Q37 raster PNG + HTTP image provider adapters', () => {
     expect(lastPosted?.aspectRatio).toBe('16:9');
 
     // Misconfigured endpoint throws clear error without fallback
-    const badProvider = new HttpImageGenerationProvider({ endpointUrl: `${url}/bad` });
+    const badProvider = new HttpImageGenerationProvider({
+      endpointUrl: `${url}/bad`,
+      allowPrivateNetwork: true,
+    });
     await expect(badProvider.generate(sampleReq)).rejects.toThrow(/malformed JSON/i);
 
     // Misconfigured endpoint falls back cleanly when fallbackProvider is set
     const fallbackProvider = new HttpImageGenerationProvider({
       endpointUrl: `${url}/bad`,
+      allowPrivateNetwork: true,
       fallbackProvider: new LocalRasterSvgImageProvider(),
     });
     const fallbackRes = await fallbackProvider.generate(sampleReq);

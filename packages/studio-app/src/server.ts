@@ -8,7 +8,11 @@ import type { AddressInfo } from 'node:net';
 import { URL } from 'node:url';
 import type { ChannelChangeInput } from '@dss/core-graph';
 import { PrivacyIsolationError } from '@dss/benchmark-pipeline';
-import { ReferencePathTraversalError } from '@dss/design-intelligence';
+import {
+  ReferencePathTraversalError,
+  ReferenceSizeLimitError,
+  ReferenceSsrfError,
+} from '@dss/design-intelligence';
 import { ExtensionConflictError, PermissionDeniedError } from '@dss/integrations';
 import {
   ExternalProjectNotOptedInError,
@@ -129,6 +133,23 @@ function sendMappedError(res: ServerResponse, err: unknown): void {
     });
     return;
   }
+  if (err instanceof ReferenceSsrfError) {
+    sendJson(res, 403, {
+      error: err.message,
+      code: err.code,
+      attemptedUrl: err.attemptedUrl,
+    });
+    return;
+  }
+  if (err instanceof ReferenceSizeLimitError) {
+    sendJson(res, 413, {
+      error: err.message,
+      code: err.code,
+      maxBytes: err.maxBytes,
+      receivedBytes: err.receivedBytes,
+    });
+    return;
+  }
   if (err instanceof ExtensionConflictError) {
     sendJson(res, 409, {
       error: err.message,
@@ -169,7 +190,89 @@ export async function startStudioServer(
     workspaceRoot: options.workspaceRoot,
     projectDir: options.projectDir,
     knowledgeDir: options.knowledgeDir,
+    allowPrivateNetwork: options.allowPrivateNetwork,
   });
+
+  const allowedHosts = new Set<string>();
+  const allowedOrigins = new Set<string>();
+  const registerAllowedLoopbackPort = (port: number): void => {
+    allowedHosts.clear();
+    allowedOrigins.clear();
+    const candidates = new Set<string>([
+      `127.0.0.1:${port}`,
+      `localhost:${port}`,
+      `[::1]:${port}`,
+    ]);
+    const normalizedHost = host.trim().toLowerCase();
+    if (normalizedHost) {
+      const hostWithBrackets =
+        normalizedHost.includes(':') && !normalizedHost.startsWith('[')
+          ? `[${normalizedHost}]`
+          : normalizedHost;
+      candidates.add(`${hostWithBrackets}:${port}`);
+    }
+    for (const candidate of candidates) {
+      allowedHosts.add(candidate);
+      allowedOrigins.add(`http://${candidate}`);
+    }
+  };
+
+  const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+  const validateRequestBoundary = (
+    req: IncomingMessage,
+    method: string,
+    pathname: string,
+  ): void => {
+    const rawHost = req.headers.host;
+    if (typeof rawHost !== 'string' || !allowedHosts.has(rawHost.trim().toLowerCase())) {
+      throw new HttpBoundaryError(
+        403,
+        `Forbidden Host header "${String(rawHost ?? '')}"; Studio only accepts bound loopback requests.`,
+      );
+    }
+
+    const rawOrigin = req.headers.origin;
+    if (rawOrigin !== undefined) {
+      const originVal = Array.isArray(rawOrigin) ? rawOrigin[0] ?? '' : rawOrigin;
+      if (!allowedOrigins.has(originVal.trim().toLowerCase())) {
+        throw new HttpBoundaryError(
+          403,
+          `Forbidden cross-origin Origin header "${originVal}".`,
+        );
+      }
+    } else if (STATE_CHANGING_METHODS.has(method)) {
+      const rawReferer = req.headers.referer;
+      if (rawReferer !== undefined) {
+        const refererVal = Array.isArray(rawReferer) ? rawReferer[0] ?? '' : rawReferer;
+        let refererOrigin = '';
+        try {
+          refererOrigin = new URL(refererVal).origin.toLowerCase();
+        } catch {
+          throw new HttpBoundaryError(403, 'Forbidden malformed Referer header.');
+        }
+        if (!allowedOrigins.has(refererOrigin)) {
+          throw new HttpBoundaryError(
+            403,
+            `Forbidden cross-origin Referer header "${refererOrigin}".`,
+          );
+        }
+      }
+    }
+
+    if (STATE_CHANGING_METHODS.has(method) && pathname.startsWith('/api/')) {
+      const rawContentType = req.headers['content-type'];
+      const contentTypeVal = Array.isArray(rawContentType)
+        ? rawContentType.join('; ')
+        : (rawContentType ?? '');
+      if (!contentTypeVal.toLowerCase().includes('application/json')) {
+        throw new HttpBoundaryError(
+          415,
+          `Unsupported Media Type "${contentTypeVal || '(missing)'}": POST/mutating /api/* endpoints require Content-Type: application/json.`,
+        );
+      }
+    }
+  };
 
   const htmlPage = renderStudioHtml();
   const sseClients = new Set<ServerResponse>();
@@ -201,6 +304,8 @@ export async function startStudioServer(
       const method = (req.method ?? 'GET').toUpperCase();
       const parsedUrl = new URL(req.url ?? '/', `http://${host}`);
       const pathname = parsedUrl.pathname;
+
+      validateRequestBoundary(req, method, pathname);
 
       // 1. UI Shell
       if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
@@ -415,9 +520,11 @@ export async function startStudioServer(
         if (!Array.isArray(body['references']) || body['references'].length === 0) {
           throw new HttpBoundaryError(400, 'Field "references" must be a non-empty array.');
         }
-        const result = await store.ingestReferencesForStudio(
-          body as Parameters<StudioStateStore['ingestReferencesForStudio']>[0],
-        );
+        const offline = typeof body['offline'] === 'boolean' ? body['offline'] : true;
+        const result = await store.ingestReferencesForStudio({
+          ...(body as Parameters<StudioStateStore['ingestReferencesForStudio']>[0]),
+          offline,
+        });
         sendJson(res, 200, result);
         return;
       }
@@ -470,6 +577,8 @@ export async function startStudioServer(
     server.once('error', reject);
     server.listen(requestedPort, host, () => {
       server.off('error', reject);
+      const boundAddr = server.address() as AddressInfo;
+      registerAllowedLoopbackPort(boundAddr.port);
       resolve();
     });
   });

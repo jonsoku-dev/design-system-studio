@@ -652,17 +652,21 @@ export class StudioStateStore {
   private liveWatcher: LiveChangeWatcher;
   private unsubscribeLiveWatcher: (() => void) | null = null;
   private lastWatchEvent: LiveWatchEvent | null = null;
+  private readonly allowPrivateNetwork: boolean;
+  private readonly loadWarnings: string[] = [];
 
   constructor(options: {
     workspaceRoot: string;
     projectDir?: string;
     knowledgeDir?: string;
+    allowPrivateNetwork?: boolean;
   }) {
     this.workspaceRoot = path.resolve(options.workspaceRoot);
     this.stateDir = options.projectDir
       ? path.resolve(options.projectDir)
       : path.join(this.workspaceRoot, '.dss-studio');
     this.stateFilePath = path.join(this.stateDir, 'studio-state.json');
+    this.allowPrivateNetwork = options.allowPrivateNetwork === true;
 
     mkdirSync(this.stateDir, { recursive: true });
 
@@ -820,8 +824,11 @@ export class StudioStateStore {
             : defaults.cohortSnapshots,
           externalOptIn: parsed.externalOptIn ?? defaults.externalOptIn,
         };
-      } catch {
-        // Corrupted file fallback: recreate clean state
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        this.recordLoadWarning(
+          `Failed to load studio-state.json (${message}); reinitialized clean state.`,
+        );
       }
     }
     const fresh = this.createDefaultState();
@@ -895,7 +902,9 @@ export class StudioStateStore {
         },
       });
       return true;
-    } catch {
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.recordLoadWarning(`Failed to reload studio-state.json (${message}).`);
       return false;
     }
   }
@@ -1016,13 +1025,26 @@ export class StudioStateStore {
     }
   }
 
+  private recordLoadWarning(warning: string): void {
+    if (!this.loadWarnings.includes(warning)) {
+      this.loadWarnings.push(warning);
+    }
+  }
+
+  getLoadWarnings(): string[] {
+    const knowledgeWarnings = this.knowledgeService.load().warnings;
+    return [...new Set([...this.loadWarnings, ...knowledgeWarnings])];
+  }
+
   private buildHydratedGraphStore(): TripleGraphStore {
     let store = new TripleGraphStore({ version: '1.0.0' });
     const projectGraphPath = path.join(this.workspaceRoot, 'graph', 'project-graph.json');
     if (existsSync(projectGraphPath)) {
       try {
         store = TripleGraphStore.loadFromFile(projectGraphPath);
-      } catch {
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        this.recordLoadWarning(`Failed to load project-graph.json (${message}).`);
         store = new TripleGraphStore({ version: '1.0.0' });
       }
     }
@@ -1342,11 +1364,13 @@ export class StudioStateStore {
         cohortComparison: this.computeCohortComparison(),
         externalOptIn: this.state.externalOptIn,
       },
+      warnings: [...new Set([...this.loadWarnings, ...knowledge.warnings])],
     };
   }
 
   getStateSummary(): Record<string, unknown> {
     const knowledge = this.knowledgeService.load();
+    const warnings = [...new Set([...this.loadWarnings, ...knowledge.warnings])];
     return {
       workspaceId: this.state.workspaceId,
       stateFilePath: this.stateFilePath,
@@ -1366,6 +1390,7 @@ export class StudioStateStore {
       figmaWriteEnabled: this.state.figmaPolicy.writeEnabled,
       figmaLiveSyncEnabled: this.state.figmaPolicy.liveSyncEnabled,
       externalOptInEnabled: this.state.externalOptIn.enabled,
+      warnings,
       updatedAt: this.state.updatedAt,
     };
   }
@@ -2352,8 +2377,9 @@ export class StudioStateStore {
 
     const results = await ingestReferences(input.references, {
       baseDir,
-      offline: input.offline ?? false,
+      offline: input.offline ?? true,
       timeoutMs: input.timeoutMs,
+      allowPrivateNetwork: this.allowPrivateNetwork,
     });
 
     this.pushHistory({
@@ -2411,6 +2437,7 @@ export class StudioStateStore {
             endpointUrl: input.endpointUrl,
             headers: input.headers,
             timeoutMs: input.timeoutMs,
+            allowPrivateNetwork: this.allowPrivateNetwork,
           }),
         })
       : researchDomain(brief, knowledge.catalog, { offline });
@@ -2466,6 +2493,7 @@ export class StudioStateStore {
       httpEndpointUrl: input.endpointUrl,
       httpHeaders: input.headers,
       httpTimeoutMs: input.timeoutMs,
+      allowPrivateNetwork: this.allowPrivateNetwork,
       httpFallbackToLocal: input.fallbackToLocal ?? true,
       defaultProvider: input.provider,
     });

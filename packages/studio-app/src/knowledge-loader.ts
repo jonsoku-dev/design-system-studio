@@ -10,12 +10,18 @@ import {
 import { createEmptyKnowledgeCatalog } from '@dss/design-intelligence';
 import type { LoadedKnowledgeBundle, RegisterBenchmarkInput } from './types.js';
 
-function readJsonIfExists<T>(filePath: string): T | null {
+function readJsonIfExists<T>(
+  filePath: string,
+  warnings: string[],
+  label: string,
+): T | null {
   if (!existsSync(filePath)) return null;
   try {
     const raw = readFileSync(filePath, 'utf8');
     return JSON.parse(raw) as T;
-  } catch {
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    warnings.push(`Failed to load knowledge ${label} (${path.basename(filePath)}): ${message}`);
     return null;
   }
 }
@@ -54,6 +60,7 @@ export class StudioKnowledgeService {
   }
 
   load(): LoadedKnowledgeBundle {
+    const warnings: string[] = [];
     const resolvedDir = resolveKnowledgeDir(this.workspaceRoot, this.explicitKnowledgeDir);
     const customBenchmarks = this.customRegistry.list(['public', 'personal', 'private']);
 
@@ -66,19 +73,31 @@ export class StudioKnowledgeService {
         licenses: [],
         knowledgeGraph: null,
         customBenchmarks,
+        warnings,
       };
     }
 
     const catalog =
-      readJsonIfExists<KnowledgeCatalog>(path.join(resolvedDir, 'catalog.json')) ??
-      createEmptyKnowledgeCatalog('1.0.0');
+      readJsonIfExists<KnowledgeCatalog>(
+        path.join(resolvedDir, 'catalog.json'),
+        warnings,
+        'catalog',
+      ) ?? createEmptyKnowledgeCatalog('1.0.0');
     const comparisons = readJsonIfExists<CrossComparisonReport>(
       path.join(resolvedDir, 'comparisons.json'),
+      warnings,
+      'comparisons',
     );
     const licenses =
-      readJsonIfExists<LicenseInspectionResult[]>(path.join(resolvedDir, 'licenses.json')) ?? [];
+      readJsonIfExists<LicenseInspectionResult[]>(
+        path.join(resolvedDir, 'licenses.json'),
+        warnings,
+        'licenses',
+      ) ?? [];
     const knowledgeGraph = readJsonIfExists<GraphDocument>(
       path.join(resolvedDir, 'knowledge-graph.json'),
+      warnings,
+      'knowledge-graph',
     );
 
     return {
@@ -89,6 +108,7 @@ export class StudioKnowledgeService {
       licenses,
       knowledgeGraph,
       customBenchmarks,
+      warnings,
     };
   }
 

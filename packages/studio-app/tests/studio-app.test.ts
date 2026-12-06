@@ -1,16 +1,18 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { afterEach, describe, expect, it } from 'vitest';
+import { formatGraphUrn, TripleGraphStore } from '@dss/core-graph';
 import {
   STUDIO_APP_PACKAGE,
   STUDIO_CLIENT_JS,
   startStudioServer,
   type StudioBootstrapPayload,
   type StudioServerHandle,
+  type StudioServerOptions,
 } from '../src/index.js';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -25,14 +27,91 @@ function createTempProjectDir(prefix = 'dss-studio-test-'): string {
   return dir;
 }
 
-async function startTrackedServer(projectDir: string): Promise<StudioServerHandle> {
+async function startTrackedServer(
+  projectDir: string,
+  extraOptions?: Partial<StudioServerOptions>,
+): Promise<StudioServerHandle> {
   const handle = await startStudioServer({
     port: 0,
     workspaceRoot: WORKSPACE_ROOT,
     projectDir,
+    ...extraOptions,
   });
   activeServers.push(handle);
   return handle;
+}
+
+function ensureWorkspaceWithProjectGraph(): { workspaceRoot: string; knowledgeDir?: string } {
+  const existingGraph = path.join(WORKSPACE_ROOT, 'graph', 'project-graph.json');
+  if (existsSync(existingGraph)) {
+    return { workspaceRoot: WORKSPACE_ROOT };
+  }
+
+  // Isolated review snapshot compatibility: seed a minimal valid TripleGraphStore fixture
+  const fixtureWorkspace = createTempProjectDir('dss-studio-graph-ws-');
+  const graphFile = path.join(fixtureWorkspace, 'graph', 'project-graph.json');
+  const store = new TripleGraphStore({ version: '1.0.0' });
+  const reqUrn = formatGraphUrn({
+    scope: 'project',
+    kind: 'Requirement',
+    slug: 'design-direction-diversity',
+    version: '1',
+  });
+  const decUrn = formatGraphUrn({
+    scope: 'project',
+    kind: 'DesignDecision',
+    slug: 'Q23',
+    version: '1',
+  });
+  const modUrn = formatGraphUrn({
+    scope: 'project',
+    kind: 'Module',
+    slug: 'packages/studio-app',
+    version: '1.0.0',
+  });
+  store.upsertNodes([
+    {
+      id: reqUrn,
+      scope: 'project',
+      kind: 'Requirement',
+      slug: 'design-direction-diversity',
+      version: '1',
+      title: 'Design direction diversity requirement',
+      summary: 'Propose 3 distinct direction candidates.',
+      status: 'verified',
+    },
+    {
+      id: decUrn,
+      scope: 'project',
+      kind: 'DesignDecision',
+      slug: 'Q23',
+      version: '1',
+      title: 'Q23: Design direction diversity threshold',
+      summary: 'Enforce >=3 distinct directions with measurable separation.',
+      status: 'verified',
+    },
+    {
+      id: modUrn,
+      scope: 'project',
+      kind: 'Module',
+      slug: 'packages/studio-app',
+      version: '1.0.0',
+      title: '@dss/studio-app workbench',
+      summary: 'Local Studio HTTP server and state store.',
+      status: 'verified',
+    },
+  ]);
+  store.addEdges([
+    { id: 'e-q23-req', source: decUrn, relation: 'derives_from', target: reqUrn },
+    { id: 'e-mod-q23', source: modUrn, relation: 'implements', target: decUrn },
+  ]);
+  store.saveToFile(graphFile);
+
+  const knowledgeDir = path.join(WORKSPACE_ROOT, 'knowledge', 'v1.0.0');
+  return {
+    workspaceRoot: fixtureWorkspace,
+    knowledgeDir: existsSync(knowledgeDir) ? knowledgeDir : undefined,
+  };
 }
 
 async function requestJson<T = Record<string, unknown>>(
@@ -363,7 +442,8 @@ describe('@dss/studio-app local web Studio server & UI', () => {
 
   it('queries Graph SSOT with NL & node details, loads real knowledge/v1.0.0 benchmarks, and enforces custom visibility isolation', async () => {
     const tmpDir = createTempProjectDir();
-    const server = await startTrackedServer(tmpDir);
+    const graphEnv = ensureWorkspaceWithProjectGraph();
+    const server = await startTrackedServer(tmpDir, graphEnv);
 
     // Graph NL query
     const nlRes = await requestJson<{
@@ -645,7 +725,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       ':root { --brand-accent: #0F766E; --font-sans: "IBM Plex Sans", sans-serif; }',
       'utf8',
     );
-    const server = await startTrackedServer(projectDir);
+    const server = await startTrackedServer(projectDir, { allowPrivateNetwork: true });
 
     // Verify Studio HTML exposes 2.0x/1.0x/0.5x/0.25x motion speed and rAF FPS readout
     const htmlRes = await fetch(`${server.url}/`);
@@ -809,6 +889,136 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       expect(afterStatus.data.changeEvents.some((e) => e.sourcePath === 'tokens-drift.css')).toBe(true);
     } finally {
       sse.close();
+    }
+  });
+
+  it('enforces H1 Host/Origin/Referer CSRF guards, 415 JSON Content-Type, default-offline reference ingest, and L2 malformed graph warnings', async () => {
+    const projectDir = createTempProjectDir('dss-studio-sec-');
+    const brokenWs = createTempProjectDir('dss-studio-broken-ws-');
+    mkdirSync(path.join(brokenWs, 'graph'), { recursive: true });
+    writeFileSync(path.join(brokenWs, 'graph', 'project-graph.json'), '{not-valid-json', 'utf8');
+
+    const server = await startTrackedServer(projectDir, {
+      workspaceRoot: brokenWs,
+      knowledgeDir: path.join(WORKSPACE_ROOT, 'knowledge', 'v1.0.0'),
+    });
+
+    // 1. Foreign Origin header -> 403
+    const foreignOriginGet = await fetch(`${server.url}/api/state`, {
+      method: 'GET',
+      headers: { Origin: 'https://evil.example' },
+    });
+    expect(foreignOriginGet.status).toBe(403);
+
+    const foreignOriginPost = await fetch(`${server.url}/api/ssot/undo`, {
+      method: 'POST',
+      headers: {
+        Origin: 'https://evil.example',
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    });
+    expect(foreignOriginPost.status).toBe(403);
+
+    // 2. Foreign Referer on POST when Origin is omitted -> 403
+    const foreignRefererPost = await fetch(`${server.url}/api/ssot/undo`, {
+      method: 'POST',
+      headers: {
+        Referer: 'https://evil.example/csrf.html',
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    });
+    expect(foreignRefererPost.status).toBe(403);
+
+    // 3. Matching same-origin Origin header -> 200
+    const sameOriginState = await fetch(`${server.url}/api/state`, {
+      method: 'GET',
+      headers: { Origin: server.url },
+    });
+    expect(sameOriginState.status).toBe(200);
+    const statePayload = (await sameOriginState.json()) as StudioBootstrapPayload;
+    // L2: malformed project-graph.json surfaces structured load warning
+    expect(
+      statePayload.warnings.some((w) => w.includes('project-graph.json')),
+    ).toBe(true);
+
+    // 4. Foreign Host header (DNS rebinding guard) -> 403
+    const foreignHostStatus = await new Promise<number>((resolve, reject) => {
+      const req = http.request(
+        {
+          hostname: '127.0.0.1',
+          port: server.port,
+          path: '/api/state',
+          method: 'GET',
+          headers: { Host: 'attacker.example' },
+        },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
+    expect(foreignHostStatus).toBe(403);
+
+    // 5. Non-JSON Content-Type on POST /api/* -> 415
+    const textPlainPost = await fetch(`${server.url}/api/ssot/undo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: '{}',
+    });
+    expect(textPlainPost.status).toBe(415);
+
+    const formPost = await fetch(`${server.url}/api/ssot/undo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'a=1',
+    });
+    expect(formPost.status).toBe(415);
+
+    const missingCtPost = await fetch(`${server.url}/api/ssot/undo`, {
+      method: 'POST',
+    });
+    expect(missingCtPost.status).toBe(415);
+
+    // 6. Default offline: true on POST /api/references/ingest when offline is omitted
+    let hitCount = 0;
+    const probeServer = http.createServer((_req, res) => {
+      hitCount += 1;
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('<html><body>should-not-be-hit</body></html>');
+    });
+    await new Promise<void>((resolve) => probeServer.listen(0, '127.0.0.1', resolve));
+    const probeAddr = probeServer.address() as { port: number };
+    try {
+      const defaultOfflineRes = await requestJson<{
+        count: number;
+        results: Array<{ status: string }>;
+      }>(server.url, '/api/references/ingest', {
+        method: 'POST',
+        body: {
+          references: [`http://127.0.0.1:${probeAddr.port}/probe`],
+        },
+      });
+      expect(defaultOfflineRes.status).toBe(200);
+      expect(defaultOfflineRes.data.results[0]?.status).toBe('offline-skipped');
+      expect(hitCount).toBe(0);
+
+      // Explicit offline: false against loopback still blocked by default SSRF guard -> 403
+      const ssrfBlockedRes = await requestJson<{ code: string }>(server.url, '/api/references/ingest', {
+        method: 'POST',
+        body: {
+          offline: false,
+          references: [`http://127.0.0.1:${probeAddr.port}/probe`],
+        },
+      });
+      expect(ssrfBlockedRes.status).toBe(403);
+      expect(ssrfBlockedRes.data.code).toBe('SSRF_BLOCKED');
+      expect(hitCount).toBe(0);
+    } finally {
+      await new Promise<void>((resolve) => probeServer.close(() => resolve()));
     }
   });
 });

@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+import { lookup as dnsLookup } from 'node:dns/promises';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { isIP } from 'node:net';
 import path from 'node:path';
 import { deflateSync, inflateRawSync, inflateSync } from 'node:zlib';
 import type {
@@ -42,10 +44,315 @@ export class ReferencePathTraversalError extends Error {
   }
 }
 
+export class ReferenceSsrfError extends Error {
+  readonly code = 'SSRF_BLOCKED';
+  readonly attemptedUrl: string;
+  readonly reason: string;
+
+  constructor(attemptedUrl: string, reason: string) {
+    super(`SSRF guard rejected target URL "${attemptedUrl}": ${reason}`);
+    this.name = 'ReferenceSsrfError';
+    this.attemptedUrl = attemptedUrl;
+    this.reason = reason;
+  }
+}
+
+export class ReferenceSizeLimitError extends Error {
+  readonly code = 'RESPONSE_TOO_LARGE';
+  readonly attemptedUrl: string;
+  readonly maxBytes: number;
+  readonly receivedBytes: number;
+
+  constructor(attemptedUrl: string, maxBytes: number, receivedBytes: number) {
+    super(
+      `HTTP response from "${attemptedUrl}" exceeded maximum allowed size of ${maxBytes} bytes (received ${receivedBytes} bytes).`,
+    );
+    this.name = 'ReferenceSizeLimitError';
+    this.attemptedUrl = attemptedUrl;
+    this.maxBytes = maxBytes;
+    this.receivedBytes = receivedBytes;
+  }
+}
+
+export const DEFAULT_MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
+const MAX_HTTP_REDIRECT_HOPS = 3;
+
+export interface SafeHttpTargetOptions {
+  allowPrivateNetwork?: boolean;
+  dnsLookupFn?: (hostname: string) => Promise<Array<{ address: string; family: number }>>;
+}
+
+function isPrivateOrReservedIpv4(ip: string): boolean {
+  const parts = ip.split('.');
+  if (parts.length !== 4) return true;
+  const nums = parts.map((p) => Number.parseInt(p, 10));
+  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+  const [a, b] = nums as [number, number, number, number];
+  if (a === 0) return true; // 0.0.0.0/8
+  if (a === 10) return true; // 10.0.0.0/8
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
+  if (a === 127) return true; // 127.0.0.0/8 (loopback)
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local / cloud metadata)
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16
+  if (a === 192 && b === 0) return true; // 192.0.0.0/24 & 192.0.2.0/24
+  if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15
+  if (a >= 224) return true; // multicast & reserved
+  return false;
+}
+
+function expandIpv6Hextets(rawIp: string): number[] | null {
+  const ip = rawIp.split('%')[0]!.toLowerCase();
+  if (ip.includes('.')) {
+    // Handle IPv4-embedded IPv6 such as ::ffff:127.0.0.1
+    const lastColon = ip.lastIndexOf(':');
+    if (lastColon === -1) return null;
+    const ipv4Part = ip.slice(lastColon + 1);
+    const octets = ipv4Part.split('.').map((p) => Number.parseInt(p, 10));
+    if (octets.length !== 4 || octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+      return null;
+    }
+    const hi = ((octets[0]! << 8) | octets[1]!).toString(16);
+    const lo = ((octets[2]! << 8) | octets[3]!).toString(16);
+    return expandIpv6Hextets(`${ip.slice(0, lastColon)}:${hi}:${lo}`);
+  }
+
+  const halves = ip.split('::');
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(':').filter(Boolean) : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':').filter(Boolean) : [];
+  const missing = 8 - (left.length + right.length);
+  if (halves.length === 1 && missing !== 0) return null;
+  if (halves.length === 2 && missing < 0) return null;
+
+  const full = [...left, ...Array.from({ length: Math.max(0, missing) }, () => '0'), ...right];
+  if (full.length !== 8) return null;
+  const hextets = full.map((h) => Number.parseInt(h, 16));
+  if (hextets.some((n) => !Number.isInteger(n) || n < 0 || n > 0xffff)) return null;
+  return hextets;
+}
+
+function isPrivateOrReservedIp(rawIp: string): boolean {
+  const cleaned = rawIp.replace(/^\[|\]$/g, '').split('%')[0]!.trim();
+  const family = isIP(cleaned);
+  if (family === 4) {
+    return isPrivateOrReservedIpv4(cleaned);
+  }
+  if (family === 6) {
+    const lower = cleaned.toLowerCase();
+    // Explicitly reject IPv4-mapped IPv6 addresses (::ffff:...)
+    if (lower.startsWith('::ffff:')) {
+      return true;
+    }
+    const hextets = expandIpv6Hextets(lower);
+    if (!hextets) return true;
+    // All zeros (::) or loopback (::1)
+    const firstSixZero = hextets.slice(0, 6).every((h) => h === 0);
+    if (firstSixZero && hextets[6] === 0 && (hextets[7] === 0 || hextets[7] === 1)) {
+      return true;
+    }
+    // IPv4-mapped ::ffff:0:0/96 in expanded form
+    if (hextets.slice(0, 5).every((h) => h === 0) && hextets[5] === 0xffff) {
+      return true;
+    }
+    // Unique local fc00::/7
+    if ((hextets[0]! & 0xfe00) === 0xfc00) {
+      return true;
+    }
+    // Link-local fe80::/10 and deprecated site-local fec0::/10
+    if ((hextets[0]! & 0xffc0) === 0xfe80 || (hextets[0]! & 0xffc0) === 0xfec0) {
+      return true;
+    }
+    // Multicast ff00::/8
+    if ((hextets[0]! & 0xff00) === 0xff00) {
+      return true;
+    }
+    return false;
+  }
+  return true;
+}
+
+export async function assertSafeHttpTarget(
+  rawUrl: string,
+  options?: SafeHttpTargetOptions,
+): Promise<URL> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new ReferenceSsrfError(rawUrl, 'Malformed URL.');
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new ReferenceSsrfError(
+      rawUrl,
+      `Disallowed protocol "${parsed.protocol}"; only http: and https: are permitted.`,
+    );
+  }
+
+  if (options?.allowPrivateNetwork === true) {
+    return parsed;
+  }
+
+  const rawHost = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase().replace(/\.+$/, '');
+  if (!rawHost) {
+    throw new ReferenceSsrfError(rawUrl, 'Missing hostname.');
+  }
+
+  if (
+    rawHost === 'localhost' ||
+    rawHost.endsWith('.localhost') ||
+    rawHost.endsWith('.local') ||
+    rawHost.endsWith('.internal') ||
+    rawHost === 'metadata.google.internal' ||
+    rawHost === 'metadata.goog'
+  ) {
+    throw new ReferenceSsrfError(rawUrl, `Blocked private/local hostname "${rawHost}".`);
+  }
+
+  const ipFamily = isIP(rawHost);
+  if (ipFamily === 4 || ipFamily === 6) {
+    if (isPrivateOrReservedIp(rawHost)) {
+      throw new ReferenceSsrfError(rawUrl, `Blocked private/loopback/link-local IP "${rawHost}".`);
+    }
+    return parsed;
+  }
+
+  const lookupFn =
+    options?.dnsLookupFn ??
+    (async (hostname: string) => dnsLookup(hostname, { all: true }));
+  let records: Array<{ address: string; family: number }>;
+  try {
+    records = await lookupFn(rawHost);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new ReferenceSsrfError(rawUrl, `DNS resolution failed for "${rawHost}": ${message}`);
+  }
+
+  if (!Array.isArray(records) || records.length === 0) {
+    throw new ReferenceSsrfError(rawUrl, `DNS resolution returned no addresses for "${rawHost}".`);
+  }
+
+  for (const record of records) {
+    if (isPrivateOrReservedIp(record.address)) {
+      throw new ReferenceSsrfError(
+        rawUrl,
+        `Hostname "${rawHost}" resolved to private/loopback/link-local IP "${record.address}".`,
+      );
+    }
+  }
+
+  return parsed;
+}
+
+async function readResponseBufferWithLimit(
+  response: Response,
+  urlForError: string,
+  maxBytes: number = DEFAULT_MAX_HTTP_RESPONSE_BYTES,
+): Promise<Buffer> {
+  const limit = Number.isFinite(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes) : DEFAULT_MAX_HTTP_RESPONSE_BYTES;
+  const contentLengthHeader = response.headers.get('content-length');
+  if (contentLengthHeader) {
+    const declared = Number.parseInt(contentLengthHeader, 10);
+    if (Number.isFinite(declared) && declared > limit) {
+      try {
+        await response.body?.cancel();
+      } catch {
+        // Ignore stream cancellation error
+      }
+      throw new ReferenceSizeLimitError(urlForError, limit, declared);
+    }
+  }
+
+  if (response.body && typeof response.body.getReader === 'function') {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let receivedBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        receivedBytes += value.byteLength;
+        if (receivedBytes > limit) {
+          await reader.cancel().catch(() => {});
+          throw new ReferenceSizeLimitError(urlForError, limit, receivedBytes);
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    return Buffer.concat(chunks, receivedBytes);
+  }
+
+  const arrayBuf = await response.arrayBuffer();
+  if (arrayBuf.byteLength > limit) {
+    throw new ReferenceSizeLimitError(urlForError, limit, arrayBuf.byteLength);
+  }
+  return Buffer.from(arrayBuf);
+}
+
+async function fetchWithSafeRedirects(
+  rawUrl: string,
+  init: RequestInit,
+  options: {
+    fetchImpl?: typeof fetch;
+    allowPrivateNetwork?: boolean;
+    maxRedirects?: number;
+  },
+): Promise<{ response: Response; finalUrl: string }> {
+  const fetchFn = options.fetchImpl ?? globalThis.fetch;
+  const maxRedirects = options.maxRedirects ?? MAX_HTTP_REDIRECT_HOPS;
+  let currentUrl = rawUrl;
+
+  for (let hop = 0; hop <= maxRedirects; hop += 1) {
+    await assertSafeHttpTarget(currentUrl, {
+      allowPrivateNetwork: options.allowPrivateNetwork,
+    });
+    const response = await fetchFn(currentUrl, {
+      ...init,
+      redirect: 'manual',
+    });
+
+    if (
+      response.status === 301 ||
+      response.status === 302 ||
+      response.status === 303 ||
+      response.status === 307 ||
+      response.status === 308
+    ) {
+      const location = response.headers.get('location');
+      try {
+        await response.body?.cancel();
+      } catch {
+        // Ignore body cancellation error
+      }
+      if (!location) {
+        return { response, finalUrl: currentUrl };
+      }
+      if (hop >= maxRedirects) {
+        throw new ReferenceSsrfError(
+          currentUrl,
+          `Redirect limit exceeded (max ${maxRedirects} hops).`,
+        );
+      }
+      currentUrl = new URL(location, currentUrl).toString();
+      continue;
+    }
+
+    return { response, finalUrl: currentUrl };
+  }
+
+  throw new ReferenceSsrfError(currentUrl, `Redirect limit exceeded (max ${maxRedirects} hops).`);
+}
+
 export interface IngestReferenceOptions {
   baseDir?: string;
   offline?: boolean;
   timeoutMs?: number;
+  maxBytes?: number;
+  allowPrivateNetwork?: boolean;
   fetchImpl?: typeof fetch;
 }
 
@@ -959,16 +1266,23 @@ export async function ingestReference(
       };
     }
 
-    const fetchFn = options.fetchImpl ?? globalThis.fetch;
     const timeoutMs = options.timeoutMs ?? 10_000;
+    const maxBytes = options.maxBytes ?? DEFAULT_MAX_HTTP_RESPONSE_BYTES;
     try {
-      const response = await fetchFn(source, {
-        method: 'GET',
-        headers: {
-          Accept: 'text/html, application/json, text/css, image/svg+xml, text/plain;q=0.9, */*;q=0.5',
+      const { response, finalUrl } = await fetchWithSafeRedirects(
+        source,
+        {
+          method: 'GET',
+          headers: {
+            Accept: 'text/html, application/json, text/css, image/svg+xml, text/plain;q=0.9, */*;q=0.5',
+          },
+          signal: AbortSignal.timeout(timeoutMs),
         },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+        {
+          fetchImpl: options.fetchImpl,
+          allowPrivateNetwork: options.allowPrivateNetwork,
+        },
+      );
 
       const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
       if (!response.ok) {
@@ -976,7 +1290,7 @@ export async function ingestReference(
           reference: parsedRef,
           status: 'error',
           sourceKind: 'http-url',
-          resolvedLocation: source,
+          resolvedLocation: finalUrl,
           httpStatus: response.status,
           contentType,
           extractedSignals: applyAspectScope(emptyRawData('metadata'), parsedRef),
@@ -985,18 +1299,17 @@ export async function ingestReference(
         };
       }
 
-      const arrayBuf = await response.arrayBuffer();
-      const buf = Buffer.from(arrayBuf);
+      const buf = await readResponseBufferWithLimit(response, finalUrl, maxBytes);
       let raw: RawExtractedData;
       if (contentType.includes('application/pdf') || buf.subarray(0, 5).toString('latin1') === '%PDF-') {
         raw = parsePdfBuffer(buf);
       } else {
         const text = buf.toString('utf8');
-        if (contentType.includes('application/json') || source.toLowerCase().endsWith('.json')) {
+        if (contentType.includes('application/json') || finalUrl.toLowerCase().endsWith('.json')) {
           raw = parseJsonTokensOrFigma(text);
-        } else if (contentType.includes('text/css') || source.toLowerCase().endsWith('.css')) {
+        } else if (contentType.includes('text/css') || finalUrl.toLowerCase().endsWith('.css')) {
           raw = parseCssContent(text);
-        } else if (contentType.includes('image/svg+xml') || source.toLowerCase().endsWith('.svg')) {
+        } else if (contentType.includes('image/svg+xml') || finalUrl.toLowerCase().endsWith('.svg')) {
           raw = parseSvgContent(text);
         } else if (contentType.includes('text/html') || /<html|<head|<body|<h1/i.test(text)) {
           raw = parseHtmlContent(text);
@@ -1009,7 +1322,7 @@ export async function ingestReference(
         reference: parsedRef,
         status: 'ingested',
         sourceKind: 'http-url',
-        resolvedLocation: source,
+        resolvedLocation: finalUrl,
         httpStatus: response.status,
         contentType,
         byteLength: buf.byteLength,
@@ -1017,6 +1330,9 @@ export async function ingestReference(
         warnings,
       };
     } catch (err) {
+      if (err instanceof ReferenceSsrfError || err instanceof ReferenceSizeLimitError) {
+        throw err;
+      }
       const message = err instanceof Error ? err.message : String(err);
       return {
         reference: parsedRef,
@@ -1101,6 +1417,8 @@ export interface HttpWebFetcherOptions {
   endpointUrl: string;
   headers?: Record<string, string>;
   timeoutMs?: number;
+  maxBytes?: number;
+  allowPrivateNetwork?: boolean;
   fetchImpl?: typeof fetch;
 }
 
@@ -1111,26 +1429,34 @@ export function createHttpWebFetcher(options: HttpWebFetcherOptions): DomainWebF
   }
 
   return async (query: string): Promise<DomainWebFetcherResult> => {
-    const fetchFn = options.fetchImpl ?? globalThis.fetch;
     const timeoutMs = options.timeoutMs ?? 10_000;
+    const maxBytes = options.maxBytes ?? DEFAULT_MAX_HTTP_RESPONSE_BYTES;
     const url = new URL(endpointUrl);
     url.searchParams.set('q', query);
 
-    const response = await fetchFn(url.toString(), {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json, text/html;q=0.9, text/plain;q=0.5',
-        ...(options.headers ?? {}),
+    const { response, finalUrl } = await fetchWithSafeRedirects(
+      url.toString(),
+      {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json, text/html;q=0.9, text/plain;q=0.5',
+          ...(options.headers ?? {}),
+        },
+        signal: AbortSignal.timeout(timeoutMs),
       },
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+      {
+        fetchImpl: options.fetchImpl,
+        allowPrivateNetwork: options.allowPrivateNetwork,
+      },
+    );
 
     if (!response.ok) {
-      throw new Error(`Web research endpoint returned HTTP ${response.status} for "${url.toString()}".`);
+      throw new Error(`Web research endpoint returned HTTP ${response.status} for "${finalUrl}".`);
     }
 
     const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
-    const bodyText = await response.text();
+    const buf = await readResponseBufferWithLimit(response, finalUrl, maxBytes);
+    const bodyText = buf.toString('utf8');
 
     if (contentType.includes('application/json') || /^\s*[{[]/.test(bodyText)) {
       const parsed = JSON.parse(bodyText) as DomainWebFetcherResult;
@@ -1383,6 +1709,8 @@ export interface HttpImageGenerationProviderOptions {
   endpointUrl: string;
   headers?: Record<string, string>;
   timeoutMs?: number;
+  maxBytes?: number;
+  allowPrivateNetwork?: boolean;
   fetchImpl?: typeof fetch;
   fallbackProvider?: ImageGenerationProvider;
 }
@@ -1392,6 +1720,8 @@ export class HttpImageGenerationProvider implements ImageGenerationProvider {
   private readonly endpointUrl: string;
   private readonly headers: Record<string, string>;
   private readonly timeoutMs: number;
+  private readonly maxBytes: number;
+  private readonly allowPrivateNetwork: boolean;
   private readonly fetchImpl?: typeof fetch;
   private readonly fallbackProvider?: ImageGenerationProvider;
 
@@ -1403,12 +1733,17 @@ export class HttpImageGenerationProvider implements ImageGenerationProvider {
     this.endpointUrl = options.endpointUrl.trim();
     this.headers = { ...(options.headers ?? {}) };
     this.timeoutMs = options.timeoutMs ?? 15_000;
+    this.maxBytes = options.maxBytes ?? DEFAULT_MAX_HTTP_RESPONSE_BYTES;
+    this.allowPrivateNetwork = options.allowPrivateNetwork === true;
     this.fetchImpl = options.fetchImpl;
     this.fallbackProvider = options.fallbackProvider;
   }
 
   async generate(request: ImageGenerationRequest): Promise<RasterSvgImageGenerationResult> {
     const fetchFn = this.fetchImpl ?? globalThis.fetch;
+    await assertSafeHttpTarget(this.endpointUrl, {
+      allowPrivateNetwork: this.allowPrivateNetwork,
+    });
     try {
       const response = await fetchFn(this.endpointUrl, {
         method: 'POST',
@@ -1418,6 +1753,7 @@ export class HttpImageGenerationProvider implements ImageGenerationProvider {
           ...this.headers,
         },
         body: JSON.stringify(request),
+        redirect: 'error',
         signal: AbortSignal.timeout(this.timeoutMs),
       });
 
@@ -1425,7 +1761,8 @@ export class HttpImageGenerationProvider implements ImageGenerationProvider {
         throw new Error(`HTTP image provider returned status ${response.status}`);
       }
 
-      const payload = (await response.json()) as Record<string, unknown>;
+      const buf = await readResponseBufferWithLimit(response, this.endpointUrl, this.maxBytes);
+      const payload = JSON.parse(buf.toString('utf8')) as Record<string, unknown>;
       const mimeType = payload['mimeType'];
       const uriOrData = payload['uriOrData'];
       const appliedArtDirection = payload['appliedArtDirection'];
@@ -1481,6 +1818,8 @@ export interface CreateImageProviderRegistryOptions {
   httpEndpointUrl?: string;
   httpHeaders?: Record<string, string>;
   httpTimeoutMs?: number;
+  httpMaxBytes?: number;
+  allowPrivateNetwork?: boolean;
   httpFallbackToLocal?: boolean;
   defaultProvider?: string;
 }
@@ -1497,6 +1836,8 @@ export function createImageProviderRegistry(
       endpointUrl: options.httpEndpointUrl,
       headers: options.httpHeaders,
       timeoutMs: options.httpTimeoutMs,
+      maxBytes: options.httpMaxBytes,
+      allowPrivateNetwork: options.allowPrivateNetwork,
       fallbackProvider: options.httpFallbackToLocal ? localProvider : undefined,
     });
     providers.set(httpProvider.name, httpProvider);

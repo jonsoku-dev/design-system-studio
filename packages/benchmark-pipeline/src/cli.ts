@@ -1,6 +1,4 @@
-#!/usr/bin/env node
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { analyzeOssRepository, analyzeRestrictedReference } from './analyzer.js';
 import { buildCrossComparisonReport } from './cross-compare.js';
 import { cloneBenchmarks, resolveSafeWorkspaceDir } from './downloader.js';
@@ -197,14 +195,7 @@ export function main(argv: string[] = process.argv.slice(2)): number {
   }
 
   console.error(
-    `Unknown command "${args.command}". Usage: cli.js <run|download|leak-check> [--version 1.0.0] [--workspace <dir>] [--refresh]`,
+    `Unknown command "${args.command}". Usage: bin.js <run|download|leak-check> [--version 1.0.0] [--workspace <dir>] [--refresh]`,
   );
   return 1;
-}
-
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
-) {
-  process.exitCode = main();
 }
