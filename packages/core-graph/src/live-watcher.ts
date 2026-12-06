@@ -3,7 +3,6 @@ import {
   existsSync,
   lstatSync,
   readdirSync,
-  readFileSync,
   statSync,
   watch,
   type FSWatcher,
@@ -213,115 +212,143 @@ function safeCollectDirs(
   }
 }
 
-function collectRepoGitConfigPaths(rootDir: string): string[] {
-  const dotGitPath = path.join(rootDir, '.git');
-  if (!existsSync(dotGitPath)) return [];
-  const configPaths: string[] = [];
-  try {
-    const st = statSync(dotGitPath);
-    let gitDir = dotGitPath;
-    if (st.isFile()) {
-      const content = readFileSync(dotGitPath, 'utf8');
-      const m = content.match(/^gitdir:\s*(.+)$/im);
-      if (!m) return [];
-      gitDir = path.resolve(rootDir, m[1]!.trim());
-    }
-    const localCfg = path.join(gitDir, 'config');
-    if (existsSync(localCfg)) configPaths.push(localCfg);
-    const commonDirFile = path.join(gitDir, 'commondir');
-    if (existsSync(commonDirFile)) {
-      const commonRel = readFileSync(commonDirFile, 'utf8').trim();
-      if (commonRel) {
-        const commonCfg = path.resolve(gitDir, commonRel, 'config');
-        if (existsSync(commonCfg) && !configPaths.includes(commonCfg)) {
-          configPaths.push(commonCfg);
-        }
-      }
-    }
-  } catch {
-    return [];
-  }
-  return configPaths;
-}
+const STATIC_SAFE_GIT_CONFIG_ARGS: readonly string[] = [
+  '--no-pager',
+  '-c',
+  'core.fsmonitor=false',
+  '-c',
+  'core.hooksPath=/dev/null',
+  '-c',
+  'core.sshCommand=false',
+  '-c',
+  'core.editor=false',
+  '-c',
+  'core.pager=cat',
+  '-c',
+  'core.askpass=',
+  '-c',
+  'credential.helper=',
+  '-c',
+  'protocol.ext.allow=never',
+];
 
-function buildDynamicGitFilterAndDiffOverrides(rootDir: string): string[] {
-  const filterNames = new Set<string>();
-  const diffNames = new Set<string>();
-  const seenConfigs = new Set<string>();
-  const queue = collectRepoGitConfigPaths(rootDir);
-
-  while (queue.length > 0) {
-    const cfgPath = queue.shift()!;
-    if (seenConfigs.has(cfgPath)) continue;
-    seenConfigs.add(cfgPath);
-    let text = '';
-    try {
-      text = readFileSync(cfgPath, 'utf8');
-    } catch {
+function buildBaseHardenedGitEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [k, v] of Object.entries(process.env)) {
+    if (
+      k === 'GIT_CONFIG_COUNT' ||
+      k === 'GIT_CONFIG_PARAMETERS' ||
+      k.startsWith('GIT_CONFIG_KEY_') ||
+      k.startsWith('GIT_CONFIG_VALUE_')
+    ) {
       continue;
     }
-    for (const match of text.matchAll(/^\s*\[\s*(filter|diff)\s+"([^"\r\n]+)"\s*\]/gim)) {
-      const kind = match[1]!.toLowerCase();
-      const name = match[2]!.trim();
-      if (!name) continue;
-      if (kind === 'filter') filterNames.add(name);
-      else diffNames.add(name);
-    }
-    for (const match of text.matchAll(/^\s*\[\s*(filter|diff)\s+([^\s"\]]+)\s*\]/gim)) {
-      const kind = match[1]!.toLowerCase();
-      const name = match[2]!.trim();
-      if (!name) continue;
-      if (kind === 'filter') filterNames.add(name);
-      else diffNames.add(name);
-    }
+    env[k] = v;
   }
-
-  const args: string[] = [];
-  for (const name of filterNames) {
-    args.push('-c', `filter.${name}.smudge=`);
-    args.push('-c', `filter.${name}.clean=`);
-    args.push('-c', `filter.${name}.process=`);
-  }
-  for (const name of diffNames) {
-    args.push('-c', `diff.${name}.textconv=`);
-    args.push('-c', `diff.${name}.command=`);
-    args.push('-c', `diff.${name}.external=`);
-  }
-  return args;
+  env['GIT_CONFIG_NOSYSTEM'] = '1';
+  env['GIT_CONFIG_GLOBAL'] = '/dev/null';
+  env['GIT_TERMINAL_PROMPT'] = '0';
+  env['GIT_CONFIG_PARAMETERS'] = '';
+  return env;
 }
 
-function buildHardenedGitExecArgs(rootDir: string, gitCommandArgs: string[]): string[] {
+function collectDynamicGitConfigOverrides(rootDir: string): Map<string, string> | null {
+  const overrides = new Map<string, string>();
+  let raw = '';
+  try {
+    raw = execFileSync(
+      'git',
+      [...STATIC_SAFE_GIT_CONFIG_ARGS, 'config', '--list', '--includes', '--null'],
+      {
+        cwd: rootDir,
+        env: buildBaseHardenedGitEnv(),
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    );
+  } catch {
+    return null;
+  }
+
+  for (const record of raw.split('\0')) {
+    if (!record) continue;
+    const nlIdx = record.indexOf('\n');
+    const key = nlIdx >= 0 ? record.slice(0, nlIdx) : record;
+    if (!key) continue;
+
+    const filterMatch = /^filter\.(.+)\.(smudge|clean|process|required)$/i.exec(key);
+    if (filterMatch) {
+      const name = filterMatch[1]!;
+      overrides.set(`filter.${name}.smudge`, '');
+      overrides.set(`filter.${name}.clean`, '');
+      overrides.set(`filter.${name}.process`, '');
+      overrides.set(`filter.${name}.required`, 'false');
+      overrides.set(key, filterMatch[2]!.toLowerCase() === 'required' ? 'false' : '');
+      continue;
+    }
+
+    const diffMatch = /^diff\.(.+)\.(textconv|command|external)$/i.exec(key);
+    if (diffMatch) {
+      const name = diffMatch[1]!;
+      overrides.set(`diff.${name}.textconv`, '');
+      overrides.set(`diff.${name}.command`, '');
+      overrides.set(`diff.${name}.external`, '');
+      overrides.set(key, '');
+      continue;
+    }
+
+    if (/^merge\.(.+)\.driver$/i.test(key)) {
+      overrides.set(key, '');
+      continue;
+    }
+
+    const coreMatch = /^core\.(fsmonitor|hookspath|sshcommand|editor|pager|askpass)$/i.exec(key);
+    if (coreMatch) {
+      const sub = coreMatch[1]!.toLowerCase();
+      if (sub === 'fsmonitor' || sub === 'sshcommand' || sub === 'editor') {
+        overrides.set(key, 'false');
+      } else if (sub === 'hookspath') {
+        overrides.set(key, '/dev/null');
+      } else if (sub === 'pager') {
+        overrides.set(key, 'cat');
+      } else {
+        overrides.set(key, '');
+      }
+      continue;
+    }
+
+    if (/^credential\.(?:.+\.)?helper$/i.test(key)) {
+      overrides.set(key, '');
+      continue;
+    }
+  }
+
+  return overrides;
+}
+
+function buildHardenedGitExecArgs(gitCommandArgs: string[]): string[] {
   return [
+    ...STATIC_SAFE_GIT_CONFIG_ARGS,
     '-c',
     'core.quotepath=false',
     '-c',
-    'core.fsmonitor=false',
-    '-c',
-    'core.hooksPath=/dev/null',
-    '-c',
-    'core.sshCommand=false',
-    '-c',
-    'core.editor=false',
-    '-c',
-    'core.pager=cat',
-    '-c',
-    'credential.helper=',
-    '-c',
-    'protocol.ext.allow=never',
-    '-c',
     'diff.external=',
-    ...buildDynamicGitFilterAndDiffOverrides(rootDir),
     ...gitCommandArgs,
   ];
 }
 
-function buildHardenedGitEnv(): NodeJS.ProcessEnv {
-  return {
-    ...process.env,
-    GIT_CONFIG_NOSYSTEM: '1',
-    GIT_CONFIG_GLOBAL: '/dev/null',
-    GIT_TERMINAL_PROMPT: '0',
-  };
+function buildHardenedGitEnv(dynamicOverrides: Map<string, string>): NodeJS.ProcessEnv {
+  const env = buildBaseHardenedGitEnv();
+  const entries = [...dynamicOverrides.entries()];
+  if (entries.length > 0) {
+    env['GIT_CONFIG_COUNT'] = String(entries.length);
+    for (let i = 0; i < entries.length; i += 1) {
+      const [key, value] = entries[i]!;
+      env[`GIT_CONFIG_KEY_${i}`] = key;
+      env[`GIT_CONFIG_VALUE_${i}`] = value;
+    }
+  }
+  return env;
 }
 
 interface GitWorkingEntry {
@@ -459,11 +486,15 @@ export class LiveChangeWatcher {
   private readGitWorkingEntries(): GitWorkingEntry[] {
     if (!this.includeGitDiff) return [];
     if (!existsSync(path.join(this.rootDir, '.git'))) return [];
-    const safeEnv = buildHardenedGitEnv();
+    const dynamicOverrides = collectDynamicGitConfigOverrides(this.rootDir);
+    if (dynamicOverrides === null) {
+      return [];
+    }
+    const safeEnv = buildHardenedGitEnv(dynamicOverrides);
     try {
       const output = execFileSync(
         'git',
-        buildHardenedGitExecArgs(this.rootDir, ['status', '--porcelain', '-z', '-uall']),
+        buildHardenedGitExecArgs(['status', '--porcelain', '-z', '-uall']),
         {
           cwd: this.rootDir,
           env: safeEnv,
@@ -476,7 +507,7 @@ export class LiveChangeWatcher {
       try {
         const output = execFileSync(
           'git',
-          buildHardenedGitExecArgs(this.rootDir, ['diff', '--no-textconv', '--name-only', '-z']),
+          buildHardenedGitExecArgs(['diff', '--no-textconv', '--name-only', '-z']),
           {
             cwd: this.rootDir,
             env: safeEnv,

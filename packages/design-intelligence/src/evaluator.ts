@@ -1912,13 +1912,13 @@ const VENDOR_DATA_ATTR_REGEX =
 const VENDOR_DOC_OR_CDN_URL_REGEX =
   /https?:\/\/[^\s"'<>)]*(?:mui\.com|material-ui|chakra-ui|radix-ui|ant\.design|ant-design|shadcn|mantine\.dev|arco\.design|primer\.style|carbondesignsystem\.com|polaris\.shopify\.com|spectrum\.adobe\.com|fluent2\.microsoft\.design|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|esm\.sh)[^\s"'<>)]*/gi;
 
-const ZERO_WIDTH_CHAR_REGEX = /[\u200B-\u200D\uFEFF]/g;
+const ZERO_WIDTH_CHAR_REGEX = /[\u00AD\u034F\u180E\u200B-\u200F\u2060-\u2064\uFEFF]/g;
 const INLINE_SPLIT_TAG_SEQ =
-  '(?:<\\/?(?:span|b|i|em|strong|mark|small|u|s|abbr|bdi|bdo|wbr)\\b[^>]*>)*';
+  '(?:<\\/?[a-zA-Z][a-zA-Z0-9:-]*(?:\\s+[^>]*)?\\/?>)*';
 const INLINE_OPEN_TAG_SEQ =
-  '(?:<(?:span|b|i|em|strong|mark|small|u|s|abbr|bdi|bdo|wbr)\\b[^>]*>)*';
+  '(?:<(?!(?:html|head|body|main|header|footer|nav|aside|section|article|div|h[1-6]|p|ul|ol|li|table|thead|tbody|tfoot|tr|td|th|form|fieldset|button|label|input|select|option|textarea)(?=[\\s/>]))[a-zA-Z][a-zA-Z0-9:-]*(?:\\s+[^>]*)?>)*';
 const INLINE_CLOSE_TAG_SEQ =
-  '(?:<\\/(?:span|b|i|em|strong|mark|small|u|s|abbr|bdi|bdo|wbr)>)*';
+  '(?:<\\/(?!(?:html|head|body|main|header|footer|nav|aside|section|article|div|h[1-6]|p|ul|ol|li|table|thead|tbody|tfoot|tr|td|th|form|fieldset|button|label|input|select|option|textarea)(?=[\\s>]))[a-zA-Z][a-zA-Z0-9:-]*>)*';
 
 function decodeCommonHtmlEntities(input: string): string {
   return input
@@ -1936,7 +1936,7 @@ function decodeCommonHtmlEntities(input: string): string {
       }
       return String.fromCodePoint(cp);
     })
-    .replace(/&(amp|lt|gt|quot|apos);/gi, (full, entity: string) => {
+    .replace(/&(amp|lt|gt|quot|apos|shy|zwnj|zwj);/gi, (full, entity: string) => {
       switch (entity.toLowerCase()) {
         case 'amp':
           return '&';
@@ -1948,6 +1948,10 @@ function decodeCommonHtmlEntities(input: string): string {
           return '"';
         case 'apos':
           return "'";
+        case 'shy':
+        case 'zwnj':
+        case 'zwj':
+          return '';
         default:
           return full;
       }

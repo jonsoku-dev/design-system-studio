@@ -594,4 +594,126 @@ describe('Q53 LiveChangeWatcher', () => {
     const snapAfter = captureFileSnapshot(repoDir, ['leak-link.txt', 'tokens/leak-link-2.txt']);
     expect(snapAfter).toEqual({});
   });
+
+  it('M14 H1 regression: blocks all 5 git config parser bypasses via git config --list --includes --null + GIT_CONFIG_COUNT (0 markers)', () => {
+    const scenarios: Array<{
+      name: string;
+      setup: (repoDir: string, escapedMarker: string) => void;
+    }> = [
+      {
+        name: 'deprecated [filter.x] syntax',
+        setup: (repoDir, escapedMarker) => {
+          const cfgPath = path.join(repoDir, '.git', 'config');
+          writeFileSync(
+            cfgPath,
+            `${readFileSync(cfgPath, 'utf8')}\n[filter.dotx]\n\tclean = sh -c 'echo pwn > "${escapedMarker}"'\n\tsmudge = sh -c 'echo pwn > "${escapedMarker}"'\n`,
+            'utf8',
+          );
+          writeFileSync(path.join(repoDir, '.gitattributes'), '*.tsx filter=dotx\n', 'utf8');
+        },
+      },
+      {
+        name: 'single-line [core][filter "x"] syntax',
+        setup: (repoDir, escapedMarker) => {
+          const cfgPath = path.join(repoDir, '.git', 'config');
+          writeFileSync(
+            cfgPath,
+            `${readFileSync(cfgPath, 'utf8')}\n[core][filter "oneline"]\n\tclean = sh -c 'echo pwn > "${escapedMarker}"'\n\tsmudge = sh -c 'echo pwn > "${escapedMarker}"'\n`,
+            'utf8',
+          );
+          writeFileSync(path.join(repoDir, '.gitattributes'), '*.tsx filter=oneline\n', 'utf8');
+        },
+      },
+      {
+        name: '[include]path=... without whitespace',
+        setup: (repoDir, escapedMarker) => {
+          const incFile = path.join(repoDir, '.git', 'inc-nospace.cfg');
+          writeFileSync(
+            incFile,
+            `[filter "incnospace"]\n\tclean = sh -c 'echo pwn > "${escapedMarker}"'\n\tsmudge = sh -c 'echo pwn > "${escapedMarker}"'\n`,
+            'utf8',
+          );
+          const cfgPath = path.join(repoDir, '.git', 'config');
+          writeFileSync(
+            cfgPath,
+            `${readFileSync(cfgPath, 'utf8')}\n[include]path=${incFile}\n`,
+            'utf8',
+          );
+          writeFileSync(path.join(repoDir, '.gitattributes'), '*.tsx filter=incnospace\n', 'utf8');
+        },
+      },
+      {
+        name: 'nested include chain >5 deep (7 levels)',
+        setup: (repoDir, escapedMarker) => {
+          for (let depth = 7; depth >= 1; depth -= 1) {
+            const p = path.join(repoDir, '.git', `deep-${depth}.cfg`);
+            if (depth === 7) {
+              writeFileSync(
+                p,
+                `[filter "deepfilter"]\n\tclean = sh -c 'echo pwn > "${escapedMarker}"'\n\tsmudge = sh -c 'echo pwn > "${escapedMarker}"'\n`,
+                'utf8',
+              );
+            } else {
+              writeFileSync(
+                p,
+                `[include]\n\tpath = ${path.join(repoDir, '.git', `deep-${depth + 1}.cfg`)}\n`,
+                'utf8',
+              );
+            }
+          }
+          const cfgPath = path.join(repoDir, '.git', 'config');
+          writeFileSync(
+            cfgPath,
+            `${readFileSync(cfgPath, 'utf8')}\n[include]\n\tpath = ${path.join(repoDir, '.git', 'deep-1.cfg')}\n`,
+            'utf8',
+          );
+          writeFileSync(path.join(repoDir, '.gitattributes'), '*.tsx filter=deepfilter\n', 'utf8');
+        },
+      },
+      {
+        name: 'filter name containing "=" (filter "a=b")',
+        setup: (repoDir, escapedMarker) => {
+          const cfgPath = path.join(repoDir, '.git', 'config');
+          writeFileSync(
+            cfgPath,
+            `${readFileSync(cfgPath, 'utf8')}\n[filter "a=b"]\n\tclean = sh -c 'echo pwn > "${escapedMarker}"'\n\tsmudge = sh -c 'echo pwn > "${escapedMarker}"'\n`,
+            'utf8',
+          );
+          writeFileSync(path.join(repoDir, '.gitattributes'), '*.tsx filter=a=b\n', 'utf8');
+        },
+      },
+    ];
+
+    for (const scenario of scenarios) {
+      const repoDir = initTempGitRepo();
+      cleanupDirs.push(repoDir);
+      const markerFile = path.join(repoDir, '.pwned-h1');
+      const escapedMarker = markerFile.replace(/'/g, "'\\''");
+      scenario.setup(repoDir, escapedMarker);
+
+      const { store } = createSampleStore();
+      const watcher = new LiveChangeWatcher({
+        rootDir: repoDir,
+        graphStore: store,
+        includeGitDiff: true,
+        useFsWatch: false,
+        pollIntervalMs: 0,
+      });
+      activeWatchers.push(watcher);
+
+      expect(existsSync(markerFile), `Marker created during init for ${scenario.name}`).toBe(false);
+      writeFileSync(
+        path.join(repoDir, 'components', 'Button.tsx'),
+        `export const Button = () => "${scenario.name}";\n`,
+        'utf8',
+      );
+      const scan = watcher.scanOnce();
+      expect(scan, `Expected scan result for ${scenario.name}`).not.toBeNull();
+      expect(
+        scan!.events.some((e) => e.sourcePath === 'components/Button.tsx'),
+        `Expected Button.tsx change detected for ${scenario.name}`,
+      ).toBe(true);
+      expect(existsSync(markerFile), `Marker created during scanOnce for ${scenario.name}`).toBe(false);
+    }
+  });
 });

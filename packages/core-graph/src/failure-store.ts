@@ -151,7 +151,7 @@ function valuesSemanticallyEqual(
 }
 
 const CLAUSE_NEGATION_REGEX =
-  /(?:!==?|\b(?:not|except|unless|without|isn't|isnt|aren't|arent)\b|(?:아닌|아니면|아니어야|아닐|제외|않을|않으면|않는|않고))/iu;
+  /(?:!==?|(?:^|[\s(])(?:not|except|unless|without|isn't|isnt|aren't|arent)(?=[\s(])|(?:아닌|아니면|아니어야|아닐|제외|않을|않으면|않는|않고))/iu;
 
 function extractNegatedValuesForKey(clauseLower: string, keyLower: string): string[] {
   const escapedKey = escapeRegExp(keyLower);
@@ -163,7 +163,7 @@ function extractNegatedValuesForKey(clauseLower: string, keyLower: string): stri
       'giu',
     ),
     new RegExp(
-      `\\b(?:not|unless|except|without)\\s+(?:when\\s+)?${escapedKey}(?:\\s*(?:===?|==|=|:|is|are)\\s*|\\s+)([^\\s,;)&|]+)`,
+      `(?:^|[\\s(])(?:not|unless|except|without)\\s+(?:when\\s+)?${escapedKey}(?:\\s*(?:===?|==|=|:|is|are)\\s*|\\s+)([^\\s,;)&|]+)`,
       'giu',
     ),
     new RegExp(

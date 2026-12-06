@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { isIP } from 'node:net';
@@ -1552,12 +1552,78 @@ function resolveBoundedLocalPath(source: string, baseDir?: string): string {
     return path.resolve(cleanSource);
   }
 
-  const resolvedBase = canonicalizePathWithMissingTail(baseDir);
-  const rawCandidate = path.isAbsolute(cleanSource)
-    ? path.resolve(cleanSource)
-    : path.resolve(resolvedBase, cleanSource);
-  const canonicalCandidate = canonicalizePathWithMissingTail(rawCandidate);
+  const absBase = path.resolve(baseDir);
+  const resolvedBase = canonicalizePathWithMissingTail(absBase);
 
+  let candidateInResolvedBase: string;
+  if (path.isAbsolute(cleanSource)) {
+    const absSource = path.resolve(cleanSource);
+    const relFromResolvedBase = path.relative(resolvedBase, absSource);
+    const relFromAbsBase = path.relative(absBase, absSource);
+    if (
+      relFromResolvedBase !== '..' &&
+      !relFromResolvedBase.startsWith(`..${path.sep}`) &&
+      !path.isAbsolute(relFromResolvedBase)
+    ) {
+      candidateInResolvedBase = absSource;
+    } else if (
+      relFromAbsBase !== '..' &&
+      !relFromAbsBase.startsWith(`..${path.sep}`) &&
+      !path.isAbsolute(relFromAbsBase)
+    ) {
+      candidateInResolvedBase = path.resolve(resolvedBase, relFromAbsBase);
+    } else {
+      throw new ReferencePathTraversalError(cleanSource, resolvedBase);
+    }
+  } else {
+    candidateInResolvedBase = path.resolve(resolvedBase, cleanSource);
+  }
+
+  const lexicalRel = path.relative(resolvedBase, candidateInResolvedBase);
+  if (
+    lexicalRel === '..' ||
+    lexicalRel.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(lexicalRel)
+  ) {
+    throw new ReferencePathTraversalError(cleanSource, resolvedBase);
+  }
+
+  // Walk every segment from resolvedBase down with lstatSync so any symlink
+  // (including dangling symlinks whose realpathSync throws ENOENT) is caught immediately.
+  const relSegments = lexicalRel ? lexicalRel.split(path.sep).filter(Boolean) : [];
+  let probe = resolvedBase;
+  for (const segment of relSegments) {
+    probe = path.join(probe, segment);
+    let st;
+    try {
+      st = lstatSync(probe);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        break;
+      }
+      throw new ReferencePathTraversalError(cleanSource, resolvedBase);
+    }
+    if (st.isSymbolicLink()) {
+      let realProbe: string;
+      try {
+        realProbe = realpathSync(probe);
+      } catch {
+        throw new ReferencePathTraversalError(cleanSource, resolvedBase);
+      }
+      const probeRel = path.relative(resolvedBase, realProbe);
+      if (
+        probeRel === '..' ||
+        probeRel.startsWith(`..${path.sep}`) ||
+        path.isAbsolute(probeRel)
+      ) {
+        throw new ReferencePathTraversalError(cleanSource, resolvedBase);
+      }
+      probe = realProbe;
+    }
+  }
+
+  const canonicalCandidate = canonicalizePathWithMissingTail(candidateInResolvedBase);
   const rel = path.relative(resolvedBase, canonicalCandidate);
   if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
     throw new ReferencePathTraversalError(cleanSource, resolvedBase);

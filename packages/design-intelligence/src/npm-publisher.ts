@@ -99,22 +99,27 @@ const NON_HUMAN_EXACT_TOKENS: ReadonlySet<string> = new Set([
   'openai',
   'chatgpt',
   'llm',
-  'ai',
   'bot',
   'agent',
   'worker',
   'system',
   'assistant',
   'automation',
-  'auto',
+  'autopilot',
   'orchestrator',
   'copilot',
   'cursor',
   'devin',
   'claudecode',
+  'claudeopus',
+  'claudesonnet',
+  'claudehaiku',
   'githubactions',
   'gitlabci',
   'travisci',
+  'snykbot',
+  'cibot',
+  'o4mini',
   // CI / dependency bots
   'dependabot',
   'renovate',
@@ -133,26 +138,43 @@ const NON_HUMAN_EXACT_TOKENS: ReadonlySet<string> = new Set([
   'mistral',
   'qwen',
   'deepseek',
+  'kimi',
+  'fable',
   'o1',
   'o3',
+  'o4',
 ]);
 
 const NON_HUMAN_FUSED_DIGIT_TOKEN_PATTERN =
-  /^(?:gpt|opus|sonnet|haiku|claude|gemini|grok|llama|mistral|qwen|deepseek|codex|antigravity|anthropic|copilot|cursor|devin|chatgpt|openai|llm|bot|agent|worker|assistant|automation|orchestrator|system|ai|o[134])\d+[a-z0-9]*$/i;
+  /^(?:gpt|opus|sonnet|haiku|claude|gemini|grok|llama|mistral|qwen|deepseek|kimi|fable|codex|antigravity|anthropic|copilot|cursor|devin|chatgpt|openai|llm|bot|agent|worker|assistant|automation|orchestrator|system|ai|auto|o[134])\d+[a-z0-9]*$/i;
 
 const CLAUDE_NON_HUMAN_COMPANION_TOKENS: ReadonlySet<string> = new Set([
   'code',
   'opus',
   'sonnet',
   'haiku',
+  'fable',
+  'kimi',
+  'gpt',
+  'gemini',
+  'grok',
+  'llama',
+  'mistral',
+  'qwen',
+  'deepseek',
+  'o1',
+  'o3',
+  'o4',
   'bot',
   'agent',
   'cli',
   'ai',
+  'auto',
   'worker',
   'assistant',
   'automation',
   'orchestrator',
+  'system',
   'pro',
   'ultra',
   'flash',
@@ -170,6 +192,108 @@ const CLAUDE_NON_HUMAN_COMPANION_TOKENS: ReadonlySet<string> = new Set([
   'llm',
 ]);
 
+// Automation/tool/model words that identify "ai ..." or "auto ..." as non-human,
+// while allowing genuine human names like "Ai Tanaka" or "Auto Nakamura".
+const AI_AUTO_NON_HUMAN_COMPANION_TOKENS: ReadonlySet<string> = new Set([
+  'run',
+  'runner',
+  'approve',
+  'approver',
+  'approval',
+  'merge',
+  'merger',
+  'publish',
+  'publisher',
+  'deploy',
+  'deployer',
+  'release',
+  'script',
+  'task',
+  'job',
+  'pipeline',
+  'workflow',
+  'ops',
+  'ci',
+  'cd',
+  'cli',
+  'api',
+  'sdk',
+  'dev',
+  'code',
+  'coder',
+  'model',
+  'engine',
+  'service',
+  'tool',
+  'pilot',
+  'gen',
+  'generated',
+  'generator',
+  'review',
+  'reviewer',
+  'eval',
+  'evaluator',
+  'test',
+  'tester',
+  'check',
+  'checker',
+  'guard',
+  'sync',
+  'watch',
+  'watcher',
+  'daemon',
+  'cron',
+  'hook',
+  'trigger',
+  'action',
+  'actions',
+  'pro',
+  'ultra',
+  'flash',
+  'turbo',
+  'mini',
+  'nano',
+  'max',
+  'plus',
+  'studio',
+  'desktop',
+  'cloud',
+  'server',
+  'client',
+  'helper',
+  'mode',
+  'exec',
+  'executor',
+  'process',
+  'processor',
+  'handler',
+  'manager',
+  'controller',
+  'monitor',
+  'scanner',
+  'analyzer',
+  'builder',
+  'compiler',
+  'fixer',
+  'linter',
+  'formatter',
+  'user',
+  'account',
+  'actor',
+  'admin',
+  'chat',
+  'design',
+  'mcp',
+  'plugin',
+  'github',
+  'gitlab',
+  'bitbucket',
+  'azure',
+  'travis',
+  'snyk',
+  'claude',
+]);
+
 const O4_MODEL_TIER_TOKENS: ReadonlySet<string> = new Set([
   'mini',
   'pro',
@@ -184,7 +308,7 @@ const DOTTED_MODEL_VERSION_REGEX =
 const BOT_BRACKET_SUFFIX_REGEX = /\[bot\]$/i;
 
 export function isNonHumanApproverId(id: string | undefined): boolean {
-  const normalized = typeof id === 'string' ? id.trim() : '';
+  const normalized = typeof id === 'string' ? id.normalize('NFKC').trim() : '';
   if (!normalized) return true;
   if (!/\p{L}/u.test(normalized)) return true;
   if (BOT_BRACKET_SUFFIX_REGEX.test(normalized)) return true;
@@ -206,6 +330,7 @@ export function isNonHumanApproverId(id: string | undefined): boolean {
     for (const tok of tokenList) {
       if (NON_HUMAN_EXACT_TOKENS.has(tok)) return true;
       if (NON_HUMAN_FUSED_DIGIT_TOKEN_PATTERN.test(tok)) return true;
+      if (/^o[134](?:mini|pro|preview|high|turbo|nano|\d.*)$/i.test(tok)) return true;
     }
 
     for (let i = 0; i < tokenList.length; i += 1) {
@@ -232,6 +357,26 @@ export function isNonHumanApproverId(id: string | undefined): boolean {
           otherTokens.some(
             (other) =>
               CLAUDE_NON_HUMAN_COMPANION_TOKENS.has(other) ||
+              NON_HUMAN_EXACT_TOKENS.has(other) ||
+              /^\d/.test(other) ||
+              /^v\d/.test(other),
+          )
+        ) {
+          return true;
+        }
+      }
+    }
+
+    if (tokenList.includes('ai') || tokenList.includes('auto')) {
+      if (tokenList.length === 1) return true;
+      for (let i = 0; i < tokenList.length; i += 1) {
+        if (tokenList[i] !== 'ai' && tokenList[i] !== 'auto') continue;
+        const otherTokens = tokenList.filter((_, idx) => idx !== i);
+        if (
+          otherTokens.some(
+            (other) =>
+              AI_AUTO_NON_HUMAN_COMPANION_TOKENS.has(other) ||
+              NON_HUMAN_EXACT_TOKENS.has(other) ||
               /^\d/.test(other) ||
               /^v\d/.test(other),
           )
@@ -1593,26 +1738,59 @@ export function planNpmPublish(
     }
   }
 
-  // (a2) Inspect bundleDir/.npmrc (if present) for embedded credentials or unapproved registry overrides
-  const bundleNpmrcPath = path.join(absDir, '.npmrc');
-  if (existsSync(bundleNpmrcPath)) {
+  // (a2) Unconditionally reject ANY .npmrc file anywhere inside bundleDir (root or nested)
+  const npmrcRelPaths: string[] = [];
+  const rootDotfileRelPaths: string[] = [];
+  const walkBundleForNpmrc = (dir: string, isRoot: boolean): void => {
+    const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    for (const entry of entries) {
+      if (entry.isDirectory() && FALLBACK_ALWAYS_IGNORED_DIRS.has(entry.name)) continue;
+      const full = path.join(dir, entry.name);
+      const rel = path.relative(absDir, full).split(path.sep).join('/');
+      if (entry.isDirectory()) {
+        walkBundleForNpmrc(full, false);
+        continue;
+      }
+      if (isRoot && entry.name.startsWith('.')) {
+        rootDotfileRelPaths.push(rel);
+      }
+      if (entry.name.toLowerCase() === '.npmrc') {
+        npmrcRelPaths.push(rel);
+      }
+    }
+  };
+  try {
+    if (existsSync(absDir)) {
+      walkBundleForNpmrc(absDir, true);
+    }
+  } catch {
+    blockers.push('Unable to scan bundle directory for .npmrc files safely; verify bundle contents before publishing.');
+  }
+
+  for (const relNpmrc of npmrcRelPaths) {
+    blockers.push(
+      `Bundle contains a .npmrc file (${relNpmrc}); remove all .npmrc files before publishing.`,
+    );
+    const fullNpmrc = path.join(absDir, relNpmrc);
     try {
-      const npmrcRaw = readFileSync(bundleNpmrcPath, 'utf8');
+      const npmrcRaw = readFileSync(fullNpmrc, 'utf8');
       for (const rawLine of npmrcRaw.split(/\r?\n/)) {
         const line = rawLine.trim();
         if (!line || line.startsWith('#') || line.startsWith(';')) continue;
         if (/(?:^|:)_(?:authToken|auth|password)\s*=\s*(?!\$\{).+/i.test(line)) {
           blockers.push(
-            'Bundle .npmrc contains embedded authentication credentials (_authToken/_auth/_password); remove credentials before publishing.',
+            `Bundle .npmrc (${relNpmrc}) contains embedded authentication credentials (_authToken/_auth/_password); remove credentials before publishing.`,
           );
         }
-        if (/^@[^:=]+:registry\s*=/i.test(line)) {
+        if (/^['"]?@[^:=]+:registry['"]?\s*=/i.test(line)) {
           blockers.push(
-            `Bundle .npmrc defines forbidden scoped registry override ("${line}"); remove scoped registry overrides before publishing.`,
+            `Bundle .npmrc (${relNpmrc}) defines forbidden scoped registry override ("${line}"); remove scoped registry overrides before publishing.`,
           );
           continue;
         }
-        const regMatch = /^registry\s*=\s*(.+)$/i.exec(line);
+        const regMatch = /^['"]?registry['"]?\s*=\s*(.+)$/i.exec(line);
         if (regMatch?.[1]) {
           const npmrcReg = regMatch[1].trim().replace(/^['"]|['"]$/g, '');
           if (
@@ -1620,13 +1798,15 @@ export function planNpmPublish(
             normalizeRegistryForCompare(npmrcReg) !== normalizeRegistryForCompare(registry)
           ) {
             blockers.push(
-              `Bundle .npmrc defines unapproved registry override ("${npmrcReg}") conflicting with planned registry ("${registry}").`,
+              `Bundle .npmrc (${relNpmrc}) defines unapproved registry override ("${npmrcReg}") conflicting with planned registry ("${registry}").`,
             );
           }
         }
       }
     } catch {
-      blockers.push('Unable to inspect bundle .npmrc safely; remove or verify .npmrc before publishing.');
+      blockers.push(
+        `Unable to inspect bundle .npmrc (${relNpmrc}) safely; remove all .npmrc files before publishing.`,
+      );
     }
   }
 
@@ -1677,6 +1857,18 @@ export function planNpmPublish(
       // Skip unreadable file for hashing
     }
   }
+  const bundleDotfileHashes: Record<string, string> = {};
+  const dotfileTargets = [...new Set([...rootDotfileRelPaths, ...npmrcRelPaths])].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  for (const rel of dotfileTargets) {
+    const full = path.join(absDir, rel);
+    try {
+      bundleDotfileHashes[rel] = createHash('sha256').update(readFileSync(full)).digest('hex');
+    } catch {
+      bundleDotfileHashes[rel] = 'UNREADABLE';
+    }
+  }
   const publishPlanDigest = createHash('sha256')
     .update(
       JSON.stringify({
@@ -1686,11 +1878,19 @@ export function planNpmPublish(
         registry,
         pkgJsonSha256,
         tarballFileHashes,
+        bundleDotfileHashes,
       }),
     )
     .digest('hex');
 
-  const manualCommand = `npm publish --access ${access} --ignore-scripts --registry ${registry}`;
+  const scopeSlashIdx = packageName.indexOf('/');
+  const packageScope =
+    packageName.startsWith('@') && scopeSlashIdx > 1
+      ? packageName.slice(0, scopeSlashIdx)
+      : null;
+  const manualCommand = packageScope
+    ? `npm publish --access ${access} --ignore-scripts --registry ${registry} --${packageScope}:registry=${registry}`
+    : `npm publish --access ${access} --ignore-scripts --registry ${registry}`;
 
   return {
     readyToPublish: blockers.length === 0,
@@ -1800,6 +2000,11 @@ export function executeNpmPublish(
   const wasPrivate = pkgObj['private'] === true;
 
   const runner = options.commandRunner ?? defaultNpmCommandRunner;
+  const scopeSlashIdx = plan.packageName.indexOf('/');
+  const scope =
+    plan.packageName.startsWith('@') && scopeSlashIdx > 1
+      ? plan.packageName.slice(0, scopeSlashIdx)
+      : null;
   const publishArgs = [
     'publish',
     '--access',
@@ -1807,6 +2012,7 @@ export function executeNpmPublish(
     '--ignore-scripts',
     '--registry',
     plan.registry,
+    ...(scope ? [`--${scope}:registry=${plan.registry}`] : []),
   ];
 
   try {

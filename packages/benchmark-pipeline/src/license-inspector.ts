@@ -11,17 +11,7 @@ import type {
   RestrictedReferenceTarget,
 } from './types.js';
 
-const LICENSE_FILE_CANDIDATES_LOWER = new Set([
-  'license',
-  'license.md',
-  'license.txt',
-  'licence',
-  'licence.md',
-  'licence.txt',
-  'copying',
-  'copying.md',
-  'copying.txt',
-]);
+const LICENSE_FILE_BASENAME_REGEX = /^(?:licen[cs]e|copying|unlicense)(?:[._-].*)?$/i;
 
 interface LicenseMatch {
   spdxId: string;
@@ -911,11 +901,12 @@ export function inspectRepoLicense(
   const inspectedAt = (options?.now ?? (() => new Date().toISOString()))();
   const licenseFilesFound: string[] = [];
   const textMatches: Array<{ file: string; match: LicenseMatch }> = [];
+  const unrecognizedLicenseFiles: string[] = [];
   let copyrightNotice: string | undefined;
 
   if (existsSync(repoDir)) {
     const entries = readdirSync(repoDir, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && LICENSE_FILE_CANDIDATES_LOWER.has(entry.name.toLowerCase()))
+      .filter((entry) => entry.isFile() && LICENSE_FILE_BASENAME_REGEX.test(entry.name))
       .map((entry) => entry.name)
       .sort((a, b) => a.localeCompare(b));
     for (const filename of entries) {
@@ -925,9 +916,11 @@ export function inspectRepoLicense(
       if (!copyrightNotice) {
         copyrightNotice = extractCopyrightNotice(content);
       }
-      const detected = detectLicenseFromText(content);
+      const detected = content.trim().length > 0 ? detectLicenseFromText(content) : null;
       if (detected) {
         textMatches.push({ file: filename, match: detected });
+      } else {
+        unrecognizedLicenseFiles.push(filename);
       }
     }
     if (!copyrightNotice) {
@@ -1001,16 +994,34 @@ export function inspectRepoLicense(
     }
   }
 
+  for (const unrecognizedFile of unrecognizedLicenseFiles) {
+    const match: LicenseMatch = {
+      spdxId: 'CUSTOM-UNVERIFIED',
+      licenseName: 'Unrecognized / Custom License Text',
+      permissive: false,
+      classificationOverride: 'unknown-restricted',
+    };
+    if (!firstNonPermissive) firstNonPermissive = match;
+    nonPermissiveNotes.push(
+      `Root license file "${unrecognizedFile}" is empty or contains unrecognized/custom license text; failing closed so manifest metadata cannot override it.`,
+    );
+  }
+
+  if (licenseFilesFound.length === 0 && !firstNonPermissive) {
+    nonPermissiveNotes.push(
+      'No root LICENSE/COPYING/UNLICENSE file found; failing closed rather than trusting package.json license metadata alone.',
+    );
+  }
+
   const packageLicenseField =
     rootLicenseField ??
     subPackageEntries.find((e) => !e.match.permissive)?.licenseField ??
     subPackageEntries[0]?.licenseField;
 
   const firstPermissive =
-    textMatches.find((t) => t.match.permissive)?.match ??
-    (rootMatch?.permissive ? rootMatch : null) ??
-    subPackageEntries.find((e) => e.match.permissive)?.match ??
-    null;
+    licenseFilesFound.length > 0
+      ? (textMatches.find((t) => t.match.permissive)?.match ?? null)
+      : null;
 
   let classification: LicenseClassification = 'unknown-restricted';
   let redistributionAllowed = false;
