@@ -1,0 +1,426 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  auditOrcaRunGovernance,
+  CohortMetricsTracker,
+  DEFAULT_COORDINATOR_NAME,
+  DEFAULT_REVIEW_MODEL,
+  DEFAULT_WORKER_MODEL,
+  GovernanceTamperError,
+  InMemoryApprovalQueue,
+  isForbiddenReviewSnapshotPath,
+  renderGovernanceAuditMarkdown,
+  runIsolatedWorktreeExperiment,
+  runMultiVersionCohortEvaluation,
+  sanitizeWorkspacePath,
+  SCHEDULER_TRIGGERS,
+  SeparationOfPowersError,
+  TelemetryStore,
+  TriggerScheduler,
+  type GovernanceActorRecord,
+} from '../src/index.js';
+
+function createTempGitRepo(): string {
+  const repoDir = mkdtempSync(path.join(os.tmpdir(), 'dss-selfimp-wt-'));
+  execFileSync('git', ['init', '-b', 'main'], { cwd: repoDir, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: repoDir, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: repoDir, stdio: 'ignore' });
+  mkdirSync(path.join(repoDir, 'src'), { recursive: true });
+  writeFileSync(
+    path.join(repoDir, 'src', 'contrast.mjs'),
+    'export function minButtonHeight(locale) { return locale === "ko-KR" ? 36 : 44; }\n',
+    'utf8',
+  );
+  execFileSync('git', ['add', '.'], { cwd: repoDir, stdio: 'ignore' });
+  execFileSync('git', ['commit', '-m', 'initial commit'], { cwd: repoDir, stdio: 'ignore' });
+  return repoDir;
+}
+
+const VALID_ACTORS: GovernanceActorRecord = {
+  proposerId: 'proposer-neon',
+  implementerId: 'implementer-neon',
+  evaluatorId: 'evaluator-opus',
+  isolatedWorkspace: true,
+  independentReviewContext: true,
+  evaluatorSessionIsolated: true,
+  receivedPriorWorkerReasoning: false,
+};
+
+describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Governance Audit', () => {
+  const tempDirs: string[] = [];
+  const schedulers: TriggerScheduler[] = [];
+
+  afterEach(() => {
+    while (schedulers.length > 0) {
+      schedulers.pop()!.stop();
+    }
+    while (tempDirs.length > 0) {
+      rmSync(tempDirs.pop()!, { recursive: true, force: true });
+    }
+  });
+
+  describe('Q59 runIsolatedWorktreeExperiment', () => {
+    it('rejects governance tampering and self-evaluation violations before creating any worktree', () => {
+      const repoDir = createTempGitRepo();
+      tempDirs.push(repoDir);
+
+      expect(() =>
+        runIsolatedWorktreeExperiment({
+          repoDir,
+          patchFiles: [
+            { path: 'packages/self-improvement/src/governance.ts', content: '// tampered' },
+          ],
+          reproTestFile: { path: 'tests/repro.test.mjs', content: '// test' },
+          testCommand: [process.execPath, '--test', 'tests/repro.test.mjs'],
+          actors: VALID_ACTORS,
+        }),
+      ).toThrow(GovernanceTamperError);
+
+      expect(() =>
+        runIsolatedWorktreeExperiment({
+          repoDir,
+          patchFiles: [{ path: 'src/contrast.mjs', content: 'export const ok = true;\n' }],
+          reproTestFile: { path: 'tests/repro.test.mjs', content: '// test' },
+          testCommand: [process.execPath, '--test', 'tests/repro.test.mjs'],
+          actors: VALID_ACTORS,
+          targetKinds: ['golden-test-suite'],
+        }),
+      ).toThrow(GovernanceTamperError);
+
+      expect(() =>
+        runIsolatedWorktreeExperiment({
+          repoDir,
+          patchFiles: [{ path: 'src/contrast.mjs', content: 'export const ok = true;\n' }],
+          reproTestFile: { path: 'tests/repro.test.mjs', content: '// test' },
+          testCommand: [process.execPath, '--test', 'tests/repro.test.mjs'],
+          actors: {
+            ...VALID_ACTORS,
+            evaluatorId: VALID_ACTORS.implementerId,
+          },
+        }),
+      ).toThrow(SeparationOfPowersError);
+
+      const worktreeLines = execFileSync('git', ['worktree', 'list'], {
+        cwd: repoDir,
+        encoding: 'utf8',
+      })
+        .trim()
+        .split('\n');
+      expect(worktreeLines).toHaveLength(1);
+    });
+
+    it('runs a real isolated git worktree experiment, verifies tests + diff + cross-locale safety, enqueues Q62 report, and cleans up', () => {
+      const repoDir = createTempGitRepo();
+      tempDirs.push(repoDir);
+      const queue = new InMemoryApprovalQueue();
+
+      const result = runIsolatedWorktreeExperiment({
+        repoDir,
+        patchFiles: [
+          {
+            path: 'src/contrast.mjs',
+            content: 'export function minButtonHeight(_locale) { return 48; }\n',
+          },
+        ],
+        reproTestFile: {
+          path: 'tests/contrast.repro.test.mjs',
+          content: [
+            "import test from 'node:test';",
+            "import assert from 'node:assert/strict';",
+            "import { minButtonHeight } from '../src/contrast.mjs';",
+            "test('minButtonHeight meets >= 44px across ko-KR, ja-JP, en-US', () => {",
+            "  for (const loc of ['ko-KR', 'ja-JP', 'en-US']) {",
+            '    assert.ok(minButtonHeight(loc) >= 44, `${loc} height too small`);',
+            '  }',
+            '});',
+          ].join('\n'),
+        },
+        testCommand: [process.execPath, '--test', 'tests/contrast.repro.test.mjs'],
+        actors: VALID_ACTORS,
+        approvalQueue: queue,
+        title: 'Ensure 48px touch target across CJK and EN locales',
+      });
+
+      expect(result.passed).toBe(true);
+      expect(result.testResult.exitCode).toBe(0);
+      expect(result.cleanedUp).toBe(true);
+      expect(result.enqueued).toBe(true);
+      expect(result.crossLocaleSafe).toBe(true);
+      expect(result.crossLocaleMatrix.map((r) => r.locale)).toEqual(['ko-KR', 'ja-JP', 'en-US']);
+      expect(result.crossLocaleMatrix.every((r) => r.status === 'passed')).toBe(true);
+      expect(result.diffSummary.filesChanged).toBe(2);
+      expect(result.gitDiff).toContain('return 48;');
+      expect(result.gitStatusShort).toContain('src/contrast.mjs');
+      expect(queue.list()).toHaveLength(1);
+      expect(queue.get(result.approvalReport.id)?.status).toBe('pending');
+
+      // Base repoDir must remain 100% clean with zero leftover worktrees
+      const statusAfter = execFileSync('git', ['status', '--short'], {
+        cwd: repoDir,
+        encoding: 'utf8',
+      }).trim();
+      expect(statusAfter).toBe('');
+      const worktreeLines = execFileSync('git', ['worktree', 'list'], {
+        cwd: repoDir,
+        encoding: 'utf8',
+      })
+        .trim()
+        .split('\n');
+      expect(worktreeLines).toHaveLength(1);
+    });
+  });
+
+  describe('Q63 TriggerScheduler', () => {
+    it('manages all 7 triggers in-process without OS services, enforces cooldowns, and persists JSONL history across reloads', async () => {
+      const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-sched-'));
+      tempDirs.push(tmpDir);
+      const historyPath = path.join(tmpDir, 'history', 'scheduler.jsonl');
+      const telemetryStore = new TelemetryStore();
+      telemetryStore.record({
+        signalType: 'a11y_audit',
+        scopeId: 'plugin',
+        severity: 'error',
+        outcome: 'failure',
+        summary: 'Button contrast below 4.5:1 in ko-KR',
+        componentId: 'Button',
+        defectKey: 'btn-contrast',
+        locale: 'ko-KR',
+      });
+      telemetryStore.record({
+        signalType: 'a11y_audit',
+        scopeId: 'plugin',
+        severity: 'error',
+        outcome: 'failure',
+        summary: 'Button contrast below 4.5:1 in ja-JP',
+        componentId: 'Button',
+        defectKey: 'btn-contrast',
+        locale: 'ja-JP',
+      });
+
+      let fakeNow = Date.parse('2026-12-06T12:00:00.000Z');
+      const scheduler = new TriggerScheduler({
+        historyPath,
+        telemetryStore,
+        cooldownMsByTrigger: {
+          'on-change': 60_000,
+        },
+        nowMs: () => fakeNow,
+      });
+      schedulers.push(scheduler);
+
+      expect(scheduler.installOsService).toBe(false);
+      expect(scheduler.getStatus().osServiceInstalled).toBe(false);
+      expect(scheduler.getStatus().registeredTriggers).toEqual([...SCHEDULER_TRIGGERS]);
+      expect(SCHEDULER_TRIGGERS).toHaveLength(7);
+
+      // Run all 7 triggers
+      for (const trigger of SCHEDULER_TRIGGERS) {
+        const out = scheduler.triggerNow(trigger);
+        expect(out.record.status).toBe('executed');
+        expect(out.record.trigger).toBe(trigger);
+        expect(out.loopResult?.defectsFound.length).toBeGreaterThanOrEqual(1);
+      }
+
+      // Immediate second on-change trigger is skipped by cooldown
+      const skipped = scheduler.triggerNow('on-change');
+      expect(skipped.record.status).toBe('skipped_cooldown');
+      expect(skipped.record.cooldownRemainingMs).toBeGreaterThan(0);
+
+      // Advancing time past cooldown executes again
+      fakeNow += 61_000;
+      const afterCooldown = scheduler.triggerNow('on-change');
+      expect(afterCooldown.record.status).toBe('executed');
+
+      // Verify in-process interval start/stop
+      scheduler.start({ tickIntervalMs: 25, trigger: 'periodic-tick' });
+      expect(scheduler.getStatus().running).toBe(true);
+      await new Promise((r) => setTimeout(r, 70));
+      scheduler.stop();
+      expect(scheduler.getStatus().running).toBe(false);
+
+      // Verify durable JSONL reload from a brand new TriggerScheduler instance
+      expect(existsSync(historyPath)).toBe(true);
+      const rawLines = readFileSync(historyPath, 'utf8').trim().split('\n');
+      expect(rawLines.length).toBeGreaterThanOrEqual(9);
+
+      const reloaded = new TriggerScheduler({ historyPath });
+      schedulers.push(reloaded);
+      const reloadedHistory = reloaded.getRunHistory();
+      expect(reloadedHistory.length).toBe(rawLines.length);
+      expect(reloadedHistory[0]!.trigger).toBe('post-task');
+    });
+  });
+
+  describe('Q66 runMultiVersionCohortEvaluation', () => {
+    it('executes concrete tasks across versions, persists cohort history JSON, and proves version-to-version improvement delta', async () => {
+      const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-cohort-'));
+      tempDirs.push(tmpDir);
+      const historyFilePath = path.join(tmpDir, 'cohort-history.json');
+
+      const tasks = [
+        { id: 't1-fintech-ko', title: 'Korean fintech transfer screen', locale: 'ko-KR', domain: 'fintech' },
+        { id: 't2-beauty-ja', title: 'Japanese beauty PDP', locale: 'ja-JP', domain: 'beauty-commerce' },
+        { id: 't3-saas-en', title: 'Enterprise analytics dashboard', locale: 'en-US', domain: 'b2b-saas' },
+      ];
+
+      const report = await runMultiVersionCohortEvaluation({
+        taskSetId: 'q66-longitudinal-core',
+        historyFilePath,
+        tasks,
+        versions: [
+          {
+            version: '1.0.0',
+            label: 'Baseline',
+            executeTask: (task) => ({
+              passed: task.id !== 't2-beauty-ja',
+              blindEvalScore: 76,
+              a11yScore: 84,
+              contrastPass: task.id !== 't2-beauty-ja',
+              driftCount: 2,
+              requirementSatisfaction: 0.8,
+              humanInterventions: 3,
+              regressed: task.id === 't2-beauty-ja',
+              firstPassApproved: task.id === 't1-fintech-ko',
+              editsToCompletion: 4,
+              durationMs: 1800,
+              costUnits: 24,
+              docCodeMismatches: 2,
+            }),
+          },
+          {
+            version: '1.1.0',
+            label: 'Improved',
+            executeTask: () => ({
+              passed: true,
+              blindEvalScore: 91,
+              a11yScore: 97,
+              contrastPass: true,
+              driftCount: 0,
+              requirementSatisfaction: 0.96,
+              humanInterventions: 1,
+              regressed: false,
+              firstPassApproved: true,
+              editsToCompletion: 1.5,
+              durationMs: 950,
+              costUnits: 14,
+              docCodeMismatches: 0,
+            }),
+          },
+        ],
+      });
+
+      expect(report.baselineVersion).toBe('1.0.0');
+      expect(report.candidateVersion).toBe('1.1.0');
+      expect(report.primarySuccess.met).toBe(true);
+      expect(report.primarySuccess.verdict).toBe('improved');
+      expect(report.deltas.humanInterventions.delta).toBeLessThan(0);
+      expect(report.deltas.blindEvalScore.delta).toBeGreaterThan(0);
+      expect(report.versionSummaries[1]!.taskPassRate).toBe(1);
+      expect(report.versionSummaries[1]!.contrastPassRate).toBe(1);
+      expect(report.versionSummaries[1]!.totalDriftCount).toBe(0);
+
+      // Verify persistence & reload via CohortMetricsTracker
+      expect(existsSync(historyFilePath)).toBe(true);
+      const reloaded = CohortMetricsTracker.fromJSON(
+        JSON.parse(readFileSync(historyFilePath, 'utf8')),
+      );
+      expect(reloaded.listSnapshots('q66-longitudinal-core')).toHaveLength(2);
+    });
+  });
+
+  describe('P04 / P05 / P06 / Q47 / Q64 auditOrcaRunGovernance', () => {
+    it('passes compliant run receipts with orphan snapshot and sanitizes machine-local paths', () => {
+      const report = auditOrcaRunGovernance({
+        runId: 'run_0b7f8c9bc71d',
+        coordinator: DEFAULT_COORDINATOR_NAME,
+        workers: [
+          {
+            dispatchId: 'ctx_1',
+            taskId: 'task_1',
+            agent: DEFAULT_WORKER_MODEL,
+            state: 'succeeded',
+            workspace: 'uuid::/Users/alice/orca/workspaces/design-system-studio/m1-foundation-graph',
+          },
+          {
+            dispatchId: 'ctx_rev',
+            taskId: 'task_rev',
+            taskTitle: 'Review R1 isolated artifact audit on Claude Opus 5.5',
+            agent: DEFAULT_REVIEW_MODEL,
+            role: 'review',
+            state: 'succeeded',
+            workspace: 'uuid::/Users/alice/orca/workspaces/design-system-studio/review-r1-opus',
+            worktreeDirtyCount: 0,
+          },
+        ],
+        reviewSnapshots: [
+          {
+            branch: 'review-snapshot/r1',
+            commitSha: 'fba4486',
+            commitCount: 1,
+            parentCount: 0,
+            totalFiles: 120,
+            forbiddenFiles: [],
+            forbiddenFilesCount: 0,
+          },
+        ],
+      });
+
+      expect(report.verdict).toBe('PASS');
+      expect(report.violations).toHaveLength(0);
+      expect(report.checks.p04Orchestration.passed).toBe(true);
+      expect(report.checks.p05WorkerModelPolicy.passed).toBe(true);
+      expect(report.checks.p06IndependentReview.passed).toBe(true);
+
+      const md = renderGovernanceAuditMarkdown(report);
+      expect(md).not.toContain('/Users/');
+      expect(md).toContain('workspaces/design-system-studio/m1-foundation-graph');
+      expect(sanitizeWorkspacePath('/Users/bob/project/src')).toBe('<local>/project/src');
+      expect(isForbiddenReviewSnapshotPath('docs/interview/round-1.md')).toBe(true);
+      expect(isForbiddenReviewSnapshotPath('packages/core-graph/src/index.ts')).toBe(false);
+    });
+
+    it('fails on unauthorized worker fallback, non-orphan snapshot, leaked files, or dirty review worktree', () => {
+      const report = auditOrcaRunGovernance({
+        runId: 'run_0b7f8c9bc71d',
+        coordinator: DEFAULT_COORDINATOR_NAME,
+        workers: [
+          {
+            dispatchId: 'ctx_bad_worker',
+            taskId: 'task_1',
+            agent: 'openai/gpt-fallback',
+            workspace: 'workspaces/design-system-studio/m2-benchmarks',
+          },
+          {
+            dispatchId: 'ctx_bad_rev',
+            taskId: 'task_rev',
+            role: 'review',
+            agent: DEFAULT_WORKER_MODEL,
+            workspace: 'workspaces/design-system-studio/review-r1-opus',
+            worktreeDirtyCount: 2,
+          },
+        ],
+        reviewSnapshots: [
+          {
+            branch: 'review-snapshot/r1',
+            commitCount: 3,
+            parentCount: 1,
+            totalFiles: 10,
+            forbiddenFiles: ['docs/interview/raw.md'],
+            forbiddenFilesCount: 1,
+          },
+        ],
+      });
+
+      expect(report.verdict).toBe('FAIL');
+      expect(report.checks.p05WorkerModelPolicy.passed).toBe(false);
+      expect(report.checks.p05WorkerModelPolicy.unauthorizedFallbackCount).toBe(1);
+      expect(report.checks.p06IndependentReview.passed).toBe(false);
+      expect(report.checks.p06IndependentReview.allSnapshotsOrphan).toBe(false);
+      expect(report.checks.p06IndependentReview.totalForbiddenFiles).toBe(1);
+      expect(report.violations.length).toBeGreaterThanOrEqual(4);
+    });
+  });
+});

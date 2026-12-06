@@ -11,3 +11,4 @@ export * from './ssot-merge.js';
 export * from './inheritance.js';
 export * from './failure-store.js';
 export * from './rust-bridge.js';
+export * from './live-watcher.js';
