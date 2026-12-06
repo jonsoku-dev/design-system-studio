@@ -86,7 +86,7 @@ Repository includes 290 Markdown/MDX documentation files, and AI agent documenta
 
 ### evolution
 
-Inspected at commit 2ef6969696aa (root package v0.1.0). Maintains explicit release/changelog history.
+Inspected at commit 2ef6969696aa (package v0.1.0). Maintains explicit release/changelog history.
 
 - **Signals**: `commit:2ef6969696aa`, `changelog-or-release-docs`
 - **Upstream Evidence Files**: `CONTRIBUTING.md`, `apps/www/content/docs/templates/changelog.mdx`, `package.json`

@@ -7,6 +7,7 @@ import {
   DEFAULT_OSS_BENCHMARKS,
   DEFAULT_RESTRICTED_REFERENCES,
   detectLicenseFromText,
+  evaluateSpdxExpression,
   inspectRepoLicense,
   inspectRestrictedReference,
   readWorkspaceManifest,
@@ -215,5 +216,87 @@ describe('license inspector', () => {
       expect(inspected.guardRules.allowAbstractKnowledgePublication).toBe(false);
       expect(inspected.licenseFilesFound).toEqual([]);
     }
+  });
+
+  it('parses compound SPDX expressions (AND, OR, WITH, parens) and rejects MIT AND CC-BY-NC-4.0', () => {
+    expect(evaluateSpdxExpression('MIT AND CC-BY-NC-4.0')?.permissive).toBe(false);
+    expect(evaluateSpdxExpression('(MIT OR Apache-2.0) AND GPL-3.0-only')?.permissive).toBe(false);
+    expect(evaluateSpdxExpression('MIT AND (GPL-3.0-only OR CC-BY-NC-4.0)')?.permissive).toBe(false);
+    expect(evaluateSpdxExpression('GPL-2.0-only WITH Classpath-exception-2.0')?.permissive).toBe(false);
+
+    expect(evaluateSpdxExpression('MIT AND Apache-2.0')?.permissive).toBe(true);
+    expect(evaluateSpdxExpression('MIT OR GPL-3.0-only')?.permissive).toBe(true);
+    expect(evaluateSpdxExpression('Apache-2.0 WITH LLVM-exception')?.permissive).toBe(true);
+    expect(evaluateSpdxExpression('MIT AND (BSD-3-Clause OR CC-BY-NC-4.0)')?.permissive).toBe(true);
+
+    // Even when root LICENSE has MIT text, root package.json declaring MIT AND CC-BY-NC-4.0 MUST fail closed
+    const root = createTempDir();
+    const mixedDir = path.join(root, 'mixed-spdx');
+    mkdirSync(mixedDir, { recursive: true });
+    writeFileSync(
+      path.join(mixedDir, 'LICENSE'),
+      'MIT License\n\nCopyright (c) 2026 Mixed Org\n\nPermission is hereby granted, free of charge, without restriction.',
+    );
+    writeFileSync(
+      path.join(mixedDir, 'package.json'),
+      JSON.stringify({ name: 'mixed-spdx', license: 'MIT AND CC-BY-NC-4.0' }),
+    );
+    const mixedRes = inspectRepoLicense(SAMPLE_TARGET, mixedDir);
+    expect(mixedRes.classification).toBe('restricted-reference-only');
+    expect(mixedRes.redistributionAllowed).toBe(false);
+    expect(mixedRes.spdxId).toBe('MIT AND CC-BY-NC-4.0');
+  });
+
+  it('inspects all analyzed packages/*/package.json manifests and flags non-permissive sub-packages', () => {
+    const root = createTempDir();
+
+    // Monorepo where alphabetical first package is MIT, but a later package is non-permissive
+    const monoDir = path.join(root, 'mono-restricted');
+    mkdirSync(path.join(monoDir, 'packages', 'aaa-core'), { recursive: true });
+    mkdirSync(path.join(monoDir, 'packages', 'zzz-enterprise'), { recursive: true });
+    writeFileSync(
+      path.join(monoDir, 'LICENSE'),
+      'MIT License\n\nCopyright (c) 2026 Mono Org\n\nPermission is hereby granted, free of charge, without restriction.',
+    );
+    writeFileSync(
+      path.join(monoDir, 'package.json'),
+      JSON.stringify({ name: 'mono-root', private: true, license: 'MIT' }),
+    );
+    writeFileSync(
+      path.join(monoDir, 'packages', 'aaa-core', 'package.json'),
+      JSON.stringify({ name: '@mono/core', license: 'MIT' }),
+    );
+    writeFileSync(
+      path.join(monoDir, 'packages', 'zzz-enterprise', 'package.json'),
+      JSON.stringify({ name: '@mono/enterprise', license: 'MIT AND CC-BY-NC-4.0' }),
+    );
+
+    const restrictedRes = inspectRepoLicense(SAMPLE_TARGET, monoDir);
+    expect(restrictedRes.classification).toBe('restricted-reference-only');
+    expect(restrictedRes.redistributionAllowed).toBe(false);
+    expect(
+      restrictedRes.guardRules.notes.some((n) => n.includes('packages/zzz-enterprise/package.json')),
+    ).toBe(true);
+
+    // Monorepo where all sub-packages are permissive succeeds
+    const cleanMonoDir = path.join(root, 'mono-clean');
+    mkdirSync(path.join(cleanMonoDir, 'packages', 'aaa-core'), { recursive: true });
+    mkdirSync(path.join(cleanMonoDir, 'packages', 'zzz-utils'), { recursive: true });
+    writeFileSync(
+      path.join(cleanMonoDir, 'package.json'),
+      JSON.stringify({ name: 'clean-root', private: true }),
+    );
+    writeFileSync(
+      path.join(cleanMonoDir, 'packages', 'aaa-core', 'package.json'),
+      JSON.stringify({ name: '@clean/core', license: 'MIT' }),
+    );
+    writeFileSync(
+      path.join(cleanMonoDir, 'packages', 'zzz-utils', 'package.json'),
+      JSON.stringify({ name: '@clean/utils', license: 'Apache-2.0' }),
+    );
+
+    const cleanRes = inspectRepoLicense(SAMPLE_TARGET, cleanMonoDir);
+    expect(cleanRes.classification).toBe('redistributable-knowledge-only');
+    expect(cleanRes.redistributionAllowed).toBe(true);
   });
 });

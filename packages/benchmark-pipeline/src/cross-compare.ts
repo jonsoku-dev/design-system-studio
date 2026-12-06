@@ -72,8 +72,15 @@ function describeComponentAxes(
       ? `Managed via ${comp.stateHooks.slice(0, 6).join(', ')}.`
       : 'Stateless or native DOM state delegation.';
 
-  const accessibility =
-    comp.ariaAttributes.length > 0 || comp.keyboardInteractions.length > 0
+  const hasCustomMenuSelect =
+    comp.canonicalName === 'Select' &&
+    (comp.propsDetected.includes('MenuProps') ||
+      comp.propsDetected.includes('native') ||
+      comp.sourceFiles.some((f) => /SelectInput/i.test(f)));
+
+  const accessibility = hasCustomMenuSelect
+    ? `Custom Menu/Popover listbox (${comp.ariaAttributes.length > 0 ? `ARIA: ${comp.ariaAttributes.slice(0, 5).join(', ')}` : 'role=combobox/listbox'}; Keys: ${comp.keyboardInteractions.slice(0, 5).join(', ') || 'ArrowUp, ArrowDown, Enter'})${comp.propsDetected.includes('native') ? ' with optional native prop for <select> fallback' : ''}.`
+    : comp.ariaAttributes.length > 0 || comp.keyboardInteractions.length > 0
       ? `ARIA: ${comp.ariaAttributes.slice(0, 5).join(', ') || 'semantic HTML'}; Keys: ${comp.keyboardInteractions.slice(0, 5).join(', ') || 'native'}.`
       : 'Relies on native semantic HTML element accessibility.';
 

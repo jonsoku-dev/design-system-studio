@@ -8,7 +8,7 @@
     "repoOrUrl": "https://github.com/radix-ui/primitives.git",
     "commitSha": "25b1c1f207a7b19afb78864ede88ca09a54b8552",
     "branch": "main",
-    "packageVersion": "0.1.0",
+    "packageVersion": "1.8.2",
     "license": {
       "sourceId": "radix-primitives",
       "slug": "radix-primitives",
@@ -34,11 +34,11 @@
           "Never copy raw upstream source files or binary assets into published knowledge or plugin artifacts (Q44)."
         ]
       },
-      "inspectedAt": "2026-12-06T11:42:09.492Z"
+      "inspectedAt": "2026-12-06T12:14:46.287Z"
     },
     "redistributable": true,
     "visibility": "public",
-    "analyzedAt": "2026-12-06T11:42:09.492Z",
+    "analyzedAt": "2026-12-06T12:14:46.298Z",
     "summary": "Unstyled, accessible React primitives emphasizing compound composition, asChild slot delegation, and WAI-ARIA compliance.",
     "dimensions": {
       "api": {
@@ -285,7 +285,7 @@
       },
       "evolution": {
         "dimension": "evolution",
-        "summary": "Inspected at commit 25b1c1f207a7 (root package v0.1.0). Maintains explicit release/changelog history.",
+        "summary": "Inspected at commit 25b1c1f207a7 (radix-ui v1.8.2). Maintains explicit release/changelog history.",
         "signals": [
           "commit:25b1c1f207a7",
           "changelog-or-release-docs",
@@ -800,7 +800,7 @@
           "radix-primitives@25b1c1f207a7:package.json",
           "radix-primitives@25b1c1f207a7:packages/core/env-check/package.json"
         ],
-        "decidedAt": "2026-12-06T11:42:09.492Z",
+        "decidedAt": "2026-12-06T12:14:46.298Z",
         "author": "dss-benchmark-pipeline"
       }
     ],
@@ -826,7 +826,7 @@
     "repoOrUrl": "https://github.com/tailwindlabs/headlessui.git",
     "commitSha": "eea57cf46fd6767ed1059012f7073b88eb159fba",
     "branch": "main",
-    "packageVersion": "0.0.0",
+    "packageVersion": "2.2.10",
     "license": {
       "sourceId": "headlessui",
       "slug": "headlessui",
@@ -852,11 +852,11 @@
           "Never copy raw upstream source files or binary assets into published knowledge or plugin artifacts (Q44)."
         ]
       },
-      "inspectedAt": "2026-12-06T11:42:09.525Z"
+      "inspectedAt": "2026-12-06T12:14:46.335Z"
     },
     "redistributable": true,
     "visibility": "public",
-    "analyzedAt": "2026-12-06T11:42:09.526Z",
+    "analyzedAt": "2026-12-06T12:14:46.337Z",
     "summary": "Completely unstyled, fully accessible UI primitives designed by Tailwind Labs for seamless Tailwind CSS integration.",
     "dimensions": {
       "api": {
@@ -881,7 +881,7 @@
           "packages/@headlessui-react/src/components/dialog/dialog.tsx",
           "packages/@headlessui-vue/src/components/dialog/dialog.ts",
           "packages/@headlessui-react/src/components/input/input.tsx",
-          "packages/@headlessui-react/src/components/combobox/combobox.tsx"
+          "packages/@headlessui-react/src/components/select/select.tsx"
         ],
         "metrics": {
           "coreComponentsFound": 5,
@@ -1103,7 +1103,7 @@
       },
       "evolution": {
         "dimension": "evolution",
-        "summary": "Inspected at commit eea57cf46fd6 (root package v0.0.0). Maintains explicit release/changelog history.",
+        "summary": "Inspected at commit eea57cf46fd6 (@headlessui/react v2.2.10). Maintains explicit release/changelog history.",
         "signals": [
           "commit:eea57cf46fd6",
           "changelog-or-release-docs"
@@ -1266,9 +1266,9 @@
         "name": "Select",
         "canonicalName": "Select",
         "sourceFiles": [
+          "packages/@headlessui-react/src/components/select/select.tsx",
           "packages/@headlessui-react/src/components/combobox/combobox.tsx",
           "packages/@headlessui-react/src/components/listbox/listbox.tsx",
-          "packages/@headlessui-react/src/components/select/select.tsx",
           "packages/@headlessui-vue/src/components/combobox/combobox.ts",
           "packages/@headlessui-vue/src/components/listbox/listbox.ts"
         ],
@@ -1578,7 +1578,7 @@
         "title": "Headless UI: Select Component Pattern",
         "category": "component-pattern",
         "summary": "Select exposes 12 detected API props (as, defaultValue, disabled, invalid, modal, onChange) with 18 ARIA signals and 12 keyboard hooks.",
-        "guidance": "Reference headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/combobox/combobox.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/listbox/listbox.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/select/select.tsx for Select composition, state (Portal, createContext, useContext, useEvent), and styling (data-attributes).",
+        "guidance": "Reference headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/select/select.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/combobox/combobox.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/listbox/listbox.tsx for Select composition, state (Portal, createContext, useContext, useEvent), and styling (data-attributes).",
         "tradeoffs": {
           "pros": [
             "Supports polymorphic / slot composition.",
@@ -1684,7 +1684,7 @@
           "headlessui@eea57cf46fd6:packages/@headlessui-react/package.json",
           "headlessui@eea57cf46fd6:packages/@headlessui-tailwindcss/package.json"
         ],
-        "decidedAt": "2026-12-06T11:42:09.526Z",
+        "decidedAt": "2026-12-06T12:14:46.337Z",
         "author": "dss-benchmark-pipeline"
       }
     ],
@@ -1710,7 +1710,7 @@
     "repoOrUrl": "https://github.com/shadcn-ui/ui.git",
     "commitSha": "e4734c7c1a09272e5fad0713cee2b35979eedad4",
     "branch": "main",
-    "packageVersion": "0.0.1",
+    "packageVersion": "4.24.1",
     "license": {
       "sourceId": "shadcn-ui",
       "slug": "shadcn-ui",
@@ -1736,11 +1736,11 @@
           "Never copy raw upstream source files or binary assets into published knowledge or plugin artifacts (Q44)."
         ]
       },
-      "inspectedAt": "2026-12-06T11:42:09.551Z"
+      "inspectedAt": "2026-12-06T12:14:46.367Z"
     },
     "redistributable": true,
     "visibility": "public",
-    "analyzedAt": "2026-12-06T11:42:09.551Z",
+    "analyzedAt": "2026-12-06T12:14:46.369Z",
     "summary": "Source-distributed component registry combining accessible primitives with Tailwind CSS, CVA variants, and direct code ownership.",
     "dimensions": {
       "api": {
@@ -1983,7 +1983,7 @@
       },
       "evolution": {
         "dimension": "evolution",
-        "summary": "Inspected at commit e4734c7c1a09 (root package v0.0.1). Maintains explicit release/changelog history and automated codemods/migration tooling.",
+        "summary": "Inspected at commit e4734c7c1a09 (shadcn v4.24.1). Maintains explicit release/changelog history and automated codemods/migration tooling.",
         "signals": [
           "commit:e4734c7c1a09",
           "changelog-or-release-docs",
@@ -2065,10 +2065,10 @@
           "tailwind-utilities"
         ],
         "sizeTokens": [
-          "icon",
-          "lg",
+          "xs",
           "sm",
-          "xs"
+          "lg",
+          "icon"
         ],
         "variantProps": [
           "default",
@@ -2120,8 +2120,14 @@
           "data-attributes",
           "tailwind-utilities"
         ],
-        "sizeTokens": [],
-        "variantProps": [],
+        "sizeTokens": [
+          "sm"
+        ],
+        "variantProps": [
+          "default",
+          "ghost",
+          "outline"
+        ],
         "supportsLoading": false,
         "supportsIconComposition": true,
         "supportsAsChildOrPolymorphic": true
@@ -2220,8 +2226,12 @@
           "data-attributes",
           "tailwind-utilities"
         ],
-        "sizeTokens": [],
-        "variantProps": [],
+        "sizeTokens": [
+          "sm"
+        ],
+        "variantProps": [
+          "ghost"
+        ],
         "supportsLoading": false,
         "supportsIconComposition": true,
         "supportsAsChildOrPolymorphic": true
@@ -2312,7 +2322,10 @@
           "tailwind-utilities"
         ],
         "sizeTokens": [],
-        "variantProps": [],
+        "variantProps": [
+          "ghost",
+          "outline"
+        ],
         "supportsLoading": false,
         "supportsIconComposition": true,
         "supportsAsChildOrPolymorphic": false
@@ -2355,8 +2368,13 @@
           "data-attributes",
           "tailwind-utilities"
         ],
-        "sizeTokens": [],
-        "variantProps": [],
+        "sizeTokens": [
+          "sm"
+        ],
+        "variantProps": [
+          "ghost",
+          "outline"
+        ],
         "supportsLoading": true,
         "supportsIconComposition": true,
         "supportsAsChildOrPolymorphic": false
@@ -2391,7 +2409,9 @@
           "data-attributes",
           "tailwind-utilities"
         ],
-        "sizeTokens": [],
+        "sizeTokens": [
+          "sm"
+        ],
         "variantProps": [],
         "supportsLoading": false,
         "supportsIconComposition": false,
@@ -2448,8 +2468,17 @@
           "data-attributes",
           "tailwind-utilities"
         ],
-        "sizeTokens": [],
-        "variantProps": [],
+        "sizeTokens": [
+          "sm",
+          "icon"
+        ],
+        "variantProps": [
+          "destructive",
+          "ghost",
+          "link",
+          "outline",
+          "secondary"
+        ],
         "supportsLoading": true,
         "supportsIconComposition": true,
         "supportsAsChildOrPolymorphic": true
@@ -2781,7 +2810,7 @@
           "shadcn-ui@e4734c7c1a09:packages/helpers/package.json",
           "shadcn-ui@e4734c7c1a09:packages/react/package.json"
         ],
-        "decidedAt": "2026-12-06T11:42:09.551Z",
+        "decidedAt": "2026-12-06T12:14:46.369Z",
         "author": "dss-benchmark-pipeline"
       }
     ],
@@ -2833,17 +2862,18 @@
           "Never copy raw upstream source files or binary assets into published knowledge or plugin artifacts (Q44)."
         ]
       },
-      "inspectedAt": "2026-12-06T11:42:09.607Z"
+      "inspectedAt": "2026-12-06T12:14:46.446Z"
     },
     "redistributable": true,
     "visibility": "public",
-    "analyzedAt": "2026-12-06T11:42:09.607Z",
+    "analyzedAt": "2026-12-06T12:14:46.450Z",
     "summary": "Comprehensive React component suite implementing Material Design with theme tokens, slot customization, and enterprise-scale API coverage.",
     "dimensions": {
       "api": {
         "dimension": "api",
-        "summary": "Analyzed 10 core component families exposing 26 recurring API props (as, className, color, defaultOpen, defaultValue, disabled, duration, elevation). Supports slot/slotProps customization.",
+        "summary": "Analyzed 10 core component families exposing 28 recurring API props (MenuProps, as, className, color, defaultOpen, defaultValue, disabled, duration). Supports slot/slotProps customization.",
         "signals": [
+          "prop:MenuProps",
           "prop:as",
           "prop:className",
           "prop:color",
@@ -2853,21 +2883,20 @@
           "prop:duration",
           "prop:elevation",
           "prop:endIcon",
-          "prop:fullWidth",
           "composition:slotProps"
         ],
         "evidenceFiles": [
           "packages/mui-material/src/Button/Button.js",
+          "packages/mui-material/src/Button/Button.d.ts",
           "packages/mui-material/src/ButtonBase/ButtonBase.js",
+          "packages/mui-material/src/ButtonBase/ButtonBase.d.ts",
           "packages/mui-material/src/Button/index.js",
-          "packages/mui-material/src/ButtonBase/index.js",
-          "packages/mui-material/src/Dialog/Dialog.js",
-          "packages/mui-material/src/Dialog/index.js"
+          "packages/mui-material/src/ButtonBase/index.js"
         ],
         "metrics": {
           "coreComponentsFound": 10,
-          "uniquePropsDetected": 26,
-          "polymorphicComponents": 0
+          "uniquePropsDetected": 28,
+          "polymorphicComponents": 10
         }
       },
       "architecture": {
@@ -2895,11 +2924,12 @@
       },
       "state": {
         "dimension": "state",
-        "summary": "Uses React local/context state hooks (forwardRef, useContext, useId, useState) across interactive component families.",
+        "summary": "Uses explicit controlled/uncontrolled state synchronization hooks (forwardRef, useContext, useControlled, useId, useState) across interactive component families.",
         "signals": [
-          "react-state-hooks",
+          "controlled-and-uncontrolled-state",
           "primitive:forwardRef",
           "primitive:useContext",
+          "primitive:useControlled",
           "primitive:useId",
           "primitive:useState"
         ],
@@ -2912,25 +2942,28 @@
           "packages-internal/core-docs/src/PageContext/index.ts"
         ],
         "metrics": {
-          "statePrimitivesDetected": 4,
-          "hasControllableStateHook": false
+          "statePrimitivesDetected": 5,
+          "hasControllableStateHook": true
         }
       },
       "accessibility": {
         "dimension": "accessibility",
-        "summary": "Detected 14 WAI-ARIA attributes/roles and 1 explicit keyboard interaction keys across analyzed components.",
+        "summary": "Detected 24 WAI-ARIA attributes/roles and 4 explicit keyboard interaction keys across analyzed components.",
         "signals": [
+          "aria-controls",
           "aria-describedby",
           "aria-disabled",
+          "aria-expanded",
+          "aria-haspopup",
           "aria-hidden",
           "aria-invalid",
           "aria-label",
           "aria-labelledby",
           "aria-modal",
-          "aria-orientation",
-          "aria-selected",
-          "role=dialog",
-          "key:Backspace"
+          "key:ArrowDown",
+          "key:ArrowUp",
+          "key:Backspace",
+          "key:Enter"
         ],
         "evidenceFiles": [
           "packages-internal/core-docs/src/codeVariant/codeVariant.tsx",
@@ -2941,18 +2974,21 @@
           "packages/mui-icons-material/lib/AccessibleForward.mjs"
         ],
         "metrics": {
-          "ariaAttributesCount": 14,
-          "keyboardKeysCount": 1,
+          "ariaAttributesCount": 24,
+          "keyboardKeysCount": 4,
           "hasFocusManagement": false
         }
       },
       "interaction": {
         "dimension": "interaction",
-        "summary": "Interaction layer combines dismissable-layer / outside-click handling, portal layering, keyboard triggers (Backspace).",
+        "summary": "Interaction layer combines dismissable-layer / outside-click handling, portal layering, keyboard triggers (ArrowDown, ArrowUp, Backspace, Enter).",
         "signals": [
           "dismissable-layer",
           "portal-layering",
-          "keyboard:Backspace"
+          "keyboard:ArrowDown",
+          "keyboard:ArrowUp",
+          "keyboard:Backspace",
+          "keyboard:Enter"
         ],
         "evidenceFiles": [
           "packages/mui-material/src/Popper/BasePopper.tsx",
@@ -3081,7 +3117,7 @@
       },
       "evolution": {
         "dimension": "evolution",
-        "summary": "Inspected at commit eb5ec306519d (root package v10.0.0-alpha.0). Maintains explicit release/changelog history.",
+        "summary": "Inspected at commit eb5ec306519d (@mui/material v10.0.0-alpha.0). Maintains explicit release/changelog history.",
         "signals": [
           "commit:eb5ec306519d",
           "changelog-or-release-docs"
@@ -3125,7 +3161,9 @@
         "canonicalName": "Button",
         "sourceFiles": [
           "packages/mui-material/src/Button/Button.js",
+          "packages/mui-material/src/Button/Button.d.ts",
           "packages/mui-material/src/ButtonBase/ButtonBase.js",
+          "packages/mui-material/src/ButtonBase/ButtonBase.d.ts",
           "packages/mui-material/src/Button/index.js",
           "packages/mui-material/src/ButtonBase/index.js"
         ],
@@ -3144,7 +3182,21 @@
           "packages/mui-material/src/ToggleButtonGroup/accessibility.md"
         ],
         "exportedSymbols": [
-          "ButtonBaseRoot"
+          "ButtonBaseActions",
+          "ButtonBaseOwnProps",
+          "ButtonBaseProps",
+          "ButtonBaseRoot",
+          "ButtonBaseTypeMap",
+          "ButtonOwnProps",
+          "ButtonProps",
+          "ButtonPropsColorOverrides",
+          "ButtonPropsSizeOverrides",
+          "ButtonPropsVariantOverrides",
+          "ButtonTypeMap",
+          "ExtendButton",
+          "ExtendButtonBase",
+          "ExtendButtonBaseTypeMap",
+          "ExtendButtonTypeMap"
         ],
         "propsDetected": [
           "as",
@@ -3178,18 +3230,28 @@
           "styled-engine",
           "sx-prop"
         ],
-        "sizeTokens": [],
-        "variantProps": [],
+        "sizeTokens": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "variantProps": [
+          "contained",
+          "outlined",
+          "text"
+        ],
         "supportsLoading": true,
         "supportsIconComposition": true,
-        "supportsAsChildOrPolymorphic": false
+        "supportsAsChildOrPolymorphic": true
       },
       {
         "name": "Dialog",
         "canonicalName": "Dialog",
         "sourceFiles": [
           "packages/mui-material/src/Dialog/Dialog.js",
-          "packages/mui-material/src/Dialog/index.js"
+          "packages/mui-material/src/Dialog/Dialog.d.ts",
+          "packages/mui-material/src/Dialog/index.js",
+          "packages/mui-material/src/Dialog/index.d.ts"
         ],
         "testFiles": [
           "packages/mui-material/src/Dialog/Dialog.spec.tsx",
@@ -3199,7 +3261,18 @@
           "packages/mui-material/src/DialogContentText/DialogContentText.spec.tsx"
         ],
         "docFiles": [],
-        "exportedSymbols": [],
+        "exportedSymbols": [
+          "Dialog",
+          "DialogBackdropSlotPropsOverrides",
+          "DialogContainerSlotPropsOverrides",
+          "DialogOwnerState",
+          "DialogPaperSlotPropsOverrides",
+          "DialogProps",
+          "DialogRootSlotPropsOverrides",
+          "DialogSlots",
+          "DialogSlotsAndSlotProps",
+          "DialogTransitionSlotPropsOverrides"
+        ],
         "propsDetected": [
           "as",
           "className",
@@ -3232,7 +3305,7 @@
         "variantProps": [],
         "supportsLoading": false,
         "supportsIconComposition": false,
-        "supportsAsChildOrPolymorphic": false
+        "supportsAsChildOrPolymorphic": true
       },
       {
         "name": "Input",
@@ -3242,8 +3315,8 @@
           "packages/mui-material/src/InputBase/InputBase.js",
           "packages/mui-material/src/OutlinedInput/OutlinedInput.js",
           "packages/mui-material/src/TextField/TextField.js",
-          "packages/mui-material/src/Input/index.js",
-          "packages/mui-material/src/InputBase/index.js"
+          "packages/mui-material/src/Input/Input.d.ts",
+          "packages/mui-material/src/InputBase/InputBase.d.ts"
         ],
         "testFiles": [
           "packages/mui-material/src/FilledInput/FilledInput.spec.tsx",
@@ -3254,8 +3327,15 @@
         ],
         "docFiles": [],
         "exportedSymbols": [
+          "InputBase",
+          "InputBaseComponentProps",
+          "InputBaseComponentsPropsOverrides",
           "InputBaseInput",
+          "InputBaseProps",
+          "InputBasePropsColorOverrides",
+          "InputBasePropsSizeOverrides",
           "InputBaseRoot",
+          "InputProps",
           "inputOverridesResolver",
           "rootOverridesResolver"
         ],
@@ -3296,23 +3376,26 @@
           "sx-prop"
         ],
         "sizeTokens": [
-          "small"
+          "small",
+          "medium"
         ],
         "variantProps": [
           "outlined"
         ],
         "supportsLoading": false,
         "supportsIconComposition": false,
-        "supportsAsChildOrPolymorphic": false
+        "supportsAsChildOrPolymorphic": true
       },
       {
         "name": "Select",
         "canonicalName": "Select",
         "sourceFiles": [
-          "packages/mui-material/src/NativeSelect/NativeSelect.js",
           "packages/mui-material/src/Select/Select.js",
-          "packages/mui-material/src/NativeSelect/index.js",
-          "packages/mui-material/src/Select/index.js"
+          "packages/mui-material/src/Select/SelectInput.js",
+          "packages/mui-material/src/Select/Select.d.ts",
+          "packages/mui-material/src/Select/SelectInput.d.ts",
+          "packages/mui-material/src/NativeSelect/NativeSelect.js",
+          "packages/mui-material/src/NativeSelect/NativeSelect.d.ts"
         ],
         "testFiles": [
           "packages/mui-material/src/NativeSelect/NativeSelect.test.js",
@@ -3322,23 +3405,67 @@
           "packages/mui-material/src/ToggleButtonGroup/isValueSelected.test.js"
         ],
         "docFiles": [],
-        "exportedSymbols": [],
+        "exportedSymbols": [
+          "BaseSelectProps",
+          "FilledSelectProps",
+          "NativeSelectProps",
+          "OutlinedSelectProps",
+          "SelectChangeEvent",
+          "SelectInputProps",
+          "SelectProps",
+          "SelectVariants",
+          "StandardSelectProps"
+        ],
         "propsDetected": [
+          "MenuProps",
+          "as",
           "className",
           "defaultOpen",
           "defaultValue",
+          "disabled",
+          "invalid",
+          "native",
           "onChange",
           "open",
+          "readOnly",
+          "required",
           "size",
+          "slotProps",
           "slots",
           "sx",
           "value",
           "variant"
         ],
-        "ariaAttributes": [],
-        "keyboardInteractions": [],
+        "ariaAttributes": [
+          "aria-controls",
+          "aria-describedby",
+          "aria-disabled",
+          "aria-expanded",
+          "aria-haspopup",
+          "aria-hidden",
+          "aria-invalid",
+          "aria-label",
+          "aria-labelledby",
+          "aria-multiselectable",
+          "aria-readonly",
+          "aria-required",
+          "aria-selected",
+          "role=combobox",
+          "role=listbox",
+          "role=menu",
+          "role=option"
+        ],
+        "keyboardInteractions": [
+          "ArrowDown",
+          "ArrowUp",
+          "Enter"
+        ],
         "stateHooks": [
-          "forwardRef"
+          "forwardRef",
+          "useContext",
+          "useControlled",
+          "useId",
+          "useState"
         ],
         "stylingMechanisms": [
           "styled-engine",
@@ -3350,7 +3477,7 @@
         ],
         "supportsLoading": false,
         "supportsIconComposition": true,
-        "supportsAsChildOrPolymorphic": false
+        "supportsAsChildOrPolymorphic": true
       },
       {
         "name": "Tabs",
@@ -3358,6 +3485,8 @@
         "sourceFiles": [
           "packages/mui-material/src/Tab/Tab.js",
           "packages/mui-material/src/Tabs/Tabs.js",
+          "packages/mui-material/src/Tab/Tab.d.ts",
+          "packages/mui-material/src/Tabs/Tabs.d.ts",
           "packages/mui-material/src/Tab/index.js",
           "packages/mui-material/src/Tabs/index.js"
         ],
@@ -3369,7 +3498,24 @@
           "packages/mui-material/src/Tabs/Tabs.spec.tsx"
         ],
         "docFiles": [],
-        "exportedSymbols": [],
+        "exportedSymbols": [
+          "TabOwnProps",
+          "TabProps",
+          "TabTypeMap",
+          "TabsActions",
+          "TabsEndScrollButtonIconSlotPropsOverrides",
+          "TabsIndicatorSlotPropsOverrides",
+          "TabsListSlotPropsOverrides",
+          "TabsOwnProps",
+          "TabsOwnerState",
+          "TabsProps",
+          "TabsPropsIndicatorColorOverrides",
+          "TabsPropsVariantOverrides",
+          "TabsRootSlotPropsOverrides",
+          "TabsScrollButtonsSlotPropsOverrides",
+          "TabsScrollbarSlotPropsOverrides",
+          "TabsScrollerSlotPropsOverrides"
+        ],
         "propsDetected": [
           "className",
           "color",
@@ -3406,18 +3552,30 @@
         "variantProps": [],
         "supportsLoading": false,
         "supportsIconComposition": true,
-        "supportsAsChildOrPolymorphic": false
+        "supportsAsChildOrPolymorphic": true
       },
       {
         "name": "Sheet",
         "canonicalName": "Sheet",
         "sourceFiles": [
           "packages/mui-material/src/Drawer/Drawer.js",
-          "packages/mui-material/src/Drawer/index.js"
+          "packages/mui-material/src/Drawer/Drawer.d.ts",
+          "packages/mui-material/src/Drawer/index.js",
+          "packages/mui-material/src/Drawer/index.d.ts"
         ],
         "testFiles": [],
         "docFiles": [],
         "exportedSymbols": [
+          "Drawer",
+          "DrawerBackdropSlotPropsOverrides",
+          "DrawerDockedSlotPropsOverrides",
+          "DrawerOwnerState",
+          "DrawerPaperSlotPropsOverrides",
+          "DrawerProps",
+          "DrawerRootSlotPropsOverrides",
+          "DrawerSlots",
+          "DrawerSlotsAndSlotProps",
+          "DrawerTransitionSlotPropsOverrides",
           "getAnchor",
           "isHorizontal"
         ],
@@ -3447,18 +3605,32 @@
         "variantProps": [],
         "supportsLoading": false,
         "supportsIconComposition": false,
-        "supportsAsChildOrPolymorphic": false
+        "supportsAsChildOrPolymorphic": true
       },
       {
         "name": "Toast",
         "canonicalName": "Toast",
         "sourceFiles": [
           "packages/mui-material/src/Snackbar/Snackbar.js",
-          "packages/mui-material/src/Snackbar/index.js"
+          "packages/mui-material/src/Snackbar/Snackbar.d.ts",
+          "packages/mui-material/src/Snackbar/index.js",
+          "packages/mui-material/src/Snackbar/index.d.ts"
         ],
         "testFiles": [],
         "docFiles": [],
-        "exportedSymbols": [],
+        "exportedSymbols": [
+          "Snackbar",
+          "SnackbarClickAwayListenerSlotPropsOverrides",
+          "SnackbarCloseReason",
+          "SnackbarContentSlotPropsOverrides",
+          "SnackbarOrigin",
+          "SnackbarOwnerState",
+          "SnackbarProps",
+          "SnackbarRootSlotPropsOverrides",
+          "SnackbarSlots",
+          "SnackbarSlotsAndSlotProps",
+          "SnackbarTransitionSlotPropsOverrides"
+        ],
         "propsDetected": [
           "className",
           "open",
@@ -3480,14 +3652,16 @@
         "variantProps": [],
         "supportsLoading": false,
         "supportsIconComposition": false,
-        "supportsAsChildOrPolymorphic": false
+        "supportsAsChildOrPolymorphic": true
       },
       {
         "name": "Card",
         "canonicalName": "Card",
         "sourceFiles": [
           "packages/mui-material/src/Card/Card.js",
-          "packages/mui-material/src/Card/index.js"
+          "packages/mui-material/src/Card/Card.d.ts",
+          "packages/mui-material/src/Card/index.js",
+          "packages/mui-material/src/Card/index.d.ts"
         ],
         "testFiles": [
           "packages/mui-material/src/Card/Card.spec.tsx",
@@ -3497,7 +3671,12 @@
           "packages/mui-material/src/CardContent/CardContent.test.js"
         ],
         "docFiles": [],
-        "exportedSymbols": [],
+        "exportedSymbols": [
+          "CardOwnProps",
+          "CardProps",
+          "CardPropsColorOverrides",
+          "CardTypeMap"
+        ],
         "propsDetected": [
           "className",
           "elevation",
@@ -3520,14 +3699,16 @@
         ],
         "supportsLoading": false,
         "supportsIconComposition": false,
-        "supportsAsChildOrPolymorphic": false
+        "supportsAsChildOrPolymorphic": true
       },
       {
         "name": "Table",
         "canonicalName": "Table",
         "sourceFiles": [
           "packages/mui-material/src/Table/Table.js",
-          "packages/mui-material/src/Table/index.js"
+          "packages/mui-material/src/Table/Table.d.ts",
+          "packages/mui-material/src/Table/index.js",
+          "packages/mui-material/src/Table/index.d.ts"
         ],
         "testFiles": [
           "packages/mui-material/src/Table/Table.test.js",
@@ -3537,7 +3718,12 @@
           "packages/mui-material/src/TableFooter/TableFooter.test.js"
         ],
         "docFiles": [],
-        "exportedSymbols": [],
+        "exportedSymbols": [
+          "TableOwnProps",
+          "TableProps",
+          "TablePropsSizeOverrides",
+          "TableTypeMap"
+        ],
         "propsDetected": [
           "as",
           "className",
@@ -3556,11 +3742,14 @@
           "styled-engine",
           "sx-prop"
         ],
-        "sizeTokens": [],
+        "sizeTokens": [
+          "small",
+          "medium"
+        ],
         "variantProps": [],
         "supportsLoading": false,
         "supportsIconComposition": false,
-        "supportsAsChildOrPolymorphic": false
+        "supportsAsChildOrPolymorphic": true
       },
       {
         "name": "Badge",
@@ -3568,9 +3757,10 @@
         "sourceFiles": [
           "packages/mui-material/src/Badge/Badge.js",
           "packages/mui-material/src/Chip/Chip.js",
+          "packages/mui-material/src/Badge/Badge.d.ts",
+          "packages/mui-material/src/Chip/Chip.d.ts",
           "packages/mui-material/src/Badge/index.js",
-          "packages/mui-material/src/Chip/index.js",
-          "packages/mui-icons-material/lib/Badge.js"
+          "packages/mui-material/src/Chip/index.js"
         ],
         "testFiles": [
           "packages/mui-material/src/Badge/Badge.spec.tsx",
@@ -3578,7 +3768,24 @@
           "test/moduleAugmentation/material/badgeCustomProps.spec.tsx"
         ],
         "docFiles": [],
-        "exportedSymbols": [],
+        "exportedSymbols": [
+          "BadgeBadgeSlotPropsOverrides",
+          "BadgeOrigin",
+          "BadgeOwnProps",
+          "BadgeOwnerState",
+          "BadgeProps",
+          "BadgePropsColorOverrides",
+          "BadgePropsVariantOverrides",
+          "BadgeRootSlotPropsOverrides",
+          "BadgeSlots",
+          "BadgeSlotsAndSlotProps",
+          "BadgeTypeMap",
+          "ChipLabelSlotPropsOverrides",
+          "ChipOwnProps",
+          "ChipOwnerState",
+          "ChipProps",
+          "ChipPropsColorOverrides"
+        ],
         "propsDetected": [
           "as",
           "className",
@@ -3589,7 +3796,6 @@
           "slotProps",
           "slots",
           "sx",
-          "value",
           "variant"
         ],
         "ariaAttributes": [
@@ -3606,11 +3812,16 @@
           "styled-engine",
           "sx-prop"
         ],
-        "sizeTokens": [],
-        "variantProps": [],
+        "sizeTokens": [
+          "small",
+          "medium"
+        ],
+        "variantProps": [
+          "outlined"
+        ],
         "supportsLoading": false,
         "supportsIconComposition": true,
-        "supportsAsChildOrPolymorphic": false
+        "supportsAsChildOrPolymorphic": true
       }
     ],
     "patterns": [
@@ -3619,10 +3830,10 @@
         "title": "MUI Material UI: component Architecture & Composition",
         "category": "component-pattern",
         "summary": "Structured as a multi-package workspace (35 package.json manifests) in the \"component\" category with 4600 source files and TypeScript-first implementation.",
-        "guidance": "Analyzed 10 core component families exposing 26 recurring API props (as, className, color, defaultOpen, defaultValue, disabled, duration, elevation). Supports slot/slotProps customization. Evidence: material-ui@eb5ec306519d:packages/mui-material/src/Button/Button.js, material-ui@eb5ec306519d:packages/mui-material/src/ButtonBase/ButtonBase.js, material-ui@eb5ec306519d:packages/mui-material/src/Button/index.js.",
+        "guidance": "Analyzed 10 core component families exposing 28 recurring API props (MenuProps, as, className, color, defaultOpen, defaultValue, disabled, duration). Supports slot/slotProps customization. Evidence: material-ui@eb5ec306519d:packages/mui-material/src/Button/Button.js, material-ui@eb5ec306519d:packages/mui-material/src/Button/Button.d.ts, material-ui@eb5ec306519d:packages/mui-material/src/ButtonBase/ButtonBase.js.",
         "tradeoffs": {
           "pros": [
-            "Analyzed 10 core component families exposing 26 recurring API props (as, className, color, defaultOpen, defaultValue, disabled, duration, elevation). Supports slot/slotProps customization.",
+            "Analyzed 10 core component families exposing 28 recurring API props (MenuProps, as, className, color, defaultOpen, defaultValue, disabled, duration). Supports slot/slotProps customization.",
             "Performance posture: fine-grained per-package tree-shaking; runtime CSS-in-JS (with zero-runtime Pigment option if present)."
           ],
           "cons": [
@@ -3654,8 +3865,8 @@
         "id": "material-ui-a11y-interaction-pattern",
         "title": "MUI Material UI: Accessibility & Interaction Discipline",
         "category": "interaction-pattern",
-        "summary": "Detected 14 WAI-ARIA attributes/roles and 1 explicit keyboard interaction keys across analyzed components.",
-        "guidance": "Interaction layer combines dismissable-layer / outside-click handling, portal layering, keyboard triggers (Backspace). Evidence: material-ui@eb5ec306519d:packages-internal/core-docs/src/codeVariant/codeVariant.tsx, material-ui@eb5ec306519d:packages-internal/core-docs/src/codeVariant/index.ts, material-ui@eb5ec306519d:packages/mui-icons-material/lib/Accessible.js.",
+        "summary": "Detected 24 WAI-ARIA attributes/roles and 4 explicit keyboard interaction keys across analyzed components.",
+        "guidance": "Interaction layer combines dismissable-layer / outside-click handling, portal layering, keyboard triggers (ArrowDown, ArrowUp, Backspace, Enter). Evidence: material-ui@eb5ec306519d:packages-internal/core-docs/src/codeVariant/codeVariant.tsx, material-ui@eb5ec306519d:packages-internal/core-docs/src/codeVariant/index.ts, material-ui@eb5ec306519d:packages/mui-icons-material/lib/Accessible.js.",
         "tradeoffs": {
           "pros": [
             "Grounded WAI-ARIA roles/attributes and keyboard interaction model."
@@ -3706,10 +3917,10 @@
         "title": "MUI Material UI: Button Component Pattern",
         "category": "component-pattern",
         "summary": "Button exposes 13 detected API props (as, className, color, disabled, duration, endIcon) with 3 ARIA signals and 0 keyboard hooks.",
-        "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Button/Button.js, material-ui@eb5ec306519d:packages/mui-material/src/ButtonBase/ButtonBase.js, material-ui@eb5ec306519d:packages/mui-material/src/Button/index.js for Button composition, state (forwardRef, useContext, useId, useState), and styling (css-variables, styled-engine, sx-prop).",
+        "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Button/Button.js, material-ui@eb5ec306519d:packages/mui-material/src/Button/Button.d.ts, material-ui@eb5ec306519d:packages/mui-material/src/ButtonBase/ButtonBase.js for Button composition, state (forwardRef, useContext, useId, useState), and styling (css-variables, styled-engine, sx-prop).",
         "tradeoffs": {
           "pros": [
-            "Explicit predictable component API.",
+            "Supports polymorphic / slot composition.",
             "Explicit ARIA coverage (aria-disabled, aria-labelledby, role=progressbar)."
           ],
           "cons": [
@@ -3732,10 +3943,10 @@
         "title": "MUI Material UI: Dialog Component Pattern",
         "category": "component-pattern",
         "summary": "Dialog exposes 9 detected API props (as, className, elevation, fullWidth, open, slotProps) with 5 ARIA signals and 0 keyboard hooks.",
-        "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Dialog/Dialog.js, material-ui@eb5ec306519d:packages/mui-material/src/Dialog/index.js for Dialog composition, state (forwardRef, useId), and styling (css-variables, styled-engine, sx-prop).",
+        "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Dialog/Dialog.js, material-ui@eb5ec306519d:packages/mui-material/src/Dialog/Dialog.d.ts, material-ui@eb5ec306519d:packages/mui-material/src/Dialog/index.js for Dialog composition, state (forwardRef, useId), and styling (css-variables, styled-engine, sx-prop).",
         "tradeoffs": {
           "pros": [
-            "Explicit predictable component API.",
+            "Supports polymorphic / slot composition.",
             "Explicit ARIA coverage (aria-describedby, aria-labelledby, aria-modal, role=dialog)."
           ],
           "cons": [
@@ -3757,12 +3968,12 @@
         "id": "material-ui-select-pattern",
         "title": "MUI Material UI: Select Component Pattern",
         "category": "component-pattern",
-        "summary": "Select exposes 10 detected API props (className, defaultOpen, defaultValue, onChange, open, size) with 0 ARIA signals and 0 keyboard hooks.",
-        "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/NativeSelect/NativeSelect.js, material-ui@eb5ec306519d:packages/mui-material/src/Select/Select.js, material-ui@eb5ec306519d:packages/mui-material/src/NativeSelect/index.js for Select composition, state (forwardRef), and styling (styled-engine, sx-prop).",
+        "summary": "Select exposes 18 detected API props (MenuProps, as, className, defaultOpen, defaultValue, disabled) with 17 ARIA signals and 3 keyboard hooks.",
+        "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Select/Select.js, material-ui@eb5ec306519d:packages/mui-material/src/Select/SelectInput.js, material-ui@eb5ec306519d:packages/mui-material/src/Select/Select.d.ts for Select composition, state (forwardRef, useContext, useControlled, useId), and styling (styled-engine, sx-prop).",
         "tradeoffs": {
           "pros": [
-            "Explicit predictable component API.",
-            "Lightweight semantic HTML wrapper."
+            "Supports polymorphic / slot composition.",
+            "Explicit ARIA coverage (aria-controls, aria-describedby, aria-disabled, aria-expanded)."
           ],
           "cons": [
             "Loading state feedback must be layered explicitly by design system."
@@ -3784,10 +3995,10 @@
         "title": "MUI Material UI: Tabs Component Pattern",
         "category": "component-pattern",
         "summary": "Tabs exposes 13 detected API props (className, color, disabled, duration, fullWidth, onChange) with 6 ARIA signals and 0 keyboard hooks.",
-        "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Tab/Tab.js, material-ui@eb5ec306519d:packages/mui-material/src/Tabs/Tabs.js, material-ui@eb5ec306519d:packages/mui-material/src/Tab/index.js for Tabs composition, state (forwardRef, useState), and styling (styled-engine, sx-prop).",
+        "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Tab/Tab.js, material-ui@eb5ec306519d:packages/mui-material/src/Tabs/Tabs.js, material-ui@eb5ec306519d:packages/mui-material/src/Tab/Tab.d.ts for Tabs composition, state (forwardRef, useState), and styling (styled-engine, sx-prop).",
         "tradeoffs": {
           "pros": [
-            "Explicit predictable component API.",
+            "Supports polymorphic / slot composition.",
             "Explicit ARIA coverage (aria-label, aria-labelledby, aria-orientation, aria-selected)."
           ],
           "cons": [
@@ -3810,10 +4021,10 @@
         "title": "MUI Material UI: Sheet Component Pattern",
         "category": "component-pattern",
         "summary": "Sheet exposes 8 detected API props (className, elevation, modal, open, slotProps, slots) with 2 ARIA signals and 0 keyboard hooks.",
-        "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Drawer/Drawer.js, material-ui@eb5ec306519d:packages/mui-material/src/Drawer/index.js for Sheet composition, state (forwardRef), and styling (styled-engine, sx-prop).",
+        "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Drawer/Drawer.js, material-ui@eb5ec306519d:packages/mui-material/src/Drawer/Drawer.d.ts, material-ui@eb5ec306519d:packages/mui-material/src/Drawer/index.js for Sheet composition, state (forwardRef), and styling (styled-engine, sx-prop).",
         "tradeoffs": {
           "pros": [
-            "Explicit predictable component API.",
+            "Supports polymorphic / slot composition.",
             "Explicit ARIA coverage (aria-modal, role=dialog)."
           ],
           "cons": [
@@ -3890,7 +4101,7 @@
           "material-ui@eb5ec306519d:packages/mui-icons-material/package.json",
           "material-ui@eb5ec306519d:packages/mui-lab/package.json"
         ],
-        "decidedAt": "2026-12-06T11:42:09.607Z",
+        "decidedAt": "2026-12-06T12:14:46.450Z",
         "author": "dss-benchmark-pipeline"
       }
     ],
@@ -3941,11 +4152,11 @@
           "Never copy raw upstream source files or binary assets into published knowledge or plugin artifacts (Q44)."
         ]
       },
-      "inspectedAt": "2026-12-06T11:42:09.676Z"
+      "inspectedAt": "2026-12-06T12:14:46.545Z"
     },
     "redistributable": true,
     "visibility": "public",
-    "analyzedAt": "2026-12-06T11:42:09.676Z",
+    "analyzedAt": "2026-12-06T12:14:46.545Z",
     "summary": "Creative, motion-rich UI components and landing-page effects distributed as source snippets built with React, Tailwind CSS, and Motion.",
     "dimensions": {
       "api": {
@@ -4160,7 +4371,7 @@
       },
       "evolution": {
         "dimension": "evolution",
-        "summary": "Inspected at commit 2ef6969696aa (root package v0.1.0). Maintains explicit release/changelog history.",
+        "summary": "Inspected at commit 2ef6969696aa (package v0.1.0). Maintains explicit release/changelog history.",
         "signals": [
           "commit:2ef6969696aa",
           "changelog-or-release-docs"
@@ -4248,9 +4459,9 @@
           "tailwind-utilities"
         ],
         "sizeTokens": [
-          "icon",
+          "sm",
           "lg",
-          "sm"
+          "icon"
         ],
         "variantProps": [
           "default",
@@ -4467,7 +4678,7 @@
           "https://github.com/magicuidesign/magicui.git",
           "magicui@2ef6969696aa:package.json"
         ],
-        "decidedAt": "2026-12-06T11:42:09.676Z",
+        "decidedAt": "2026-12-06T12:14:46.545Z",
         "author": "dss-benchmark-pipeline"
       }
     ],
@@ -4493,7 +4704,7 @@
     "repoOrUrl": "https://github.com/daangn/seed-design.git",
     "commitSha": "cfadc7d794762ae6b24305832a867e2324429f50",
     "branch": "dev",
-    "packageVersion": "0.0.0",
+    "packageVersion": "3.6.0",
     "license": {
       "sourceId": "seed-design",
       "slug": "seed-design",
@@ -4519,11 +4730,11 @@
           "Never copy raw upstream source files or binary assets into published knowledge or plugin artifacts (Q44)."
         ]
       },
-      "inspectedAt": "2026-12-06T11:42:09.682Z"
+      "inspectedAt": "2026-12-06T12:14:46.576Z"
     },
     "redistributable": true,
     "visibility": "public",
-    "analyzedAt": "2026-12-06T11:42:09.683Z",
+    "analyzedAt": "2026-12-06T12:14:46.596Z",
     "summary": "Open-source Korean product design system from Daangn (Karrot) featuring semantic tokens, recipes, mobile-first ergonomics, and multi-platform specs.",
     "dimensions": {
       "api": {
@@ -4548,7 +4759,7 @@
           "packages/lynx-examples/src/help-bubble/close-button.tsx",
           "packages/lynx-react-headless/action-button/src/ActionButton.tsx",
           "packages/lynx-react/src/components/ActionButton/ActionButton.tsx",
-          "packages/lynx-qvism-preset/src/recipes/action-button.ts"
+          "packages/lynx-qvism-preset/src/vars/component/action-button.d.ts"
         ],
         "metrics": {
           "coreComponentsFound": 8,
@@ -4770,7 +4981,7 @@
       },
       "evolution": {
         "dimension": "evolution",
-        "summary": "Inspected at commit cfadc7d79476 (root package v0.0.0). Maintains explicit release/changelog history and automated codemods/migration tooling.",
+        "summary": "Inspected at commit cfadc7d79476 (@seed-design/react v3.6.0). Maintains explicit release/changelog history and automated codemods/migration tooling.",
         "signals": [
           "commit:cfadc7d79476",
           "changelog-or-release-docs",
@@ -4820,7 +5031,7 @@
           "packages/lynx-examples/src/help-bubble/close-button.tsx",
           "packages/lynx-react-headless/action-button/src/ActionButton.tsx",
           "packages/lynx-react/src/components/ActionButton/ActionButton.tsx",
-          "packages/lynx-qvism-preset/src/recipes/action-button.ts"
+          "packages/lynx-qvism-preset/src/vars/component/action-button.d.ts"
         ],
         "testFiles": [
           "packages/lynx-react-headless/action-button/src/ActionButton.test.tsx",
@@ -4849,7 +5060,6 @@
           "disabled",
           "loading",
           "size",
-          "slots",
           "tone",
           "value",
           "variant"
@@ -4866,8 +5076,14 @@
         "stylingMechanisms": [
           "css-variables"
         ],
-        "sizeTokens": [],
-        "variantProps": [],
+        "sizeTokens": [
+          "medium",
+          "icon"
+        ],
+        "variantProps": [
+          "brandSolid",
+          "neutralSolid"
+        ],
         "supportsLoading": true,
         "supportsIconComposition": true,
         "supportsAsChildOrPolymorphic": false
@@ -5014,8 +5230,12 @@
           "useContext"
         ],
         "stylingMechanisms": [],
-        "sizeTokens": [],
-        "variantProps": [],
+        "sizeTokens": [
+          "large"
+        ],
+        "variantProps": [
+          "outline"
+        ],
         "supportsLoading": false,
         "supportsIconComposition": true,
         "supportsAsChildOrPolymorphic": false
@@ -5028,8 +5248,8 @@
           "packages/react/src/components/Select/index.ts",
           "packages/react/src/components/SelectBox/index.ts",
           "packages/react-headless/select/src/Select.tsx",
-          "packages/lynx-react-headless/select/src/Select.tsx",
-          "packages/lynx-react/src/components/Select/Select.tsx"
+          "packages/lynx-react/src/components/Select/Select.tsx",
+          "packages/lynx-react-headless/select/src/Select.tsx"
         ],
         "testFiles": [
           "packages/lynx-react-headless/select/src/Select.test.tsx",
@@ -5102,8 +5322,8 @@
           "data-attributes"
         ],
         "sizeTokens": [
-          "large",
-          "medium"
+          "medium",
+          "large"
         ],
         "variantProps": [],
         "supportsLoading": false,
@@ -5248,8 +5468,15 @@
         "stylingMechanisms": [
           "data-attributes"
         ],
-        "sizeTokens": [],
-        "variantProps": [],
+        "sizeTokens": [
+          "small",
+          "large"
+        ],
+        "variantProps": [
+          "brandSolid",
+          "ghost",
+          "neutralSolid"
+        ],
         "supportsLoading": false,
         "supportsIconComposition": true,
         "supportsAsChildOrPolymorphic": true
@@ -5261,9 +5488,9 @@
           "packages/react/src/components/Snackbar/Snackbar.tsx",
           "packages/react/src/components/Snackbar/index.ts",
           "packages/react-headless/snackbar/src/Snackbar.tsx",
-          "packages/qvism-preset/src/recipes/snackbar.ts",
-          "packages/figma/src/codegen/targets/react/component/handlers/snackbar.ts",
-          "packages/figma/src/codegen/targets/react/component/handlers/archive/snackbar.ts"
+          "packages/lynx-qvism-preset/src/vars/component/snackbar.d.ts",
+          "packages/qvism-preset/src/vars/component/snackbar.d.ts",
+          "packages/qvism-preset/src/recipes/snackbar.ts"
         ],
         "testFiles": [],
         "docFiles": [],
@@ -5305,6 +5532,7 @@
         ],
         "sizeTokens": [],
         "variantProps": [
+          "default",
           "outline"
         ],
         "supportsLoading": false,
@@ -5465,7 +5693,7 @@
         "id": "seed-design-button-pattern",
         "title": "SEED Design (Karrot / Daangn): Button Component Pattern",
         "category": "component-pattern",
-        "summary": "Button exposes 9 detected API props (className, color, disabled, loading, size, slots) with 2 ARIA signals and 0 keyboard hooks.",
+        "summary": "Button exposes 8 detected API props (className, color, disabled, loading, size, tone) with 2 ARIA signals and 0 keyboard hooks.",
         "guidance": "Reference seed-design@cfadc7d79476:packages/react/src/components/ActionButton/ActionButton.tsx, seed-design@cfadc7d79476:packages/react/src/components/ActionButton/index.ts, seed-design@cfadc7d79476:packages/lynx-examples/src/help-bubble/close-button.tsx for Button composition, state (forwardRef, useComposedRefs), and styling (css-variables).",
         "tradeoffs": {
           "pros": [
@@ -5650,7 +5878,7 @@
           "seed-design@cfadc7d79476:TECH.md",
           "seed-design@cfadc7d79476:packages/cli/TECH.md"
         ],
-        "decidedAt": "2026-12-06T11:42:09.683Z",
+        "decidedAt": "2026-12-06T12:14:46.596Z",
         "author": "dss-benchmark-pipeline"
       }
     ],
@@ -5676,7 +5904,7 @@
     "repoOrUrl": "https://github.com/meta/astryx.git",
     "commitSha": "74e274b4a394c3e71eb54a1921f358dc1c488183",
     "branch": "main",
-    "packageVersion": "0.0.0",
+    "packageVersion": "0.7.20",
     "license": {
       "sourceId": "astryx",
       "slug": "astryx",
@@ -5702,11 +5930,11 @@
           "Never copy raw upstream source files or binary assets into published knowledge or plugin artifacts (Q44)."
         ]
       },
-      "inspectedAt": "2026-12-06T11:42:09.751Z"
+      "inspectedAt": "2026-12-06T12:14:46.691Z"
     },
     "redistributable": true,
     "visibility": "public",
-    "analyzedAt": "2026-12-06T11:42:09.751Z",
+    "analyzedAt": "2026-12-06T12:14:46.696Z",
     "summary": "Meta open-source UI library benchmark inspected directly from upstream git source for architecture, component patterns, and engineering tradeoffs.",
     "dimensions": {
       "api": {
@@ -5953,7 +6181,7 @@
       },
       "evolution": {
         "dimension": "evolution",
-        "summary": "Inspected at commit 74e274b4a394 (root package v0.0.0). Maintains explicit release/changelog history and automated codemods/migration tooling.",
+        "summary": "Inspected at commit 74e274b4a394 (@astryxdesign/core v0.7.20). Maintains explicit release/changelog history and automated codemods/migration tooling.",
         "signals": [
           "commit:74e274b4a394",
           "changelog-or-release-docs",
@@ -6062,9 +6290,9 @@
           "stylex"
         ],
         "sizeTokens": [
-          "lg",
+          "sm",
           "md",
-          "sm"
+          "lg"
         ],
         "variantProps": [
           "default",
@@ -6144,7 +6372,8 @@
         ],
         "sizeTokens": [],
         "variantProps": [
-          "default"
+          "default",
+          "ghost"
         ],
         "supportsLoading": true,
         "supportsIconComposition": false,
@@ -6212,8 +6441,8 @@
           "stylex"
         ],
         "sizeTokens": [
-          "md",
-          "sm"
+          "sm",
+          "md"
         ],
         "variantProps": [
           "outline",
@@ -6295,7 +6524,10 @@
           "css-variables",
           "stylex"
         ],
-        "sizeTokens": [],
+        "sizeTokens": [
+          "sm",
+          "md"
+        ],
         "variantProps": [
           "default",
           "ghost",
@@ -6464,9 +6696,12 @@
           "css-variables",
           "stylex"
         ],
-        "sizeTokens": [],
+        "sizeTokens": [
+          "sm"
+        ],
         "variantProps": [
-          "default"
+          "default",
+          "ghost"
         ],
         "supportsLoading": false,
         "supportsIconComposition": true,
@@ -6585,7 +6820,9 @@
           "css-variables",
           "stylex"
         ],
-        "sizeTokens": [],
+        "sizeTokens": [
+          "md"
+        ],
         "variantProps": [
           "default"
         ],
@@ -6916,7 +7153,7 @@
           "astryx@74e274b4a394:package.json",
           "astryx@74e274b4a394:packages/charts/package.json"
         ],
-        "decidedAt": "2026-12-06T11:42:09.751Z",
+        "decidedAt": "2026-12-06T12:14:46.696Z",
         "author": "dss-benchmark-pipeline"
       }
     ],
@@ -6964,11 +7201,11 @@
           "Official Toss Design System assets and components are restricted to Apps in Toss services. Do not copy code, tokens, icons, or visual assets into Design System Studio knowledge or generated outputs; record metadata pointer only."
         ]
       },
-      "inspectedAt": "2026-12-06T11:42:09.851Z"
+      "inspectedAt": "2026-12-06T12:14:46.808Z"
     },
     "redistributable": false,
     "visibility": "public",
-    "analyzedAt": "2026-12-06T11:42:09.851Z",
+    "analyzedAt": "2026-12-06T12:14:46.808Z",
     "summary": "Non-redistributable product design system reference pointer (Apps in Toss terms). Recorded strictly as metadata with usage boundary guardrails.",
     "dimensions": {
       "api": {
@@ -7155,7 +7392,7 @@
         "sources": [
           "https://developers-apps-in-toss.toss.im/landing-page/landing-page-en/design/components"
         ],
-        "decidedAt": "2026-12-06T11:42:09.851Z",
+        "decidedAt": "2026-12-06T12:14:46.808Z",
         "author": "dss-benchmark-pipeline"
       }
     ],
@@ -7203,11 +7440,11 @@
           "LINE Design System documentation, guidelines, and brand/component assets are proprietary to LINE Corporation. Do not mirror, scrape, or redistribute code or visual assets; record metadata pointer only."
         ]
       },
-      "inspectedAt": "2026-12-06T11:42:09.851Z"
+      "inspectedAt": "2026-12-06T12:14:46.808Z"
     },
     "redistributable": false,
     "visibility": "public",
-    "analyzedAt": "2026-12-06T11:42:09.851Z",
+    "analyzedAt": "2026-12-06T12:14:46.808Z",
     "summary": "Non-redistributable product design system reference pointer (LINE Design System terms). Recorded strictly as metadata with usage boundary guardrails.",
     "dimensions": {
       "api": {
@@ -7394,7 +7631,7 @@
         "sources": [
           "https://designsystem.line.me/"
         ],
-        "decidedAt": "2026-12-06T11:42:09.851Z",
+        "decidedAt": "2026-12-06T12:14:46.808Z",
         "author": "dss-benchmark-pipeline"
       }
     ],

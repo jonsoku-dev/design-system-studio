@@ -269,6 +269,78 @@ describe('Q44 publisher & Export Leak Scanner', () => {
     expect(codes.has('NON_PUBLIC_VISIBILITY')).toBe(true);
     expect(codes.has('RESTRICTED_CONTENT_COPY')).toBe(true);
   });
+
+  it('catches Windows raw/JSON-escaped paths, /private/var, /private/tmp, /Volumes, /root, and Toss/LINE restricted leaks', () => {
+    const samples: Array<{ name: string; content: string; expectedCode: string }> = [
+      { name: 'win-raw', content: 'Path: C:\\Users\\alice\\repo', expectedCode: 'ABSOLUTE_LOCAL_PATH' },
+      { name: 'win-json', content: JSON.stringify({ p: 'C:\\Users\\alice\\repo' }), expectedCode: 'ABSOLUTE_LOCAL_PATH' },
+      { name: 'win-slash', content: 'Path: D:/Users/bob/project', expectedCode: 'ABSOLUTE_LOCAL_PATH' },
+      { name: 'private-var', content: 'Temp: /private/var/folders/xy/tmp', expectedCode: 'ABSOLUTE_LOCAL_PATH' },
+      { name: 'private-tmp', content: 'Temp: /private/tmp/bench', expectedCode: 'ABSOLUTE_LOCAL_PATH' },
+      { name: 'volumes', content: 'Disk: /Volumes/CorpDrive/ds', expectedCode: 'ABSOLUTE_LOCAL_PATH' },
+      { name: 'root-dir', content: 'Root: /root/.config/secret', expectedCode: 'ABSOLUTE_LOCAL_PATH' },
+      { name: 'toss-import', content: "import { Button } from '@toss/tds-mobile';", expectedCode: 'RESTRICTED_CONTENT_COPY' },
+      { name: 'line-table', content: '| LINE Design System | product | Yes | Direct typed component API |', expectedCode: 'RESTRICTED_CONTENT_COPY' },
+    ];
+
+    for (const sample of samples) {
+      const scan = scanKnowledgeForLeaks({
+        documents: { [`docs/benchmarks/${sample.name}.md`]: sample.content },
+      });
+      expect(scan.clean, `Expected ${sample.name} to fail leak scan`).toBe(false);
+      expect(scan.findings.some((f) => f.code === sample.expectedCode)).toBe(true);
+    }
+  });
+
+  it('aborts publishKnowledgeBundle BEFORE writing any files to disk when leaks appear in comparisons, licenses, analyses, or docs', () => {
+    const repoRoot = createTempDir();
+    const libA = makeMockAnalysis({ id: 'alpha-ui', name: 'Alpha UI', commitSha: 'aaaaaaaa1111' });
+    const comparisons = buildCrossComparisonReport([libA], { version: '1.0.0' });
+
+    // Inject Windows path leak ONLY inside comparisons (not catalog or graph)
+    comparisons.overallRecommendations[0]!.rationale =
+      'Leaked path C:\\Users\\developer\\secret-workspace';
+
+    expect(() =>
+      publishKnowledgeBundle({
+        repoRoot,
+        version: '1.0.0',
+        analyses: [libA],
+        comparisons,
+        licenses: [libA.license],
+      }),
+    ).toThrow(/Export Leak Scanner blocked publish before writing/);
+
+    // Disk MUST remain completely untouched (zero partial files or directories)
+    expect(existsSync(path.join(repoRoot, 'knowledge'))).toBe(false);
+    expect(existsSync(path.join(repoRoot, 'docs'))).toBe(false);
+
+    // Also test Toss TDS restricted-content violation inside comparisons pre-write
+    const cleanComparisons = buildCrossComparisonReport([libA], { version: '1.0.0' });
+    cleanComparisons.comparisons[0]!.libraries.push({
+      sourceId: 'toss-tds',
+      libraryName: 'Toss TDS (Apps in Toss)',
+      category: 'product',
+      supported: true,
+      redistributable: false,
+      evidenceFiles: ['src/TossButton.tsx'],
+      axes: cleanComparisons.comparisons[0]!.libraries[0]!.axes,
+      strengths: [],
+      constraints: [],
+    });
+
+    expect(() =>
+      publishKnowledgeBundle({
+        repoRoot,
+        version: '1.0.0',
+        analyses: [libA],
+        comparisons: cleanComparisons,
+        licenses: [libA.license],
+      }),
+    ).toThrow(/RESTRICTED_CONTENT_COPY/);
+    expect(existsSync(path.join(repoRoot, 'knowledge'))).toBe(false);
+    expect(existsSync(path.join(repoRoot, 'docs'))).toBe(false);
+  });
 });
 
 describe('Q45 custom benchmark registry & privacy isolation', () => {
@@ -460,5 +532,129 @@ describe('Q46 update tracker & selective revalidation with version pinning', () 
     expect(bumpSemver('1.0.0', 'patch')).toBe('1.0.1');
     expect(bumpSemver('1.0.0', 'minor')).toBe('1.1.0');
     expect(bumpSemver('1.0.0', 'major')).toBe('2.0.0');
+  });
+
+  it('prunes downgraded source components/patterns/antiPatterns/decisions/comparisons, ingests new redistributable sources, and scans for leaks', () => {
+    const alphaV1 = makeMockAnalysis({
+      id: 'alpha-ui',
+      name: 'Alpha UI',
+      commitSha: 'aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111',
+    });
+    alphaV1.antiPatterns = [
+      {
+        id: 'alpha-ui-anti-pattern',
+        title: 'Alpha Anti-Pattern',
+        category: 'anti-pattern',
+        summary: 'Derived only from alpha-ui',
+        guidance: 'Avoid',
+        sourceIds: ['alpha-ui'],
+        visibility: 'public',
+        tags: ['button'],
+        verified: true,
+      },
+    ];
+    const betaV1 = makeMockAnalysis({
+      id: 'beta-ui',
+      name: 'Beta UI',
+      commitSha: 'bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222',
+    });
+
+    const catalogV1 = buildKnowledgeCatalog([alphaV1, betaV1], { version: '1.0.0' });
+    // Add a multi-source pattern combining alpha-ui and beta-ui
+    catalogV1.patterns.push({
+      id: 'shared-button-pattern',
+      title: 'Shared Button Pattern',
+      category: 'component-pattern',
+      summary: 'Derived from alpha-ui and beta-ui',
+      guidance: 'Shared contract',
+      sourceIds: ['alpha-ui', 'beta-ui'],
+      visibility: 'public',
+      tags: ['button'],
+      verified: true,
+    });
+    const storeV1 = buildKnowledgeGraphStore([alphaV1, betaV1], catalogV1, { version: '1.0.0' });
+    const comparisonsV1 = buildCrossComparisonReport([alphaV1, betaV1], { version: '1.0.0' });
+
+    // alpha-ui downgrades to non-redistributable; gamma-ui is newly introduced as MIT redistributable
+    const alphaDowngraded = makeMockAnalysis({
+      id: 'alpha-ui',
+      name: 'Alpha UI',
+      commitSha: 'dddd4444dddd4444dddd4444dddd4444dddd4444',
+      redistributable: false,
+      spdxId: 'MIT AND CC-BY-NC-4.0',
+    });
+    const gammaNew = makeMockAnalysis({
+      id: 'gamma-ui',
+      name: 'Gamma UI',
+      commitSha: 'eeee5555eeee5555eeee5555eeee5555eeee5555',
+      redistributable: true,
+      spdxId: 'MIT',
+    });
+
+    const plan = planKnowledgeUpdate({
+      previousVersion: '1.0.0',
+      previousAnalyses: [alphaV1, betaV1],
+      currentAnalyses: [alphaDowngraded, betaV1, gammaNew],
+      previousCatalog: catalogV1,
+      graphStore: storeV1,
+    });
+
+    const release = applySelectiveRevalidation({
+      plan,
+      previousCatalog: catalogV1,
+      graphStore: storeV1,
+      currentAnalyses: [alphaDowngraded, betaV1, gammaNew],
+      previousComparisons: comparisonsV1,
+    });
+
+    // 1. Downgraded alpha-ui has redistributable=false and componentsAnalyzed cleared
+    const alphaSrc = release.updatedCatalog.sources.find((s) => s.id === 'alpha-ui');
+    expect(alphaSrc?.redistributable).toBe(false);
+    expect(alphaSrc?.componentsAnalyzed).toEqual([]);
+    expect(alphaSrc?.license).toBe('MIT AND CC-BY-NC-4.0');
+
+    // 2. Exclusive alpha-ui patterns, anti-patterns, decisions removed; multi-source pattern pruned to beta-ui only
+    expect(release.updatedCatalog.patterns.some((p) => p.id === 'alpha-ui-button-pattern')).toBe(false);
+    expect(release.updatedCatalog.antiPatterns.some((p) => p.id === 'alpha-ui-anti-pattern')).toBe(false);
+    expect(release.updatedCatalog.decisions.some((d) => d.id === 'dec-alpha-ui')).toBe(false);
+    expect(release.updatedCatalog.decisions.some((d) => d.id === 'dec-beta-ui')).toBe(true);
+
+    const sharedPat = release.updatedCatalog.patterns.find((p) => p.id === 'shared-button-pattern');
+    expect(sharedPat?.sourceIds).toEqual(['beta-ui']);
+    expect(release.updatedGraph.nodes.some((n) => n.slug === 'alpha-ui-button-pattern')).toBe(false);
+
+    // 3. Comparisons pruned of alpha-ui and updated with gamma-ui
+    const buttonComp = release.updatedComparisons?.comparisons.find((c) => c.component === 'Button');
+    expect(buttonComp?.libraries.some((l) => l.sourceId === 'alpha-ui')).toBe(false);
+    expect(buttonComp?.libraries.some((l) => l.sourceId === 'gamma-ui')).toBe(true);
+
+    // 4. Newly introduced gamma-ui source, patterns, and decisions ingested
+    expect(release.updatedCatalog.sources.some((s) => s.id === 'gamma-ui')).toBe(true);
+    expect(release.updatedCatalog.patterns.some((p) => p.id === 'gamma-ui-button-pattern')).toBe(true);
+    expect(release.updatedCatalog.decisions.some((d) => d.id === 'dec-gamma-ui')).toBe(true);
+    expect(release.leakScan.clean).toBe(true);
+
+    // 5. Leak scanner blocks revalidation if a newly ingested source leaks a local machine path
+    const leakyGamma = makeMockAnalysis({
+      id: 'leaky-ui',
+      name: 'Leaky UI',
+      commitSha: 'ffff6666ffff6666ffff6666ffff6666ffff6666',
+    });
+    leakyGamma.summary = 'Leaked /Users/alice/private-lib';
+    const leakyPlan = planKnowledgeUpdate({
+      previousVersion: '1.0.0',
+      previousAnalyses: [betaV1],
+      currentAnalyses: [betaV1, leakyGamma],
+      previousCatalog: buildKnowledgeCatalog([betaV1], { version: '1.0.0' }),
+      graphStore: buildKnowledgeGraphStore([betaV1], buildKnowledgeCatalog([betaV1], { version: '1.0.0' }), { version: '1.0.0' }),
+    });
+    expect(() =>
+      applySelectiveRevalidation({
+        plan: leakyPlan,
+        previousCatalog: buildKnowledgeCatalog([betaV1], { version: '1.0.0' }),
+        graphStore: buildKnowledgeGraphStore([betaV1], buildKnowledgeCatalog([betaV1], { version: '1.0.0' }), { version: '1.0.0' }),
+        currentAnalyses: [betaV1, leakyGamma],
+      }),
+    ).toThrow(/Export Leak Scanner blocked revalidated catalog/);
   });
 });

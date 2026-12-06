@@ -86,7 +86,7 @@ Repository includes 547 Markdown/MDX documentation files, Storybook interactive 
 
 ### evolution
 
-Inspected at commit 74e274b4a394 (root package v0.0.0). Maintains explicit release/changelog history and automated codemods/migration tooling.
+Inspected at commit 74e274b4a394 (@astryxdesign/core v0.7.20). Maintains explicit release/changelog history and automated codemods/migration tooling.
 
 - **Signals**: `commit:74e274b4a394`, `changelog-or-release-docs`, `automated-codemods`, `changesets-versioning`
 - **Upstream Evidence Files**: `CONTRIBUTING.md`, `docs/contributing/README.md`, `docs/contributing/api-conventions.md`, `docs/contributing/cli-conventions.md`, `docs/contributing/first-load.md`, `docs/contributing/pull-requests.md`

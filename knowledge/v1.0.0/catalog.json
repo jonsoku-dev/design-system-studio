@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "generatedAt": "2026-12-06T11:42:09.851Z",
+  "generatedAt": "2026-12-06T12:14:46.809Z",
   "sources": [
     {
       "id": "astryx",
@@ -11,7 +11,7 @@
       "license": "MIT",
       "redistributable": true,
       "visibility": "public",
-      "analyzedAt": "2026-12-06T11:42:09.751Z",
+      "analyzedAt": "2026-12-06T12:14:46.696Z",
       "componentsAnalyzed": [
         "Button",
         "Dialog",
@@ -36,7 +36,7 @@
       "license": "MIT",
       "redistributable": true,
       "visibility": "public",
-      "analyzedAt": "2026-12-06T11:42:09.526Z",
+      "analyzedAt": "2026-12-06T12:14:46.337Z",
       "componentsAnalyzed": [
         "Button",
         "Dialog",
@@ -56,7 +56,7 @@
       "license": "PROPRIETARY",
       "redistributable": false,
       "visibility": "public",
-      "analyzedAt": "2026-12-06T11:42:09.851Z",
+      "analyzedAt": "2026-12-06T12:14:46.808Z",
       "componentsAnalyzed": [],
       "summary": "Non-redistributable product design system reference pointer (LINE Design System terms). Recorded strictly as metadata with usage boundary guardrails.",
       "urn": "urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0"
@@ -70,7 +70,7 @@
       "license": "MIT",
       "redistributable": true,
       "visibility": "public",
-      "analyzedAt": "2026-12-06T11:42:09.676Z",
+      "analyzedAt": "2026-12-06T12:14:46.545Z",
       "componentsAnalyzed": [
         "Button",
         "Card"
@@ -87,7 +87,7 @@
       "license": "MIT",
       "redistributable": true,
       "visibility": "public",
-      "analyzedAt": "2026-12-06T11:42:09.607Z",
+      "analyzedAt": "2026-12-06T12:14:46.450Z",
       "componentsAnalyzed": [
         "Button",
         "Dialog",
@@ -112,7 +112,7 @@
       "license": "MIT",
       "redistributable": true,
       "visibility": "public",
-      "analyzedAt": "2026-12-06T11:42:09.492Z",
+      "analyzedAt": "2026-12-06T12:14:46.298Z",
       "componentsAnalyzed": [
         "Dialog",
         "Select",
@@ -131,7 +131,7 @@
       "license": "Apache-2.0",
       "redistributable": true,
       "visibility": "public",
-      "analyzedAt": "2026-12-06T11:42:09.683Z",
+      "analyzedAt": "2026-12-06T12:14:46.596Z",
       "componentsAnalyzed": [
         "Button",
         "Dialog",
@@ -154,7 +154,7 @@
       "license": "MIT",
       "redistributable": true,
       "visibility": "public",
-      "analyzedAt": "2026-12-06T11:42:09.551Z",
+      "analyzedAt": "2026-12-06T12:14:46.369Z",
       "componentsAnalyzed": [
         "Button",
         "Dialog",
@@ -179,7 +179,7 @@
       "license": "PROPRIETARY",
       "redistributable": false,
       "visibility": "public",
-      "analyzedAt": "2026-12-06T11:42:09.851Z",
+      "analyzedAt": "2026-12-06T12:14:46.808Z",
       "componentsAnalyzed": [],
       "summary": "Non-redistributable product design system reference pointer (Apps in Toss terms). Recorded strictly as metadata with usage boundary guardrails.",
       "urn": "urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0"
@@ -529,7 +529,7 @@
       "title": "Headless UI: Select Component Pattern",
       "category": "component-pattern",
       "summary": "Select exposes 12 detected API props (as, defaultValue, disabled, invalid, modal, onChange) with 18 ARIA signals and 12 keyboard hooks.",
-      "guidance": "Reference headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/combobox/combobox.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/listbox/listbox.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/select/select.tsx for Select composition, state (Portal, createContext, useContext, useEvent), and styling (data-attributes).",
+      "guidance": "Reference headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/select/select.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/combobox/combobox.tsx, headlessui@eea57cf46fd6:packages/@headlessui-react/src/components/listbox/listbox.tsx for Select composition, state (Portal, createContext, useContext, useEvent), and styling (data-attributes).",
       "tradeoffs": {
         "pros": [
           "Supports polymorphic / slot composition.",
@@ -717,8 +717,8 @@
       "id": "material-ui-a11y-interaction-pattern",
       "title": "MUI Material UI: Accessibility & Interaction Discipline",
       "category": "interaction-pattern",
-      "summary": "Detected 14 WAI-ARIA attributes/roles and 1 explicit keyboard interaction keys across analyzed components.",
-      "guidance": "Interaction layer combines dismissable-layer / outside-click handling, portal layering, keyboard triggers (Backspace). Evidence: material-ui@eb5ec306519d:packages-internal/core-docs/src/codeVariant/codeVariant.tsx, material-ui@eb5ec306519d:packages-internal/core-docs/src/codeVariant/index.ts, material-ui@eb5ec306519d:packages/mui-icons-material/lib/Accessible.js.",
+      "summary": "Detected 24 WAI-ARIA attributes/roles and 4 explicit keyboard interaction keys across analyzed components.",
+      "guidance": "Interaction layer combines dismissable-layer / outside-click handling, portal layering, keyboard triggers (ArrowDown, ArrowUp, Backspace, Enter). Evidence: material-ui@eb5ec306519d:packages-internal/core-docs/src/codeVariant/codeVariant.tsx, material-ui@eb5ec306519d:packages-internal/core-docs/src/codeVariant/index.ts, material-ui@eb5ec306519d:packages/mui-icons-material/lib/Accessible.js.",
       "tradeoffs": {
         "pros": [
           "Grounded WAI-ARIA roles/attributes and keyboard interaction model."
@@ -745,10 +745,10 @@
       "title": "MUI Material UI: component Architecture & Composition",
       "category": "component-pattern",
       "summary": "Structured as a multi-package workspace (35 package.json manifests) in the \"component\" category with 4600 source files and TypeScript-first implementation.",
-      "guidance": "Analyzed 10 core component families exposing 26 recurring API props (as, className, color, defaultOpen, defaultValue, disabled, duration, elevation). Supports slot/slotProps customization. Evidence: material-ui@eb5ec306519d:packages/mui-material/src/Button/Button.js, material-ui@eb5ec306519d:packages/mui-material/src/ButtonBase/ButtonBase.js, material-ui@eb5ec306519d:packages/mui-material/src/Button/index.js.",
+      "guidance": "Analyzed 10 core component families exposing 28 recurring API props (MenuProps, as, className, color, defaultOpen, defaultValue, disabled, duration). Supports slot/slotProps customization. Evidence: material-ui@eb5ec306519d:packages/mui-material/src/Button/Button.js, material-ui@eb5ec306519d:packages/mui-material/src/Button/Button.d.ts, material-ui@eb5ec306519d:packages/mui-material/src/ButtonBase/ButtonBase.js.",
       "tradeoffs": {
         "pros": [
-          "Analyzed 10 core component families exposing 26 recurring API props (as, className, color, defaultOpen, defaultValue, disabled, duration, elevation). Supports slot/slotProps customization.",
+          "Analyzed 10 core component families exposing 28 recurring API props (MenuProps, as, className, color, defaultOpen, defaultValue, disabled, duration). Supports slot/slotProps customization.",
           "Performance posture: fine-grained per-package tree-shaking; runtime CSS-in-JS (with zero-runtime Pigment option if present)."
         ],
         "cons": [
@@ -782,10 +782,10 @@
       "title": "MUI Material UI: Button Component Pattern",
       "category": "component-pattern",
       "summary": "Button exposes 13 detected API props (as, className, color, disabled, duration, endIcon) with 3 ARIA signals and 0 keyboard hooks.",
-      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Button/Button.js, material-ui@eb5ec306519d:packages/mui-material/src/ButtonBase/ButtonBase.js, material-ui@eb5ec306519d:packages/mui-material/src/Button/index.js for Button composition, state (forwardRef, useContext, useId, useState), and styling (css-variables, styled-engine, sx-prop).",
+      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Button/Button.js, material-ui@eb5ec306519d:packages/mui-material/src/Button/Button.d.ts, material-ui@eb5ec306519d:packages/mui-material/src/ButtonBase/ButtonBase.js for Button composition, state (forwardRef, useContext, useId, useState), and styling (css-variables, styled-engine, sx-prop).",
       "tradeoffs": {
         "pros": [
-          "Explicit predictable component API.",
+          "Supports polymorphic / slot composition.",
           "Explicit ARIA coverage (aria-disabled, aria-labelledby, role=progressbar)."
         ],
         "cons": [
@@ -809,10 +809,10 @@
       "title": "MUI Material UI: Dialog Component Pattern",
       "category": "component-pattern",
       "summary": "Dialog exposes 9 detected API props (as, className, elevation, fullWidth, open, slotProps) with 5 ARIA signals and 0 keyboard hooks.",
-      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Dialog/Dialog.js, material-ui@eb5ec306519d:packages/mui-material/src/Dialog/index.js for Dialog composition, state (forwardRef, useId), and styling (css-variables, styled-engine, sx-prop).",
+      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Dialog/Dialog.js, material-ui@eb5ec306519d:packages/mui-material/src/Dialog/Dialog.d.ts, material-ui@eb5ec306519d:packages/mui-material/src/Dialog/index.js for Dialog composition, state (forwardRef, useId), and styling (css-variables, styled-engine, sx-prop).",
       "tradeoffs": {
         "pros": [
-          "Explicit predictable component API.",
+          "Supports polymorphic / slot composition.",
           "Explicit ARIA coverage (aria-describedby, aria-labelledby, aria-modal, role=dialog)."
         ],
         "cons": [
@@ -835,12 +835,12 @@
       "id": "material-ui-select-pattern",
       "title": "MUI Material UI: Select Component Pattern",
       "category": "component-pattern",
-      "summary": "Select exposes 10 detected API props (className, defaultOpen, defaultValue, onChange, open, size) with 0 ARIA signals and 0 keyboard hooks.",
-      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/NativeSelect/NativeSelect.js, material-ui@eb5ec306519d:packages/mui-material/src/Select/Select.js, material-ui@eb5ec306519d:packages/mui-material/src/NativeSelect/index.js for Select composition, state (forwardRef), and styling (styled-engine, sx-prop).",
+      "summary": "Select exposes 18 detected API props (MenuProps, as, className, defaultOpen, defaultValue, disabled) with 17 ARIA signals and 3 keyboard hooks.",
+      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Select/Select.js, material-ui@eb5ec306519d:packages/mui-material/src/Select/SelectInput.js, material-ui@eb5ec306519d:packages/mui-material/src/Select/Select.d.ts for Select composition, state (forwardRef, useContext, useControlled, useId), and styling (styled-engine, sx-prop).",
       "tradeoffs": {
         "pros": [
-          "Explicit predictable component API.",
-          "Lightweight semantic HTML wrapper."
+          "Supports polymorphic / slot composition.",
+          "Explicit ARIA coverage (aria-controls, aria-describedby, aria-disabled, aria-expanded)."
         ],
         "cons": [
           "Loading state feedback must be layered explicitly by design system."
@@ -863,10 +863,10 @@
       "title": "MUI Material UI: Sheet Component Pattern",
       "category": "component-pattern",
       "summary": "Sheet exposes 8 detected API props (className, elevation, modal, open, slotProps, slots) with 2 ARIA signals and 0 keyboard hooks.",
-      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Drawer/Drawer.js, material-ui@eb5ec306519d:packages/mui-material/src/Drawer/index.js for Sheet composition, state (forwardRef), and styling (styled-engine, sx-prop).",
+      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Drawer/Drawer.js, material-ui@eb5ec306519d:packages/mui-material/src/Drawer/Drawer.d.ts, material-ui@eb5ec306519d:packages/mui-material/src/Drawer/index.js for Sheet composition, state (forwardRef), and styling (styled-engine, sx-prop).",
       "tradeoffs": {
         "pros": [
-          "Explicit predictable component API.",
+          "Supports polymorphic / slot composition.",
           "Explicit ARIA coverage (aria-modal, role=dialog)."
         ],
         "cons": [
@@ -916,10 +916,10 @@
       "title": "MUI Material UI: Tabs Component Pattern",
       "category": "component-pattern",
       "summary": "Tabs exposes 13 detected API props (className, color, disabled, duration, fullWidth, onChange) with 6 ARIA signals and 0 keyboard hooks.",
-      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Tab/Tab.js, material-ui@eb5ec306519d:packages/mui-material/src/Tabs/Tabs.js, material-ui@eb5ec306519d:packages/mui-material/src/Tab/index.js for Tabs composition, state (forwardRef, useState), and styling (styled-engine, sx-prop).",
+      "guidance": "Reference material-ui@eb5ec306519d:packages/mui-material/src/Tab/Tab.js, material-ui@eb5ec306519d:packages/mui-material/src/Tabs/Tabs.js, material-ui@eb5ec306519d:packages/mui-material/src/Tab/Tab.d.ts for Tabs composition, state (forwardRef, useState), and styling (styled-engine, sx-prop).",
       "tradeoffs": {
         "pros": [
-          "Explicit predictable component API.",
+          "Supports polymorphic / slot composition.",
           "Explicit ARIA coverage (aria-label, aria-labelledby, aria-orientation, aria-selected)."
         ],
         "cons": [
@@ -1169,7 +1169,7 @@
       "id": "seed-design-button-pattern",
       "title": "SEED Design (Karrot / Daangn): Button Component Pattern",
       "category": "component-pattern",
-      "summary": "Button exposes 9 detected API props (className, color, disabled, loading, size, slots) with 2 ARIA signals and 0 keyboard hooks.",
+      "summary": "Button exposes 8 detected API props (className, color, disabled, loading, size, tone) with 2 ARIA signals and 0 keyboard hooks.",
       "guidance": "Reference seed-design@cfadc7d79476:packages/react/src/components/ActionButton/ActionButton.tsx, seed-design@cfadc7d79476:packages/react/src/components/ActionButton/index.ts, seed-design@cfadc7d79476:packages/lynx-examples/src/help-bubble/close-button.tsx for Button composition, state (forwardRef, useComposedRefs), and styling (css-variables).",
       "tradeoffs": {
         "pros": [
@@ -1767,7 +1767,7 @@
         "astryx@74e274b4a394:package.json",
         "astryx@74e274b4a394:packages/charts/package.json"
       ],
-      "decidedAt": "2026-12-06T11:42:09.751Z",
+      "decidedAt": "2026-12-06T12:14:46.696Z",
       "author": "dss-benchmark-pipeline",
       "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-benchmark-astryx@1.0.0"
     },
@@ -1801,7 +1801,7 @@
         "headlessui@eea57cf46fd6:packages/@headlessui-react/package.json",
         "headlessui@eea57cf46fd6:packages/@headlessui-tailwindcss/package.json"
       ],
-      "decidedAt": "2026-12-06T11:42:09.526Z",
+      "decidedAt": "2026-12-06T12:14:46.337Z",
       "author": "dss-benchmark-pipeline",
       "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-benchmark-headlessui@1.0.0"
     },
@@ -1833,7 +1833,7 @@
         "https://github.com/magicuidesign/magicui.git",
         "magicui@2ef6969696aa:package.json"
       ],
-      "decidedAt": "2026-12-06T11:42:09.676Z",
+      "decidedAt": "2026-12-06T12:14:46.545Z",
       "author": "dss-benchmark-pipeline",
       "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-benchmark-magicui@1.0.0"
     },
@@ -1867,7 +1867,7 @@
         "material-ui@eb5ec306519d:packages/mui-icons-material/package.json",
         "material-ui@eb5ec306519d:packages/mui-lab/package.json"
       ],
-      "decidedAt": "2026-12-06T11:42:09.607Z",
+      "decidedAt": "2026-12-06T12:14:46.450Z",
       "author": "dss-benchmark-pipeline",
       "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-benchmark-material-ui@1.0.0"
     },
@@ -1901,7 +1901,7 @@
         "radix-primitives@25b1c1f207a7:package.json",
         "radix-primitives@25b1c1f207a7:packages/core/env-check/package.json"
       ],
-      "decidedAt": "2026-12-06T11:42:09.492Z",
+      "decidedAt": "2026-12-06T12:14:46.298Z",
       "author": "dss-benchmark-pipeline",
       "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-benchmark-radix-primitives@1.0.0"
     },
@@ -1935,7 +1935,7 @@
         "seed-design@cfadc7d79476:TECH.md",
         "seed-design@cfadc7d79476:packages/cli/TECH.md"
       ],
-      "decidedAt": "2026-12-06T11:42:09.683Z",
+      "decidedAt": "2026-12-06T12:14:46.596Z",
       "author": "dss-benchmark-pipeline",
       "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-benchmark-seed-design@1.0.0"
     },
@@ -1969,7 +1969,7 @@
         "shadcn-ui@e4734c7c1a09:packages/helpers/package.json",
         "shadcn-ui@e4734c7c1a09:packages/react/package.json"
       ],
-      "decidedAt": "2026-12-06T11:42:09.551Z",
+      "decidedAt": "2026-12-06T12:14:46.369Z",
       "author": "dss-benchmark-pipeline",
       "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-benchmark-shadcn-ui@1.0.0"
     },
@@ -1998,7 +1998,7 @@
       "sources": [
         "https://designsystem.line.me/"
       ],
-      "decidedAt": "2026-12-06T11:42:09.851Z",
+      "decidedAt": "2026-12-06T12:14:46.808Z",
       "author": "dss-benchmark-pipeline",
       "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-boundary-line-design-system@1.0.0"
     },
@@ -2027,7 +2027,7 @@
       "sources": [
         "https://developers-apps-in-toss.toss.im/landing-page/landing-page-en/design/components"
       ],
-      "decidedAt": "2026-12-06T11:42:09.851Z",
+      "decidedAt": "2026-12-06T12:14:46.808Z",
       "author": "dss-benchmark-pipeline",
       "decisionUrn": "urn:dss:knowledge:DesignDecision:dec-boundary-toss-tds@1.0.0"
     }

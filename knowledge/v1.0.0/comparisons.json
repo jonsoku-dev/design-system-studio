@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "generatedAt": "2026-12-06T11:42:09.851Z",
+  "generatedAt": "2026-12-06T12:14:46.808Z",
   "coreComponents": [
     "Button",
     "Dialog",
@@ -43,7 +43,7 @@
           ],
           "axes": {
             "apiDesign": "Direct typed component API (as, className, color, disabled, elevation, isLoading); 7 exported symbol(s).",
-            "sizeScale": "Explicit size tokens detected: lg, md, sm.",
+            "sizeScale": "Explicit size tokens detected: sm, md, lg.",
             "variantArchitecture": "Variant tokens (default, destructive, ghost, primary, secondary) via css-variables, stylex.",
             "stateHandling": "Managed via useState, useTransition.",
             "accessibility": "ARIA: aria-busy, aria-describedby, aria-disabled, aria-expanded, aria-haspopup; Keys: Enter.",
@@ -135,7 +135,7 @@
           ],
           "axes": {
             "apiDesign": "Polymorphic / slot-capable API (asChild, className, disabled, duration, invalid, radius); 6 exported symbol(s).",
-            "sizeScale": "Explicit size tokens detected: icon, lg, sm.",
+            "sizeScale": "Explicit size tokens detected: sm, lg, icon.",
             "variantArchitecture": "Variant tokens (default, outline) via css-variables, cva, data-attributes, motion, tailwind-utilities.",
             "stateHandling": "Managed via Slot, forwardRef, useState.",
             "accessibility": "ARIA: aria-hidden, aria-invalid; Keys: native.",
@@ -164,14 +164,16 @@
           "redistributable": true,
           "evidenceFiles": [
             "packages/mui-material/src/Button/Button.js",
+            "packages/mui-material/src/Button/Button.d.ts",
             "packages/mui-material/src/ButtonBase/ButtonBase.js",
+            "packages/mui-material/src/ButtonBase/ButtonBase.d.ts",
             "packages/mui-material/src/Button/index.js",
             "packages/mui-material/src/ButtonBase/index.js"
           ],
           "axes": {
-            "apiDesign": "Direct typed component API (as, className, color, disabled, duration, endIcon); 1 exported symbol(s).",
-            "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
-            "variantArchitecture": "Styled via css-variables, styled-engine, sx-prop.",
+            "apiDesign": "Polymorphic / slot-capable API (as, className, color, disabled, duration, endIcon); 15 exported symbol(s).",
+            "sizeScale": "Explicit size tokens detected: small, medium, large.",
+            "variantArchitecture": "Variant tokens (contained, outlined, text) via css-variables, styled-engine, sx-prop.",
             "stateHandling": "Managed via forwardRef, useContext, useId, useState.",
             "accessibility": "ARIA: aria-disabled, aria-labelledby, role=progressbar; Keys: native.",
             "loadingFeedback": "Explicit loading/busy feedback signals present in source.",
@@ -183,7 +185,9 @@
           },
           "strengths": [
             "Verified accessibility signals (3 ARIA, 0 keys).",
-            "Includes explicit loading/busy state handling."
+            "Supports polymorphic / Slot composition.",
+            "Includes explicit loading/busy state handling.",
+            "Built-in scale/variants (3 sizes, 3 variants)."
           ],
           "constraints": [
             "Runtime CSS-in-JS engine overhead unless zero-runtime build is enabled."
@@ -226,24 +230,25 @@
             "packages/lynx-examples/src/help-bubble/close-button.tsx",
             "packages/lynx-react-headless/action-button/src/ActionButton.tsx",
             "packages/lynx-react/src/components/ActionButton/ActionButton.tsx",
-            "packages/lynx-qvism-preset/src/recipes/action-button.ts"
+            "packages/lynx-qvism-preset/src/vars/component/action-button.d.ts"
           ],
           "axes": {
-            "apiDesign": "Direct typed component API (className, color, disabled, loading, size, slots); 5 exported symbol(s).",
-            "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
-            "variantArchitecture": "Styled via css-variables.",
+            "apiDesign": "Direct typed component API (className, color, disabled, loading, size, tone); 5 exported symbol(s).",
+            "sizeScale": "Explicit size tokens detected: medium, icon.",
+            "variantArchitecture": "Variant tokens (brandSolid, neutralSolid) via css-variables.",
             "stateHandling": "Managed via forwardRef, useComposedRefs.",
             "accessibility": "ARIA: aria-label, aria-labelledby; Keys: native.",
             "loadingFeedback": "Explicit loading/busy feedback signals present in source.",
             "iconComposition": "Supports icon slots/props or inline SVG children composition.",
             "responsiveBehavior": "Product-oriented mobile/desktop ergonomics with responsive tokens/recipes.",
-            "extensibility": "High — structured slots/slotProps & theme overrides.",
+            "extensibility": "Extensible via css-variables.",
             "visualCraft": "Cohesive opinionated product craft tuned for real user workflows.",
             "usageRules": "Best suited for product architecture; verify 5 upstream test reference(s) when adapting."
           },
           "strengths": [
             "Verified accessibility signals (2 ARIA, 0 keys).",
-            "Includes explicit loading/busy state handling."
+            "Includes explicit loading/busy state handling.",
+            "Built-in scale/variants (2 sizes, 2 variants)."
           ],
           "constraints": [
             "Follow SEED Design (Karrot / Daangn) composition and token ownership conventions."
@@ -264,7 +269,7 @@
           ],
           "axes": {
             "apiDesign": "Polymorphic / slot-capable API (asChild, className, disabled, invalid, size, variant); 0 exported symbol(s).",
-            "sizeScale": "Explicit size tokens detected: icon, lg, sm, xs.",
+            "sizeScale": "Explicit size tokens detected: xs, sm, lg, icon.",
             "variantArchitecture": "Variant tokens (default, destructive, ghost, link, outline, secondary) via cva, data-attributes, tailwind-utilities.",
             "stateHandling": "Managed via Slot.",
             "accessibility": "ARIA: aria-components, aria-invalid; Keys: native.",
@@ -311,8 +316,8 @@
         }
       ],
       "axisHighlights": {
-        "apiDesign": "6 redistributable library(ies) implement Button (Astryx, Headless UI, Magic UI, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 3 expose polymorphic/slot delegation.",
-        "sizeScale": "Explicit size scales detected in Astryx, Magic UI, shadcn/ui.",
+        "apiDesign": "6 redistributable library(ies) implement Button (Astryx, Headless UI, Magic UI, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 4 expose polymorphic/slot delegation.",
+        "sizeScale": "Explicit size scales detected in Astryx, Magic UI, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui.",
         "variantArchitecture": "Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).",
         "stateHandling": "Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.",
         "accessibility": "Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.",
@@ -400,7 +405,7 @@
           "axes": {
             "apiDesign": "Direct typed component API (className, color, dir, isLoading, modal, onOpenChange); 10 exported symbol(s).",
             "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
-            "variantArchitecture": "Variant tokens (default) via css-variables, stylex.",
+            "variantArchitecture": "Variant tokens (default, ghost) via css-variables, stylex.",
             "stateHandling": "Managed via useId, useState.",
             "accessibility": "ARIA: aria-describedby, aria-hidden, aria-label, aria-labelledby, aria-modal; Keys: native.",
             "loadingFeedback": "Explicit loading/busy feedback signals present in source.",
@@ -413,7 +418,7 @@
           "strengths": [
             "Verified accessibility signals (7 ARIA, 0 keys).",
             "Includes explicit loading/busy state handling.",
-            "Built-in scale/variants (0 sizes, 1 variants)."
+            "Built-in scale/variants (0 sizes, 2 variants)."
           ],
           "constraints": [
             "Follow Astryx composition and token ownership conventions."
@@ -510,10 +515,12 @@
           "redistributable": true,
           "evidenceFiles": [
             "packages/mui-material/src/Dialog/Dialog.js",
-            "packages/mui-material/src/Dialog/index.js"
+            "packages/mui-material/src/Dialog/Dialog.d.ts",
+            "packages/mui-material/src/Dialog/index.js",
+            "packages/mui-material/src/Dialog/index.d.ts"
           ],
           "axes": {
-            "apiDesign": "Direct typed component API (as, className, elevation, fullWidth, open, slotProps); 0 exported symbol(s).",
+            "apiDesign": "Polymorphic / slot-capable API (as, className, elevation, fullWidth, open, slotProps); 10 exported symbol(s).",
             "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
             "variantArchitecture": "Styled via css-variables, styled-engine, sx-prop.",
             "stateHandling": "Managed via forwardRef, useId.",
@@ -526,7 +533,8 @@
             "usageRules": "Best suited for component architecture; verify 5 upstream test reference(s) when adapting."
           },
           "strengths": [
-            "Verified accessibility signals (5 ARIA, 0 keys)."
+            "Verified accessibility signals (5 ARIA, 0 keys).",
+            "Supports polymorphic / Slot composition."
           ],
           "constraints": [
             "Loading feedback must be composed by the design system.",
@@ -618,8 +626,8 @@
           ],
           "axes": {
             "apiDesign": "Polymorphic / slot-capable API (className, disabled, size, variant); 0 exported symbol(s).",
-            "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
-            "variantArchitecture": "State-driven data-* attribute hooks for consumer variants.",
+            "sizeScale": "Explicit size tokens detected: sm.",
+            "variantArchitecture": "Variant tokens (default, ghost, outline) via data-attributes, tailwind-utilities.",
             "stateHandling": "Managed via Portal.",
             "accessibility": "ARIA: aria-components, role=alertdialog; Keys: native.",
             "loadingFeedback": "No dedicated built-in loading prop detected; compose spinner/aria-busy externally.",
@@ -631,7 +639,8 @@
           },
           "strengths": [
             "Verified accessibility signals (2 ARIA, 0 keys).",
-            "Supports polymorphic / Slot composition."
+            "Supports polymorphic / Slot composition.",
+            "Built-in scale/variants (1 sizes, 3 variants)."
           ],
           "constraints": [
             "Loading feedback must be composed by the design system."
@@ -664,8 +673,8 @@
         }
       ],
       "axisHighlights": {
-        "apiDesign": "6 redistributable library(ies) implement Dialog (Astryx, Headless UI, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 4 expose polymorphic/slot delegation.",
-        "sizeScale": "Sizing primarily delegated to consumer tokens or utility classes.",
+        "apiDesign": "6 redistributable library(ies) implement Dialog (Astryx, Headless UI, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 5 expose polymorphic/slot delegation.",
+        "sizeScale": "Explicit size scales detected in shadcn/ui.",
         "variantArchitecture": "Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).",
         "stateHandling": "Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.",
         "accessibility": "Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.",
@@ -752,7 +761,7 @@
           ],
           "axes": {
             "apiDesign": "Direct typed component API (color, disabled, invalid, isLoading, onChange, placeholder); 5 exported symbol(s).",
-            "sizeScale": "Explicit size tokens detected: md, sm.",
+            "sizeScale": "Explicit size tokens detected: sm, md.",
             "variantArchitecture": "Variant tokens (outline, text) via stylex.",
             "stateHandling": "Managed via useId, useTransition.",
             "accessibility": "ARIA: aria-busy, aria-describedby, aria-disabled, aria-hidden, aria-invalid; Keys: Enter.",
@@ -863,12 +872,12 @@
             "packages/mui-material/src/InputBase/InputBase.js",
             "packages/mui-material/src/OutlinedInput/OutlinedInput.js",
             "packages/mui-material/src/TextField/TextField.js",
-            "packages/mui-material/src/Input/index.js",
-            "packages/mui-material/src/InputBase/index.js"
+            "packages/mui-material/src/Input/Input.d.ts",
+            "packages/mui-material/src/InputBase/InputBase.d.ts"
           ],
           "axes": {
-            "apiDesign": "Direct typed component API (as, className, color, defaultValue, disabled, duration); 4 exported symbol(s).",
-            "sizeScale": "Explicit size tokens detected: small.",
+            "apiDesign": "Polymorphic / slot-capable API (as, className, color, defaultValue, disabled, duration); 11 exported symbol(s).",
+            "sizeScale": "Explicit size tokens detected: small, medium.",
             "variantArchitecture": "Variant tokens (outlined) via css-variables, styled-engine, sx-prop.",
             "stateHandling": "Managed via forwardRef, useId, useState.",
             "accessibility": "ARIA: aria-describedby, aria-invalid, aria-label; Keys: native.",
@@ -881,7 +890,8 @@
           },
           "strengths": [
             "Verified accessibility signals (3 ARIA, 0 keys).",
-            "Built-in scale/variants (1 sizes, 1 variants)."
+            "Supports polymorphic / Slot composition.",
+            "Built-in scale/variants (2 sizes, 1 variants)."
           ],
           "constraints": [
             "Runtime CSS-in-JS engine overhead unless zero-runtime build is enabled."
@@ -928,8 +938,8 @@
           ],
           "axes": {
             "apiDesign": "Direct typed component API (className, color, defaultValue, disabled, invalid, onValueChange); 16 exported symbol(s).",
-            "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
-            "variantArchitecture": "Styled via component props.",
+            "sizeScale": "Explicit size tokens detected: large.",
+            "variantArchitecture": "Variant tokens (outline) via typed props.",
             "stateHandling": "Managed via forwardRef, useComposedRefs, useContext.",
             "accessibility": "ARIA: aria-label, aria-labelledby; Keys: native.",
             "loadingFeedback": "No dedicated built-in loading prop detected; compose spinner/aria-busy externally.",
@@ -940,7 +950,8 @@
             "usageRules": "Best suited for product architecture; verify 5 upstream test reference(s) when adapting."
           },
           "strengths": [
-            "Verified accessibility signals (2 ARIA, 0 keys)."
+            "Verified accessibility signals (2 ARIA, 0 keys).",
+            "Built-in scale/variants (1 sizes, 1 variants)."
           ],
           "constraints": [
             "Follow SEED Design (Karrot / Daangn) composition and token ownership conventions."
@@ -1006,8 +1017,8 @@
         }
       ],
       "axisHighlights": {
-        "apiDesign": "5 redistributable library(ies) implement Input (Astryx, Headless UI, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 1 expose polymorphic/slot delegation.",
-        "sizeScale": "Explicit size scales detected in Astryx, MUI Material UI.",
+        "apiDesign": "5 redistributable library(ies) implement Input (Astryx, Headless UI, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 2 expose polymorphic/slot delegation.",
+        "sizeScale": "Explicit size scales detected in Astryx, MUI Material UI, SEED Design (Karrot / Daangn).",
         "variantArchitecture": "Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).",
         "stateHandling": "Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.",
         "accessibility": "Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.",
@@ -1092,7 +1103,7 @@
           ],
           "axes": {
             "apiDesign": "Direct typed component API (color, disabled, invalid, isLoading, onChange, onOpenChange); 8 exported symbol(s).",
-            "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
+            "sizeScale": "Explicit size tokens detected: sm, md.",
             "variantArchitecture": "Variant tokens (default, ghost, outline, secondary) via css-variables, stylex.",
             "stateHandling": "Managed via useId, useTransition.",
             "accessibility": "ARIA: aria-busy, aria-controls, aria-describedby, aria-disabled, aria-expanded; Keys: ArrowDown.",
@@ -1106,7 +1117,7 @@
           "strengths": [
             "Verified accessibility signals (12 ARIA, 1 keys).",
             "Includes explicit loading/busy state handling.",
-            "Built-in scale/variants (0 sizes, 4 variants)."
+            "Built-in scale/variants (2 sizes, 4 variants)."
           ],
           "constraints": [
             "Follow Astryx composition and token ownership conventions."
@@ -1119,9 +1130,9 @@
           "supported": true,
           "redistributable": true,
           "evidenceFiles": [
+            "packages/@headlessui-react/src/components/select/select.tsx",
             "packages/@headlessui-react/src/components/combobox/combobox.tsx",
             "packages/@headlessui-react/src/components/listbox/listbox.tsx",
-            "packages/@headlessui-react/src/components/select/select.tsx",
             "packages/@headlessui-vue/src/components/combobox/combobox.ts",
             "packages/@headlessui-vue/src/components/listbox/listbox.ts"
           ],
@@ -1204,17 +1215,19 @@
           "supported": true,
           "redistributable": true,
           "evidenceFiles": [
-            "packages/mui-material/src/NativeSelect/NativeSelect.js",
             "packages/mui-material/src/Select/Select.js",
-            "packages/mui-material/src/NativeSelect/index.js",
-            "packages/mui-material/src/Select/index.js"
+            "packages/mui-material/src/Select/SelectInput.js",
+            "packages/mui-material/src/Select/Select.d.ts",
+            "packages/mui-material/src/Select/SelectInput.d.ts",
+            "packages/mui-material/src/NativeSelect/NativeSelect.js",
+            "packages/mui-material/src/NativeSelect/NativeSelect.d.ts"
           ],
           "axes": {
-            "apiDesign": "Direct typed component API (className, defaultOpen, defaultValue, onChange, open, size); 0 exported symbol(s).",
+            "apiDesign": "Polymorphic / slot-capable API (MenuProps, as, className, defaultOpen, defaultValue, disabled); 9 exported symbol(s).",
             "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
             "variantArchitecture": "Variant tokens (outlined) via styled-engine, sx-prop.",
-            "stateHandling": "Managed via forwardRef.",
-            "accessibility": "Relies on native semantic HTML element accessibility.",
+            "stateHandling": "Managed via forwardRef, useContext, useControlled, useId, useState.",
+            "accessibility": "Custom Menu/Popover listbox (ARIA: aria-controls, aria-describedby, aria-disabled, aria-expanded, aria-haspopup; Keys: ArrowDown, ArrowUp, Enter) with optional native prop for <select> fallback.",
             "loadingFeedback": "No dedicated built-in loading prop detected; compose spinner/aria-busy externally.",
             "iconComposition": "Supports icon slots/props or inline SVG children composition.",
             "responsiveBehavior": "Theme/breakpoint or consumer CSS responsive adaptation.",
@@ -1223,6 +1236,8 @@
             "usageRules": "Best suited for component architecture; verify 5 upstream test reference(s) when adapting."
           },
           "strengths": [
+            "Verified accessibility signals (17 ARIA, 3 keys).",
+            "Supports polymorphic / Slot composition.",
             "Built-in scale/variants (0 sizes, 1 variants)."
           ],
           "constraints": [
@@ -1272,12 +1287,12 @@
             "packages/react/src/components/Select/index.ts",
             "packages/react/src/components/SelectBox/index.ts",
             "packages/react-headless/select/src/Select.tsx",
-            "packages/lynx-react-headless/select/src/Select.tsx",
-            "packages/lynx-react/src/components/Select/Select.tsx"
+            "packages/lynx-react/src/components/Select/Select.tsx",
+            "packages/lynx-react-headless/select/src/Select.tsx"
           ],
           "axes": {
             "apiDesign": "Polymorphic / slot-capable API (className, defaultOpen, defaultValue, disabled, invalid, modal); 16 exported symbol(s).",
-            "sizeScale": "Explicit size tokens detected: large, medium.",
+            "sizeScale": "Explicit size tokens detected: medium, large.",
             "variantArchitecture": "State-driven data-* attribute hooks for consumer variants.",
             "stateHandling": "Managed via DismissibleLayer, FocusScope, Slot, createContext, forwardRef, useContext.",
             "accessibility": "ARIA: aria-activedescendant, aria-describedby, aria-disabled, aria-invalid, aria-label; Keys: native.",
@@ -1313,8 +1328,8 @@
           ],
           "axes": {
             "apiDesign": "Polymorphic / slot-capable API (className, color, disabled, invalid, open, placeholder); 0 exported symbol(s).",
-            "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
-            "variantArchitecture": "State-driven data-* attribute hooks for consumer variants.",
+            "sizeScale": "Explicit size tokens detected: sm.",
+            "variantArchitecture": "Variant tokens (ghost) via css-variables, data-attributes, tailwind-utilities.",
             "stateHandling": "Managed via Portal, useContext.",
             "accessibility": "ARIA: aria-components, aria-hidden, aria-invalid, aria-label; Keys: Backspace.",
             "loadingFeedback": "No dedicated built-in loading prop detected; compose spinner/aria-busy externally.",
@@ -1326,7 +1341,8 @@
           },
           "strengths": [
             "Verified accessibility signals (4 ARIA, 1 keys).",
-            "Supports polymorphic / Slot composition."
+            "Supports polymorphic / Slot composition.",
+            "Built-in scale/variants (1 sizes, 1 variants)."
           ],
           "constraints": [
             "Follow shadcn/ui composition and token ownership conventions."
@@ -1359,8 +1375,8 @@
         }
       ],
       "axisHighlights": {
-        "apiDesign": "6 redistributable library(ies) implement Select (Astryx, Headless UI, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 4 expose polymorphic/slot delegation.",
-        "sizeScale": "Explicit size scales detected in SEED Design (Karrot / Daangn).",
+        "apiDesign": "6 redistributable library(ies) implement Select (Astryx, Headless UI, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 5 expose polymorphic/slot delegation.",
+        "sizeScale": "Explicit size scales detected in Astryx, SEED Design (Karrot / Daangn), shadcn/ui.",
         "variantArchitecture": "Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).",
         "stateHandling": "Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.",
         "accessibility": "Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.",
@@ -1557,11 +1573,13 @@
           "evidenceFiles": [
             "packages/mui-material/src/Tab/Tab.js",
             "packages/mui-material/src/Tabs/Tabs.js",
+            "packages/mui-material/src/Tab/Tab.d.ts",
+            "packages/mui-material/src/Tabs/Tabs.d.ts",
             "packages/mui-material/src/Tab/index.js",
             "packages/mui-material/src/Tabs/index.js"
           ],
           "axes": {
-            "apiDesign": "Direct typed component API (className, color, disabled, duration, fullWidth, onChange); 0 exported symbol(s).",
+            "apiDesign": "Polymorphic / slot-capable API (className, color, disabled, duration, fullWidth, onChange); 16 exported symbol(s).",
             "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
             "variantArchitecture": "Styled via styled-engine, sx-prop.",
             "stateHandling": "Managed via forwardRef, useState.",
@@ -1574,7 +1592,8 @@
             "usageRules": "Best suited for component architecture; verify 5 upstream test reference(s) when adapting."
           },
           "strengths": [
-            "Verified accessibility signals (6 ARIA, 0 keys)."
+            "Verified accessibility signals (6 ARIA, 0 keys).",
+            "Supports polymorphic / Slot composition."
           ],
           "constraints": [
             "Runtime CSS-in-JS engine overhead unless zero-runtime build is enabled."
@@ -1706,7 +1725,7 @@
         }
       ],
       "axisHighlights": {
-        "apiDesign": "6 redistributable library(ies) implement Tabs (Astryx, Headless UI, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 2 expose polymorphic/slot delegation.",
+        "apiDesign": "6 redistributable library(ies) implement Tabs (Astryx, Headless UI, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 3 expose polymorphic/slot delegation.",
         "sizeScale": "Sizing primarily delegated to consumer tokens or utility classes.",
         "variantArchitecture": "Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).",
         "stateHandling": "Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.",
@@ -1898,10 +1917,12 @@
           "redistributable": true,
           "evidenceFiles": [
             "packages/mui-material/src/Drawer/Drawer.js",
-            "packages/mui-material/src/Drawer/index.js"
+            "packages/mui-material/src/Drawer/Drawer.d.ts",
+            "packages/mui-material/src/Drawer/index.js",
+            "packages/mui-material/src/Drawer/index.d.ts"
           ],
           "axes": {
-            "apiDesign": "Direct typed component API (className, elevation, modal, open, slotProps, slots); 2 exported symbol(s).",
+            "apiDesign": "Polymorphic / slot-capable API (className, elevation, modal, open, slotProps, slots); 12 exported symbol(s).",
             "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
             "variantArchitecture": "Styled via styled-engine, sx-prop.",
             "stateHandling": "Managed via forwardRef.",
@@ -1914,7 +1935,8 @@
             "usageRules": "Best suited for component architecture; verify component-level a11y & state tests when adapting."
           },
           "strengths": [
-            "Verified accessibility signals (2 ARIA, 0 keys)."
+            "Verified accessibility signals (2 ARIA, 0 keys).",
+            "Supports polymorphic / Slot composition."
           ],
           "constraints": [
             "Loading feedback must be composed by the design system.",
@@ -1962,8 +1984,8 @@
           ],
           "axes": {
             "apiDesign": "Polymorphic / slot-capable API (className, dir, disabled, modal, onOpenChange, open); 16 exported symbol(s).",
-            "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
-            "variantArchitecture": "State-driven data-* attribute hooks for consumer variants.",
+            "sizeScale": "Explicit size tokens detected: small, large.",
+            "variantArchitecture": "Variant tokens (brandSolid, ghost, neutralSolid) via data-attributes.",
             "stateHandling": "Managed via DismissibleLayer, FocusScope, Presence, Slot, forwardRef, useComposedRefs.",
             "accessibility": "ARIA: aria-describedby, aria-hidden, aria-hide, aria-labelledby, aria-modal; Keys: native.",
             "loadingFeedback": "No dedicated built-in loading prop detected; compose spinner/aria-busy externally.",
@@ -1975,7 +1997,8 @@
           },
           "strengths": [
             "Verified accessibility signals (6 ARIA, 0 keys).",
-            "Supports polymorphic / Slot composition."
+            "Supports polymorphic / Slot composition.",
+            "Built-in scale/variants (2 sizes, 3 variants)."
           ],
           "constraints": [
             "Loading feedback must be composed by the design system."
@@ -1998,7 +2021,7 @@
           "axes": {
             "apiDesign": "Direct typed component API (className, disabled, modal, open, side, size); 0 exported symbol(s).",
             "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
-            "variantArchitecture": "State-driven data-* attribute hooks for consumer variants.",
+            "variantArchitecture": "Variant tokens (ghost, outline) via css-variables, data-attributes, tailwind-utilities.",
             "stateHandling": "Managed via Portal, createContext, useContext.",
             "accessibility": "ARIA: aria-components, aria-hidden; Keys: native.",
             "loadingFeedback": "No dedicated built-in loading prop detected; compose spinner/aria-busy externally.",
@@ -2009,7 +2032,8 @@
             "usageRules": "Best suited for source-distribution architecture; verify component-level a11y & state tests when adapting."
           },
           "strengths": [
-            "Verified accessibility signals (2 ARIA, 0 keys)."
+            "Verified accessibility signals (2 ARIA, 0 keys).",
+            "Built-in scale/variants (0 sizes, 2 variants)."
           ],
           "constraints": [
             "Loading feedback must be composed by the design system."
@@ -2042,8 +2066,8 @@
         }
       ],
       "axisHighlights": {
-        "apiDesign": "4 redistributable library(ies) implement Sheet (Astryx, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 1 expose polymorphic/slot delegation.",
-        "sizeScale": "Sizing primarily delegated to consumer tokens or utility classes.",
+        "apiDesign": "4 redistributable library(ies) implement Sheet (Astryx, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 2 expose polymorphic/slot delegation.",
+        "sizeScale": "Explicit size scales detected in SEED Design (Karrot / Daangn).",
         "variantArchitecture": "Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).",
         "stateHandling": "Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.",
         "accessibility": "Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.",
@@ -2129,8 +2153,8 @@
           ],
           "axes": {
             "apiDesign": "Direct typed component API (className, color, side, size, variant); 3 exported symbol(s).",
-            "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
-            "variantArchitecture": "Variant tokens (default) via css-variables, stylex.",
+            "sizeScale": "Explicit size tokens detected: sm.",
+            "variantArchitecture": "Variant tokens (default, ghost) via css-variables, stylex.",
             "stateHandling": "Stateless or native DOM state delegation.",
             "accessibility": "ARIA: role=button, role=img, role=link; Keys: native.",
             "loadingFeedback": "No dedicated built-in loading prop detected; compose spinner/aria-busy externally.",
@@ -2142,7 +2166,7 @@
           },
           "strengths": [
             "Verified accessibility signals (3 ARIA, 0 keys).",
-            "Built-in scale/variants (0 sizes, 1 variants)."
+            "Built-in scale/variants (1 sizes, 2 variants)."
           ],
           "constraints": [
             "Follow Astryx composition and token ownership conventions."
@@ -2231,10 +2255,12 @@
           "redistributable": true,
           "evidenceFiles": [
             "packages/mui-material/src/Snackbar/Snackbar.js",
-            "packages/mui-material/src/Snackbar/index.js"
+            "packages/mui-material/src/Snackbar/Snackbar.d.ts",
+            "packages/mui-material/src/Snackbar/index.js",
+            "packages/mui-material/src/Snackbar/index.d.ts"
           ],
           "axes": {
-            "apiDesign": "Direct typed component API (className, open, slotProps, slots, sx); 0 exported symbol(s).",
+            "apiDesign": "Polymorphic / slot-capable API (className, open, slotProps, slots, sx); 11 exported symbol(s).",
             "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
             "variantArchitecture": "Styled via styled-engine, sx-prop.",
             "stateHandling": "Managed via forwardRef, useState.",
@@ -2247,7 +2273,7 @@
             "usageRules": "Best suited for component architecture; verify component-level a11y & state tests when adapting."
           },
           "strengths": [
-            "Clean component implementation (2 source file(s))."
+            "Supports polymorphic / Slot composition."
           ],
           "constraints": [
             "Runtime CSS-in-JS engine overhead unless zero-runtime build is enabled."
@@ -2295,14 +2321,14 @@
             "packages/react/src/components/Snackbar/Snackbar.tsx",
             "packages/react/src/components/Snackbar/index.ts",
             "packages/react-headless/snackbar/src/Snackbar.tsx",
-            "packages/qvism-preset/src/recipes/snackbar.ts",
-            "packages/figma/src/codegen/targets/react/component/handlers/snackbar.ts",
-            "packages/figma/src/codegen/targets/react/component/handlers/archive/snackbar.ts"
+            "packages/lynx-qvism-preset/src/vars/component/snackbar.d.ts",
+            "packages/qvism-preset/src/vars/component/snackbar.d.ts",
+            "packages/qvism-preset/src/recipes/snackbar.ts"
           ],
           "axes": {
             "apiDesign": "Direct typed component API (color, duration, size, slots, value, variant); 16 exported symbol(s).",
             "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
-            "variantArchitecture": "Variant tokens (outline) via css-variables, data-attributes.",
+            "variantArchitecture": "Variant tokens (default, outline) via css-variables, data-attributes.",
             "stateHandling": "Managed via forwardRef, useId.",
             "accessibility": "Relies on native semantic HTML element accessibility.",
             "loadingFeedback": "No dedicated built-in loading prop detected; compose spinner/aria-busy externally.",
@@ -2313,7 +2339,7 @@
             "usageRules": "Best suited for product architecture; verify component-level a11y & state tests when adapting."
           },
           "strengths": [
-            "Built-in scale/variants (0 sizes, 1 variants)."
+            "Built-in scale/variants (0 sizes, 2 variants)."
           ],
           "constraints": [
             "Follow SEED Design (Karrot / Daangn) composition and token ownership conventions."
@@ -2335,8 +2361,8 @@
           ],
           "axes": {
             "apiDesign": "Direct typed component API (className, loading, size, variant); 0 exported symbol(s).",
-            "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
-            "variantArchitecture": "State-driven data-* attribute hooks for consumer variants.",
+            "sizeScale": "Explicit size tokens detected: sm.",
+            "variantArchitecture": "Variant tokens (ghost, outline) via css-variables, data-attributes, tailwind-utilities.",
             "stateHandling": "Managed via Portal.",
             "accessibility": "ARIA: aria-hidden, aria-label; Keys: native.",
             "loadingFeedback": "Explicit loading/busy feedback signals present in source.",
@@ -2348,7 +2374,8 @@
           },
           "strengths": [
             "Verified accessibility signals (2 ARIA, 0 keys).",
-            "Includes explicit loading/busy state handling."
+            "Includes explicit loading/busy state handling.",
+            "Built-in scale/variants (1 sizes, 2 variants)."
           ],
           "constraints": [
             "Follow shadcn/ui composition and token ownership conventions."
@@ -2381,8 +2408,8 @@
         }
       ],
       "axisHighlights": {
-        "apiDesign": "5 redistributable library(ies) implement Toast (Astryx, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 1 expose polymorphic/slot delegation.",
-        "sizeScale": "Sizing primarily delegated to consumer tokens or utility classes.",
+        "apiDesign": "5 redistributable library(ies) implement Toast (Astryx, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 2 expose polymorphic/slot delegation.",
+        "sizeScale": "Explicit size scales detected in Astryx, shadcn/ui.",
         "variantArchitecture": "Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).",
         "stateHandling": "Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.",
         "accessibility": "Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.",
@@ -2579,10 +2606,12 @@
           "redistributable": true,
           "evidenceFiles": [
             "packages/mui-material/src/Card/Card.js",
-            "packages/mui-material/src/Card/index.js"
+            "packages/mui-material/src/Card/Card.d.ts",
+            "packages/mui-material/src/Card/index.js",
+            "packages/mui-material/src/Card/index.d.ts"
           ],
           "axes": {
-            "apiDesign": "Direct typed component API (className, elevation, slots, sx, variant); 0 exported symbol(s).",
+            "apiDesign": "Polymorphic / slot-capable API (className, elevation, slots, sx, variant); 4 exported symbol(s).",
             "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
             "variantArchitecture": "Variant tokens (outlined) via styled-engine, sx-prop.",
             "stateHandling": "Managed via forwardRef.",
@@ -2595,6 +2624,7 @@
             "usageRules": "Best suited for component architecture; verify 5 upstream test reference(s) when adapting."
           },
           "strengths": [
+            "Supports polymorphic / Slot composition.",
             "Built-in scale/variants (0 sizes, 1 variants)."
           ],
           "constraints": [
@@ -2666,7 +2696,7 @@
           ],
           "axes": {
             "apiDesign": "Direct typed component API (className, size); 0 exported symbol(s).",
-            "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
+            "sizeScale": "Explicit size tokens detected: sm.",
             "variantArchitecture": "State-driven data-* attribute hooks for consumer variants.",
             "stateHandling": "Stateless or native DOM state delegation.",
             "accessibility": "Relies on native semantic HTML element accessibility.",
@@ -2678,7 +2708,7 @@
             "usageRules": "Best suited for source-distribution architecture; verify component-level a11y & state tests when adapting."
           },
           "strengths": [
-            "Clean source-distribution implementation (5 source file(s))."
+            "Built-in scale/variants (1 sizes, 0 variants)."
           ],
           "constraints": [
             "Follow shadcn/ui composition and token ownership conventions."
@@ -2711,8 +2741,8 @@
         }
       ],
       "axisHighlights": {
-        "apiDesign": "4 redistributable library(ies) implement Card (Astryx, Magic UI, MUI Material UI, shadcn/ui); 0 expose polymorphic/slot delegation.",
-        "sizeScale": "Sizing primarily delegated to consumer tokens or utility classes.",
+        "apiDesign": "4 redistributable library(ies) implement Card (Astryx, Magic UI, MUI Material UI, shadcn/ui); 1 expose polymorphic/slot delegation.",
+        "sizeScale": "Explicit size scales detected in shadcn/ui.",
         "variantArchitecture": "Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).",
         "stateHandling": "Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.",
         "accessibility": "Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.",
@@ -2798,7 +2828,7 @@
           ],
           "axes": {
             "apiDesign": "Direct typed component API (className, color, size, value, variant); 7 exported symbol(s).",
-            "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
+            "sizeScale": "Explicit size tokens detected: md.",
             "variantArchitecture": "Variant tokens (default) via css-variables, stylex.",
             "stateHandling": "Stateless or native DOM state delegation.",
             "accessibility": "ARIA: aria-label, aria-labelledby, role=group; Keys: native.",
@@ -2811,7 +2841,7 @@
           },
           "strengths": [
             "Verified accessibility signals (3 ARIA, 0 keys).",
-            "Built-in scale/variants (0 sizes, 1 variants)."
+            "Built-in scale/variants (1 sizes, 1 variants)."
           ],
           "constraints": [
             "Follow Astryx composition and token ownership conventions."
@@ -2900,11 +2930,13 @@
           "redistributable": true,
           "evidenceFiles": [
             "packages/mui-material/src/Table/Table.js",
-            "packages/mui-material/src/Table/index.js"
+            "packages/mui-material/src/Table/Table.d.ts",
+            "packages/mui-material/src/Table/index.js",
+            "packages/mui-material/src/Table/index.d.ts"
           ],
           "axes": {
-            "apiDesign": "Direct typed component API (as, className, color, size, slots, sx); 0 exported symbol(s).",
-            "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
+            "apiDesign": "Polymorphic / slot-capable API (as, className, color, size, slots, sx); 4 exported symbol(s).",
+            "sizeScale": "Explicit size tokens detected: small, medium.",
             "variantArchitecture": "Styled via styled-engine, sx-prop.",
             "stateHandling": "Managed via forwardRef.",
             "accessibility": "Relies on native semantic HTML element accessibility.",
@@ -2916,7 +2948,8 @@
             "usageRules": "Best suited for component architecture; verify 5 upstream test reference(s) when adapting."
           },
           "strengths": [
-            "Clean component implementation (2 source file(s))."
+            "Supports polymorphic / Slot composition.",
+            "Built-in scale/variants (2 sizes, 0 variants)."
           ],
           "constraints": [
             "Runtime CSS-in-JS engine overhead unless zero-runtime build is enabled."
@@ -2988,8 +3021,8 @@
           ],
           "axes": {
             "apiDesign": "Polymorphic / slot-capable API (className, color, defaultValue, disabled, loading, onValueChange); 2 exported symbol(s).",
-            "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
-            "variantArchitecture": "State-driven data-* attribute hooks for consumer variants.",
+            "sizeScale": "Explicit size tokens detected: sm, icon.",
+            "variantArchitecture": "Variant tokens (destructive, ghost, link, outline, secondary) via css-variables, data-attributes, tailwind-utilities.",
             "stateHandling": "Managed via useId, useState.",
             "accessibility": "ARIA: aria-components, aria-expanded, aria-label; Keys: native.",
             "loadingFeedback": "Explicit loading/busy feedback signals present in source.",
@@ -3002,7 +3035,8 @@
           "strengths": [
             "Verified accessibility signals (3 ARIA, 0 keys).",
             "Supports polymorphic / Slot composition.",
-            "Includes explicit loading/busy state handling."
+            "Includes explicit loading/busy state handling.",
+            "Built-in scale/variants (2 sizes, 5 variants)."
           ],
           "constraints": [
             "Follow shadcn/ui composition and token ownership conventions."
@@ -3035,8 +3069,8 @@
         }
       ],
       "axisHighlights": {
-        "apiDesign": "3 redistributable library(ies) implement Table (Astryx, MUI Material UI, shadcn/ui); 1 expose polymorphic/slot delegation.",
-        "sizeScale": "Sizing primarily delegated to consumer tokens or utility classes.",
+        "apiDesign": "3 redistributable library(ies) implement Table (Astryx, MUI Material UI, shadcn/ui); 2 expose polymorphic/slot delegation.",
+        "sizeScale": "Explicit size scales detected in Astryx, MUI Material UI, shadcn/ui.",
         "variantArchitecture": "Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).",
         "stateHandling": "Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.",
         "accessibility": "Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.",
@@ -3225,14 +3259,15 @@
           "evidenceFiles": [
             "packages/mui-material/src/Badge/Badge.js",
             "packages/mui-material/src/Chip/Chip.js",
+            "packages/mui-material/src/Badge/Badge.d.ts",
+            "packages/mui-material/src/Chip/Chip.d.ts",
             "packages/mui-material/src/Badge/index.js",
-            "packages/mui-material/src/Chip/index.js",
-            "packages/mui-icons-material/lib/Badge.js"
+            "packages/mui-material/src/Chip/index.js"
           ],
           "axes": {
-            "apiDesign": "Direct typed component API (as, className, color, disabled, duration, size); 0 exported symbol(s).",
-            "sizeScale": "Consumer-extensible sizing via className/theme/recipes.",
-            "variantArchitecture": "Styled via css-variables, styled-engine, sx-prop.",
+            "apiDesign": "Polymorphic / slot-capable API (as, className, color, disabled, duration, size); 16 exported symbol(s).",
+            "sizeScale": "Explicit size tokens detected: small, medium.",
+            "variantArchitecture": "Variant tokens (outlined) via css-variables, styled-engine, sx-prop.",
             "stateHandling": "Managed via forwardRef.",
             "accessibility": "ARIA: aria-hidden; Keys: Backspace.",
             "loadingFeedback": "No dedicated built-in loading prop detected; compose spinner/aria-busy externally.",
@@ -3243,7 +3278,9 @@
             "usageRules": "Best suited for component architecture; verify 3 upstream test reference(s) when adapting."
           },
           "strengths": [
-            "Verified accessibility signals (1 ARIA, 1 keys)."
+            "Verified accessibility signals (1 ARIA, 1 keys).",
+            "Supports polymorphic / Slot composition.",
+            "Built-in scale/variants (2 sizes, 1 variants)."
           ],
           "constraints": [
             "Runtime CSS-in-JS engine overhead unless zero-runtime build is enabled."
@@ -3370,8 +3407,8 @@
         }
       ],
       "axisHighlights": {
-        "apiDesign": "4 redistributable library(ies) implement Badge (Astryx, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 1 expose polymorphic/slot delegation.",
-        "sizeScale": "Sizing primarily delegated to consumer tokens or utility classes.",
+        "apiDesign": "4 redistributable library(ies) implement Badge (Astryx, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 2 expose polymorphic/slot delegation.",
+        "sizeScale": "Explicit size scales detected in MUI Material UI.",
         "variantArchitecture": "Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).",
         "stateHandling": "Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.",
         "accessibility": "Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.",

@@ -1,17 +1,25 @@
 import {
   analyzeImpact,
   ChangeDetector,
+  formatGraphUrn,
+  hashContent,
   invalidateEvidence,
   TripleGraphStore,
+  type BenchmarkSourceSummary,
   type ChangeEvent,
+  type DecisionRationale,
   type GraphDocument,
   type GraphNode,
   type GraphUrn,
   type KnowledgeCatalog,
   type KnowledgePatternEntry,
 } from '@dss/core-graph';
+import { buildCrossComparisonReport } from './cross-compare.js';
+import { scanKnowledgeForLeaks } from './knowledge-publisher.js';
 import type {
   AnalyzedComponentRecord,
+  CrossComparisonReport,
+  LeakScanResult,
   LibraryAnalysisResult,
 } from './types.js';
 
@@ -63,6 +71,8 @@ export interface VersionedKnowledgeReleaseResult {
   plan: KnowledgeUpdatePlan;
   updatedGraph: GraphDocument;
   updatedCatalog: KnowledgeCatalog;
+  updatedComparisons?: CrossComparisonReport;
+  leakScan: LeakScanResult;
 }
 
 export function bumpSemver(version: string, bump: SemverBump = 'patch'): string {
@@ -438,34 +448,328 @@ export function planKnowledgeUpdate(params: {
   };
 }
 
+function decisionSourceMatchesId(
+  sourceRef: string,
+  sourceId: string,
+  repoOrUrl?: string,
+): boolean {
+  const ref = sourceRef.trim();
+  if (!ref) return false;
+  if (ref === sourceId || ref.startsWith(`${sourceId}@`)) return true;
+  if (repoOrUrl && (ref === repoOrUrl || ref.startsWith(`${repoOrUrl}@`))) {
+    return true;
+  }
+  return false;
+}
+
+function pruneDecisionForDowngradedSources(
+  decision: DecisionRationale,
+  downgradedSources: ReadonlyMap<string, { repoOrUrl?: string }>,
+): DecisionRationale | null {
+  if (downgradedSources.size === 0) return { ...decision };
+
+  const refs = decision.sources ?? [];
+  if (refs.length > 0) {
+    const remaining = refs.filter((ref) => {
+      for (const [sid, meta] of downgradedSources.entries()) {
+        if (decisionSourceMatchesId(ref, sid, meta.repoOrUrl)) {
+          return false;
+        }
+      }
+      return true;
+    });
+    if (remaining.length === 0) {
+      return null;
+    }
+    return {
+      ...decision,
+      sources: remaining,
+    };
+  }
+
+  for (const sid of downgradedSources.keys()) {
+    if (
+      decision.id === `dec-${sid}` ||
+      decision.id === `dec-benchmark-${sid}` ||
+      decision.id.endsWith(`-${sid}`)
+    ) {
+      return null;
+    }
+  }
+  return { ...decision };
+}
+
+function pruneComparisonsForDowngradedSources(
+  previousComparisons: CrossComparisonReport,
+  downgradedSourceIds: ReadonlySet<string>,
+  newVersion: string,
+  timestamp: string,
+  currentAnalyses?: readonly LibraryAnalysisResult[],
+): CrossComparisonReport {
+  // If full currentAnalyses are provided and cover all sources, build fresh comparisons
+  // with downgraded sources removed from cells and recommendations.
+  if (currentAnalyses && currentAnalyses.length > 0) {
+    const filteredAnalyses = currentAnalyses.filter(
+      (a) => !downgradedSourceIds.has(a.sourceId),
+    );
+    return buildCrossComparisonReport(filteredAnalyses, {
+      version: newVersion,
+      now: () => timestamp,
+    });
+  }
+
+  const comparisons = previousComparisons.comparisons.map((comp) => {
+    const libraries = comp.libraries.filter(
+      (cell) => !downgradedSourceIds.has(cell.sourceId),
+    );
+    const purposeRecommendations = comp.purposeRecommendations.map((rec) => ({
+      ...rec,
+      recommendedSources: rec.recommendedSources.filter(
+        (sid) => !downgradedSourceIds.has(sid),
+      ),
+    }));
+    const supported = libraries.filter((c) => c.supported);
+    const supportedNames = supported.map((c) => c.libraryName).join(', ') || 'None';
+    const polymorphicCount = supported.filter((c) =>
+      c.axes.apiDesign.toLowerCase().includes('polymorphic'),
+    ).length;
+    const withSizes = supported.filter((c) =>
+      c.axes.sizeScale.toLowerCase().includes('explicit size tokens'),
+    );
+    const withLoading = supported.filter((c) =>
+      c.axes.loadingFeedback.toLowerCase().includes('explicit loading'),
+    );
+
+    return {
+      ...comp,
+      libraries,
+      axisHighlights: {
+        ...comp.axisHighlights,
+        apiDesign: `${supported.length} redistributable library(ies) implement ${comp.component} (${supportedNames}); ${polymorphicCount} expose polymorphic/slot delegation.`,
+        sizeScale:
+          withSizes.length > 0
+            ? `Explicit size scales detected in ${withSizes.map((c) => c.libraryName).join(', ')}.`
+            : 'Sizing primarily delegated to consumer tokens or utility classes.',
+        loadingFeedback:
+          withLoading.length > 0
+            ? `Explicit loading feedback signals observed in ${withLoading.map((c) => c.libraryName).join(', ')}.`
+            : 'Loading feedback is generally composed via external spinner/aria-busy wrappers.',
+      },
+      purposeRecommendations,
+    };
+  });
+
+  const overallRecommendations = previousComparisons.overallRecommendations.map((rec) => ({
+    ...rec,
+    recommendedSources: rec.recommendedSources.filter(
+      (sid) => !downgradedSourceIds.has(sid),
+    ),
+  }));
+
+  return {
+    ...previousComparisons,
+    version: newVersion,
+    generatedAt: timestamp,
+    comparisons,
+    overallRecommendations,
+  };
+}
+
 export function applySelectiveRevalidation(params: {
   plan: KnowledgeUpdatePlan;
   previousCatalog: KnowledgeCatalog;
   graphStore: TripleGraphStore;
   revalidatedPatternIds?: readonly string[];
+  currentAnalyses?: readonly LibraryAnalysisResult[];
+  previousComparisons?: CrossComparisonReport;
+  throwOnLeak?: boolean;
   now?: () => string;
 }): VersionedKnowledgeReleaseResult {
   const timestamp = (params.now ?? (() => new Date().toISOString()))();
+  const version = params.plan.toVersion;
   const flaggedSet = new Set(params.plan.flaggedPatternIds);
   const revalidatedSet = new Set(params.revalidatedPatternIds ?? []);
 
+  const currBySource = new Map(
+    (params.currentAnalyses ?? []).map((a) => [a.sourceId, a]),
+  );
+  const diffBySource = new Map(
+    params.plan.changedSources.map((s) => [s.sourceId, s]),
+  );
+
+  // Determine sources whose license downgraded to redistributable: false
+  const downgradedSources = new Map<string, { repoOrUrl?: string }>();
+  const nonRedistributableSourceIds = new Set<string>();
+
+  for (const prevSrc of params.previousCatalog.sources) {
+    const diff = diffBySource.get(prevSrc.id);
+    const curr = currBySource.get(prevSrc.id);
+    const isNowRedistributable =
+      curr !== undefined
+        ? curr.redistributable
+        : diff?.redistributionDowngraded
+          ? false
+          : prevSrc.redistributable;
+
+    if (!isNowRedistributable) {
+      nonRedistributableSourceIds.add(prevSrc.id);
+      if (prevSrc.redistributable || diff?.redistributionDowngraded) {
+        downgradedSources.set(prevSrc.id, {
+          repoOrUrl: curr?.repoOrUrl ?? prevSrc.repoOrUrl,
+        });
+      }
+    }
+  }
+
+  for (const diff of params.plan.changedSources) {
+    if (diff.redistributionDowngraded) {
+      nonRedistributableSourceIds.add(diff.sourceId);
+      if (!downgradedSources.has(diff.sourceId)) {
+        const curr = currBySource.get(diff.sourceId);
+        downgradedSources.set(diff.sourceId, { repoOrUrl: curr?.repoOrUrl });
+      }
+    }
+  }
+
+  for (const curr of params.currentAnalyses ?? []) {
+    if (!curr.redistributable) {
+      nonRedistributableSourceIds.add(curr.sourceId);
+    }
+  }
+
   // Clone store into a fresh store for the new version so the caller's old snapshot isn't mutated destructively
   const nextStore = TripleGraphStore.fromJSON(params.graphStore.toBundle());
-  nextStore.setScopeVersion('knowledge', params.plan.toVersion);
+  nextStore.setScopeVersion('knowledge', version);
   nextStore.setScopeMetadata('knowledge', { generatedAt: timestamp });
 
+  // Update existing catalog sources, clearing componentsAnalyzed when downgraded
+  const existingSourceIds = new Set<string>();
+  const updatedSources: BenchmarkSourceSummary[] = params.previousCatalog.sources.map((src) => {
+    existingSourceIds.add(src.id);
+    const diff = diffBySource.get(src.id);
+    const curr = currBySource.get(src.id);
+    const nextCommit = curr?.commitSha ?? diff?.currentCommitSha;
+    const isRedistributable = !nonRedistributableSourceIds.has(src.id);
+
+    const updatedVersion = nextCommit
+      ? nextCommit === 'reference-only'
+        ? 'reference-only'
+        : nextCommit.slice(0, 12)
+      : src.version;
+
+    return {
+      ...src,
+      version: updatedVersion,
+      license: curr?.license.spdxId ?? diff?.currentLicense ?? src.license,
+      redistributable: isRedistributable,
+      componentsAnalyzed: isRedistributable
+        ? curr
+          ? curr.components.map((c) => c.canonicalName)
+          : [...src.componentsAnalyzed]
+        : [],
+      analyzedAt: curr?.analyzedAt ?? (nextCommit ? timestamp : src.analyzedAt),
+      summary: curr?.summary ?? src.summary,
+    };
+  });
+
+  // Update BenchmarkSource graph nodes for downgraded sources
+  const downgradedSourceUrns = new Set<GraphUrn>();
+  for (const node of nextStore.listNodes({ scope: 'knowledge', kind: 'BenchmarkSource' })) {
+    const srcId =
+      typeof node.metadata?.['sourceId'] === 'string'
+        ? node.metadata['sourceId']
+        : node.slug;
+    if (nonRedistributableSourceIds.has(srcId)) {
+      downgradedSourceUrns.add(node.id);
+      const curr = currBySource.get(srcId);
+      const diff = diffBySource.get(srcId);
+      nextStore.upsertNode({
+        ...node,
+        updatedAt: timestamp,
+        tags: (node.tags ?? [])
+          .filter((t) => t !== 'redistributable')
+          .concat((node.tags ?? []).includes('restricted') ? [] : ['restricted']),
+        metadata: {
+          ...node.metadata,
+          license: curr?.license.spdxId ?? diff?.currentLicense ?? node.metadata?.['license'],
+          redistributable: false,
+          componentsAnalyzed: [],
+        },
+      });
+    }
+  }
+
+  // Prune existing patterns & anti-patterns derived from non-redistributable/downgraded sources
+  const pruneAndUpdatePattern = (
+    entry: KnowledgePatternEntry,
+  ): KnowledgePatternEntry | null => {
+    const remainingSourceIds = entry.sourceIds.filter(
+      (sid) => !nonRedistributableSourceIds.has(sid),
+    );
+    if (remainingSourceIds.length === 0) {
+      return null;
+    }
+    const wasPruned = remainingSourceIds.length < entry.sourceIds.length;
+    const isFlagged = flaggedSet.has(entry.id) || wasPruned;
+    return {
+      ...entry,
+      sourceIds: remainingSourceIds,
+      verified: isFlagged ? revalidatedSet.has(entry.id) : entry.verified,
+    };
+  };
+
+  const keptPatternMap = new Map<string, KnowledgePatternEntry>();
+  const keptAntiPatternMap = new Map<string, KnowledgePatternEntry>();
+
+  for (const pat of params.previousCatalog.patterns) {
+    const nextPat = pruneAndUpdatePattern(pat);
+    if (nextPat) {
+      keptPatternMap.set(nextPat.id, nextPat);
+    }
+  }
+  for (const anti of params.previousCatalog.antiPatterns) {
+    const nextAnti = pruneAndUpdatePattern(anti);
+    if (nextAnti) {
+      keptAntiPatternMap.set(nextAnti.id, nextAnti);
+    }
+  }
+
+  // Sync pattern & anti-pattern nodes in graph store (remove deleted, prune edges & update remaining)
   for (const node of nextStore.listNodes({ scope: 'knowledge' })) {
     if (node.kind !== 'KnowledgePattern' && node.kind !== 'AntiPattern') continue;
+    const kept =
+      node.kind === 'KnowledgePattern'
+        ? keptPatternMap.get(node.slug)
+        : keptAntiPatternMap.get(node.slug);
+
+    if (!kept) {
+      // Pattern was deleted (0 redistributable sources left) -> remove from graph store
+      nextStore.removeNode(node.id);
+      continue;
+    }
+
+    // Prune derives_from edges pointing to downgraded/non-redistributable sources
+    for (const edge of nextStore.listEdges({ source: node.id, relation: 'derives_from' })) {
+      if (downgradedSourceUrns.has(edge.target)) {
+        nextStore.removeEdge(edge.id);
+      }
+    }
+
     const isFlagged =
       flaggedSet.has(node.slug) || params.plan.flaggedPatternUrns.includes(node.id);
-    if (!isFlagged) continue;
-    const nextStatus = revalidatedSet.has(node.slug) ? 'verified' : 'stale';
+    const nextStatus = isFlagged
+      ? revalidatedSet.has(node.slug)
+        ? 'verified'
+        : 'stale'
+      : node.status;
+
     const updatedNode: GraphNode = {
       ...node,
       status: nextStatus,
       updatedAt: timestamp,
       metadata: {
         ...node.metadata,
+        sourceIds: kept.sourceIds,
         revalidationRequired: nextStatus === 'stale',
         lastUpdateFromVersion: params.plan.fromVersion,
       },
@@ -473,48 +777,231 @@ export function applySelectiveRevalidation(params: {
     nextStore.upsertNode(updatedNode);
   }
 
-  const updatePattern = (entry: KnowledgePatternEntry): KnowledgePatternEntry => {
-    if (!flaggedSet.has(entry.id)) {
-      return { ...entry };
+  // Prune decisions exclusively derived from downgraded sources
+  const updatedDecisions: DecisionRationale[] = [];
+  const decisionIds = new Set<string>();
+  for (const dec of params.previousCatalog.decisions) {
+    const pruned = pruneDecisionForDowngradedSources(dec, downgradedSources);
+    if (pruned) {
+      updatedDecisions.push(pruned);
+      decisionIds.add(pruned.id);
     }
-    return {
-      ...entry,
-      verified: revalidatedSet.has(entry.id),
-    };
-  };
+  }
 
-  const commitBySource = new Map(
-    params.plan.changedSources.map((s) => [s.sourceId, s.currentCommitSha]),
+  // Ingest newly introduced sources (and patterns/anti-patterns/decisions for redistributable sources) from currentAnalyses
+  const sourceUrnById = new Map<string, GraphUrn>();
+  for (const node of nextStore.listNodes({ scope: 'knowledge', kind: 'BenchmarkSource' })) {
+    const sid =
+      typeof node.metadata?.['sourceId'] === 'string'
+        ? node.metadata['sourceId']
+        : node.slug;
+    sourceUrnById.set(sid, node.id);
+  }
+
+  for (const lib of [...(params.currentAnalyses ?? [])].sort((a, b) =>
+    a.sourceId.localeCompare(b.sourceId),
+  )) {
+    const isNewSource = !existingSourceIds.has(lib.sourceId);
+    if (isNewSource) {
+      const sourceUrn = formatGraphUrn({
+        scope: 'knowledge',
+        kind: 'BenchmarkSource',
+        slug: lib.slug,
+        version,
+      });
+      sourceUrnById.set(lib.sourceId, sourceUrn);
+      updatedSources.push({
+        id: lib.sourceId,
+        name: lib.name,
+        kind: lib.kind,
+        repoOrUrl: lib.repoOrUrl,
+        version: lib.commitSha === 'reference-only' ? 'reference-only' : lib.commitSha.slice(0, 12),
+        license: lib.license.spdxId,
+        redistributable: lib.redistributable,
+        visibility: lib.visibility,
+        analyzedAt: lib.analyzedAt,
+        componentsAnalyzed: lib.redistributable
+          ? lib.components.map((c) => c.canonicalName)
+          : [],
+        summary: lib.summary,
+        urn: sourceUrn,
+      });
+      nextStore.upsertNode({
+        id: sourceUrn,
+        scope: 'knowledge',
+        kind: 'BenchmarkSource',
+        slug: lib.slug,
+        version,
+        title: lib.name,
+        summary: lib.summary,
+        status: 'verified',
+        sourcePath: `docs/benchmarks/libraries/${lib.slug}.md`,
+        sha256: hashContent(`${lib.sourceId}:${lib.commitSha}:${lib.license.spdxId}`),
+        tags: [lib.category, lib.license.spdxId, lib.redistributable ? 'redistributable' : 'restricted'],
+        metadata: {
+          sourceId: lib.sourceId,
+          repoOrUrl: lib.repoOrUrl,
+          commitSha: lib.commitSha,
+          branch: lib.branch,
+          license: lib.license.spdxId,
+          licenseClassification: lib.license.classification,
+          redistributable: lib.redistributable,
+          visibility: lib.visibility,
+          componentsAnalyzed: lib.redistributable
+            ? lib.components.map((c) => c.canonicalName)
+            : [],
+        },
+        createdAt: lib.analyzedAt,
+        updatedAt: lib.analyzedAt,
+      });
+    }
+
+    if (lib.redistributable) {
+      const srcUrn = sourceUrnById.get(lib.sourceId);
+      for (const pat of lib.patterns) {
+        if (keptPatternMap.has(pat.id)) continue;
+        const patUrn = formatGraphUrn({
+          scope: 'knowledge',
+          kind: 'KnowledgePattern',
+          slug: pat.id,
+          version,
+        });
+        const nextPat: KnowledgePatternEntry = { ...pat, urn: patUrn };
+        keptPatternMap.set(pat.id, nextPat);
+        nextStore.upsertNode({
+          id: patUrn,
+          scope: 'knowledge',
+          kind: 'KnowledgePattern',
+          slug: pat.id,
+          version,
+          title: pat.title,
+          summary: pat.summary,
+          status: pat.verified ? 'verified' : 'stale',
+          tags: pat.tags,
+          metadata: {
+            category: pat.category,
+            visibility: pat.visibility,
+            sourceIds: pat.sourceIds,
+          },
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        });
+        if (srcUrn) {
+          nextStore.addEdge({
+            source: patUrn,
+            relation: 'derives_from',
+            target: srcUrn,
+            createdAt: timestamp,
+          });
+        }
+      }
+
+      for (const anti of lib.antiPatterns) {
+        if (keptAntiPatternMap.has(anti.id)) continue;
+        const antiUrn = formatGraphUrn({
+          scope: 'knowledge',
+          kind: 'AntiPattern',
+          slug: anti.id,
+          version,
+        });
+        const nextAnti: KnowledgePatternEntry = { ...anti, urn: antiUrn };
+        keptAntiPatternMap.set(anti.id, nextAnti);
+        nextStore.upsertNode({
+          id: antiUrn,
+          scope: 'knowledge',
+          kind: 'AntiPattern',
+          slug: anti.id,
+          version,
+          title: anti.title,
+          summary: anti.summary,
+          status: anti.verified ? 'verified' : 'stale',
+          tags: anti.tags,
+          metadata: {
+            category: anti.category,
+            visibility: anti.visibility,
+            sourceIds: anti.sourceIds,
+          },
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        });
+        if (srcUrn) {
+          nextStore.addEdge({
+            source: antiUrn,
+            relation: 'derives_from',
+            target: srcUrn,
+            createdAt: timestamp,
+          });
+        }
+      }
+
+      if (isNewSource) {
+        for (const dec of lib.decisions) {
+          if (decisionIds.has(dec.id)) continue;
+          decisionIds.add(dec.id);
+          updatedDecisions.push({
+            ...dec,
+            decisionUrn: formatGraphUrn({
+              scope: 'knowledge',
+              kind: 'DesignDecision',
+              slug: dec.id,
+              version,
+            }),
+          });
+        }
+      }
+    }
+  }
+
+  updatedSources.sort((a, b) => a.id.localeCompare(b.id));
+  const updatedPatterns = [...keptPatternMap.values()].sort((a, b) =>
+    a.id.localeCompare(b.id),
   );
-  const licenseBySource = new Map(
-    params.plan.changedSources.map((s) => [s.sourceId, s]),
+  const updatedAntiPatterns = [...keptAntiPatternMap.values()].sort((a, b) =>
+    a.id.localeCompare(b.id),
   );
+  updatedDecisions.sort((a, b) => a.id.localeCompare(b.id));
 
   const updatedCatalog: KnowledgeCatalog = {
-    version: params.plan.toVersion,
+    version,
     generatedAt: timestamp,
-    sources: params.previousCatalog.sources.map((src) => {
-      const nextCommit = commitBySource.get(src.id);
-      const diff = licenseBySource.get(src.id);
-      return {
-        ...src,
-        version: nextCommit ? nextCommit.slice(0, 12) : src.version,
-        license: diff ? diff.currentLicense : src.license,
-        redistributable: diff?.redistributionDowngraded ? false : src.redistributable,
-        analyzedAt: nextCommit ? timestamp : src.analyzedAt,
-      };
-    }),
-    patterns: params.previousCatalog.patterns.map(updatePattern),
-    antiPatterns: params.previousCatalog.antiPatterns.map(updatePattern),
-    decisions: params.previousCatalog.decisions.map((d) => ({ ...d })),
+    sources: updatedSources,
+    patterns: updatedPatterns,
+    antiPatterns: updatedAntiPatterns,
+    decisions: updatedDecisions,
   };
+
+  const updatedComparisons = params.previousComparisons
+    ? pruneComparisonsForDowngradedSources(
+        params.previousComparisons,
+        new Set(downgradedSources.keys()),
+        version,
+        timestamp,
+        params.currentAnalyses,
+      )
+    : undefined;
+
+  const updatedGraph = nextStore.getScopeGraph('knowledge');
+
+  const leakScan = scanKnowledgeForLeaks({
+    catalog: updatedCatalog,
+    graph: updatedGraph,
+    comparisons: updatedComparisons,
+  });
+
+  if (!leakScan.clean && (params.throwOnLeak ?? true)) {
+    throw new Error(
+      `Export Leak Scanner blocked revalidated catalog (${leakScan.findings.length} finding(s)): ${leakScan.findings.map((f) => `${f.code}@${f.location}: ${f.detail}`).join('; ')}`,
+    );
+  }
 
   return {
     previousVersion: params.plan.fromVersion,
-    newVersion: params.plan.toVersion,
+    newVersion: version,
     preservedPreviousVersion: params.plan.fromVersion,
     plan: params.plan,
-    updatedGraph: nextStore.getScopeGraph('knowledge'),
+    updatedGraph,
     updatedCatalog,
+    updatedComparisons,
+    leakScan,
   };
 }

@@ -19,7 +19,7 @@ Completely unstyled, fully accessible UI primitives designed by Tailwind Labs fo
 Analyzed 5 core component families exposing 12 recurring API props (as, defaultValue, disabled, invalid, modal, onChange, open, orientation). Supports slot/slotProps customization.
 
 - **Signals**: `prop:as`, `prop:defaultValue`, `prop:disabled`, `prop:invalid`, `prop:modal`, `prop:onChange`, `prop:open`, `prop:orientation`, `prop:placeholder`, `prop:readOnly`, `composition:slotProps`
-- **Upstream Evidence Files**: `packages/@headlessui-react/src/components/button/button.tsx`, `packages/@headlessui-react/src/components/close-button/close-button.tsx`, `packages/@headlessui-react/src/components/dialog/dialog.tsx`, `packages/@headlessui-vue/src/components/dialog/dialog.ts`, `packages/@headlessui-react/src/components/input/input.tsx`, `packages/@headlessui-react/src/components/combobox/combobox.tsx`
+- **Upstream Evidence Files**: `packages/@headlessui-react/src/components/button/button.tsx`, `packages/@headlessui-react/src/components/close-button/close-button.tsx`, `packages/@headlessui-react/src/components/dialog/dialog.tsx`, `packages/@headlessui-vue/src/components/dialog/dialog.ts`, `packages/@headlessui-react/src/components/input/input.tsx`, `packages/@headlessui-react/src/components/select/select.tsx`
 
 ### architecture
 
@@ -86,7 +86,7 @@ Repository includes 8 Markdown/MDX documentation files.
 
 ### evolution
 
-Inspected at commit eea57cf46fd6 (root package v0.0.0). Maintains explicit release/changelog history.
+Inspected at commit eea57cf46fd6 (@headlessui/react v2.2.10). Maintains explicit release/changelog history.
 
 - **Signals**: `commit:eea57cf46fd6`, `changelog-or-release-docs`
 - **Upstream Evidence Files**: `CHANGELOG.md`, `packages/@headlessui-react/CHANGELOG.md`, `packages/@headlessui-tailwindcss/CHANGELOG.md`, `packages/@headlessui-vue/CHANGELOG.md`, `packages/@headlessui-react/src/hooks/use-quick-release.ts`, `scripts/release-channel.js`
@@ -105,7 +105,7 @@ Excels at accessibility, keyboard behavior, and zero style lock-in, but requires
 | Button | `packages/@headlessui-react/src/components/button/button.tsx`, `packages/@headlessui-react/src/components/close-button/close-button.tsx` | disabled | - | - |
 | Dialog | `packages/@headlessui-react/src/components/dialog/dialog.tsx`, `packages/@headlessui-vue/src/components/dialog/dialog.ts` | as, open, slots, value | aria-describedby, aria-hidden, aria-labelledby, aria-modal, role=dialog | Escape |
 | Input | `packages/@headlessui-react/src/components/input/input.tsx` | disabled, invalid | aria-describedby, aria-invalid, aria-labelledby | - |
-| Select | `packages/@headlessui-react/src/components/combobox/combobox.tsx`, `packages/@headlessui-react/src/components/listbox/listbox.tsx` | as, defaultValue, disabled, invalid, modal, onChange | aria-activedescendant, aria-autocomplete, aria-checked, aria-controls, aria-describedby | ArrowDown, ArrowLeft, ArrowRight, ArrowUp, End |
+| Select | `packages/@headlessui-react/src/components/select/select.tsx`, `packages/@headlessui-react/src/components/combobox/combobox.tsx` | as, defaultValue, disabled, invalid, modal, onChange | aria-activedescendant, aria-autocomplete, aria-checked, aria-controls, aria-describedby | ArrowDown, ArrowLeft, ArrowRight, ArrowUp, End |
 | Tabs | `packages/@headlessui-react/src/components/tab/tab.tsx`, `packages/@headlessui-react/src/components/tabs/tabs.tsx` | as, disabled, onChange, orientation, slots, value | aria-controls, aria-hidden, aria-labelledby, aria-orientation, aria-selected | ArrowDown, ArrowLeft, ArrowRight, ArrowUp, End |
 
 ## Extracted Knowledge Patterns

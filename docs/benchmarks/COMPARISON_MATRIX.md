@@ -1,6 +1,6 @@
 # Cross-Library Component Comparison Matrix (v1.0.0)
 
-Generated at: `2026-12-06T11:42:09.851Z`  
+Generated at: `2026-12-06T12:14:46.808Z`  
 Core components (10): Button, Dialog, Input, Select, Tabs, Sheet, Toast, Card, Table, Badge  
 Q42 axes (11): apiDesign, sizeScale, variantArchitecture, stateHandling, accessibility, loadingFeedback, iconComposition, responsiveBehavior, extensibility, visualCraft, usageRules
 
@@ -22,16 +22,16 @@ Q42 axes (11): apiDesign, sizeScale, variantArchitecture, stateHandling, accessi
 | Headless UI | headless | Yes | Polymorphic / slot-capable API (disabled); 3 exported symbol(s). | Relies on native semantic HTML element accessibility. | Styled via component props. | Extensible via props and wrapper composition. |
 | LINE Design System | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 | Magic UI | creative | Yes | Polymorphic / slot-capable API (asChild, className, disabled, duration, invalid, radius); 6 exported symbol(s). | ARIA: aria-hidden, aria-invalid; Keys: native. | Variant tokens (default, outline) via css-variables, cva, data-attributes, motion, tailwind-utilities. | High — Radix-style asChild Slot delegation + data-state attributes. |
-| MUI Material UI | component | Yes | Direct typed component API (as, className, color, disabled, duration, endIcon); 1 exported symbol(s). | ARIA: aria-disabled, aria-labelledby, role=progressbar; Keys: native. | Styled via css-variables, styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
+| MUI Material UI | component | Yes | Polymorphic / slot-capable API (as, className, color, disabled, duration, endIcon); 15 exported symbol(s). | ARIA: aria-disabled, aria-labelledby, role=progressbar; Keys: native. | Variant tokens (contained, outlined, text) via css-variables, styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
 | Radix UI Primitives | headless | No | Not shipped as a standalone core headless component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
-| SEED Design (Karrot / Daangn) | product | Yes | Direct typed component API (className, color, disabled, loading, size, slots); 5 exported symbol(s). | ARIA: aria-label, aria-labelledby; Keys: native. | Styled via css-variables. | High — structured slots/slotProps & theme overrides. |
+| SEED Design (Karrot / Daangn) | product | Yes | Direct typed component API (className, color, disabled, loading, size, tone); 5 exported symbol(s). | ARIA: aria-label, aria-labelledby; Keys: native. | Variant tokens (brandSolid, neutralSolid) via css-variables. | Extensible via css-variables. |
 | shadcn/ui | source-distribution | Yes | Polymorphic / slot-capable API (asChild, className, disabled, invalid, size, variant); 0 exported symbol(s). | ARIA: aria-components, aria-invalid; Keys: native. | Variant tokens (default, destructive, ghost, link, outline, secondary) via cva, data-attributes, tailwind-utilities. | High — Radix-style asChild Slot delegation + data-state attributes. |
 | Toss TDS (Apps in Toss) | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 
 ### Axis Highlights
 
-- **apiDesign**: 6 redistributable library(ies) implement Button (Astryx, Headless UI, Magic UI, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 3 expose polymorphic/slot delegation.
-- **sizeScale**: Explicit size scales detected in Astryx, Magic UI, shadcn/ui.
+- **apiDesign**: 6 redistributable library(ies) implement Button (Astryx, Headless UI, Magic UI, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 4 expose polymorphic/slot delegation.
+- **sizeScale**: Explicit size scales detected in Astryx, Magic UI, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui.
 - **variantArchitecture**: Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).
 - **stateHandling**: Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.
 - **accessibility**: Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.
@@ -46,20 +46,20 @@ Q42 axes (11): apiDesign, sizeScale, variantArchitecture, stateHandling, accessi
 
 | Library | Category | Supported | API Design | Accessibility | Styling / Variants | Extensibility |
 |---|---|---|---|---|---|---|
-| Astryx | component | Yes | Direct typed component API (className, color, dir, isLoading, modal, onOpenChange); 10 exported symbol(s). | ARIA: aria-describedby, aria-hidden, aria-label, aria-labelledby, aria-modal; Keys: native. | Variant tokens (default) via css-variables, stylex. | Extensible via css-variables, stylex. |
+| Astryx | component | Yes | Direct typed component API (className, color, dir, isLoading, modal, onOpenChange); 10 exported symbol(s). | ARIA: aria-describedby, aria-hidden, aria-label, aria-labelledby, aria-modal; Keys: native. | Variant tokens (default, ghost) via css-variables, stylex. | Extensible via css-variables, stylex. |
 | Headless UI | headless | Yes | Polymorphic / slot-capable API (as, open, slots, value); 9 exported symbol(s). | ARIA: aria-describedby, aria-hidden, aria-labelledby, aria-modal, role=dialog; Keys: Escape. | Variant tokens (default) via typed props. | High — structured slots/slotProps & theme overrides. |
 | LINE Design System | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 | Magic UI | creative | No | Not shipped as a standalone core creative component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
-| MUI Material UI | component | Yes | Direct typed component API (as, className, elevation, fullWidth, open, slotProps); 0 exported symbol(s). | ARIA: aria-describedby, aria-labelledby, aria-modal, role=dialog, role=none; Keys: native. | Styled via css-variables, styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
+| MUI Material UI | component | Yes | Polymorphic / slot-capable API (as, className, elevation, fullWidth, open, slotProps); 10 exported symbol(s). | ARIA: aria-describedby, aria-labelledby, aria-modal, role=dialog, role=none; Keys: native. | Styled via css-variables, styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
 | Radix UI Primitives | headless | Yes | Polymorphic / slot-capable API (as, defaultOpen, modal, onChange, onOpenChange, open); 1 exported symbol(s). | ARIA: aria-controls, aria-describedby, aria-expanded, aria-haspopup, aria-hide; Keys: native. | State-driven data-* attribute hooks for consumer variants. | Extensible via data-attributes. |
 | SEED Design (Karrot / Daangn) | product | Yes | Polymorphic / slot-capable API (className, defaultOpen, modal, onOpenChange, open, value); 16 exported symbol(s). | ARIA: aria-hidden, aria-hide, aria-modal, role=alertdialog; Keys: native. | Styled via component props. | Extensible via props and wrapper composition. |
-| shadcn/ui | source-distribution | Yes | Polymorphic / slot-capable API (className, disabled, size, variant); 0 exported symbol(s). | ARIA: aria-components, role=alertdialog; Keys: native. | State-driven data-* attribute hooks for consumer variants. | Maximum — direct local source ownership and Tailwind/CVA editing. |
+| shadcn/ui | source-distribution | Yes | Polymorphic / slot-capable API (className, disabled, size, variant); 0 exported symbol(s). | ARIA: aria-components, role=alertdialog; Keys: native. | Variant tokens (default, ghost, outline) via data-attributes, tailwind-utilities. | Maximum — direct local source ownership and Tailwind/CVA editing. |
 | Toss TDS (Apps in Toss) | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 
 ### Axis Highlights
 
-- **apiDesign**: 6 redistributable library(ies) implement Dialog (Astryx, Headless UI, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 4 expose polymorphic/slot delegation.
-- **sizeScale**: Sizing primarily delegated to consumer tokens or utility classes.
+- **apiDesign**: 6 redistributable library(ies) implement Dialog (Astryx, Headless UI, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 5 expose polymorphic/slot delegation.
+- **sizeScale**: Explicit size scales detected in shadcn/ui.
 - **variantArchitecture**: Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).
 - **stateHandling**: Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.
 - **accessibility**: Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.
@@ -78,16 +78,16 @@ Q42 axes (11): apiDesign, sizeScale, variantArchitecture, stateHandling, accessi
 | Headless UI | headless | Yes | Polymorphic / slot-capable API (disabled, invalid); 2 exported symbol(s). | ARIA: aria-describedby, aria-invalid, aria-labelledby; Keys: native. | Styled via component props. | Extensible via props and wrapper composition. |
 | LINE Design System | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 | Magic UI | creative | No | Not shipped as a standalone core creative component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
-| MUI Material UI | component | Yes | Direct typed component API (as, className, color, defaultValue, disabled, duration); 4 exported symbol(s). | ARIA: aria-describedby, aria-invalid, aria-label; Keys: native. | Variant tokens (outlined) via css-variables, styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
+| MUI Material UI | component | Yes | Polymorphic / slot-capable API (as, className, color, defaultValue, disabled, duration); 11 exported symbol(s). | ARIA: aria-describedby, aria-invalid, aria-label; Keys: native. | Variant tokens (outlined) via css-variables, styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
 | Radix UI Primitives | headless | No | Not shipped as a standalone core headless component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
-| SEED Design (Karrot / Daangn) | product | Yes | Direct typed component API (className, color, defaultValue, disabled, invalid, onValueChange); 16 exported symbol(s). | ARIA: aria-label, aria-labelledby; Keys: native. | Styled via component props. | Extensible via props and wrapper composition. |
+| SEED Design (Karrot / Daangn) | product | Yes | Direct typed component API (className, color, defaultValue, disabled, invalid, onValueChange); 16 exported symbol(s). | ARIA: aria-label, aria-labelledby; Keys: native. | Variant tokens (outline) via typed props. | Extensible via props and wrapper composition. |
 | shadcn/ui | source-distribution | Yes | Direct typed component API (className, color, disabled, invalid, placeholder); 0 exported symbol(s). | ARIA: aria-components, aria-invalid; Keys: native. | State-driven data-* attribute hooks for consumer variants. | Maximum — direct local source ownership and Tailwind/CVA editing. |
 | Toss TDS (Apps in Toss) | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 
 ### Axis Highlights
 
-- **apiDesign**: 5 redistributable library(ies) implement Input (Astryx, Headless UI, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 1 expose polymorphic/slot delegation.
-- **sizeScale**: Explicit size scales detected in Astryx, MUI Material UI.
+- **apiDesign**: 5 redistributable library(ies) implement Input (Astryx, Headless UI, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 2 expose polymorphic/slot delegation.
+- **sizeScale**: Explicit size scales detected in Astryx, MUI Material UI, SEED Design (Karrot / Daangn).
 - **variantArchitecture**: Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).
 - **stateHandling**: Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.
 - **accessibility**: Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.
@@ -106,16 +106,16 @@ Q42 axes (11): apiDesign, sizeScale, variantArchitecture, stateHandling, accessi
 | Headless UI | headless | Yes | Polymorphic / slot-capable API (as, defaultValue, disabled, invalid, modal, onChange); 16 exported symbol(s). | ARIA: aria-activedescendant, aria-autocomplete, aria-checked, aria-controls, aria-describedby; Keys: ArrowDown, ArrowLeft, ArrowRight, ArrowUp, End. | Variant tokens (default) via data-attributes. | High — structured slots/slotProps & theme overrides. |
 | LINE Design System | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 | Magic UI | creative | No | Not shipped as a standalone core creative component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
-| MUI Material UI | component | Yes | Direct typed component API (className, defaultOpen, defaultValue, onChange, open, size); 0 exported symbol(s). | Relies on native semantic HTML element accessibility. | Variant tokens (outlined) via styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
+| MUI Material UI | component | Yes | Polymorphic / slot-capable API (MenuProps, as, className, defaultOpen, defaultValue, disabled); 9 exported symbol(s). | Custom Menu/Popover listbox (ARIA: aria-controls, aria-describedby, aria-disabled, aria-expanded, aria-haspopup; Keys: ArrowDown, ArrowUp, Enter) with optional native prop for <select> fallback. | Variant tokens (outlined) via styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
 | Radix UI Primitives | headless | Yes | Polymorphic / slot-capable API (as, asChild, className, defaultOpen, defaultValue, dir); 1 exported symbol(s). | ARIA: aria-autocomplete, aria-controls, aria-disabled, aria-expanded, aria-hidden; Keys: ArrowDown, ArrowUp, End, Enter, Home. | Variant tokens (outline) via css-variables, data-attributes. | High — Radix-style asChild Slot delegation + data-state attributes. |
 | SEED Design (Karrot / Daangn) | product | Yes | Polymorphic / slot-capable API (className, defaultOpen, defaultValue, disabled, invalid, modal); 16 exported symbol(s). | ARIA: aria-activedescendant, aria-describedby, aria-disabled, aria-invalid, aria-label; Keys: native. | State-driven data-* attribute hooks for consumer variants. | Extensible via data-attributes. |
-| shadcn/ui | source-distribution | Yes | Polymorphic / slot-capable API (className, color, disabled, invalid, open, placeholder); 0 exported symbol(s). | ARIA: aria-components, aria-hidden, aria-invalid, aria-label; Keys: Backspace. | State-driven data-* attribute hooks for consumer variants. | Maximum — direct local source ownership and Tailwind/CVA editing. |
+| shadcn/ui | source-distribution | Yes | Polymorphic / slot-capable API (className, color, disabled, invalid, open, placeholder); 0 exported symbol(s). | ARIA: aria-components, aria-hidden, aria-invalid, aria-label; Keys: Backspace. | Variant tokens (ghost) via css-variables, data-attributes, tailwind-utilities. | Maximum — direct local source ownership and Tailwind/CVA editing. |
 | Toss TDS (Apps in Toss) | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 
 ### Axis Highlights
 
-- **apiDesign**: 6 redistributable library(ies) implement Select (Astryx, Headless UI, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 4 expose polymorphic/slot delegation.
-- **sizeScale**: Explicit size scales detected in SEED Design (Karrot / Daangn).
+- **apiDesign**: 6 redistributable library(ies) implement Select (Astryx, Headless UI, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 5 expose polymorphic/slot delegation.
+- **sizeScale**: Explicit size scales detected in Astryx, SEED Design (Karrot / Daangn), shadcn/ui.
 - **variantArchitecture**: Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).
 - **stateHandling**: Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.
 - **accessibility**: Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.
@@ -134,7 +134,7 @@ Q42 axes (11): apiDesign, sizeScale, variantArchitecture, stateHandling, accessi
 | Headless UI | headless | Yes | Polymorphic / slot-capable API (as, disabled, onChange, orientation, slots, value); 10 exported symbol(s). | ARIA: aria-controls, aria-hidden, aria-labelledby, aria-orientation, aria-selected; Keys: ArrowDown, ArrowLeft, ArrowRight, ArrowUp, End. | Variant tokens (default) via typed props. | High — structured slots/slotProps & theme overrides. |
 | LINE Design System | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 | Magic UI | creative | No | Not shipped as a standalone core creative component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
-| MUI Material UI | component | Yes | Direct typed component API (className, color, disabled, duration, fullWidth, onChange); 0 exported symbol(s). | ARIA: aria-label, aria-labelledby, aria-orientation, aria-selected, role=tab; Keys: native. | Styled via styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
+| MUI Material UI | component | Yes | Polymorphic / slot-capable API (className, color, disabled, duration, fullWidth, onChange); 16 exported symbol(s). | ARIA: aria-label, aria-labelledby, aria-orientation, aria-selected, role=tab; Keys: native. | Styled via styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
 | Radix UI Primitives | headless | Yes | Polymorphic / slot-capable API (defaultValue, dir, disabled, onChange, onValueChange, orientation); 0 exported symbol(s). | ARIA: aria-controls, aria-labelledby, aria-orientation, aria-selected, role=tab; Keys: Enter. | State-driven data-* attribute hooks for consumer variants. | Extensible via data-attributes. |
 | SEED Design (Karrot / Daangn) | product | Yes | Direct typed component API (className, defaultValue, disabled, onValueChange, orientation, value); 16 exported symbol(s). | Relies on native semantic HTML element accessibility. | Styled via component props. | Extensible via props and wrapper composition. |
 | shadcn/ui | source-distribution | Yes | Direct typed component API (className, disabled, orientation, variant); 0 exported symbol(s). | ARIA: aria-components, aria-disabled; Keys: native. | Variant tokens (default) via cva, data-attributes, tailwind-utilities. | Maximum — direct local source ownership and Tailwind/CVA editing. |
@@ -142,7 +142,7 @@ Q42 axes (11): apiDesign, sizeScale, variantArchitecture, stateHandling, accessi
 
 ### Axis Highlights
 
-- **apiDesign**: 6 redistributable library(ies) implement Tabs (Astryx, Headless UI, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 2 expose polymorphic/slot delegation.
+- **apiDesign**: 6 redistributable library(ies) implement Tabs (Astryx, Headless UI, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 3 expose polymorphic/slot delegation.
 - **sizeScale**: Sizing primarily delegated to consumer tokens or utility classes.
 - **variantArchitecture**: Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).
 - **stateHandling**: Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.
@@ -162,16 +162,16 @@ Q42 axes (11): apiDesign, sizeScale, variantArchitecture, stateHandling, accessi
 | Headless UI | headless | No | Not shipped as a standalone core headless component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
 | LINE Design System | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 | Magic UI | creative | No | Not shipped as a standalone core creative component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
-| MUI Material UI | component | Yes | Direct typed component API (className, elevation, modal, open, slotProps, slots); 2 exported symbol(s). | ARIA: aria-modal, role=dialog; Keys: native. | Styled via styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
+| MUI Material UI | component | Yes | Polymorphic / slot-capable API (className, elevation, modal, open, slotProps, slots); 12 exported symbol(s). | ARIA: aria-modal, role=dialog; Keys: native. | Styled via styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
 | Radix UI Primitives | headless | No | Not shipped as a standalone core headless component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
-| SEED Design (Karrot / Daangn) | product | Yes | Polymorphic / slot-capable API (className, dir, disabled, modal, onOpenChange, open); 16 exported symbol(s). | ARIA: aria-describedby, aria-hidden, aria-hide, aria-labelledby, aria-modal; Keys: native. | State-driven data-* attribute hooks for consumer variants. | Extensible via data-attributes. |
-| shadcn/ui | source-distribution | Yes | Direct typed component API (className, disabled, modal, open, side, size); 0 exported symbol(s). | ARIA: aria-components, aria-hidden; Keys: native. | State-driven data-* attribute hooks for consumer variants. | Maximum — direct local source ownership and Tailwind/CVA editing. |
+| SEED Design (Karrot / Daangn) | product | Yes | Polymorphic / slot-capable API (className, dir, disabled, modal, onOpenChange, open); 16 exported symbol(s). | ARIA: aria-describedby, aria-hidden, aria-hide, aria-labelledby, aria-modal; Keys: native. | Variant tokens (brandSolid, ghost, neutralSolid) via data-attributes. | Extensible via data-attributes. |
+| shadcn/ui | source-distribution | Yes | Direct typed component API (className, disabled, modal, open, side, size); 0 exported symbol(s). | ARIA: aria-components, aria-hidden; Keys: native. | Variant tokens (ghost, outline) via css-variables, data-attributes, tailwind-utilities. | Maximum — direct local source ownership and Tailwind/CVA editing. |
 | Toss TDS (Apps in Toss) | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 
 ### Axis Highlights
 
-- **apiDesign**: 4 redistributable library(ies) implement Sheet (Astryx, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 1 expose polymorphic/slot delegation.
-- **sizeScale**: Sizing primarily delegated to consumer tokens or utility classes.
+- **apiDesign**: 4 redistributable library(ies) implement Sheet (Astryx, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 2 expose polymorphic/slot delegation.
+- **sizeScale**: Explicit size scales detected in SEED Design (Karrot / Daangn).
 - **variantArchitecture**: Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).
 - **stateHandling**: Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.
 - **accessibility**: Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.
@@ -186,20 +186,20 @@ Q42 axes (11): apiDesign, sizeScale, variantArchitecture, stateHandling, accessi
 
 | Library | Category | Supported | API Design | Accessibility | Styling / Variants | Extensibility |
 |---|---|---|---|---|---|---|
-| Astryx | component | Yes | Direct typed component API (className, color, side, size, variant); 3 exported symbol(s). | ARIA: role=button, role=img, role=link; Keys: native. | Variant tokens (default) via css-variables, stylex. | Extensible via css-variables, stylex. |
+| Astryx | component | Yes | Direct typed component API (className, color, side, size, variant); 3 exported symbol(s). | ARIA: role=button, role=img, role=link; Keys: native. | Variant tokens (default, ghost) via css-variables, stylex. | Extensible via css-variables, stylex. |
 | Headless UI | headless | No | Not shipped as a standalone core headless component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
 | LINE Design System | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 | Magic UI | creative | No | Not shipped as a standalone core creative component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
-| MUI Material UI | component | Yes | Direct typed component API (className, open, slotProps, slots, sx); 0 exported symbol(s). | Relies on native semantic HTML element accessibility. | Styled via styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
+| MUI Material UI | component | Yes | Polymorphic / slot-capable API (className, open, slotProps, slots, sx); 11 exported symbol(s). | Relies on native semantic HTML element accessibility. | Styled via styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
 | Radix UI Primitives | headless | Yes | Polymorphic / slot-capable API (defaultOpen, duration, onChange, onOpenChange, open); 0 exported symbol(s). | ARIA: aria-label, aria-live, role=region, role=status; Keys: Escape, Tab. | State-driven data-* attribute hooks for consumer variants. | Extensible via data-attributes. |
-| SEED Design (Karrot / Daangn) | product | Yes | Direct typed component API (color, duration, size, slots, value, variant); 16 exported symbol(s). | Relies on native semantic HTML element accessibility. | Variant tokens (outline) via css-variables, data-attributes. | High — structured slots/slotProps & theme overrides. |
-| shadcn/ui | source-distribution | Yes | Direct typed component API (className, loading, size, variant); 0 exported symbol(s). | ARIA: aria-hidden, aria-label; Keys: native. | State-driven data-* attribute hooks for consumer variants. | Maximum — direct local source ownership and Tailwind/CVA editing. |
+| SEED Design (Karrot / Daangn) | product | Yes | Direct typed component API (color, duration, size, slots, value, variant); 16 exported symbol(s). | Relies on native semantic HTML element accessibility. | Variant tokens (default, outline) via css-variables, data-attributes. | High — structured slots/slotProps & theme overrides. |
+| shadcn/ui | source-distribution | Yes | Direct typed component API (className, loading, size, variant); 0 exported symbol(s). | ARIA: aria-hidden, aria-label; Keys: native. | Variant tokens (ghost, outline) via css-variables, data-attributes, tailwind-utilities. | Maximum — direct local source ownership and Tailwind/CVA editing. |
 | Toss TDS (Apps in Toss) | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 
 ### Axis Highlights
 
-- **apiDesign**: 5 redistributable library(ies) implement Toast (Astryx, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 1 expose polymorphic/slot delegation.
-- **sizeScale**: Sizing primarily delegated to consumer tokens or utility classes.
+- **apiDesign**: 5 redistributable library(ies) implement Toast (Astryx, MUI Material UI, Radix UI Primitives, SEED Design (Karrot / Daangn), shadcn/ui); 2 expose polymorphic/slot delegation.
+- **sizeScale**: Explicit size scales detected in Astryx, shadcn/ui.
 - **variantArchitecture**: Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).
 - **stateHandling**: Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.
 - **accessibility**: Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.
@@ -218,7 +218,7 @@ Q42 axes (11): apiDesign, sizeScale, variantArchitecture, stateHandling, accessi
 | Headless UI | headless | No | Not shipped as a standalone core headless component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
 | LINE Design System | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 | Magic UI | creative | Yes | Direct typed component API (as, className); 3 exported symbol(s). | ARIA: aria-hidden; Keys: native. | Styled via css-variables, motion, tailwind-utilities. | Maximum — direct local source ownership and Tailwind/CVA editing. |
-| MUI Material UI | component | Yes | Direct typed component API (className, elevation, slots, sx, variant); 0 exported symbol(s). | Relies on native semantic HTML element accessibility. | Variant tokens (outlined) via styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
+| MUI Material UI | component | Yes | Polymorphic / slot-capable API (className, elevation, slots, sx, variant); 4 exported symbol(s). | Relies on native semantic HTML element accessibility. | Variant tokens (outlined) via styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
 | Radix UI Primitives | headless | No | Not shipped as a standalone core headless component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
 | SEED Design (Karrot / Daangn) | product | No | Not shipped as a standalone core product component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
 | shadcn/ui | source-distribution | Yes | Direct typed component API (className, size); 0 exported symbol(s). | Relies on native semantic HTML element accessibility. | State-driven data-* attribute hooks for consumer variants. | Maximum — direct local source ownership and Tailwind/CVA editing. |
@@ -226,8 +226,8 @@ Q42 axes (11): apiDesign, sizeScale, variantArchitecture, stateHandling, accessi
 
 ### Axis Highlights
 
-- **apiDesign**: 4 redistributable library(ies) implement Card (Astryx, Magic UI, MUI Material UI, shadcn/ui); 0 expose polymorphic/slot delegation.
-- **sizeScale**: Sizing primarily delegated to consumer tokens or utility classes.
+- **apiDesign**: 4 redistributable library(ies) implement Card (Astryx, Magic UI, MUI Material UI, shadcn/ui); 1 expose polymorphic/slot delegation.
+- **sizeScale**: Explicit size scales detected in shadcn/ui.
 - **variantArchitecture**: Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).
 - **stateHandling**: Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.
 - **accessibility**: Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.
@@ -246,16 +246,16 @@ Q42 axes (11): apiDesign, sizeScale, variantArchitecture, stateHandling, accessi
 | Headless UI | headless | No | Not shipped as a standalone core headless component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
 | LINE Design System | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 | Magic UI | creative | No | Not shipped as a standalone core creative component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
-| MUI Material UI | component | Yes | Direct typed component API (as, className, color, size, slots, sx); 0 exported symbol(s). | Relies on native semantic HTML element accessibility. | Styled via styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
+| MUI Material UI | component | Yes | Polymorphic / slot-capable API (as, className, color, size, slots, sx); 4 exported symbol(s). | Relies on native semantic HTML element accessibility. | Styled via styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
 | Radix UI Primitives | headless | No | Not shipped as a standalone core headless component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
 | SEED Design (Karrot / Daangn) | product | No | Not shipped as a standalone core product component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
-| shadcn/ui | source-distribution | Yes | Polymorphic / slot-capable API (className, color, defaultValue, disabled, loading, onValueChange); 2 exported symbol(s). | ARIA: aria-components, aria-expanded, aria-label; Keys: native. | State-driven data-* attribute hooks for consumer variants. | Maximum — direct local source ownership and Tailwind/CVA editing. |
+| shadcn/ui | source-distribution | Yes | Polymorphic / slot-capable API (className, color, defaultValue, disabled, loading, onValueChange); 2 exported symbol(s). | ARIA: aria-components, aria-expanded, aria-label; Keys: native. | Variant tokens (destructive, ghost, link, outline, secondary) via css-variables, data-attributes, tailwind-utilities. | Maximum — direct local source ownership and Tailwind/CVA editing. |
 | Toss TDS (Apps in Toss) | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 
 ### Axis Highlights
 
-- **apiDesign**: 3 redistributable library(ies) implement Table (Astryx, MUI Material UI, shadcn/ui); 1 expose polymorphic/slot delegation.
-- **sizeScale**: Sizing primarily delegated to consumer tokens or utility classes.
+- **apiDesign**: 3 redistributable library(ies) implement Table (Astryx, MUI Material UI, shadcn/ui); 2 expose polymorphic/slot delegation.
+- **sizeScale**: Explicit size scales detected in Astryx, MUI Material UI, shadcn/ui.
 - **variantArchitecture**: Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).
 - **stateHandling**: Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.
 - **accessibility**: Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.
@@ -274,7 +274,7 @@ Q42 axes (11): apiDesign, sizeScale, variantArchitecture, stateHandling, accessi
 | Headless UI | headless | No | Not shipped as a standalone core headless component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
 | LINE Design System | product | Restricted | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. | Restricted reference-only (PROPRIETARY); no source code or assets extracted. |
 | Magic UI | creative | No | Not shipped as a standalone core creative component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
-| MUI Material UI | component | Yes | Direct typed component API (as, className, color, disabled, duration, size); 0 exported symbol(s). | ARIA: aria-hidden; Keys: Backspace. | Styled via css-variables, styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
+| MUI Material UI | component | Yes | Polymorphic / slot-capable API (as, className, color, disabled, duration, size); 16 exported symbol(s). | ARIA: aria-hidden; Keys: Backspace. | Variant tokens (outlined) via css-variables, styled-engine, sx-prop. | High — structured slots/slotProps & theme overrides. |
 | Radix UI Primitives | headless | No | Not shipped as a standalone core headless component in analyzed source paths. | N/A | N/A | Compose via primitives or custom recipe. |
 | SEED Design (Karrot / Daangn) | product | Yes | Direct typed component API (className, size, value); 16 exported symbol(s). | Relies on native semantic HTML element accessibility. | Styled via component props. | Extensible via props and wrapper composition. |
 | shadcn/ui | source-distribution | Yes | Polymorphic / slot-capable API (asChild, className, color, invalid, variant); 0 exported symbol(s). | ARIA: aria-invalid; Keys: native. | Variant tokens (default, destructive, ghost, link, outline, secondary) via cva, data-attributes, tailwind-utilities. | High — Radix-style asChild Slot delegation + data-state attributes. |
@@ -282,8 +282,8 @@ Q42 axes (11): apiDesign, sizeScale, variantArchitecture, stateHandling, accessi
 
 ### Axis Highlights
 
-- **apiDesign**: 4 redistributable library(ies) implement Badge (Astryx, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 1 expose polymorphic/slot delegation.
-- **sizeScale**: Sizing primarily delegated to consumer tokens or utility classes.
+- **apiDesign**: 4 redistributable library(ies) implement Badge (Astryx, MUI Material UI, SEED Design (Karrot / Daangn), shadcn/ui); 2 expose polymorphic/slot delegation.
+- **sizeScale**: Explicit size scales detected in MUI Material UI.
 - **variantArchitecture**: Spans unstyled data-* attributes (Headless), CVA+Tailwind (Source Distribution), recipe tokens (SEED), and themed slot/variant props (MUI/Astryx).
 - **stateHandling**: Interactive libraries converge on controlled/uncontrolled synchronization hooks and React context state.
 - **accessibility**: Headless and mature component suites lead with explicit ARIA roles, focus scopes, and keyboard navigation tables.

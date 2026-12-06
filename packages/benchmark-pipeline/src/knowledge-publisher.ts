@@ -26,14 +26,35 @@ import {
 } from './types.js';
 
 const LOCAL_ABSOLUTE_PATH_PATTERNS: readonly RegExp[] = [
-  /\/Users\/[A-Za-z0-9._-]+/,
-  /\/home\/[A-Za-z0-9._-]+/,
-  /[A-Z]:\\Users\\[A-Za-z0-9._-]+/,
-  /file:\/\/\/Users\//,
+  /\/Users\//,
+  /\/home\//,
+  /\/private\/var\//,
+  /\/private\/tmp\//,
+  /\/Volumes\//,
+  /\/root\//,
+  /[a-zA-Z]:\\\\Users\\\\/i,
+  /[a-zA-Z]:\\Users\\/i,
+  /[a-zA-Z]:\/Users\//i,
+  /file:\/\/\/(?:Users|home|private\/var|private\/tmp|Volumes|root)\//i,
 ];
 
-const WORKSPACE_LEAK_REGEX = /\.benchmark-workspace(?:\/|\\)[A-Za-z0-9._-]+/;
+const WORKSPACE_LEAK_REGEX = /\.benchmark-workspace(?:\/|\\\\|\\)[A-Za-z0-9._-]+/;
 const NON_PUBLIC_VISIBILITY_REGEX = /"visibility"\s*:\s*"(personal|private)"/;
+
+const RESTRICTED_SOURCE_IDS: ReadonlySet<string> = new Set([
+  'toss-tds',
+  'line-design-system',
+]);
+
+const RESTRICTED_IMPORT_OR_TOKEN_PATTERNS: readonly RegExp[] = [
+  /\b(?:from|require\s*\()\s*['"`]@(?:toss\/tds|toss\/design-system|line\/design-system|linecorp\/)/i,
+  /--(?:tds|line-ds|lds)-[a-z0-9-]+\s*:/i,
+];
+
+const RESTRICTED_TABLE_ROW_SOURCE_REGEX =
+  /\b(?:toss\s+tds|toss-tds|line\s+design\s+system|line-design-system)\b/i;
+const RESTRICTED_TABLE_EXTRACTED_SPEC_REGEX =
+  /\|\s*Yes\s*\||\b(?:ARIA:|Explicit size tokens|Variant tokens|Direct typed component API|Polymorphic \/ slot-capable API)\b/i;
 
 export interface PublishKnowledgeOptions {
   repoRoot: string;
@@ -624,12 +645,70 @@ function collectFilesRecursive(dirPath: string): string[] {
   return results.sort();
 }
 
+function checkRestrictedContentText(
+  location: string,
+  text: string,
+  findings: LeakFinding[],
+): void {
+  for (const rx of RESTRICTED_IMPORT_OR_TOKEN_PATTERNS) {
+    const match = rx.exec(text);
+    if (match) {
+      findings.push({
+        severity: 'error',
+        code: 'RESTRICTED_CONTENT_COPY',
+        location,
+        detail: `Detected restricted Toss TDS / LINE source or token snippet "${match[0]}"`,
+      });
+    }
+  }
+
+  const lowerLoc = location.toLowerCase();
+  const isRestrictedLibraryDoc =
+    lowerLoc.includes('toss-tds') || lowerLoc.includes('line-design-system');
+  if (isRestrictedLibraryDoc) {
+    if (
+      text.includes('## Core Component Inventory') ||
+      text.includes('## Extracted Knowledge Patterns') ||
+      text.includes('**Upstream Evidence Files**') ||
+      text.includes('```') ||
+      /-\s*\*\*Redistributable\*\*:\s*`true`/i.test(text)
+    ) {
+      findings.push({
+        severity: 'error',
+        code: 'RESTRICTED_CONTENT_COPY',
+        location,
+        detail: `Restricted reference document "${location}" contains extracted component/pattern/code content.`,
+      });
+    }
+  }
+
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|')) continue;
+    if (
+      RESTRICTED_TABLE_ROW_SOURCE_REGEX.test(trimmed) &&
+      RESTRICTED_TABLE_EXTRACTED_SPEC_REGEX.test(trimmed)
+    ) {
+      findings.push({
+        severity: 'error',
+        code: 'RESTRICTED_CONTENT_COPY',
+        location,
+        detail: `Restricted source (Toss TDS / LINE) row contains extracted implementation details or supported=Yes.`,
+      });
+      break;
+    }
+  }
+}
+
 export function scanKnowledgeForLeaks(
   targets: {
     directories?: readonly string[];
     catalog?: KnowledgeCatalog;
     graph?: GraphDocument;
+    comparisons?: CrossComparisonReport;
+    licenses?: readonly LicenseInspectionResult[];
     analyses?: readonly LibraryAnalysisResult[];
+    documents?: Readonly<Record<string, string>>;
   },
   options?: { repoRoot?: string },
 ): LeakScanResult {
@@ -666,6 +745,7 @@ export function scanKnowledgeForLeaks(
         detail: `Detected non-public visibility value "${visMatch[1]}" in public export`,
       });
     }
+    checkRestrictedContentText(location, text, findings);
   };
 
   for (const dir of targets.directories ?? []) {
@@ -695,6 +775,26 @@ export function scanKnowledgeForLeaks(
           // Ignore parse errors
         }
       }
+      if (filePath.endsWith('comparisons.json')) {
+        try {
+          const parsed = JSON.parse(content) as CrossComparisonReport;
+          if (parsed && Array.isArray(parsed.comparisons)) {
+            scanComparisonsStructured(parsed, relLoc, findings);
+          }
+        } catch {
+          // Ignore parse errors
+        }
+      }
+      if (filePath.endsWith('licenses.json')) {
+        try {
+          const parsed = JSON.parse(content) as LicenseInspectionResult[];
+          if (Array.isArray(parsed)) {
+            scanLicensesStructured(parsed, relLoc, findings);
+          }
+        } catch {
+          // Ignore parse errors
+        }
+      }
     }
   }
 
@@ -716,8 +816,23 @@ export function scanKnowledgeForLeaks(
       }
     }
   }
+  if (targets.comparisons) {
+    checkText('comparisons(memory)', JSON.stringify(targets.comparisons));
+    scanComparisonsStructured(targets.comparisons, 'comparisons(memory)', findings);
+  }
+  if (targets.licenses) {
+    checkText('licenses(memory)', JSON.stringify(targets.licenses));
+    scanLicensesStructured(targets.licenses, 'licenses(memory)', findings);
+  }
   if (targets.analyses) {
+    checkText('analyses(memory)', JSON.stringify(targets.analyses));
     scanAnalysesStructured(targets.analyses, 'analyses(memory)', findings);
+  }
+  if (targets.documents) {
+    for (const [docLoc, docContent] of Object.entries(targets.documents)) {
+      scannedFiles += 1;
+      checkText(docLoc, docContent);
+    }
   }
 
   return {
@@ -725,6 +840,78 @@ export function scanKnowledgeForLeaks(
     scannedFiles,
     findings,
   };
+}
+
+function scanComparisonsStructured(
+  report: CrossComparisonReport,
+  location: string,
+  findings: LeakFinding[],
+): void {
+  for (const comp of report.comparisons) {
+    for (const cell of comp.libraries) {
+      const isRestricted =
+        !cell.redistributable || RESTRICTED_SOURCE_IDS.has(cell.sourceId);
+      if (!isRestricted) continue;
+
+      if (cell.redistributable) {
+        findings.push({
+          severity: 'error',
+          code: 'RESTRICTED_CONTENT_COPY',
+          location: `${location}#${comp.component}.${cell.sourceId}`,
+          detail: `Restricted source "${cell.sourceId}" cannot be marked redistributable in comparisons.`,
+        });
+      }
+      if (cell.supported) {
+        findings.push({
+          severity: 'error',
+          code: 'RESTRICTED_CONTENT_COPY',
+          location: `${location}#${comp.component}.${cell.sourceId}`,
+          detail: `Restricted source "${cell.sourceId}" cannot be marked supported=true in comparisons.`,
+        });
+      }
+      if (cell.evidenceFiles.length > 0) {
+        findings.push({
+          severity: 'error',
+          code: 'RESTRICTED_CONTENT_COPY',
+          location: `${location}#${comp.component}.${cell.sourceId}`,
+          detail: `Restricted source "${cell.sourceId}" must not expose evidenceFiles in comparisons.`,
+        });
+      }
+      for (const [axis, value] of Object.entries(cell.axes)) {
+        if (axis === 'usageRules') continue;
+        if (!/restricted/i.test(value)) {
+          findings.push({
+            severity: 'error',
+            code: 'RESTRICTED_CONTENT_COPY',
+            location: `${location}#${comp.component}.${cell.sourceId}.${axis}`,
+            detail: `Restricted source "${cell.sourceId}" comparison axis "${axis}" must remain at restricted reference boundary.`,
+          });
+        }
+      }
+    }
+  }
+}
+
+function scanLicensesStructured(
+  licenses: readonly LicenseInspectionResult[],
+  location: string,
+  findings: LeakFinding[],
+): void {
+  for (const lic of licenses) {
+    if (!RESTRICTED_SOURCE_IDS.has(lic.sourceId)) continue;
+    if (
+      lic.redistributionAllowed ||
+      lic.guardRules.allowAbstractKnowledgePublication ||
+      lic.licenseFilesFound.length > 0
+    ) {
+      findings.push({
+        severity: 'error',
+        code: 'RESTRICTED_CONTENT_COPY',
+        location: `${location}#license:${lic.sourceId}`,
+        detail: `Restricted reference "${lic.sourceId}" must remain non-redistributable with no local license/source copies.`,
+      });
+    }
+  }
 }
 
 function scanCatalogStructured(
@@ -813,11 +1000,6 @@ function scanAnalysesStructured(
   }
 }
 
-function writeJsonFile(filePath: string, data: unknown): void {
-  mkdirSync(path.dirname(filePath), { recursive: true });
-  writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
-}
-
 export function publishKnowledgeBundle(
   options: PublishKnowledgeOptions,
 ): PublishedKnowledgeBundle {
@@ -835,11 +1017,65 @@ export function publishKnowledgeBundle(
   });
   const graph = graphStore.getScopeGraph('knowledge');
 
-  // Pre-write in-memory leak verification
+  const versionDir = path.join(repoRoot, 'knowledge', `v${version}`);
+  const docsDir = path.join(repoRoot, 'docs', 'benchmarks');
+  const librariesDir = path.join(docsDir, 'libraries');
+
+  // Render ALL JSON & Markdown payloads in memory BEFORE creating directories or writing any file
+  const catalogJson = `${JSON.stringify(catalog, null, 2)}\n`;
+  const graphJson = `${JSON.stringify(graph, null, 2)}\n`;
+  const comparisonsJson = `${JSON.stringify(options.comparisons, null, 2)}\n`;
+  const licensesJson = `${JSON.stringify(options.licenses, null, 2)}\n`;
+  const analysesJson = `${JSON.stringify(options.analyses, null, 2)}\n`;
+
+  const readmePath = path.join(docsDir, 'README.md');
+  const existingReadme = existsSync(readmePath)
+    ? readFileSync(readmePath, 'utf8')
+    : null;
+  const readmeMd = renderBenchmarksReadme(
+    existingReadme,
+    version,
+    options.analyses,
+    catalog,
+    options.comparisons,
+  );
+  const matrixMd = renderComparisonMatrixDoc(options.comparisons);
+  const licensesMd = renderLicensesDoc(version, options.licenses);
+
+  const sortedAnalyses = [...options.analyses].sort((a, b) =>
+    a.slug.localeCompare(b.slug),
+  );
+  const libraryDocs = sortedAnalyses.map((lib) => {
+    const absPath = path.join(librariesDir, `${lib.slug}.md`);
+    return {
+      absPath,
+      relPath: path.relative(repoRoot, absPath).split(path.sep).join('/'),
+      content: renderLibraryDoc(lib, version),
+    };
+  });
+
+  const inMemoryDocuments: Record<string, string> = {
+    [`knowledge/v${version}/catalog.json`]: catalogJson,
+    [`knowledge/v${version}/knowledge-graph.json`]: graphJson,
+    [`knowledge/v${version}/comparisons.json`]: comparisonsJson,
+    [`knowledge/v${version}/licenses.json`]: licensesJson,
+    [`knowledge/v${version}/analyses.json`]: analysesJson,
+    'docs/benchmarks/README.md': readmeMd,
+    'docs/benchmarks/COMPARISON_MATRIX.md': matrixMd,
+    'docs/benchmarks/LICENSES.md': licensesMd,
+  };
+  for (const doc of libraryDocs) {
+    inMemoryDocuments[doc.relPath] = doc.content;
+  }
+
+  // Pre-write fail-closed in-memory leak verification across ALL payloads and rendered docs
   const preCheck = scanKnowledgeForLeaks({
     catalog,
     graph,
+    comparisons: options.comparisons,
+    licenses: options.licenses,
     analyses: options.analyses,
+    documents: inMemoryDocuments,
   });
   if (!preCheck.clean && (options.throwOnLeak ?? true)) {
     throw new Error(
@@ -847,9 +1083,6 @@ export function publishKnowledgeBundle(
     );
   }
 
-  const versionDir = path.join(repoRoot, 'knowledge', `v${version}`);
-  const docsDir = path.join(repoRoot, 'docs', 'benchmarks');
-  const librariesDir = path.join(docsDir, 'libraries');
   mkdirSync(versionDir, { recursive: true });
   mkdirSync(librariesDir, { recursive: true });
 
@@ -859,54 +1092,39 @@ export function publishKnowledgeBundle(
   };
 
   const catalogPath = path.join(versionDir, 'catalog.json');
-  writeJsonFile(catalogPath, catalog);
+  writeFileSync(catalogPath, catalogJson, 'utf8');
   track(catalogPath);
 
   const graphPath = path.join(versionDir, 'knowledge-graph.json');
-  writeJsonFile(graphPath, graph);
+  writeFileSync(graphPath, graphJson, 'utf8');
   track(graphPath);
 
   const comparisonsPath = path.join(versionDir, 'comparisons.json');
-  writeJsonFile(comparisonsPath, options.comparisons);
+  writeFileSync(comparisonsPath, comparisonsJson, 'utf8');
   track(comparisonsPath);
 
   const licensesPath = path.join(versionDir, 'licenses.json');
-  writeJsonFile(licensesPath, options.licenses);
+  writeFileSync(licensesPath, licensesJson, 'utf8');
   track(licensesPath);
 
   const analysesPath = path.join(versionDir, 'analyses.json');
-  writeJsonFile(analysesPath, options.analyses);
+  writeFileSync(analysesPath, analysesJson, 'utf8');
   track(analysesPath);
 
-  const readmePath = path.join(docsDir, 'README.md');
-  const existingReadme = existsSync(readmePath)
-    ? readFileSync(readmePath, 'utf8')
-    : null;
-  writeFileSync(
-    readmePath,
-    renderBenchmarksReadme(
-      existingReadme,
-      version,
-      options.analyses,
-      catalog,
-      options.comparisons,
-    ),
-    'utf8',
-  );
+  writeFileSync(readmePath, readmeMd, 'utf8');
   track(readmePath);
 
   const matrixPath = path.join(docsDir, 'COMPARISON_MATRIX.md');
-  writeFileSync(matrixPath, renderComparisonMatrixDoc(options.comparisons), 'utf8');
+  writeFileSync(matrixPath, matrixMd, 'utf8');
   track(matrixPath);
 
   const licensesDocPath = path.join(docsDir, 'LICENSES.md');
-  writeFileSync(licensesDocPath, renderLicensesDoc(version, options.licenses), 'utf8');
+  writeFileSync(licensesDocPath, licensesMd, 'utf8');
   track(licensesDocPath);
 
-  for (const lib of [...options.analyses].sort((a, b) => a.slug.localeCompare(b.slug))) {
-    const libDocPath = path.join(librariesDir, `${lib.slug}.md`);
-    writeFileSync(libDocPath, renderLibraryDoc(lib, version), 'utf8');
-    track(libDocPath);
+  for (const doc of libraryDocs) {
+    writeFileSync(doc.absPath, doc.content, 'utf8');
+    track(doc.absPath);
   }
 
   // Post-write full disk leak scan over knowledge/v<version> and docs/benchmarks
@@ -915,6 +1133,8 @@ export function publishKnowledgeBundle(
       directories: [versionDir, docsDir],
       catalog,
       graph,
+      comparisons: options.comparisons,
+      licenses: options.licenses,
       analyses: options.analyses,
     },
     { repoRoot },

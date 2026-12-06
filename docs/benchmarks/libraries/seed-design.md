@@ -19,7 +19,7 @@ Open-source Korean product design system from Daangn (Karrot) featuring semantic
 Analyzed 8 core component families exposing 22 recurring API props (className, color, defaultOpen, defaultValue, dir, disabled, duration, invalid). Supports slot/slotProps customization.
 
 - **Signals**: `prop:className`, `prop:color`, `prop:defaultOpen`, `prop:defaultValue`, `prop:dir`, `prop:disabled`, `prop:duration`, `prop:invalid`, `prop:loading`, `prop:modal`, `composition:slotProps`
-- **Upstream Evidence Files**: `packages/react/src/components/ActionButton/ActionButton.tsx`, `packages/react/src/components/ActionButton/index.ts`, `packages/lynx-examples/src/help-bubble/close-button.tsx`, `packages/lynx-react-headless/action-button/src/ActionButton.tsx`, `packages/lynx-react/src/components/ActionButton/ActionButton.tsx`, `packages/lynx-qvism-preset/src/recipes/action-button.ts`
+- **Upstream Evidence Files**: `packages/react/src/components/ActionButton/ActionButton.tsx`, `packages/react/src/components/ActionButton/index.ts`, `packages/lynx-examples/src/help-bubble/close-button.tsx`, `packages/lynx-react-headless/action-button/src/ActionButton.tsx`, `packages/lynx-react/src/components/ActionButton/ActionButton.tsx`, `packages/lynx-qvism-preset/src/vars/component/action-button.d.ts`
 
 ### architecture
 
@@ -86,7 +86,7 @@ Repository includes 565 Markdown/MDX documentation files, Storybook interactive 
 
 ### evolution
 
-Inspected at commit cfadc7d79476 (root package v0.0.0). Maintains explicit release/changelog history and automated codemods/migration tooling.
+Inspected at commit cfadc7d79476 (@seed-design/react v3.6.0). Maintains explicit release/changelog history and automated codemods/migration tooling.
 
 - **Signals**: `commit:cfadc7d79476`, `changelog-or-release-docs`, `automated-codemods`, `changesets-versioning`
 - **Upstream Evidence Files**: `CONTRIBUTING.md`, `docs/content/docs/migration/deprecations.mdx`, `docs/content/docs/migration/migration-reference.mdx`, `docs/content/lynx/updates/changelog.mdx`, `docs/content/react/developer-tools/codemods/available-transforms.mdx`, `docs/content/react/developer-tools/codemods/introduction.mdx`
@@ -102,7 +102,7 @@ Encodes real-world product ergonomics, semantic tokens, and mobile/Korean UX pat
 
 | Component | Source Files | Detected Props | ARIA Signals | Keyboard Keys |
 |---|---|---|---|---|
-| Button | `packages/react/src/components/ActionButton/ActionButton.tsx`, `packages/react/src/components/ActionButton/index.ts` | className, color, disabled, loading, size, slots | aria-label, aria-labelledby | - |
+| Button | `packages/react/src/components/ActionButton/ActionButton.tsx`, `packages/react/src/components/ActionButton/index.ts` | className, color, disabled, loading, size, tone | aria-label, aria-labelledby | - |
 | Dialog | `packages/react/src/components/AlertDialog/AlertDialog.tsx`, `packages/react/src/components/Dialog/Dialog.tsx` | className, defaultOpen, modal, onOpenChange, open, value | aria-hidden, aria-hide, aria-modal, role=alertdialog | - |
 | Input | `packages/react/src/components/TextField/TextField.tsx`, `packages/react/src/components/TextField/index.ts` | className, color, defaultValue, disabled, invalid, onValueChange | aria-label, aria-labelledby | - |
 | Select | `packages/react/src/components/Select/Select.tsx`, `packages/react/src/components/Select/index.ts` | className, defaultOpen, defaultValue, disabled, invalid, modal | aria-activedescendant, aria-describedby, aria-disabled, aria-invalid, aria-label | - |
@@ -116,7 +116,7 @@ Encodes real-world product ergonomics, semantic tokens, and mobile/Korean UX pat
 - **SEED Design (Karrot / Daangn): product Architecture & Composition** (`seed-design-architecture-pattern`): Structured as a multi-package workspace (132 package.json manifests) in the "product" category with 6286 source files and TypeScript-first implementation.
 - **SEED Design (Karrot / Daangn): Accessibility & Interaction Discipline** (`seed-design-a11y-interaction-pattern`): Detected 11 WAI-ARIA attributes/roles and 0 explicit keyboard interaction keys across analyzed components, backed by dedicated focus-scope/focus-trap primitives.
 - **SEED Design (Karrot / Daangn): Styling & Token Extensibility** (`seed-design-styling-token-pattern`): Styling mechanisms detected: css-variables, data-attributes (332 CSS/SCSS files; CSS variables: true; Tailwind: true).
-- **SEED Design (Karrot / Daangn): Button Component Pattern** (`seed-design-button-pattern`): Button exposes 9 detected API props (className, color, disabled, loading, size, slots) with 2 ARIA signals and 0 keyboard hooks.
+- **SEED Design (Karrot / Daangn): Button Component Pattern** (`seed-design-button-pattern`): Button exposes 8 detected API props (className, color, disabled, loading, size, tone) with 2 ARIA signals and 0 keyboard hooks.
 - **SEED Design (Karrot / Daangn): Dialog Component Pattern** (`seed-design-dialog-pattern`): Dialog exposes 6 detected API props (className, defaultOpen, modal, onOpenChange, open, value) with 4 ARIA signals and 0 keyboard hooks.
 - **SEED Design (Karrot / Daangn): Select Component Pattern** (`seed-design-select-pattern`): Select exposes 15 detected API props (className, defaultOpen, defaultValue, disabled, invalid, modal) with 6 ARIA signals and 0 keyboard hooks.
 - **SEED Design (Karrot / Daangn): Tabs Component Pattern** (`seed-design-tabs-pattern`): Tabs exposes 6 detected API props (className, defaultValue, disabled, onValueChange, orientation, value) with 0 ARIA signals and 0 keyboard hooks.

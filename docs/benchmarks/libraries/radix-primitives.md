@@ -85,7 +85,7 @@ Repository includes 132 Markdown/MDX documentation files, Storybook interactive 
 
 ### evolution
 
-Inspected at commit 25b1c1f207a7 (root package v0.1.0). Maintains explicit release/changelog history.
+Inspected at commit 25b1c1f207a7 (radix-ui v1.8.2). Maintains explicit release/changelog history.
 
 - **Signals**: `commit:25b1c1f207a7`, `changelog-or-release-docs`, `changesets-versioning`
 - **Upstream Evidence Files**: `packages/core/env-check/CHANGELOG.md`, `packages/core/number/CHANGELOG.md`, `packages/core/primitive/CHANGELOG.md`, `packages/core/rect/CHANGELOG.md`, `packages/react/accessible-icon/CHANGELOG.md`, `packages/react/accordion/CHANGELOG.md`

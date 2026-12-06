@@ -86,7 +86,7 @@ Repository includes 456 Markdown/MDX documentation files, and AI agent documenta
 
 ### evolution
 
-Inspected at commit e4734c7c1a09 (root package v0.0.1). Maintains explicit release/changelog history and automated codemods/migration tooling.
+Inspected at commit e4734c7c1a09 (shadcn v4.24.1). Maintains explicit release/changelog history and automated codemods/migration tooling.
 
 - **Signals**: `commit:e4734c7c1a09`, `changelog-or-release-docs`, `automated-codemods`, `changesets-versioning`
 - **Upstream Evidence Files**: `CONTRIBUTING.md`, `apps/v4/content/docs/changelog/2023-06-new-cli.mdx`, `apps/v4/content/docs/changelog/2023-07-javascript.mdx`, `apps/v4/content/docs/changelog/2023-12-new-components.mdx`, `apps/v4/content/docs/changelog/2024-03-blocks.mdx`, `apps/v4/content/docs/changelog/2024-03-breadcrumb-otp.mdx`

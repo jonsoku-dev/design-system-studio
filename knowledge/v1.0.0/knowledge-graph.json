@@ -1,7 +1,7 @@
 {
   "scope": "knowledge",
   "version": "1.0.0",
-  "generatedAt": "2026-12-06T11:42:09.851Z",
+  "generatedAt": "2026-12-06T12:14:46.809Z",
   "nodes": [
     {
       "id": "urn:dss:knowledge:AntiPattern:astryx-anti-pattern-copy-without-abstraction@1.0.0",
@@ -24,8 +24,8 @@
           "astryx"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:AntiPattern:headlessui-anti-pattern-copy-without-abstraction@1.0.0",
@@ -48,8 +48,8 @@
           "headlessui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:AntiPattern:magicui-anti-pattern-copy-without-abstraction@1.0.0",
@@ -72,8 +72,8 @@
           "magicui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:AntiPattern:material-ui-anti-pattern-copy-without-abstraction@1.0.0",
@@ -96,8 +96,8 @@
           "material-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:AntiPattern:radix-primitives-anti-pattern-copy-without-abstraction@1.0.0",
@@ -120,8 +120,8 @@
           "radix-primitives"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:AntiPattern:seed-design-anti-pattern-copy-without-abstraction@1.0.0",
@@ -144,8 +144,8 @@
           "seed-design"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:AntiPattern:shadcn-ui-anti-pattern-copy-without-abstraction@1.0.0",
@@ -168,8 +168,8 @@
           "shadcn-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
@@ -209,8 +209,8 @@
           "Badge"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.751Z",
-      "updatedAt": "2026-12-06T11:42:09.751Z"
+      "createdAt": "2026-12-06T12:14:46.696Z",
+      "updatedAt": "2026-12-06T12:14:46.696Z"
     },
     {
       "id": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
@@ -245,8 +245,8 @@
           "Tabs"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.526Z",
-      "updatedAt": "2026-12-06T11:42:09.526Z"
+      "createdAt": "2026-12-06T12:14:46.337Z",
+      "updatedAt": "2026-12-06T12:14:46.337Z"
     },
     {
       "id": "urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0",
@@ -274,8 +274,8 @@
         "visibility": "public",
         "componentsAnalyzed": []
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.808Z",
+      "updatedAt": "2026-12-06T12:14:46.808Z"
     },
     {
       "id": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
@@ -307,8 +307,8 @@
           "Card"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.676Z",
-      "updatedAt": "2026-12-06T11:42:09.676Z"
+      "createdAt": "2026-12-06T12:14:46.545Z",
+      "updatedAt": "2026-12-06T12:14:46.545Z"
     },
     {
       "id": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
@@ -348,8 +348,8 @@
           "Badge"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.607Z",
-      "updatedAt": "2026-12-06T11:42:09.607Z"
+      "createdAt": "2026-12-06T12:14:46.450Z",
+      "updatedAt": "2026-12-06T12:14:46.450Z"
     },
     {
       "id": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
@@ -383,8 +383,8 @@
           "Toast"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.492Z",
-      "updatedAt": "2026-12-06T11:42:09.492Z"
+      "createdAt": "2026-12-06T12:14:46.298Z",
+      "updatedAt": "2026-12-06T12:14:46.298Z"
     },
     {
       "id": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
@@ -422,8 +422,8 @@
           "Badge"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.683Z",
-      "updatedAt": "2026-12-06T11:42:09.683Z"
+      "createdAt": "2026-12-06T12:14:46.596Z",
+      "updatedAt": "2026-12-06T12:14:46.596Z"
     },
     {
       "id": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
@@ -463,8 +463,8 @@
           "Badge"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.551Z",
-      "updatedAt": "2026-12-06T11:42:09.551Z"
+      "createdAt": "2026-12-06T12:14:46.369Z",
+      "updatedAt": "2026-12-06T12:14:46.369Z"
     },
     {
       "id": "urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0",
@@ -492,8 +492,8 @@
         "visibility": "public",
         "componentsAnalyzed": []
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.808Z",
+      "updatedAt": "2026-12-06T12:14:46.808Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-astryx@1.0.0",
@@ -516,8 +516,8 @@
           "astryx@74e274b4a394:packages/charts/package.json"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.751Z",
-      "updatedAt": "2026-12-06T11:42:09.751Z"
+      "createdAt": "2026-12-06T12:14:46.696Z",
+      "updatedAt": "2026-12-06T12:14:46.696Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-headlessui@1.0.0",
@@ -540,8 +540,8 @@
           "headlessui@eea57cf46fd6:packages/@headlessui-tailwindcss/package.json"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.526Z",
-      "updatedAt": "2026-12-06T11:42:09.526Z"
+      "createdAt": "2026-12-06T12:14:46.337Z",
+      "updatedAt": "2026-12-06T12:14:46.337Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-magicui@1.0.0",
@@ -562,8 +562,8 @@
           "magicui@2ef6969696aa:package.json"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.676Z",
-      "updatedAt": "2026-12-06T11:42:09.676Z"
+      "createdAt": "2026-12-06T12:14:46.545Z",
+      "updatedAt": "2026-12-06T12:14:46.545Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-material-ui@1.0.0",
@@ -586,8 +586,8 @@
           "material-ui@eb5ec306519d:packages/mui-lab/package.json"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.607Z",
-      "updatedAt": "2026-12-06T11:42:09.607Z"
+      "createdAt": "2026-12-06T12:14:46.450Z",
+      "updatedAt": "2026-12-06T12:14:46.450Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-radix-primitives@1.0.0",
@@ -610,8 +610,8 @@
           "radix-primitives@25b1c1f207a7:packages/core/env-check/package.json"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.492Z",
-      "updatedAt": "2026-12-06T11:42:09.492Z"
+      "createdAt": "2026-12-06T12:14:46.298Z",
+      "updatedAt": "2026-12-06T12:14:46.298Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-seed-design@1.0.0",
@@ -634,8 +634,8 @@
           "seed-design@cfadc7d79476:packages/cli/TECH.md"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.683Z",
-      "updatedAt": "2026-12-06T11:42:09.683Z"
+      "createdAt": "2026-12-06T12:14:46.596Z",
+      "updatedAt": "2026-12-06T12:14:46.596Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-shadcn-ui@1.0.0",
@@ -658,8 +658,8 @@
           "shadcn-ui@e4734c7c1a09:packages/react/package.json"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.551Z",
-      "updatedAt": "2026-12-06T11:42:09.551Z"
+      "createdAt": "2026-12-06T12:14:46.369Z",
+      "updatedAt": "2026-12-06T12:14:46.369Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-boundary-line-design-system@1.0.0",
@@ -679,8 +679,8 @@
           "https://designsystem.line.me/"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.808Z",
+      "updatedAt": "2026-12-06T12:14:46.808Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-boundary-toss-tds@1.0.0",
@@ -700,8 +700,8 @@
           "https://developers-apps-in-toss.toss.im/landing-page/landing-page-en/design/components"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.808Z",
+      "updatedAt": "2026-12-06T12:14:46.808Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-astryx@1.0.0",
@@ -717,8 +717,8 @@
         "astryx",
         "benchmark-doc"
       ],
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-headlessui@1.0.0",
@@ -734,8 +734,8 @@
         "benchmark-doc",
         "headlessui"
       ],
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-line-design-system@1.0.0",
@@ -751,8 +751,8 @@
         "benchmark-doc",
         "line-design-system"
       ],
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-magicui@1.0.0",
@@ -768,8 +768,8 @@
         "benchmark-doc",
         "magicui"
       ],
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-material-ui@1.0.0",
@@ -785,8 +785,8 @@
         "benchmark-doc",
         "material-ui"
       ],
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-radix-primitives@1.0.0",
@@ -802,8 +802,8 @@
         "benchmark-doc",
         "radix-primitives"
       ],
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-seed-design@1.0.0",
@@ -819,8 +819,8 @@
         "benchmark-doc",
         "seed-design"
       ],
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-shadcn-ui@1.0.0",
@@ -836,8 +836,8 @@
         "benchmark-doc",
         "shadcn-ui"
       ],
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-toss-tds@1.0.0",
@@ -853,8 +853,8 @@
         "benchmark-doc",
         "toss-tds"
       ],
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-a11y-interaction-pattern@1.0.0",
@@ -878,8 +878,8 @@
           "astryx"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-architecture-pattern@1.0.0",
@@ -912,8 +912,8 @@
           "astryx"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-button-pattern@1.0.0",
@@ -936,8 +936,8 @@
           "astryx"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-dialog-pattern@1.0.0",
@@ -960,8 +960,8 @@
           "astryx"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-select-pattern@1.0.0",
@@ -984,8 +984,8 @@
           "astryx"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-sheet-pattern@1.0.0",
@@ -1008,8 +1008,8 @@
           "astryx"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-styling-token-pattern@1.0.0",
@@ -1032,8 +1032,8 @@
           "astryx"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-tabs-pattern@1.0.0",
@@ -1056,8 +1056,8 @@
           "astryx"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:headlessui-a11y-interaction-pattern@1.0.0",
@@ -1081,8 +1081,8 @@
           "headlessui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:headlessui-architecture-pattern@1.0.0",
@@ -1110,8 +1110,8 @@
           "headlessui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:headlessui-button-pattern@1.0.0",
@@ -1134,8 +1134,8 @@
           "headlessui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:headlessui-dialog-pattern@1.0.0",
@@ -1158,8 +1158,8 @@
           "headlessui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:headlessui-select-pattern@1.0.0",
@@ -1182,8 +1182,8 @@
           "headlessui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:headlessui-styling-token-pattern@1.0.0",
@@ -1206,8 +1206,8 @@
           "headlessui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:headlessui-tabs-pattern@1.0.0",
@@ -1230,8 +1230,8 @@
           "headlessui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:magicui-a11y-interaction-pattern@1.0.0",
@@ -1255,8 +1255,8 @@
           "magicui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:magicui-architecture-pattern@1.0.0",
@@ -1281,8 +1281,8 @@
           "magicui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:magicui-button-pattern@1.0.0",
@@ -1305,8 +1305,8 @@
           "magicui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:magicui-styling-token-pattern@1.0.0",
@@ -1329,8 +1329,8 @@
           "magicui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-a11y-interaction-pattern@1.0.0",
@@ -1339,7 +1339,7 @@
       "slug": "material-ui-a11y-interaction-pattern",
       "version": "1.0.0",
       "title": "MUI Material UI: Accessibility & Interaction Discipline",
-      "summary": "Detected 14 WAI-ARIA attributes/roles and 1 explicit keyboard interaction keys across analyzed components.",
+      "summary": "Detected 24 WAI-ARIA attributes/roles and 4 explicit keyboard interaction keys across analyzed components.",
       "status": "verified",
       "tags": [
         "accessibility",
@@ -1354,8 +1354,8 @@
           "material-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-architecture-pattern@1.0.0",
@@ -1388,8 +1388,8 @@
           "material-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-button-pattern@1.0.0",
@@ -1412,8 +1412,8 @@
           "material-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-dialog-pattern@1.0.0",
@@ -1436,8 +1436,8 @@
           "material-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-select-pattern@1.0.0",
@@ -1446,7 +1446,7 @@
       "slug": "material-ui-select-pattern",
       "version": "1.0.0",
       "title": "MUI Material UI: Select Component Pattern",
-      "summary": "Select exposes 10 detected API props (className, defaultOpen, defaultValue, onChange, open, size) with 0 ARIA signals and 0 keyboard hooks.",
+      "summary": "Select exposes 18 detected API props (MenuProps, as, className, defaultOpen, defaultValue, disabled) with 17 ARIA signals and 3 keyboard hooks.",
       "status": "verified",
       "tags": [
         "component",
@@ -1460,8 +1460,8 @@
           "material-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-sheet-pattern@1.0.0",
@@ -1484,8 +1484,8 @@
           "material-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-styling-token-pattern@1.0.0",
@@ -1508,8 +1508,8 @@
           "material-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-tabs-pattern@1.0.0",
@@ -1532,8 +1532,8 @@
           "material-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-a11y-interaction-pattern@1.0.0",
@@ -1557,8 +1557,8 @@
           "radix-primitives"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-architecture-pattern@1.0.0",
@@ -1585,8 +1585,8 @@
           "radix-primitives"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-dialog-pattern@1.0.0",
@@ -1609,8 +1609,8 @@
           "radix-primitives"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-select-pattern@1.0.0",
@@ -1633,8 +1633,8 @@
           "radix-primitives"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-styling-token-pattern@1.0.0",
@@ -1657,8 +1657,8 @@
           "radix-primitives"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-tabs-pattern@1.0.0",
@@ -1681,8 +1681,8 @@
           "radix-primitives"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-a11y-interaction-pattern@1.0.0",
@@ -1706,8 +1706,8 @@
           "seed-design"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-architecture-pattern@1.0.0",
@@ -1738,8 +1738,8 @@
           "seed-design"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-button-pattern@1.0.0",
@@ -1748,7 +1748,7 @@
       "slug": "seed-design-button-pattern",
       "version": "1.0.0",
       "title": "SEED Design (Karrot / Daangn): Button Component Pattern",
-      "summary": "Button exposes 9 detected API props (className, color, disabled, loading, size, slots) with 2 ARIA signals and 0 keyboard hooks.",
+      "summary": "Button exposes 8 detected API props (className, color, disabled, loading, size, tone) with 2 ARIA signals and 0 keyboard hooks.",
       "status": "verified",
       "tags": [
         "button",
@@ -1762,8 +1762,8 @@
           "seed-design"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-dialog-pattern@1.0.0",
@@ -1786,8 +1786,8 @@
           "seed-design"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-select-pattern@1.0.0",
@@ -1810,8 +1810,8 @@
           "seed-design"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-sheet-pattern@1.0.0",
@@ -1834,8 +1834,8 @@
           "seed-design"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-styling-token-pattern@1.0.0",
@@ -1858,8 +1858,8 @@
           "seed-design"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-tabs-pattern@1.0.0",
@@ -1882,8 +1882,8 @@
           "seed-design"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-a11y-interaction-pattern@1.0.0",
@@ -1907,8 +1907,8 @@
           "shadcn-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-architecture-pattern@1.0.0",
@@ -1941,8 +1941,8 @@
           "shadcn-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-button-pattern@1.0.0",
@@ -1965,8 +1965,8 @@
           "shadcn-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-dialog-pattern@1.0.0",
@@ -1989,8 +1989,8 @@
           "shadcn-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-select-pattern@1.0.0",
@@ -2013,8 +2013,8 @@
           "shadcn-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-sheet-pattern@1.0.0",
@@ -2037,8 +2037,8 @@
           "shadcn-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-styling-token-pattern@1.0.0",
@@ -2061,8 +2061,8 @@
           "shadcn-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-tabs-pattern@1.0.0",
@@ -2085,8 +2085,8 @@
           "shadcn-ui"
         ]
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-astryx@1.0.0",
@@ -2107,8 +2107,8 @@
         "spdxId": "MIT",
         "redistributable": true
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-headlessui@1.0.0",
@@ -2129,8 +2129,8 @@
         "spdxId": "MIT",
         "redistributable": true
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-line-design-system@1.0.0",
@@ -2151,8 +2151,8 @@
         "spdxId": "PROPRIETARY",
         "redistributable": false
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-magicui@1.0.0",
@@ -2173,8 +2173,8 @@
         "spdxId": "MIT",
         "redistributable": true
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-material-ui@1.0.0",
@@ -2195,8 +2195,8 @@
         "spdxId": "MIT",
         "redistributable": true
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-radix-primitives@1.0.0",
@@ -2217,8 +2217,8 @@
         "spdxId": "MIT",
         "redistributable": true
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-seed-design@1.0.0",
@@ -2239,8 +2239,8 @@
         "spdxId": "Apache-2.0",
         "redistributable": true
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-shadcn-ui@1.0.0",
@@ -2261,8 +2261,8 @@
         "spdxId": "MIT",
         "redistributable": true
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-toss-tds@1.0.0",
@@ -2283,8 +2283,8 @@
         "spdxId": "PROPRIETARY",
         "redistributable": false
       },
-      "createdAt": "2026-12-06T11:42:09.851Z",
-      "updatedAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z",
+      "updatedAt": "2026-12-06T12:14:46.809Z"
     }
   ],
   "edges": [
@@ -2293,581 +2293,581 @@
       "source": "urn:dss:knowledge:AntiPattern:astryx-anti-pattern-copy-without-abstraction@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:AntiPattern:headlessui-anti-pattern-copy-without-abstraction@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
       "source": "urn:dss:knowledge:AntiPattern:headlessui-anti-pattern-copy-without-abstraction@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:AntiPattern:magicui-anti-pattern-copy-without-abstraction@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
       "source": "urn:dss:knowledge:AntiPattern:magicui-anti-pattern-copy-without-abstraction@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:AntiPattern:material-ui-anti-pattern-copy-without-abstraction@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
       "source": "urn:dss:knowledge:AntiPattern:material-ui-anti-pattern-copy-without-abstraction@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:AntiPattern:radix-primitives-anti-pattern-copy-without-abstraction@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
       "source": "urn:dss:knowledge:AntiPattern:radix-primitives-anti-pattern-copy-without-abstraction@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:AntiPattern:seed-design-anti-pattern-copy-without-abstraction@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
       "source": "urn:dss:knowledge:AntiPattern:seed-design-anti-pattern-copy-without-abstraction@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:AntiPattern:shadcn-ui-anti-pattern-copy-without-abstraction@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
       "source": "urn:dss:knowledge:AntiPattern:shadcn-ui-anti-pattern-copy-without-abstraction@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-astryx@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
       "source": "urn:dss:knowledge:DesignDecision:dec-benchmark-astryx@1.0.0",
       "relation": "references",
       "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-headlessui@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
       "source": "urn:dss:knowledge:DesignDecision:dec-benchmark-headlessui@1.0.0",
       "relation": "references",
       "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-magicui@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
       "source": "urn:dss:knowledge:DesignDecision:dec-benchmark-magicui@1.0.0",
       "relation": "references",
       "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-material-ui@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
       "source": "urn:dss:knowledge:DesignDecision:dec-benchmark-material-ui@1.0.0",
       "relation": "references",
       "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-radix-primitives@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
       "source": "urn:dss:knowledge:DesignDecision:dec-benchmark-radix-primitives@1.0.0",
       "relation": "references",
       "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-seed-design@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
       "source": "urn:dss:knowledge:DesignDecision:dec-benchmark-seed-design@1.0.0",
       "relation": "references",
       "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-benchmark-shadcn-ui@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
       "source": "urn:dss:knowledge:DesignDecision:dec-benchmark-shadcn-ui@1.0.0",
       "relation": "references",
       "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-boundary-line-design-system@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0",
       "source": "urn:dss:knowledge:DesignDecision:dec-boundary-line-design-system@1.0.0",
       "relation": "references",
       "target": "urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:DesignDecision:dec-boundary-toss-tds@1.0.0--references-->urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0",
       "source": "urn:dss:knowledge:DesignDecision:dec-boundary-toss-tds@1.0.0",
       "relation": "references",
       "target": "urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-astryx@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
       "source": "urn:dss:knowledge:Documentation:benchmark-doc-astryx@1.0.0",
       "relation": "documents",
       "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-headlessui@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
       "source": "urn:dss:knowledge:Documentation:benchmark-doc-headlessui@1.0.0",
       "relation": "documents",
       "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-line-design-system@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0",
       "source": "urn:dss:knowledge:Documentation:benchmark-doc-line-design-system@1.0.0",
       "relation": "documents",
       "target": "urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-magicui@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
       "source": "urn:dss:knowledge:Documentation:benchmark-doc-magicui@1.0.0",
       "relation": "documents",
       "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-material-ui@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
       "source": "urn:dss:knowledge:Documentation:benchmark-doc-material-ui@1.0.0",
       "relation": "documents",
       "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-radix-primitives@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
       "source": "urn:dss:knowledge:Documentation:benchmark-doc-radix-primitives@1.0.0",
       "relation": "documents",
       "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-seed-design@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
       "source": "urn:dss:knowledge:Documentation:benchmark-doc-seed-design@1.0.0",
       "relation": "documents",
       "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-shadcn-ui@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
       "source": "urn:dss:knowledge:Documentation:benchmark-doc-shadcn-ui@1.0.0",
       "relation": "documents",
       "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:Documentation:benchmark-doc-toss-tds@1.0.0--documents-->urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0",
       "source": "urn:dss:knowledge:Documentation:benchmark-doc-toss-tds@1.0.0",
       "relation": "documents",
       "target": "urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-a11y-interaction-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:astryx-a11y-interaction-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-architecture-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:astryx-architecture-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-button-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:astryx-button-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-dialog-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:astryx-dialog-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-select-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:astryx-select-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-sheet-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:astryx-sheet-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-styling-token-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:astryx-styling-token-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:astryx-tabs-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:astryx-tabs-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:headlessui-a11y-interaction-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:headlessui-a11y-interaction-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:headlessui-architecture-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:headlessui-architecture-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:headlessui-button-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:headlessui-button-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:headlessui-dialog-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:headlessui-dialog-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:headlessui-select-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:headlessui-select-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:headlessui-styling-token-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:headlessui-styling-token-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:headlessui-tabs-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:headlessui-tabs-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:magicui-a11y-interaction-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:magicui-a11y-interaction-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:magicui-architecture-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:magicui-architecture-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:magicui-button-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:magicui-button-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:magicui-styling-token-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:magicui-styling-token-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-a11y-interaction-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:material-ui-a11y-interaction-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-architecture-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:material-ui-architecture-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-button-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:material-ui-button-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-dialog-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:material-ui-dialog-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-select-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:material-ui-select-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-sheet-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:material-ui-sheet-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-styling-token-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:material-ui-styling-token-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:material-ui-tabs-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:material-ui-tabs-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-a11y-interaction-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:radix-primitives-a11y-interaction-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-architecture-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:radix-primitives-architecture-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-dialog-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:radix-primitives-dialog-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-select-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:radix-primitives-select-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-styling-token-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:radix-primitives-styling-token-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:radix-primitives-tabs-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:radix-primitives-tabs-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-a11y-interaction-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:seed-design-a11y-interaction-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-architecture-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:seed-design-architecture-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-button-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:seed-design-button-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-dialog-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:seed-design-dialog-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-select-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:seed-design-select-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-sheet-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:seed-design-sheet-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-styling-token-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:seed-design-styling-token-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:seed-design-tabs-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:seed-design-tabs-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-a11y-interaction-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-a11y-interaction-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-architecture-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-architecture-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-button-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-button-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-dialog-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-dialog-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-select-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-select-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-sheet-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-sheet-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-styling-token-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-styling-token-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-tabs-pattern@1.0.0--derives_from-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
       "source": "urn:dss:knowledge:KnowledgePattern:shadcn-ui-tabs-pattern@1.0.0",
       "relation": "derives_from",
       "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-astryx@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
       "source": "urn:dss:knowledge:VerificationEvidence:evidence-astryx@1.0.0",
       "relation": "verifies",
       "target": "urn:dss:knowledge:BenchmarkSource:astryx@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-headlessui@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
       "source": "urn:dss:knowledge:VerificationEvidence:evidence-headlessui@1.0.0",
       "relation": "verifies",
       "target": "urn:dss:knowledge:BenchmarkSource:headlessui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-line-design-system@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0",
       "source": "urn:dss:knowledge:VerificationEvidence:evidence-line-design-system@1.0.0",
       "relation": "verifies",
       "target": "urn:dss:knowledge:BenchmarkSource:line-design-system@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-magicui@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
       "source": "urn:dss:knowledge:VerificationEvidence:evidence-magicui@1.0.0",
       "relation": "verifies",
       "target": "urn:dss:knowledge:BenchmarkSource:magicui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-material-ui@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
       "source": "urn:dss:knowledge:VerificationEvidence:evidence-material-ui@1.0.0",
       "relation": "verifies",
       "target": "urn:dss:knowledge:BenchmarkSource:material-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-radix-primitives@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
       "source": "urn:dss:knowledge:VerificationEvidence:evidence-radix-primitives@1.0.0",
       "relation": "verifies",
       "target": "urn:dss:knowledge:BenchmarkSource:radix-primitives@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-seed-design@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
       "source": "urn:dss:knowledge:VerificationEvidence:evidence-seed-design@1.0.0",
       "relation": "verifies",
       "target": "urn:dss:knowledge:BenchmarkSource:seed-design@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-shadcn-ui@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
       "source": "urn:dss:knowledge:VerificationEvidence:evidence-shadcn-ui@1.0.0",
       "relation": "verifies",
       "target": "urn:dss:knowledge:BenchmarkSource:shadcn-ui@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     },
     {
       "id": "urn:dss:knowledge:VerificationEvidence:evidence-toss-tds@1.0.0--verifies-->urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0",
       "source": "urn:dss:knowledge:VerificationEvidence:evidence-toss-tds@1.0.0",
       "relation": "verifies",
       "target": "urn:dss:knowledge:BenchmarkSource:toss-tds@1.0.0",
-      "createdAt": "2026-12-06T11:42:09.851Z"
+      "createdAt": "2026-12-06T12:14:46.809Z"
     }
   ]
 }

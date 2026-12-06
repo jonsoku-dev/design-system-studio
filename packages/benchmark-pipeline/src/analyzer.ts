@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type {
@@ -39,44 +40,44 @@ const DOC_EXTENSIONS = new Set(['.md', '.mdx']);
 
 const CORE_COMPONENT_MATCHERS: Record<CoreComponentName, readonly RegExp[]> = {
   Button: [
-    /(?:^|\/)(?:button|action-?button|close-?button|shiny-?button|shimmer-?button|rainbow-?button|pulsating-?button|ripple-?button|animated-subscribe-button|interactive-hover-button)(?:\/index)?\.(?:tsx|ts|jsx|js)$/i,
-    /(?:^|\/)(?:Button|ActionButton|ButtonBase)\/(?:Button|ActionButton|ButtonBase|index)\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:button|action-?button|close-?button|shiny-?button|shimmer-?button|rainbow-?button|pulsating-?button|ripple-?button|animated-subscribe-button|interactive-hover-button)(?:\/index)?(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:Button|ActionButton|ButtonBase)\/(?:Button|ActionButton|ButtonBase|index)(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
   ],
   Dialog: [
-    /(?:^|\/)(?:dialog|alert-?dialog)(?:\/index)?\.(?:tsx|ts|jsx|js)$/i,
-    /(?:^|\/)(?:Dialog|AlertDialog)\/(?:Dialog|AlertDialog|index)\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:dialog|alert-?dialog)(?:\/index)?(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:Dialog|AlertDialog)\/(?:Dialog|AlertDialog|index)(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
   ],
   Input: [
-    /(?:^|\/)(?:input|text-?field|text-?input|outlined-?input|input-?base)(?:\/index)?\.(?:tsx|ts|jsx|js)$/i,
-    /(?:^|\/)(?:Input|TextField|TextInput|InputBase|OutlinedInput)\/(?:Input|TextField|TextInput|InputBase|OutlinedInput|index)\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:input|text-?field|text-?input|outlined-?input|input-?base)(?:\/index)?(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:Input|TextField|TextInput|InputBase|OutlinedInput)\/(?:Input|TextField|TextInput|InputBase|OutlinedInput|index)(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
   ],
   Select: [
-    /(?:^|\/)(?:select|listbox|combobox|native-?select|select-?box)(?:\/index)?\.(?:tsx|ts|jsx|js)$/i,
-    /(?:^|\/)(?:Select|Listbox|Combobox|NativeSelect|SelectBox|ComplexSelector)\/(?:Select|Listbox|Combobox|NativeSelect|SelectBox|ComplexSelector|index)\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:select|select-?input|listbox|combobox|native-?select|select-?box)(?:\/index)?(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:Select|Listbox|Combobox|NativeSelect|SelectBox|ComplexSelector)\/(?:Select|SelectInput|Listbox|Combobox|NativeSelect|SelectBox|ComplexSelector|index)(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
   ],
   Tabs: [
-    /(?:^|\/)(?:tabs?|chip-?tabs)(?:\/index)?\.(?:tsx|ts|jsx|js)$/i,
-    /(?:^|\/)(?:Tabs?|ChipTabs)\/(?:Tabs?|ChipTabs|index)\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:tabs?|chip-?tabs)(?:\/index)?(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:Tabs?|ChipTabs)\/(?:Tabs?|ChipTabs|index)(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
   ],
   Sheet: [
-    /(?:^|\/)(?:sheet|drawer|bottom-?sheet)(?:\/index)?\.(?:tsx|ts|jsx|js)$/i,
-    /(?:^|\/)(?:Sheet|Drawer|BottomSheet)\/(?:Sheet|Drawer|BottomSheet|index)\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:sheet|drawer|bottom-?sheet)(?:\/index)?(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:Sheet|Drawer|BottomSheet)\/(?:Sheet|Drawer|BottomSheet|index)(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
   ],
   Toast: [
-    /(?:^|\/)(?:toast|snackbar|sonner|toaster)(?:\/index)?\.(?:tsx|ts|jsx|js)$/i,
-    /(?:^|\/)(?:Toast|Snackbar|Toaster)\/(?:Toast|Snackbar|Toaster|index)\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:toast|snackbar|sonner|toaster)(?:\/index)?(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:Toast|Snackbar|Toaster)\/(?:Toast|Snackbar|Toaster|index)(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
   ],
   Card: [
-    /(?:^|\/)(?:card|magic-?card|neon-gradient-card|clickable-?card|client-tweet-card)(?:\/index)?\.(?:tsx|ts|jsx|js)$/i,
-    /(?:^|\/)(?:Card|ClickableCard)\/(?:Card|ClickableCard|index)\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:card|magic-?card|neon-gradient-card|clickable-?card|client-tweet-card)(?:\/index)?(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:Card|ClickableCard)\/(?:Card|ClickableCard|index)(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
   ],
   Table: [
-    /(?:^|\/)(?:table|data-?table)(?:\/index)?\.(?:tsx|ts|jsx|js)$/i,
-    /(?:^|\/)(?:Table|DataTable)\/(?:Table|DataTable|index)\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:table|data-?table)(?:\/index)?(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:Table|DataTable)\/(?:Table|DataTable|index)(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
   ],
   Badge: [
-    /(?:^|\/)(?:badge|chip)(?:\/index)?\.(?:tsx|ts|jsx|js)$/i,
-    /(?:^|\/)(?:Badge|Chip)\/(?:Badge|Chip|index)\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:badge|chip)(?:\/index)?(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
+    /(?:^|\/)(?:Badge|Chip)\/(?:Badge|Chip|index)(?:\.d)?\.(?:tsx|ts|jsx|js)$/i,
   ],
 };
 
@@ -117,6 +118,8 @@ const KNOWN_PROP_NAMES = [
   'fullWidth',
   'elevation',
   'duration',
+  'native',
+  'MenuProps',
 ] as const;
 
 const KNOWN_KEYBOARD_KEYS = [
@@ -436,15 +439,37 @@ function extractSignalsFromSource(content: string): {
   }
 
   const sizes = new Set<string>();
+  const sizeDeclChunks: string[] = [];
+  const sizeDeclRegex = /\bsize\b\s*[?:=]\s*[\s\S]{0,240}?(?:[;\n}]|\))/g;
+  while ((match = sizeDeclRegex.exec(content)) !== null) {
+    sizeDeclChunks.push(match[0]);
+  }
+  const sizeDeclJoined = sizeDeclChunks.join('\n');
   for (const sz of KNOWN_SIZES) {
-    if (new RegExp(`['"\`]${sz}['"\`]\\s*:|size\\s*===\\s*['"\`]${sz}['"\`]|\\b${sz}\\s*:\\s*['"\`]`).test(content)) {
+    if (
+      new RegExp(
+        `['"\`]${sz}['"\`]\\s*:|size\\s*===\\s*['"\`]${sz}['"\`]|\\b${sz}\\s*:\\s*['"\`]|\\bsize\\s*:\\s*['"\`]${sz}['"\`]`,
+      ).test(content) ||
+      new RegExp(`['"\`]${sz}['"\`]`).test(sizeDeclJoined)
+    ) {
       sizes.add(sz);
     }
   }
 
   const variants = new Set<string>();
+  const variantDeclChunks: string[] = [];
+  const variantDeclRegex = /\bvariant\b\s*[?:=]\s*[\s\S]{0,240}?(?:[;\n}]|\))/g;
+  while ((match = variantDeclRegex.exec(content)) !== null) {
+    variantDeclChunks.push(match[0]);
+  }
+  const variantDeclJoined = variantDeclChunks.join('\n');
   for (const variant of KNOWN_VARIANTS) {
-    if (new RegExp(`['"\`]${variant}['"\`]\\s*:|variant\\s*===\\s*['"\`]${variant}['"\`]|\\b${variant}\\s*:\\s*['"\`]`).test(content)) {
+    if (
+      new RegExp(
+        `['"\`]${variant}['"\`]\\s*:|variant\\s*===\\s*['"\`]${variant}['"\`]|\\b${variant}\\s*:\\s*['"\`]|\\bvariant\\s*:\\s*['"\`]${variant}['"\`]`,
+      ).test(content) ||
+      new RegExp(`['"\`]${variant}['"\`]`).test(variantDeclJoined)
+    ) {
       variants.add(variant);
     }
   }
@@ -484,7 +509,12 @@ function scoreComponentCandidate(relPath: string, slug: string): number {
   if (slug === 'astryx' && lower.startsWith('packages/core/src/')) score += 100;
   if (lower.includes('/src/')) score += 20;
   if (lower.endsWith('.tsx')) score += 10;
-  if (lower.includes('/index.')) score -= 5;
+  else if (lower.endsWith('.js') || lower.endsWith('.jsx')) score += 8;
+  else if (lower.endsWith('.d.ts')) score += 5;
+  if (lower.includes('/select/select.')) score += 15;
+  if (lower.includes('/select/selectinput.')) score += 15;
+  if (lower.includes('/button/button.')) score += 15;
+  if (lower.includes('/index.')) score -= 10;
   score -= relPath.split('/').length;
   return score;
 }
@@ -555,7 +585,11 @@ function analyzeCoreComponents(
       keyboardInteractions: [...keySet].sort(),
       stateHooks: [...hookSet].sort(),
       stylingMechanisms: [...styleSet].sort(),
-      sizeTokens: [...sizeSet].sort(),
+      sizeTokens: [...sizeSet].sort(
+        (a, b) =>
+          KNOWN_SIZES.indexOf(a as (typeof KNOWN_SIZES)[number]) -
+          KNOWN_SIZES.indexOf(b as (typeof KNOWN_SIZES)[number]),
+      ),
       variantProps: [...variantSet].sort(),
       supportsLoading,
       supportsIconComposition,
@@ -566,36 +600,176 @@ function analyzeCoreComponents(
   return records;
 }
 
-function readRootPackageMeta(repoDir: string): {
+const PLACEHOLDER_VERSIONS = new Set(['0.0.0', '0.0.1', '0.1.0']);
+
+const PREFERRED_WORKSPACE_PACKAGE_PATHS: readonly string[] = [
+  'packages/react/radix-ui/package.json',
+  'packages/react/dialog/package.json',
+  'packages/mui-material/package.json',
+  'packages/@headlessui-react/package.json',
+  'packages/shadcn/package.json',
+  'packages/react/package.json',
+  'packages/core/package.json',
+];
+
+function parseSemverTuple(version: string): [number, number, number] | null {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(version.trim());
+  if (!m) return null;
+  return [
+    Number.parseInt(m[1]!, 10),
+    Number.parseInt(m[2]!, 10),
+    Number.parseInt(m[3]!, 10),
+  ];
+}
+
+function compareSemverDesc(a: string, b: string): number {
+  const ta = parseSemverTuple(a);
+  const tb = parseSemverTuple(b);
+  if (!ta && !tb) return 0;
+  if (!ta) return 1;
+  if (!tb) return -1;
+  for (let i = 0; i < 3; i += 1) {
+    if (ta[i]! !== tb[i]!) return tb[i]! - ta[i]!;
+  }
+  return a.localeCompare(b);
+}
+
+function readGitTagVersion(repoDir: string): string | null {
+  try {
+    const out = execFileSync('git', ['describe', '--tags', '--abbrev=0'], {
+      cwd: repoDir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 5000,
+    }).trim();
+    const cleaned = out.replace(/^.*@/, '').replace(/^v/i, '');
+    return parseSemverTuple(cleaned) ? cleaned : null;
+  } catch {
+    return null;
+  }
+}
+
+function readRootPackageMeta(
+  repoDir: string,
+  walked?: WalkedRepoIndex,
+): {
   version: string;
+  versionSource?: string;
   allDeps: string[];
   scripts: string[];
 } {
   const pkgPath = path.join(repoDir, 'package.json');
-  if (!existsSync(pkgPath)) {
-    return { version: '0.0.0', allDeps: [], scripts: [] };
+  let rootVersion = '0.0.0';
+  let rootPrivate = false;
+  let rootName: string | undefined;
+  let allDeps: string[] = [];
+  let scripts: string[] = [];
+
+  if (existsSync(pkgPath)) {
+    try {
+      const raw = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+        name?: string;
+        private?: boolean;
+        version?: string;
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+        peerDependencies?: Record<string, string>;
+        scripts?: Record<string, string>;
+      };
+      rootPrivate = Boolean(raw.private);
+      rootName = typeof raw.name === 'string' ? raw.name : undefined;
+      rootVersion =
+        typeof raw.version === 'string' && raw.version.trim()
+          ? raw.version.trim()
+          : '0.0.0';
+      const deps = new Set<string>([
+        ...Object.keys(raw.dependencies ?? {}),
+        ...Object.keys(raw.devDependencies ?? {}),
+        ...Object.keys(raw.peerDependencies ?? {}),
+      ]);
+      allDeps = [...deps].sort();
+      scripts = Object.keys(raw.scripts ?? {}).sort();
+    } catch {
+      // Ignore malformed root package.json
+    }
   }
-  try {
-    const raw = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
-      version?: string;
-      dependencies?: Record<string, string>;
-      devDependencies?: Record<string, string>;
-      peerDependencies?: Record<string, string>;
-      scripts?: Record<string, string>;
+
+  let resolvedVersion = rootVersion;
+  let versionSource = !rootPrivate && rootName ? rootName : undefined;
+
+  // For private monorepo roots or placeholder root versions (0.0.0 / 0.0.1 / 0.1.0),
+  // resolve the real published package version from workspace packages or git tags.
+  if (rootPrivate || PLACEHOLDER_VERSIONS.has(rootVersion)) {
+    const readSubManifest = (
+      relPath: string,
+    ): { name?: string; version: string } | null => {
+      const fullPath = path.join(repoDir, relPath);
+      if (!existsSync(fullPath)) return null;
+      try {
+        const sub = JSON.parse(readFileSync(fullPath, 'utf8')) as {
+          name?: string;
+          private?: boolean;
+          version?: string;
+        };
+        if (sub.private) return null;
+        if (
+          typeof sub.version === 'string' &&
+          sub.version.trim() &&
+          parseSemverTuple(sub.version) &&
+          !PLACEHOLDER_VERSIONS.has(sub.version.trim())
+        ) {
+          return {
+            name: typeof sub.name === 'string' ? sub.name : undefined,
+            version: sub.version.trim(),
+          };
+        }
+      } catch {
+        // Ignore malformed sub-package manifest
+      }
+      return null;
     };
-    const deps = new Set<string>([
-      ...Object.keys(raw.dependencies ?? {}),
-      ...Object.keys(raw.devDependencies ?? {}),
-      ...Object.keys(raw.peerDependencies ?? {}),
-    ]);
-    return {
-      version: typeof raw.version === 'string' && raw.version.trim() ? raw.version.trim() : '0.0.0',
-      allDeps: [...deps].sort(),
-      scripts: Object.keys(raw.scripts ?? {}).sort(),
-    };
-  } catch {
-    return { version: '0.0.0', allDeps: [], scripts: [] };
+
+    let found: { name?: string; version: string } | null = null;
+    for (const relPath of PREFERRED_WORKSPACE_PACKAGE_PATHS) {
+      found = readSubManifest(relPath);
+      if (found) break;
+    }
+
+    if (!found && walked) {
+      const candidates: Array<{ name?: string; version: string; priority: number }> = [];
+      for (const relPath of walked.packageJsonFiles) {
+        if (!relPath.startsWith('packages/')) continue;
+        const manifest = readSubManifest(relPath);
+        if (!manifest) continue;
+        const priority = relPath.startsWith('packages/react/') ? 2 : 1;
+        candidates.push({ ...manifest, priority });
+      }
+      candidates.sort(
+        (a, b) => b.priority - a.priority || compareSemverDesc(a.version, b.version),
+      );
+      if (candidates[0]) {
+        found = { name: candidates[0].name, version: candidates[0].version };
+      }
+    }
+
+    if (found) {
+      resolvedVersion = found.version;
+      versionSource = found.name;
+    } else if (PLACEHOLDER_VERSIONS.has(rootVersion)) {
+      const gitTagVer = readGitTagVersion(repoDir);
+      if (gitTagVer) {
+        resolvedVersion = gitTagVer;
+        versionSource = 'git-tag';
+      }
+    }
   }
+
+  return {
+    version: resolvedVersion,
+    versionSource,
+    allDeps,
+    scripts,
+  };
 }
 
 function collectKeyEvidenceFiles(
@@ -629,7 +803,7 @@ function buildTwelveDimensions(
   target: OssRepoBenchmarkTarget,
   walked: WalkedRepoIndex,
   components: AnalyzedComponentRecord[],
-  pkgMeta: { version: string; allDeps: string[]; scripts: string[] },
+  pkgMeta: { version: string; versionSource?: string; allDeps: string[]; scripts: string[] },
   stats: LibraryAnalysisStats,
   commitSha: string,
 ): Record<Q41DimensionKey, DimensionEvidence> {
@@ -875,7 +1049,7 @@ function buildTwelveDimensions(
 
   const evolution: DimensionEvidence = {
     dimension: 'evolution',
-    summary: `Inspected at commit ${commitSha.slice(0, 12)} (root package v${pkgMeta.version}). ${hasChangelog ? 'Maintains explicit release/changelog history' : 'Tracks evolution via git history'}${hasCodemod ? ' and automated codemods/migration tooling' : ''}.`,
+    summary: `Inspected at commit ${commitSha.slice(0, 12)} (${pkgMeta.versionSource ? `${pkgMeta.versionSource} ` : 'package '}v${pkgMeta.version}). ${hasChangelog ? 'Maintains explicit release/changelog history' : 'Tracks evolution via git history'}${hasCodemod ? ' and automated codemods/migration tooling' : ''}.`,
     signals: [
       `commit:${commitSha.slice(0, 12)}`,
       ...(hasChangelog ? ['changelog-or-release-docs'] : []),
@@ -1104,7 +1278,7 @@ export function analyzeOssRepository(
 ): LibraryAnalysisResult {
   const analyzedAt = (options?.now ?? (() => new Date().toISOString()))();
   const walked = walkRepo(repoDir);
-  const pkgMeta = readRootPackageMeta(repoDir);
+  const pkgMeta = readRootPackageMeta(repoDir, walked);
   const components = analyzeCoreComponents(repoDir, target.slug, walked);
 
   const hasTailwind =

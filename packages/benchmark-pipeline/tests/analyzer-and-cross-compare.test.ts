@@ -14,6 +14,9 @@ import {
   Q41_DIMENSIONS,
   Q42_COMPARISON_AXES,
   scanKnowledgeForLeaks,
+  type CrossComparisonReport,
+  type LibraryAnalysisResult,
+  type LicenseInspectionResult,
   type OssRepoBenchmarkTarget,
 } from '../src/index.js';
 import type { GraphDocument, KnowledgeCatalog } from '@dss/core-graph';
@@ -195,6 +198,15 @@ export function Dialog({ open, defaultOpen, onOpenChange, modal }: { open?: bool
 
     const catalog = JSON.parse(readFileSync(path.join(v1Dir, 'catalog.json'), 'utf8')) as KnowledgeCatalog;
     const graph = JSON.parse(readFileSync(path.join(v1Dir, 'knowledge-graph.json'), 'utf8')) as GraphDocument;
+    const comparisons = JSON.parse(
+      readFileSync(path.join(v1Dir, 'comparisons.json'), 'utf8'),
+    ) as CrossComparisonReport;
+    const licenses = JSON.parse(
+      readFileSync(path.join(v1Dir, 'licenses.json'), 'utf8'),
+    ) as LicenseInspectionResult[];
+    const analyses = JSON.parse(
+      readFileSync(path.join(v1Dir, 'analyses.json'), 'utf8'),
+    ) as LibraryAnalysisResult[];
 
     expect(catalog.version).toBe('1.0.0');
     expect(catalog.sources).toHaveLength(9);
@@ -206,15 +218,111 @@ export function Dialog({ open, defaultOpen, onOpenChange, modal }: { open?: bool
       expect(restricted.componentsAnalyzed).toEqual([]);
     }
 
+    // Factual accuracy assertions on published MUI Button/Select & Radix Primitives version
+    const muiAnalysis = analyses.find((a) => a.sourceId === 'material-ui');
+    const muiButtonComp = muiAnalysis?.components.find((c) => c.canonicalName === 'Button');
+    expect(muiButtonComp?.sizeTokens).toEqual(['small', 'medium', 'large']);
+
+    const buttonRow = comparisons.comparisons
+      .find((c) => c.component === 'Button')
+      ?.libraries.find((l) => l.sourceId === 'material-ui');
+    expect(buttonRow?.axes.sizeScale).toContain('small, medium, large');
+    expect(buttonRow?.axes.sizeScale).not.toContain('Consumer-extensible sizing');
+
+    const selectRow = comparisons.comparisons
+      .find((c) => c.component === 'Select')
+      ?.libraries.find((l) => l.sourceId === 'material-ui');
+    expect(selectRow?.axes.accessibility).toContain('Custom Menu/Popover listbox');
+    expect(selectRow?.axes.accessibility).toContain('native');
+    expect(selectRow?.axes.accessibility).not.toContain('Relies on native semantic HTML');
+
+    const matrixMd = readFileSync(path.join(docsDir, 'COMPARISON_MATRIX.md'), 'utf8');
+    expect(matrixMd).toContain('Custom Menu/Popover listbox');
+
+    const radixAnalysis = analyses.find((a) => a.sourceId === 'radix-primitives');
+    expect(radixAnalysis?.packageVersion).toBeDefined();
+    expect(radixAnalysis?.packageVersion).not.toBe('0.1.0');
+    expect(radixAnalysis?.packageVersion).not.toBe('0.0.0');
+    const radixDoc = readFileSync(path.join(docsDir, 'libraries', 'radix-primitives.md'), 'utf8');
+    expect(radixDoc).not.toContain('root package v0.1.0');
+    expect(radixDoc).toContain(`v${radixAnalysis?.packageVersion}`);
+
     expect(graph.scope).toBe('knowledge');
     expect(graph.nodes.length).toBeGreaterThan(20);
     expect(graph.edges.length).toBeGreaterThan(20);
 
     const leakResult = scanKnowledgeForLeaks(
-      { directories: [v1Dir, docsDir], catalog, graph },
+      { directories: [v1Dir, docsDir], catalog, graph, comparisons, licenses, analyses },
       { repoRoot },
     );
     expect(leakResult.clean).toBe(true);
     expect(leakResult.findings).toEqual([]);
+  });
+
+  it('extracts MUI-style Button size tokens, Select Menu/Popover+native prop, and workspace package version', () => {
+    const repoDir = createTempDir();
+    mkdirSync(path.join(repoDir, 'packages', 'mui-material', 'src', 'Button'), { recursive: true });
+    mkdirSync(path.join(repoDir, 'packages', 'mui-material', 'src', 'Select'), { recursive: true });
+    mkdirSync(path.join(repoDir, 'packages', 'react', 'dialog'), { recursive: true });
+
+    writeFileSync(
+      path.join(repoDir, 'LICENSE'),
+      'MIT License\n\nCopyright (c) 2026 Fixture\n\nPermission is hereby granted, free of charge, without restriction.',
+    );
+    writeFileSync(
+      path.join(repoDir, 'package.json'),
+      JSON.stringify({ name: 'primitives', private: true, version: '0.1.0', license: 'MIT' }),
+    );
+    writeFileSync(
+      path.join(repoDir, 'packages', 'react', 'dialog', 'package.json'),
+      JSON.stringify({ name: '@radix-ui/react-dialog', version: '1.3.2', license: 'MIT' }),
+    );
+    writeFileSync(
+      path.join(repoDir, 'packages', 'mui-material', 'src', 'Button', 'Button.d.ts'),
+      `export interface ButtonOwnProps { size?: OverridableStringUnion<'small' | 'medium' | 'large', {}>; variant?: 'text' | 'outlined' | 'contained'; }`,
+    );
+    writeFileSync(
+      path.join(repoDir, 'packages', 'mui-material', 'src', 'Button', 'Button.js'),
+      `export default function Button() { const variants = [{ props: { size: 'small' } }, { props: { size: 'medium' } }, { props: { size: 'large' } }]; return null; }`,
+    );
+    writeFileSync(
+      path.join(repoDir, 'packages', 'mui-material', 'src', 'Select', 'Select.js'),
+      `export default function Select({ native = false, MenuProps }) { return native ? '<select />' : '<SelectInput MenuProps={MenuProps} />'; }`,
+    );
+    writeFileSync(
+      path.join(repoDir, 'packages', 'mui-material', 'src', 'Select', 'SelectInput.js'),
+      `import Menu from '../Menu/Menu'; export default function SelectInput() { const k = ['ArrowUp', 'ArrowDown', 'Enter']; return <div role="combobox" aria-haspopup="listbox" aria-expanded="false" />; }`,
+    );
+
+    const target: OssRepoBenchmarkTarget = {
+      sourceType: 'oss-git-repo',
+      id: 'material-ui',
+      slug: 'material-ui',
+      name: 'MUI Fixture',
+      kind: 'ui-library',
+      category: 'component',
+      repoUrl: 'https://github.com/mui/material-ui.git',
+      summary: 'MUI fixture',
+      visibility: 'public',
+    };
+    const license = inspectRepoLicense(target, repoDir);
+    const analysis = analyzeOssRepository(target, repoDir, 'abcdef1234567890', license);
+
+    expect(analysis.packageVersion).toBe('1.3.2');
+    const button = analysis.components.find((c) => c.canonicalName === 'Button');
+    expect(button?.sizeTokens).toEqual(['small', 'medium', 'large']);
+    const report = buildCrossComparisonReport([analysis], { version: '1.0.0' });
+    const buttonCell = report.comparisons
+      .find((c) => c.component === 'Button')
+      ?.libraries.find((l) => l.sourceId === 'material-ui');
+    expect(buttonCell?.axes.sizeScale).toContain('small, medium, large');
+    expect(buttonCell?.axes.sizeScale).not.toContain('Consumer-extensible sizing');
+
+    const selectCell = report.comparisons
+      .find((c) => c.component === 'Select')
+      ?.libraries.find((l) => l.sourceId === 'material-ui');
+    expect(selectCell?.axes.accessibility).toContain('Custom Menu/Popover listbox');
+    expect(selectCell?.axes.accessibility).toContain('native');
+    expect(selectCell?.axes.accessibility).not.toContain('Relies on native semantic HTML');
   });
 });
