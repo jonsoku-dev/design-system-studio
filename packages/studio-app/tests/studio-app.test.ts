@@ -637,4 +637,118 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     });
     expect(badJsonRes.status).toBe(400);
   });
+
+  it('serves Q38 motion speed/FPS controls and Q13/Q14/Q37 Studio HTTP routes', async () => {
+    const projectDir = createTempProjectDir();
+    writeFileSync(
+      path.join(projectDir, 'brand-tokens.css'),
+      ':root { --brand-accent: #0F766E; --font-sans: "IBM Plex Sans", sans-serif; }',
+      'utf8',
+    );
+    const server = await startTrackedServer(projectDir);
+
+    // Verify Studio HTML exposes 2.0x/1.0x/0.5x/0.25x motion speed and rAF FPS readout
+    const htmlRes = await fetch(`${server.url}/`);
+    const html = await htmlRes.text();
+    expect(html).toContain('data-testid="select-motion-speed"');
+    expect(html).toContain('value="2"');
+    expect(html).toContain('value="0.25"');
+    expect(html).toContain('data-testid="motion-fps-readout"');
+
+    // Q13: POST /api/references/ingest (local project file + offline HTTP skip + traversal 403)
+    const ingestOk = await requestJson<{
+      count: number;
+      results: Array<{ status: string; extractedSignals: { colors: string[] } }>;
+    }>(server.url, '/api/references/ingest', {
+      method: 'POST',
+      body: {
+        scope: 'project',
+        offline: true,
+        references: ['./brand-tokens.css', 'https://example.test/design'],
+      },
+    });
+    expect(ingestOk.status).toBe(200);
+    expect(ingestOk.data.count).toBe(2);
+    expect(ingestOk.data.results[0]?.status).toBe('ingested');
+    expect(ingestOk.data.results[0]?.extractedSignals.colors).toContain('#0F766E');
+    expect(ingestOk.data.results[1]?.status).toBe('offline-skipped');
+
+    const traversalRes = await requestJson<{ code: string }>(server.url, '/api/references/ingest', {
+      method: 'POST',
+      body: {
+        scope: 'project',
+        references: ['../../etc/passwd'],
+      },
+    });
+    expect(traversalRes.status).toBe(403);
+    expect(traversalRes.data.code).toBe('PATH_TRAVERSAL_REJECTED');
+
+    // Q14: POST /api/research/domain (offline + live local HTTP endpoint)
+    const { createServer } = await import('node:http');
+    const mockResearchServer = createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          summary: 'Studio live HTTP research ok.',
+          findings: [{ title: 'Live finding', summary: 'Observed clean mobile card rhythm' }],
+          competitors: [
+            {
+              name: 'StudioLiveBench',
+              market: 'en-US',
+              designPatterns: ['clear-cta'],
+              strengths: ['Fast navigation'],
+              differentiationOpportunity: 'Stronger tabular hierarchy',
+            },
+          ],
+        }),
+      );
+    });
+    await new Promise<void>((resolve) => mockResearchServer.listen(0, '127.0.0.1', resolve));
+    const addr = mockResearchServer.address() as { port: number };
+    try {
+      const offlineResearch = await requestJson<{ report: { externalNetworkUsed: boolean } }>(
+        server.url,
+        '/api/research/domain',
+        {
+          method: 'POST',
+          body: { prompt: 'Fintech wallet', domain: 'fintech', locale: 'en-US', offline: true },
+        },
+      );
+      expect(offlineResearch.status).toBe(200);
+      expect(offlineResearch.data.report.externalNetworkUsed).toBe(false);
+
+      const liveResearch = await requestJson<{
+        report: { externalNetworkUsed: boolean; competitors: Array<{ name: string }> };
+      }>(server.url, '/api/research/domain', {
+        method: 'POST',
+        body: {
+          prompt: 'Fintech wallet',
+          domain: 'fintech',
+          locale: 'en-US',
+          offline: false,
+          endpointUrl: `http://127.0.0.1:${addr.port}/search`,
+        },
+      });
+      expect(liveResearch.status).toBe(200);
+      expect(liveResearch.data.report.externalNetworkUsed).toBe(true);
+      expect(liveResearch.data.report.competitors.some((c) => c.name === 'StudioLiveBench')).toBe(true);
+    } finally {
+      await new Promise<void>((resolve) => mockResearchServer.close(() => resolve()));
+    }
+
+    // Q37: POST /api/assets/generate
+    const assetRes = await requestJson<{
+      provider: string;
+      result: { status: string; mimeType: string; uriOrData: string; svgMarkup?: string };
+    }>(server.url, '/api/assets/generate', {
+      method: 'POST',
+      body: { kind: 'onboarding', subject: 'Portfolio insights card', aspectRatio: '4:3' },
+    });
+    expect(assetRes.status).toBe(200);
+    expect(assetRes.data.provider).toBe('local-raster-svg-provider');
+    expect(assetRes.data.result.status).toBe('generated');
+    expect(assetRes.data.result.mimeType).toBe('image/png');
+    expect(assetRes.data.result.uriOrData.startsWith('data:image/png;base64,')).toBe(true);
+    expect(assetRes.data.result.svgMarkup).toContain('<svg');
+  });
 });

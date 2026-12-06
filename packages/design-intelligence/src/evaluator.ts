@@ -254,6 +254,43 @@ export interface AutoImprovementResult {
   history: ImprovementIterationSnapshot[];
 }
 
+export interface BrowserRenderMetrics {
+  viewport: string;
+  contrastViolations: number;
+  horizontalOverflowPx: number;
+  minTapTargetPx: number;
+  focusableInteractiveCount: number;
+  avgFrameMs: number;
+  reducedMotionRespected: boolean;
+  loadedFontsCount: number;
+  notes?: string[];
+}
+
+export interface BrowserVerifiedImprovementConfig
+  extends Omit<AutoImprovementConfig, 'refineStep'> {
+  browserProbe: (
+    state: AutoImprovementState,
+    iteration: number,
+  ) => Promise<BrowserRenderMetrics>;
+  refineStep?: (
+    current: AutoImprovementState,
+    evaluation: DesignSystemEvaluationReport,
+    iteration: number,
+    browserMetrics: BrowserRenderMetrics,
+  ) => AutoImprovementState | Promise<AutoImprovementState>;
+}
+
+export interface BrowserImprovementIterationSnapshot extends ImprovementIterationSnapshot {
+  browserMetrics: BrowserRenderMetrics;
+}
+
+export interface BrowserVerifiedImprovementResult
+  extends Omit<AutoImprovementResult, 'history'> {
+  initialBrowserMetrics: BrowserRenderMetrics;
+  bestBrowserMetrics: BrowserRenderMetrics;
+  history: BrowserImprovementIterationSnapshot[];
+}
+
 export interface BlindComparisonCandidate {
   id: string;
   sourceAttribution: string;
@@ -1427,6 +1464,367 @@ export function runAutoImprovementLoop(
     totalElapsedMs: Date.now() - startTime,
     bestState,
     bestEvaluation: bestEval,
+    history,
+  };
+}
+
+export function applyBrowserMetricsToEvaluation(
+  baseEval: DesignSystemEvaluationReport,
+  metrics: BrowserRenderMetrics,
+): DesignSystemEvaluationReport {
+  const dimensions: Record<EvaluationDimension, DimensionEvaluation> = {
+    visualHierarchy: { ...baseEval.dimensions.visualHierarchy, evidence: [...baseEval.dimensions.visualHierarchy.evidence], issues: [...baseEval.dimensions.visualHierarchy.issues] },
+    typography: { ...baseEval.dimensions.typography, evidence: [...baseEval.dimensions.typography.evidence], issues: [...baseEval.dimensions.typography.issues] },
+    color: { ...baseEval.dimensions.color, evidence: [...baseEval.dimensions.color.evidence], issues: [...baseEval.dimensions.color.issues] },
+    composition: { ...baseEval.dimensions.composition, evidence: [...baseEval.dimensions.composition.evidence], issues: [...baseEval.dimensions.composition.issues] },
+    interaction: { ...baseEval.dimensions.interaction, evidence: [...baseEval.dimensions.interaction.evidence], issues: [...baseEval.dimensions.interaction.issues] },
+    motion: { ...baseEval.dimensions.motion, evidence: [...baseEval.dimensions.motion.evidence], issues: [...baseEval.dimensions.motion.issues] },
+    consistency: { ...baseEval.dimensions.consistency, evidence: [...baseEval.dimensions.consistency.evidence], issues: [...baseEval.dimensions.consistency.issues] },
+    accessibility: { ...baseEval.dimensions.accessibility, evidence: [...baseEval.dimensions.accessibility.evidence], issues: [...baseEval.dimensions.accessibility.issues] },
+    brandIdentity: { ...baseEval.dimensions.brandIdentity, evidence: [...baseEval.dimensions.brandIdentity.evidence], issues: [...baseEval.dimensions.brandIdentity.issues] },
+    originality: { ...baseEval.dimensions.originality, evidence: [...baseEval.dimensions.originality.evidence], issues: [...baseEval.dimensions.originality.issues] },
+    usability: { ...baseEval.dimensions.usability, evidence: [...baseEval.dimensions.usability.evidence], issues: [...baseEval.dimensions.usability.issues] },
+    craftsmanship: { ...baseEval.dimensions.craftsmanship, evidence: [...baseEval.dimensions.craftsmanship.evidence], issues: [...baseEval.dimensions.craftsmanship.issues] },
+  };
+
+  const blockingIssues = [...baseEval.blockingIssues];
+  let browserA11yViolation = false;
+
+  if (metrics.contrastViolations > 0) {
+    browserA11yViolation = true;
+    const penalty = Math.min(45, metrics.contrastViolations * 18);
+    dimensions.accessibility.score = clampScore(Math.min(dimensions.accessibility.score - penalty, 60));
+    dimensions.color.score = clampScore(dimensions.color.score - Math.min(25, metrics.contrastViolations * 10));
+    const msg = `Browser probe detected ${metrics.contrastViolations} rendered contrast violation(s) at ${metrics.viewport}.`;
+    dimensions.accessibility.issues.push(msg);
+    blockingIssues.push(msg);
+  } else {
+    dimensions.accessibility.evidence.push(`Browser probe verified 0 rendered contrast violations at ${metrics.viewport}.`);
+  }
+
+  if (metrics.horizontalOverflowPx > 0) {
+    const penalty = Math.min(35, 14 + Math.ceil(metrics.horizontalOverflowPx / 10));
+    dimensions.composition.score = clampScore(dimensions.composition.score - penalty);
+    dimensions.usability.score = clampScore(dimensions.usability.score - Math.min(30, penalty));
+    const msg = `Browser probe detected ${metrics.horizontalOverflowPx}px horizontal overflow at ${metrics.viewport}.`;
+    dimensions.composition.issues.push(msg);
+    blockingIssues.push(msg);
+  } else {
+    dimensions.composition.evidence.push(`Browser probe verified 0px horizontal overflow at ${metrics.viewport}.`);
+  }
+
+  if (metrics.minTapTargetPx > 0 && metrics.minTapTargetPx < 44) {
+    browserA11yViolation = true;
+    dimensions.accessibility.score = clampScore(dimensions.accessibility.score - 18);
+    dimensions.usability.score = clampScore(dimensions.usability.score - 18);
+    const msg = `Browser probe detected undersized interactive tap target (${metrics.minTapTargetPx}px < 44px minimum).`;
+    dimensions.accessibility.issues.push(msg);
+    blockingIssues.push(msg);
+  } else if (metrics.minTapTargetPx >= 44) {
+    dimensions.usability.evidence.push(`Browser probe verified minimum tap target ${metrics.minTapTargetPx}px >= 44px.`);
+  }
+
+  if (!metrics.reducedMotionRespected) {
+    browserA11yViolation = true;
+    dimensions.accessibility.score = clampScore(dimensions.accessibility.score - 16);
+    dimensions.motion.score = clampScore(dimensions.motion.score - 20);
+    const msg = 'Browser probe detected prefers-reduced-motion is not respected.';
+    dimensions.accessibility.issues.push(msg);
+    blockingIssues.push(msg);
+  } else {
+    dimensions.motion.evidence.push('Browser probe verified prefers-reduced-motion compliance.');
+  }
+
+  if (metrics.focusableInteractiveCount <= 0) {
+    dimensions.interaction.score = clampScore(dimensions.interaction.score - 14);
+    dimensions.accessibility.score = clampScore(dimensions.accessibility.score - 10);
+    const msg = 'Browser probe found 0 focusable interactive controls.';
+    dimensions.interaction.issues.push(msg);
+  } else {
+    dimensions.interaction.evidence.push(
+      `Browser probe detected ${metrics.focusableInteractiveCount} focusable interactive control(s).`,
+    );
+  }
+
+  if (metrics.avgFrameMs > 16.7) {
+    const penalty = Math.min(20, Math.round((metrics.avgFrameMs - 16.7) * 1.5));
+    dimensions.motion.score = clampScore(dimensions.motion.score - penalty);
+    dimensions.motion.issues.push(
+      `Browser probe avgFrameMs (${metrics.avgFrameMs}ms) exceeded 16.7ms 60fps frame budget.`,
+    );
+  } else if (metrics.avgFrameMs > 0) {
+    dimensions.motion.evidence.push(
+      `Browser probe measured smooth ${metrics.avgFrameMs.toFixed(1)}ms average frame time.`,
+    );
+  }
+
+  if (metrics.loadedFontsCount > 0) {
+    dimensions.typography.evidence.push(
+      `Browser probe confirmed ${metrics.loadedFontsCount} loaded font face(s).`,
+    );
+  }
+
+  let weightedSum = 0;
+  let totalWeight = 0;
+  for (const dim of EVALUATION_DIMENSIONS) {
+    weightedSum += dimensions[dim].score * dimensions[dim].weight;
+    totalWeight += dimensions[dim].weight;
+  }
+  const overallScore = Number((weightedSum / totalWeight).toFixed(2));
+
+  const a11yFloorViolated =
+    baseEval.a11yFloorViolated ||
+    browserA11yViolation ||
+    dimensions.accessibility.score < baseEval.a11yFloor;
+  const passed = !a11yFloorViolated && blockingIssues.length === 0 && overallScore >= 75;
+
+  return {
+    ...baseEval,
+    overallScore,
+    passed,
+    a11yFloorViolated,
+    dimensions,
+    blockingIssues: [...new Set(blockingIssues)],
+    summary: a11yFloorViolated
+      ? `FAILED browser-verified accessibility floor (${dimensions.accessibility.score}/${baseEval.a11yFloor}; ${blockingIssues.length} blocking issue(s)) at ${metrics.viewport}.`
+      : blockingIssues.length > 0
+        ? `FAILED browser layout/render verification (${blockingIssues.length} blocking issue(s)) at ${metrics.viewport}.`
+        : `Browser-verified "${baseEval.purpose}" with weighted score ${overallScore}/100 (a11y ${dimensions.accessibility.score}/100, 0 DOM violations at ${metrics.viewport}).`,
+  };
+}
+
+function defaultBrowserAwareRefiner(
+  current: AutoImprovementState,
+  evaluation: DesignSystemEvaluationReport,
+  browserMetrics: BrowserRenderMetrics,
+): AutoImprovementState {
+  const baseRefined = defaultDeterministicRefiner(current, evaluation);
+  let html = baseRefined.renderedHtml;
+
+  const repairCssRules: string[] = [];
+  if (browserMetrics.horizontalOverflowPx > 0) {
+    // Strip hardcoded oversized pixel widths in inline styles or CSS
+    html = html.replace(/width\s*:\s*(?:[5-9]\d{2}|[1-9]\d{3,})px\s*;?/gi, 'max-width: 100%; width: 100%;');
+    repairCssRules.push('*, *::before, *::after { box-sizing: border-box; }');
+    repairCssRules.push('html, body, main, section, div { max-width: 100% !important; overflow-x: clip; }');
+  }
+  if (browserMetrics.contrastViolations > 0) {
+    repairCssRules.push('body { background: #FFFFFF !important; color: #111827 !important; }');
+    repairCssRules.push('p, span, li, label, h1, h2, h3, a { color: #111827 !important; }');
+    repairCssRules.push('button, [role="button"] { background: #1D3557 !important; color: #FFFFFF !important; border-color: #1D3557 !important; }');
+  }
+  if (browserMetrics.minTapTargetPx > 0 && browserMetrics.minTapTargetPx < 44) {
+    repairCssRules.push('button, a, input, select, [role="button"] { min-height: 44px !important; min-width: 44px !important; padding: 10px 16px !important; }');
+  }
+  if (!browserMetrics.reducedMotionRespected) {
+    repairCssRules.push(
+      '@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }',
+    );
+  }
+
+  if (repairCssRules.length > 0) {
+    const styleBlock = `\n/* Browser-verified auto-repair */\n${repairCssRules.join('\n')}\n`;
+    if (/<\/style>/i.test(html)) {
+      html = html.replace(/<\/style>/i, `${styleBlock}</style>`);
+    } else if (/<\/head>/i.test(html)) {
+      html = html.replace(/<\/head>/i, `<style>${styleBlock}</style></head>`);
+    } else {
+      html = `<style>${styleBlock}</style>${html}`;
+    }
+  }
+
+  return {
+    spec: baseRefined.spec,
+    renderedHtml: html,
+  };
+}
+
+export async function runBrowserVerifiedImprovementLoop(
+  initialState: AutoImprovementState,
+  config: BrowserVerifiedImprovementConfig,
+): Promise<BrowserVerifiedImprovementResult> {
+  const startTime = Date.now();
+  const qualityTarget = config.qualityTarget ?? 88;
+  const minDelta = config.minDelta ?? 0.5;
+  const maxIterations = Math.max(1, config.maxIterations ?? 5);
+  const maxWallTimeMs = config.maxWallTimeMs ?? 60_000;
+  const maxCostUnits = config.maxCostUnits ?? 100;
+  const costPerIteration = config.costPerIteration ?? 10;
+
+  let currentState: AutoImprovementState = {
+    spec: structuredClone(initialState.spec),
+    renderedHtml: initialState.renderedHtml,
+  };
+
+  const initialBrowserMetrics = await config.browserProbe(currentState, 0);
+  const initialBaseEval = evaluateDesignSystem(
+    currentState.spec,
+    currentState.renderedHtml,
+    config.purpose,
+  );
+  const initialEval = applyBrowserMetricsToEvaluation(initialBaseEval, initialBrowserMetrics);
+
+  let bestState: AutoImprovementState = {
+    spec: structuredClone(currentState.spec),
+    renderedHtml: currentState.renderedHtml,
+  };
+  let bestEval = initialEval;
+  let bestBrowserMetrics = initialBrowserMetrics;
+  let bestIteration = 0;
+  let prevScore = initialEval.overallScore;
+  let totalCostUnits = 0;
+  let rolledBackToBest = false;
+  let stopReason: AutoImprovementResult['stopReason'] = 'max_iterations';
+
+  const history: BrowserImprovementIterationSnapshot[] = [
+    {
+      iteration: 0,
+      score: initialEval.overallScore,
+      deltaFromPrevious: 0,
+      passed: initialEval.passed,
+      costUnitsUsed: 0,
+      elapsedMs: Date.now() - startTime,
+      rolledBack: false,
+      notes: `Baseline browser probe (${initialBrowserMetrics.viewport}): contrastViolations=${initialBrowserMetrics.contrastViolations}, overflow=${initialBrowserMetrics.horizontalOverflowPx}px, minTap=${initialBrowserMetrics.minTapTargetPx}px.`,
+      browserMetrics: initialBrowserMetrics,
+    },
+  ];
+
+  if (initialEval.passed && initialEval.overallScore >= qualityTarget) {
+    return {
+      initialScore: initialEval.overallScore,
+      finalScore: initialEval.overallScore,
+      bestScore: initialEval.overallScore,
+      bestIteration: 0,
+      rolledBackToBest: false,
+      stopReason: 'quality_target_met',
+      iterationsRun: 0,
+      totalCostUnits: 0,
+      totalElapsedMs: Date.now() - startTime,
+      bestState,
+      bestEvaluation: bestEval,
+      initialBrowserMetrics,
+      bestBrowserMetrics,
+      history,
+    };
+  }
+
+  let iterationsRun = 0;
+  for (let iter = 1; iter <= maxIterations; iter += 1) {
+    const elapsedBefore = Date.now() - startTime;
+    if (elapsedBefore > maxWallTimeMs) {
+      stopReason = 'wall_time_exceeded';
+      break;
+    }
+    if (totalCostUnits + costPerIteration > maxCostUnits) {
+      stopReason = 'cost_limit_exceeded';
+      break;
+    }
+
+    iterationsRun = iter;
+    totalCostUnits += costPerIteration;
+
+    const candidateState = config.refineStep
+      ? await config.refineStep(currentState, bestEval, iter, bestBrowserMetrics)
+      : defaultBrowserAwareRefiner(currentState, bestEval, bestBrowserMetrics);
+
+    const candidateMetrics = await config.browserProbe(candidateState, iter);
+    const candidateBaseEval = evaluateDesignSystem(
+      candidateState.spec,
+      candidateState.renderedHtml,
+      config.purpose,
+    );
+    const candidateEval = applyBrowserMetricsToEvaluation(candidateBaseEval, candidateMetrics);
+
+    const delta = Number((candidateEval.overallScore - prevScore).toFixed(2));
+    const elapsedNow = Date.now() - startTime;
+
+    const clearedA11yOrBlocking =
+      (bestEval.a11yFloorViolated || bestEval.blockingIssues.length > 0) &&
+      !candidateEval.a11yFloorViolated &&
+      candidateEval.blockingIssues.length === 0;
+    const newlyViolatedA11yOrBlocking =
+      (!bestEval.a11yFloorViolated && candidateEval.a11yFloorViolated) ||
+      (bestEval.blockingIssues.length === 0 && candidateEval.blockingIssues.length > 0) ||
+      candidateMetrics.contrastViolations > bestBrowserMetrics.contrastViolations ||
+      candidateMetrics.horizontalOverflowPx > bestBrowserMetrics.horizontalOverflowPx;
+
+    const regressed =
+      newlyViolatedA11yOrBlocking ||
+      (!clearedA11yOrBlocking && candidateEval.overallScore < bestEval.overallScore);
+
+    if (regressed) {
+      rolledBackToBest = true;
+      currentState = {
+        spec: structuredClone(bestState.spec),
+        renderedHtml: bestState.renderedHtml,
+      };
+      history.push({
+        iteration: iter,
+        score: candidateEval.overallScore,
+        deltaFromPrevious: delta,
+        passed: candidateEval.passed,
+        costUnitsUsed: totalCostUnits,
+        elapsedMs: elapsedNow,
+        rolledBack: true,
+        notes: `Browser-verified regression detected (score ${candidateEval.overallScore}, contrastViolations=${candidateMetrics.contrastViolations}, overflow=${candidateMetrics.horizontalOverflowPx}px); rolled back to iteration ${bestIteration}.`,
+        browserMetrics: candidateMetrics,
+      });
+      stopReason = 'rolled_back_regression';
+      break;
+    }
+
+    currentState = candidateState;
+    if (clearedA11yOrBlocking || candidateEval.overallScore > bestEval.overallScore) {
+      bestState = {
+        spec: structuredClone(candidateState.spec),
+        renderedHtml: candidateState.renderedHtml,
+      };
+      bestEval = candidateEval;
+      bestBrowserMetrics = candidateMetrics;
+      bestIteration = iter;
+    }
+
+    history.push({
+      iteration: iter,
+      score: candidateEval.overallScore,
+      deltaFromPrevious: delta,
+      passed: candidateEval.passed,
+      costUnitsUsed: totalCostUnits,
+      elapsedMs: elapsedNow,
+      rolledBack: false,
+      notes: clearedA11yOrBlocking
+        ? `Browser probe confirmed blocking DOM defects cleared (score ${candidateEval.overallScore}, 0 contrast violations, ${candidateMetrics.horizontalOverflowPx}px overflow).`
+        : `Browser-verified candidate scored ${candidateEval.overallScore} (delta ${delta >= 0 ? '+' : ''}${delta}).`,
+      browserMetrics: candidateMetrics,
+    });
+
+    prevScore = candidateEval.overallScore;
+
+    if (candidateEval.passed && candidateEval.overallScore >= qualityTarget) {
+      stopReason = 'quality_target_met';
+      break;
+    }
+    if (!clearedA11yOrBlocking && delta < minDelta) {
+      stopReason = 'delta_below_threshold';
+      break;
+    }
+  }
+
+  return {
+    initialScore: initialEval.overallScore,
+    finalScore: bestEval.overallScore,
+    bestScore: bestEval.overallScore,
+    bestIteration,
+    rolledBackToBest,
+    stopReason,
+    iterationsRun,
+    totalCostUnits,
+    totalElapsedMs: Date.now() - startTime,
+    bestState,
+    bestEvaluation: bestEval,
+    initialBrowserMetrics,
+    bestBrowserMetrics,
     history,
   };
 }

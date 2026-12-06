@@ -9,6 +9,7 @@ export * from './cross-compare.js';
 export * from './knowledge-publisher.js';
 export * from './update-tracker.js';
 export * from './custom-registry.js';
+export * from './runtime-benchmark.js';
 export {
   main as runBenchmarkCli,
   runBenchmarkPipeline,

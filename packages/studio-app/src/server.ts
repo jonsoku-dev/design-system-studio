@@ -7,6 +7,7 @@ import {
 import type { AddressInfo } from 'node:net';
 import { URL } from 'node:url';
 import { PrivacyIsolationError } from '@dss/benchmark-pipeline';
+import { ReferencePathTraversalError } from '@dss/design-intelligence';
 import { ExtensionConflictError, PermissionDeniedError } from '@dss/integrations';
 import {
   ExternalProjectNotOptedInError,
@@ -116,6 +117,14 @@ function sendMappedError(res: ServerResponse, err: unknown): void {
       error: err.message,
       code: err.code,
       violations: err.violations,
+    });
+    return;
+  }
+  if (err instanceof ReferencePathTraversalError) {
+    sendJson(res, 403, {
+      error: err.message,
+      code: 'PATH_TRAVERSAL_REJECTED',
+      attemptedSource: err.attemptedSource,
     });
     return;
   }
@@ -396,6 +405,40 @@ export async function startStudioServer(
           body as unknown as ExternalOptInUpdateInput,
         );
         sendJson(res, 200, { externalOptIn });
+        return;
+      }
+
+      // 10. Q13 Reference Ingestion, Q14 Domain Research, Q37 Raster/SVG Asset Generation
+      if (method === 'POST' && pathname === '/api/references/ingest') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        if (!Array.isArray(body['references']) || body['references'].length === 0) {
+          throw new HttpBoundaryError(400, 'Field "references" must be a non-empty array.');
+        }
+        const result = await store.ingestReferencesForStudio(
+          body as Parameters<StudioStateStore['ingestReferencesForStudio']>[0],
+        );
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/research/domain') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        const result = await store.researchDomainForStudio(
+          body as Parameters<StudioStateStore['researchDomainForStudio']>[0],
+        );
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/assets/generate') {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        if (typeof body['subject'] !== 'string' || !body['subject'].trim()) {
+          throw new HttpBoundaryError(400, 'Field "subject" must be a non-empty string.');
+        }
+        const result = await store.generateAssetForStudio(
+          body as Parameters<StudioStateStore['generateAssetForStudio']>[0],
+        );
+        sendJson(res, 200, result);
         return;
       }
 

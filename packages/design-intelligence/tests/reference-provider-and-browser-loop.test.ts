@@ -1,0 +1,558 @@
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { deflateSync } from 'node:zlib';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { DesignSystemSpec, KnowledgeCatalog } from '@dss/core-graph';
+import {
+  HttpImageGenerationProvider,
+  LocalRasterSvgImageProvider,
+  ReferencePathTraversalError,
+  createHttpWebFetcher,
+  createImageProviderRegistry,
+  ingestReference,
+  ingestReferences,
+  researchDomain,
+  runBrowserVerifiedImprovementLoop,
+  type BrowserRenderMetrics,
+  type ImageGenerationRequest,
+  type ProjectBrief,
+} from '../src/index.js';
+
+const tempDirs: string[] = [];
+const activeServers: Server[] = [];
+
+function makeTempDir(prefix = 'dss-m7c-test-'): string {
+  const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+async function startLocalServer(
+  handler: Parameters<typeof createServer>[0],
+): Promise<{ url: string; server: Server }> {
+  const server = createServer(handler);
+  activeServers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address() as AddressInfo;
+  return { url: `http://127.0.0.1:${addr.port}`, server };
+}
+
+function makeMinimalPdfWithFlateStream(plainLine: string, compressedLine: string): Buffer {
+  const compressedOps = deflateSync(
+    Buffer.from(`BT /F1 14 Tf (${compressedLine}) Tj ET`, 'latin1'),
+  );
+  const part1 = Buffer.from(
+    `%PDF-1.4\n1 0 obj << /Type /Font /BaseFont /Helvetica-Bold >> endobj\n2 0 obj << /Length 64 >>\nstream\nBT /F1 18 Tf (${plainLine}) Tj ET\nendstream\nendobj\n3 0 obj << /Filter /FlateDecode /Length ${compressedOps.length} >>\nstream\n`,
+    'latin1',
+  );
+  const part2 = Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1');
+  return Buffer.concat([part1, compressedOps, part2]);
+}
+
+function makeMinimalCatalog(): KnowledgeCatalog {
+  return {
+    version: '1.0.0',
+    generatedAt: '2026-12-06T00:00:00.000Z',
+    sources: [],
+    patterns: [],
+    antiPatterns: [],
+  };
+}
+
+function makeTestSpec(): DesignSystemSpec {
+  return {
+    id: 'm7c-test-ds',
+    name: 'M7c Test System',
+    version: '1.0.0',
+    description: 'Clean design system spec for testing async Chrome-verified refinement.',
+    principles: ['Accessible contrast first', 'Responsive mobile ergonomics'],
+    tokens: [
+      { id: 'c-surf', name: 'color.surface.default', category: 'color', tier: 'semantic', value: '#FFFFFF', modes: { light: '#FFFFFF', dark: '#111418' } },
+      { id: 'c-ink', name: 'color.ink.primary', category: 'color', tier: 'semantic', value: '#111827', modes: { light: '#111827', dark: '#F3F4F6' } },
+      { id: 'c-brand', name: 'color.brand.primary', category: 'color', tier: 'semantic', value: '#1D3557', modes: { light: '#1D3557', dark: '#60A5FA' } },
+      { id: 'c-on', name: 'color.brand.onPrimary', category: 'color', tier: 'semantic', value: '#FFFFFF', modes: { light: '#FFFFFF', dark: '#111418' } },
+      { id: 't-disp', name: 'typography.font.display', category: 'typography', tier: 'semantic', value: '"Plus Jakarta Sans", sans-serif' },
+      { id: 't-body', name: 'typography.font.body', category: 'typography', tier: 'semantic', value: '"IBM Plex Sans", sans-serif' },
+      { id: 't-lh', name: 'typography.lineHeight.body', category: 'typography', tier: 'semantic', value: '1.6' },
+      { id: 's-1', name: 'space.1', category: 'spacing', tier: 'semantic', value: '4px' },
+      { id: 's-2', name: 'space.2', category: 'spacing', tier: 'semantic', value: '8px' },
+      { id: 's-4', name: 'space.4', category: 'spacing', tier: 'semantic', value: '16px' },
+      { id: 's-6', name: 'space.6', category: 'spacing', tier: 'semantic', value: '24px' },
+      { id: 'm-fast', name: 'motion.duration.fast', category: 'motion', tier: 'semantic', value: '140ms' },
+      { id: 'm-norm', name: 'motion.duration.normal', category: 'motion', tier: 'semantic', value: '220ms' },
+      { id: 'm-ease', name: 'motion.easing.standard', category: 'motion', tier: 'semantic', value: 'cubic-bezier(0.2, 0, 0, 1)' },
+    ],
+    components: [
+      {
+        id: 'Button',
+        name: 'Button',
+        category: 'component',
+        description: 'Primary action button',
+        variants: [{ name: 'size', values: ['md', 'lg'] }],
+        states: [{ name: 'hover', description: 'Hover elevation' }],
+        accessibility: { role: 'button', keyboardInteractions: ['Enter', 'Space'], ariaAttributes: ['aria-disabled'] },
+        tokenRefs: ['color.brand.primary'],
+      },
+      {
+        id: 'Dialog',
+        name: 'Dialog',
+        category: 'component',
+        description: 'Accessible dialog',
+        variants: [{ name: 'size', values: ['md'] }],
+        states: [{ name: 'open', description: 'Visible' }],
+        accessibility: { role: 'dialog', keyboardInteractions: ['Escape'], ariaAttributes: ['aria-modal'] },
+        tokenRefs: ['color.surface.default'],
+      },
+      {
+        id: 'Tabs',
+        name: 'Tabs',
+        category: 'component',
+        description: 'Accessible tabs',
+        variants: [{ name: 'variant', values: ['underline'] }],
+        states: [{ name: 'selected', description: 'Active tab' }],
+        accessibility: { role: 'tablist', keyboardInteractions: ['ArrowRight', 'ArrowLeft'], ariaAttributes: ['aria-selected'] },
+        tokenRefs: ['color.brand.primary'],
+      },
+    ],
+    decisions: [
+      {
+        id: 'dec-1',
+        title: 'Adopt WCAG AA contrast tokens',
+        purpose: 'Ensure readable contrast on light and dark modes',
+        chosen: 'High-contrast navy and slate tokens',
+        alternatives: [{ option: 'Pastel gray text', rejectedReason: 'Fails 4.5:1 ratio' }],
+        impact: ['color', 'accessibility'],
+        verificationStatus: 'verified',
+        createdAt: '2026-12-06T00:00:00.000Z',
+      },
+    ],
+    metadata: { identityAnchorHash: 'anchor-m7c' },
+  };
+}
+
+afterEach(async () => {
+  while (activeServers.length > 0) {
+    const srv = activeServers.pop()!;
+    await new Promise<void>((resolve) => srv.close(() => resolve()));
+  }
+  while (tempDirs.length > 0) {
+    rmSync(tempDirs.pop()!, { recursive: true, force: true });
+  }
+});
+
+describe('Q13 real reference ingester', () => {
+  it('parses local CSS, DTCG/Figma JSON, TSX, SVG, Markdown, and PDF (including FlateDecode) with aspect scoping', async () => {
+    const baseDir = makeTempDir();
+    writeFileSync(
+      path.join(baseDir, 'tokens.css'),
+      `:root {
+        --color-brand-primary: #1D4ED8;
+        --color-surface-base: #F8FAFC;
+        --font-body: "IBM Plex Sans", sans-serif;
+        --motion-fast: 150ms;
+      }
+      body { font-family: "IBM Plex Sans", sans-serif; color: #0F172A; transition: transform 180ms ease; }`,
+    );
+    writeFileSync(
+      path.join(baseDir, 'figma-vars.json'),
+      JSON.stringify({
+        variableCollections: [{ id: 'col-1', name: 'Brand' }],
+        variables: [
+          {
+            name: 'color/accent',
+            resolvedType: 'COLOR',
+            valuesByMode: { light: { r: 0.06, g: 0.46, b: 0.43, a: 1 } },
+          },
+          {
+            name: 'typography/family',
+            resolvedType: 'STRING',
+            valuesByMode: { light: 'Pretendard Variable, sans-serif' },
+          },
+        ],
+      }),
+    );
+    writeFileSync(
+      path.join(baseDir, 'ActionButton.tsx'),
+      `export interface ActionButtonProps {
+        variant?: 'primary' | 'secondary';
+        disabled?: boolean;
+        onPress: () => void;
+      }
+      export function ActionButton(props: ActionButtonProps) {
+        return <button role="button" style={{ background: '#1D4ED8' }}>Save</button>;
+      }`,
+    );
+    writeFileSync(
+      path.join(baseDir, 'logo.svg'),
+      `<svg viewBox="0 0 64 64"><title>Acme Mark</title><rect width="64" height="64" fill="#111827"/><path d="M8 32L32 8L56 32" stroke="#38BDF8" stroke-width="3"/></svg>`,
+    );
+    writeFileSync(
+      path.join(baseDir, 'guide.md'),
+      `# Brand Editorial Guide\n## Voice and Tone\nWrite direct, trustworthy sentences with clear pricing like #0F766E.\n`,
+    );
+    writeFileSync(
+      path.join(baseDir, 'brand-guide.pdf'),
+      makeMinimalPdfWithFlateStream(
+        'Aurora Brand Guideline #1D3557',
+        'FlateDecode Typography Spec font-family: Plus Jakarta Sans',
+      ),
+    );
+
+    const results = await ingestReferences(
+      [
+        { source: './tokens.css', aspects: ['color', 'typography', 'motion'] },
+        { source: './figma-vars.json' },
+        { source: './ActionButton.tsx', aspects: ['interaction'], excludeAspects: ['color'] },
+        { source: './logo.svg' },
+        { source: './guide.md', aspects: ['writing'] },
+        { source: './brand-guide.pdf' },
+      ],
+      { baseDir },
+    );
+
+    expect(results).toHaveLength(6);
+    expect(results.every((r) => r.status === 'ingested')).toBe(true);
+
+    // CSS
+    expect(results[0]!.extractedSignals.colors).toContain('#1D4ED8');
+    expect(results[0]!.extractedSignals.fontFamilies.some((f) => f.includes('IBM Plex Sans'))).toBe(true);
+    expect(results[0]!.extractedSignals.cssCustomProperties['--color-brand-primary']).toBe('#1D4ED8');
+    expect(results[0]!.extractedSignals.motionCues.length).toBeGreaterThan(0);
+
+    // Figma JSON
+    expect(results[1]!.extractedSignals.sourceFormat).toBe('figma-json');
+    expect(results[1]!.extractedSignals.colors).toContain('#0F756E');
+    expect(results[1]!.extractedSignals.fontFamilies).toContain('Pretendard Variable, sans-serif');
+
+    // TSX with color excluded
+    expect(results[2]!.extractedSignals.componentExports).toContain('ActionButton');
+    expect(results[2]!.extractedSignals.propNames).toEqual(expect.arrayContaining(['variant', 'disabled', 'onPress']));
+    expect(results[2]!.extractedSignals.ariaRoles).toContain('button');
+    expect(results[2]!.extractedSignals.colors).toEqual([]);
+    expect(results[2]!.extractedSignals.excludedAspects).toContain('color');
+
+    // SVG
+    expect(results[3]!.extractedSignals.svgStats?.pathCount).toBe(1);
+    expect(results[3]!.extractedSignals.svgStats?.shapeCount).toBe(2);
+    expect(results[3]!.extractedSignals.svgStats?.colors).toEqual(expect.arrayContaining(['#111827', '#38BDF8']));
+
+    // Markdown
+    expect(results[4]!.extractedSignals.headings).toEqual(['Brand Editorial Guide', 'Voice and Tone']);
+    expect(results[4]!.extractedSignals.colors).toEqual([]); // writing only -> color omitted
+
+    // PDF (uncompressed + FlateDecode)
+    expect(results[5]!.extractedSignals.sourceFormat).toBe('pdf');
+    expect(results[5]!.extractedSignals.pdfText).toContain('Aurora Brand Guideline #1D3557');
+    expect(results[5]!.extractedSignals.pdfText).toContain('FlateDecode Typography Spec');
+    expect(results[5]!.extractedSignals.colors).toContain('#1D3557');
+    expect(results[5]!.extractedSignals.fontFamilies).toContain('Helvetica-Bold');
+  });
+
+  it('rejects local path traversal and symlink escapes outside baseDir', async () => {
+    const outerDir = makeTempDir('dss-outer-');
+    const baseDir = makeTempDir('dss-inner-');
+    const secretFile = path.join(outerDir, 'secret.css');
+    writeFileSync(secretFile, ':root { --secret: #FF0000; }');
+    symlinkSync(secretFile, path.join(baseDir, 'escape-link.css'));
+
+    await expect(ingestReference('../secret.css', { baseDir })).rejects.toThrow(
+      ReferencePathTraversalError,
+    );
+    await expect(ingestReference(secretFile, { baseDir })).rejects.toThrow(
+      ReferencePathTraversalError,
+    );
+    await expect(ingestReference('./escape-link.css', { baseDir })).rejects.toThrow(
+      ReferencePathTraversalError,
+    );
+  });
+
+  it('fetches real HTTP HTML references and respects offline: true', async () => {
+    let hitCount = 0;
+    const { url } = await startLocalServer((_req, res) => {
+      hitCount += 1;
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html><html><head><title>Nordic Fintech Reference</title>
+        <style>:root { --brand-primary: #0F766E; --surface: #FFFFFF; } body { font-family: "Inter", sans-serif; color: #0F172A; }</style>
+      </head><body><nav><a href="#">Home</a></nav><main><h1>Instant Transfer</h1><div class="card"><button>Send</button></div></main></body></html>`);
+    });
+
+    const skipped = await ingestReference(url, { offline: true });
+    expect(skipped.status).toBe('offline-skipped');
+    expect(hitCount).toBe(0);
+
+    const live = await ingestReference(
+      { source: url, aspects: ['typography', 'layout', 'writing'], excludeAspects: ['color'] },
+      { offline: false, timeoutMs: 5000 },
+    );
+    expect(hitCount).toBe(1);
+    expect(live.status).toBe('ingested');
+    expect(live.httpStatus).toBe(200);
+    expect(live.extractedSignals.title).toBe('Nordic Fintech Reference');
+    expect(live.extractedSignals.headings).toContain('Instant Transfer');
+    expect(live.extractedSignals.fontFamilies.some((f) => f.includes('Inter'))).toBe(true);
+    expect(live.extractedSignals.structuralCues.buttons).toBe(1);
+    expect(live.extractedSignals.structuralCues.cards).toBe(1);
+    expect(live.extractedSignals.structuralCues.navs).toBe(1);
+    expect(live.extractedSignals.colors).toEqual([]); // excluded aspect respected
+  });
+});
+
+describe('Q14 pluggable HTTP web research connector', () => {
+  it('merges structured JSON and HTML responses in researchDomain and blocks network when offline: true', async () => {
+    let requestCount = 0;
+    const { url } = await startLocalServer((req, res) => {
+      requestCount += 1;
+      const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
+      if (reqUrl.pathname === '/json') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            summary: 'Live fintech benchmark synthesis.',
+            findings: [
+              {
+                title: 'Tabular transfer ledger',
+                url: 'https://example.test/ledger',
+                summary: 'Use tabular-nums and sticky primary CTA for transfer confirmation.',
+                patterns: ['tabular-nums', 'sticky-cta'],
+              },
+            ],
+            competitors: [
+              {
+                name: 'NordicPay Live',
+                market: 'en-US',
+                designPatterns: ['high-contrast-ledger'],
+                strengths: ['Fast transfer receipts'],
+                differentiationOpportunity: 'Clearer multi-currency fee preview',
+              },
+            ],
+            differentiators: ['Instant fee transparency card'],
+          }),
+        );
+        return;
+      }
+
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html><html><head><title>HTML UX Research Feed</title></head>
+        <body><h1>Competitor: AeroBank</h1><h2>Differentiator: Calm editorial clarity</h2>
+        <p>Users trust transparent confirmation bars with unambiguous totals.</p></body></html>`);
+    });
+
+    const brief: ProjectBrief = {
+      projectId: 'fintech-research-test',
+      prompt: 'Build a calm fintech banking design system',
+      domain: 'fintech',
+      locale: 'en-US',
+      targetAudience: 'retail banking users',
+      platforms: ['web'],
+      accessibilityTarget: 'WCAG-AA',
+      constraints: [],
+    };
+    const catalog = makeMinimalCatalog();
+
+    // Offline guard must block network
+    const offlineReport = await researchDomain(brief, catalog, {
+      offline: true,
+      webFetcher: createHttpWebFetcher({ endpointUrl: `${url}/json` }),
+    });
+    expect(offlineReport.externalNetworkUsed).toBe(false);
+    expect(requestCount).toBe(0);
+
+    // Live JSON endpoint
+    const jsonReport = await researchDomain(brief, catalog, {
+      offline: false,
+      webFetcher: createHttpWebFetcher({ endpointUrl: `${url}/json` }),
+    });
+    expect(requestCount).toBe(1);
+    expect(jsonReport.externalNetworkUsed).toBe(true);
+    expect(jsonReport.externalFindings?.length).toBe(1);
+    expect(jsonReport.competitors.some((c) => c.name === 'NordicPay Live')).toBe(true);
+    expect(jsonReport.differentiationDirections).toContain('Instant fee transparency card');
+
+    // Live HTML endpoint
+    const htmlReport = await researchDomain(brief, catalog, {
+      offline: false,
+      webFetcher: createHttpWebFetcher({ endpointUrl: `${url}/html` }),
+    });
+    expect(requestCount).toBe(2);
+    expect(htmlReport.externalNetworkUsed).toBe(true);
+    expect(htmlReport.competitors.some((c) => c.name === 'AeroBank')).toBe(true);
+    expect(htmlReport.differentiationDirections.some((d) => d.includes('Calm editorial clarity'))).toBe(true);
+  });
+});
+
+describe('Q37 raster PNG + HTTP image provider adapters', () => {
+  const sampleReq: ImageGenerationRequest = {
+    kind: 'illustration',
+    subject: 'Calm fintech wallet onboarding',
+    artDirectionPrompt: 'Editorial geometric composition, high contrast, restrained palette',
+    palette: ['#F8FAFC', '#1D4ED8', '#0EA5E9', '#0F172A'],
+    aspectRatio: '16:9',
+  };
+
+  it('generates deterministic pure-Node valid PNG data URLs and matching SVG markup', async () => {
+    const provider = new LocalRasterSvgImageProvider();
+    const res1 = await provider.generate(sampleReq);
+    const res2 = await provider.generate(sampleReq);
+
+    expect(res1.status).toBe('generated');
+    expect(res1.mimeType).toBe('image/png');
+    expect(res1.uriOrData).toBe(res2.uriOrData);
+    expect(res1.uriOrData.startsWith('data:image/png;base64,')).toBe(true);
+
+    const pngBytes = Buffer.from(res1.uriOrData.slice('data:image/png;base64,'.length), 'base64');
+    expect(pngBytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true);
+    // Verify IHDR dimensions (16:9 -> 160x90)
+    expect(pngBytes.readUInt32BE(16)).toBe(160);
+    expect(pngBytes.readUInt32BE(20)).toBe(90);
+    expect(res1.svgMarkup).toContain('<svg');
+    expect(res1.svgMarkup).toContain('#1D4ED8');
+  });
+
+  it('POSTs ImageGenerationRequest to HTTP provider, validates responses, and handles errors/fallbacks', async () => {
+    let lastPosted: ImageGenerationRequest | null = null;
+    const { url } = await startLocalServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (c) => chunks.push(Buffer.from(c)));
+      req.on('end', () => {
+        if (req.url === '/ok') {
+          lastPosted = JSON.parse(Buffer.concat(chunks).toString('utf8')) as ImageGenerationRequest;
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              status: 'generated',
+              mimeType: 'image/png',
+              uriOrData: 'data:image/png;base64,iVBORw0KGgo=',
+              appliedArtDirection: `Remote rendered: ${lastPosted.subject}`,
+            }),
+          );
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ invalid: true }));
+      });
+    });
+
+    const registry = createImageProviderRegistry({
+      httpEndpointUrl: `${url}/ok`,
+      httpFallbackToLocal: false,
+    });
+    expect(registry.list()).toEqual(
+      expect.arrayContaining(['local-raster-svg-provider', 'http-image-generation-provider']),
+    );
+
+    const generated = await registry.generate(sampleReq);
+    expect(generated.provider).toBe('http-image-generation-provider');
+    expect(generated.result.mimeType).toBe('image/png');
+    expect(generated.result.appliedArtDirection).toContain('Calm fintech wallet onboarding');
+    expect(lastPosted?.aspectRatio).toBe('16:9');
+
+    // Misconfigured endpoint throws clear error without fallback
+    const badProvider = new HttpImageGenerationProvider({ endpointUrl: `${url}/bad` });
+    await expect(badProvider.generate(sampleReq)).rejects.toThrow(/malformed JSON/i);
+
+    // Misconfigured endpoint falls back cleanly when fallbackProvider is set
+    const fallbackProvider = new HttpImageGenerationProvider({
+      endpointUrl: `${url}/bad`,
+      fallbackProvider: new LocalRasterSvgImageProvider(),
+    });
+    const fallbackRes = await fallbackProvider.generate(sampleReq);
+    expect(fallbackRes.status).toBe('deferred-to-svg-fallback');
+    expect(fallbackRes.uriOrData.startsWith('data:image/png;base64,')).toBe(true);
+  });
+});
+
+describe('Q48 async browser-verified auto-improvement loop', () => {
+  it('incorporates real DOM defects into evaluation, repairs them, and rolls back regressions', async () => {
+    const spec = makeTestSpec();
+    const flawedHtml = `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"/><style>body{background:#f3f4f6;color:#9ca3af;} .wide{width:1600px;}</style></head><body><main><h1>Draft</h1><div class="wide"><button style="height:24px;">Tiny</button></div></main></body></html>`;
+
+    const probeCalls: number[] = [];
+    const repairResult = await runBrowserVerifiedImprovementLoop(
+      { spec, renderedHtml: flawedHtml },
+      {
+        purpose: 'fintech',
+        qualityTarget: 85,
+        maxIterations: 3,
+        browserProbe: async (state, iteration): Promise<BrowserRenderMetrics> => {
+          probeCalls.push(iteration);
+          const hasFixed = state.renderedHtml.includes('Browser-verified auto-repair');
+          return hasFixed
+            ? {
+                viewport: '390x844',
+                contrastViolations: 0,
+                horizontalOverflowPx: 0,
+                minTapTargetPx: 44,
+                focusableInteractiveCount: 3,
+                avgFrameMs: 14.2,
+                reducedMotionRespected: true,
+                loadedFontsCount: 2,
+              }
+            : {
+                viewport: '390x844',
+                contrastViolations: 2,
+                horizontalOverflowPx: 420,
+                minTapTargetPx: 24,
+                focusableInteractiveCount: 1,
+                avgFrameMs: 24.5,
+                reducedMotionRespected: false,
+                loadedFontsCount: 1,
+              };
+        },
+      },
+    );
+
+    expect(probeCalls).toEqual([0, 1]);
+    expect(repairResult.initialBrowserMetrics.contrastViolations).toBe(2);
+    expect(repairResult.bestBrowserMetrics.contrastViolations).toBe(0);
+    expect(repairResult.bestBrowserMetrics.horizontalOverflowPx).toBe(0);
+    expect(repairResult.bestScore).toBeGreaterThan(repairResult.initialScore);
+    expect(repairResult.bestEvaluation.passed).toBe(true);
+    expect(repairResult.rolledBackToBest).toBe(false);
+
+    // Regression rollback test
+    const regressionResult = await runBrowserVerifiedImprovementLoop(
+      repairResult.bestState,
+      {
+        purpose: 'fintech',
+        qualityTarget: 99,
+        maxIterations: 3,
+        refineStep: (current) => ({
+          spec: current.spec,
+          renderedHtml: current.renderedHtml + '<!-- injected-regression -->',
+        }),
+        browserProbe: async (state): Promise<BrowserRenderMetrics> => {
+          const broken = state.renderedHtml.includes('injected-regression');
+          return broken
+            ? {
+                viewport: '390x844',
+                contrastViolations: 3,
+                horizontalOverflowPx: 240,
+                minTapTargetPx: 20,
+                focusableInteractiveCount: 1,
+                avgFrameMs: 28,
+                reducedMotionRespected: false,
+                loadedFontsCount: 1,
+              }
+            : {
+                viewport: '390x844',
+                contrastViolations: 0,
+                horizontalOverflowPx: 0,
+                minTapTargetPx: 44,
+                focusableInteractiveCount: 3,
+                avgFrameMs: 13.5,
+                reducedMotionRespected: true,
+                loadedFontsCount: 2,
+              };
+        },
+      },
+    );
+
+    expect(regressionResult.rolledBackToBest).toBe(true);
+    expect(regressionResult.stopReason).toBe('rolled_back_regression');
+    expect(regressionResult.bestState.renderedHtml).not.toContain('injected-regression');
+    expect(regressionResult.bestBrowserMetrics.contrastViolations).toBe(0);
+  });
+});

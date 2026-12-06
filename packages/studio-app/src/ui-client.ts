@@ -305,6 +305,8 @@ export const STUDIO_CLIENT_JS = String.raw`
     updateFoundationLiveStage();
   }
 
+  let activeMotionRafId = 0;
+
   function updateFoundationLiveStage() {
     const primary = $('input-primary-color').value || '#2563EB';
     const radius = ($('input-radius').value || '10') + 'px';
@@ -321,19 +323,34 @@ export const STUDIO_CLIENT_JS = String.raw`
     $('input-motion-duration-val').textContent = durMs + 'ms';
 
     const stage = $('foundations-live-stage');
+    const effectiveMs = reduced ? 0 : Math.max(10, Math.round(durMs / speed));
     if (stage) {
       stage.style.setProperty('--preview-primary', primary);
       stage.style.setProperty('--preview-radius', radius);
       stage.style.setProperty('--preview-padding', spacing);
       stage.style.setProperty('--preview-font', font);
-      stage.style.setProperty('--preview-duration', reduced ? '0ms' : Math.round(durMs / speed) + 'ms');
+      stage.style.setProperty('--preview-duration', effectiveMs + 'ms');
       stage.style.setProperty('--preview-easing', easing);
     }
     const motionBadge = $('motion-stage-meta');
     if (motionBadge) {
       motionBadge.textContent = reduced
-        ? 'Reduced Motion Active (0ms instant transitions)'
-        : Math.round(durMs / speed) + 'ms · ' + easing + ' · ' + speed + 'x';
+        ? 'Reduced Motion Active (<= 10ms clamp: 0ms)'
+        : effectiveMs + 'ms · ' + easing + ' · ' + speed + 'x';
+    }
+    const fpsReadout = $('motion-fps-readout');
+    if (fpsReadout) {
+      fpsReadout.dataset.reducedMotion = reduced ? 'true' : 'false';
+      fpsReadout.dataset.effectiveDurationMs = String(effectiveMs);
+      if (reduced) {
+        if (activeMotionRafId) {
+          cancelAnimationFrame(activeMotionRafId);
+          activeMotionRafId = 0;
+        }
+        fpsReadout.textContent = 'Reduced-motion clamp: <= 10ms (0ms active)';
+      } else if (!fpsReadout.dataset.fps || fpsReadout.textContent.indexOf('Reduced-motion') !== -1) {
+        fpsReadout.textContent = 'rAF: ready · ' + effectiveMs + 'ms (' + speed + 'x)';
+      }
     }
   }
 
@@ -993,7 +1010,76 @@ export const STUDIO_CLIENT_JS = String.raw`
     $('btn-play-motion').addEventListener('click', () => {
       const puck = $('motion-demo-puck');
       if (!puck) return;
+      if (activeMotionRafId) {
+        cancelAnimationFrame(activeMotionRafId);
+        activeMotionRafId = 0;
+      }
+      updateFoundationLiveStage();
       puck.classList.toggle('is-active');
+
+      const durMs = parseInt($('input-motion-duration').value || '220', 10);
+      const speed = parseFloat($('select-motion-speed').value || '1');
+      const reduced = $('toggle-reduced-motion').checked;
+      const effectiveMs = reduced ? 0 : Math.max(10, Math.round(durMs / speed));
+      const readout = $('motion-fps-readout');
+      if (!readout) return;
+
+      if (reduced) {
+        readout.dataset.reducedMotion = 'true';
+        readout.dataset.effectiveDurationMs = '0';
+        readout.dataset.fps = '0';
+        readout.dataset.avgFrameMs = '0';
+        readout.dataset.maxFrameDeltaMs = '0';
+        readout.dataset.frames = '0';
+        readout.textContent = 'Reduced-motion clamp: <= 10ms (0ms instant)';
+        return;
+      }
+
+      const sampleWindowMs = Math.max(220, Math.min(1100, effectiveMs + 80));
+      const deltas = [];
+      let startTs = 0;
+      let prevTs = 0;
+
+      const tick = (ts) => {
+        if (!startTs) {
+          startTs = ts;
+          prevTs = ts;
+        } else {
+          const dt = ts - prevTs;
+          if (dt > 0) deltas.push(dt);
+          prevTs = ts;
+        }
+        const elapsed = ts - startTs;
+        if (deltas.length > 0) {
+          const sum = deltas.reduce((a, b) => a + b, 0);
+          const avgMs = sum / deltas.length;
+          const maxMs = Math.max.apply(null, deltas);
+          const fps = avgMs > 0 ? Math.min(240, 1000 / avgMs) : 60;
+          readout.dataset.reducedMotion = 'false';
+          readout.dataset.effectiveDurationMs = String(effectiveMs);
+          readout.dataset.fps = fps.toFixed(1);
+          readout.dataset.avgFrameMs = avgMs.toFixed(2);
+          readout.dataset.maxFrameDeltaMs = maxMs.toFixed(2);
+          readout.dataset.frames = String(deltas.length);
+          readout.textContent =
+            fps.toFixed(1) +
+            ' FPS · avg ' +
+            avgMs.toFixed(1) +
+            'ms · max ' +
+            maxMs.toFixed(1) +
+            'ms · ' +
+            effectiveMs +
+            'ms (' +
+            speed +
+            'x)';
+        }
+        if (elapsed < sampleWindowMs) {
+          activeMotionRafId = requestAnimationFrame(tick);
+        } else {
+          activeMotionRafId = 0;
+        }
+      };
+      activeMotionRafId = requestAnimationFrame(tick);
     });
 
     $('btn-save-token-edit').addEventListener('click', async () => {
