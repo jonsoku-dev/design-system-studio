@@ -12,6 +12,7 @@ import {
   SeparationOfPowersError,
   type GovernanceActionCategory,
   type GovernanceActorRecord,
+  type TamperViolation,
 } from './governance.js';
 import type { TelemetryEvent, TelemetrySignalType } from './telemetry.js';
 
@@ -93,6 +94,8 @@ export interface IsolatedPatchProposal {
   touchedPaths: string[];
   targetKinds: string[];
   changeSummary: string;
+  blockedByGovernance?: boolean;
+  governanceBlockReasons?: string[];
 }
 
 export interface CrossLocaleCheckRow {
@@ -114,6 +117,9 @@ export interface ProactiveDefectFinding {
   isolatedPatchProposal: IsolatedPatchProposal;
   crossLocaleRegressionMatrix: CrossLocaleCheckRow[];
   approvalReport: ApprovalReport;
+  blockedByGovernance?: boolean;
+  humanDiscussionRequired?: boolean;
+  governanceViolations?: TamperViolation[];
 }
 
 const DEFECT_SIGNAL_TYPES: ReadonlySet<TelemetrySignalType> = new Set([
@@ -205,15 +211,30 @@ export function huntRecurringDefects(
         ? affectedComponents.map((c) => `packages/design-intelligence/src/components/${c}.ts`)
         : [`packages/design-intelligence/src/layout/${slug}.ts`];
 
-    const isolatedPatchProposal: IsolatedPatchProposal = {
+    const candidatePatchProposal: IsolatedPatchProposal = {
       branchName: `self-imp/fix-${slug}`,
       touchedPaths,
       targetKinds: ['design-quality', 'source-code', 'regression-test'],
       changeSummary: `Apply isolated fix for recurring defect "${clusterKey}" observed ${clusterEvents.length} times.`,
     };
 
-    // Structural tamper guard check before emitting any patch proposal (Q57/Q64)
-    assertNoGovernanceTampering(isolatedPatchProposal);
+    // M10: Check candidate touchedPaths against structural tamper guard BEFORE emitting a patch proposal.
+    // Never let an untrusted defectKey (e.g. "golden-ratio-spacing") throw across the entire scan and brick future scans:
+    // isolate colliding clusters as governance-blocked discussion findings with empty touchedPaths.
+    const tamperCheck = checkGovernanceTampering(candidatePatchProposal);
+    const blockedByGovernance = tamperCheck.blocked;
+    const isolatedPatchProposal: IsolatedPatchProposal = blockedByGovernance
+      ? {
+          branchName: `self-imp/discussion-${idHash}`,
+          touchedPaths: [],
+          targetKinds: ['design-quality'],
+          changeSummary: `Blocked by governance tamper guard for "${clusterKey}" — requires human discussion before modifying protected paths (Q57/Q64).`,
+          blockedByGovernance: true,
+          governanceBlockReasons: tamperCheck.violations.map(
+            (v) => `${v.surface}=${v.value}: ${v.reason}`,
+          ),
+        }
+      : candidatePatchProposal;
 
     const localeHint = affectedLocales.length > 0 ? affectedLocales.join(', ') : 'multi-locale';
     const rootCauseHypothesis =
@@ -269,10 +290,15 @@ export function huntRecurringDefects(
           improved: false,
         },
       ],
-      remainingRisks: [
-        'Patch has not yet been implemented or verified in an isolated worktree.',
-        'Narrow mobile viewports may shift button or container height after line-wrap adjustment.',
-      ],
+      remainingRisks: blockedByGovernance
+        ? [
+            'Candidate path collided with governance-protected pattern; automatic patch proposal blocked and escalated for human discussion (Q57/Q64).',
+            ...tamperCheck.violations.map((v) => `${v.surface}=${v.value}: ${v.reason}`),
+          ]
+        : [
+            'Patch has not yet been implemented or verified in an isolated worktree.',
+            'Narrow mobile viewports may shift button or container height after line-wrap adjustment.',
+          ],
       affectedScreens:
         affectedComponents.length > 0
           ? affectedComponents.map((c) => `component:${c}`)
@@ -281,11 +307,16 @@ export function huntRecurringDefects(
         filesChanged: 0,
         insertions: 0,
         deletions: 0,
-        highlights: [
-          ...touchedPaths.map((p) => `Planned target: ${p}`),
-          `Planned reproducible test: ${reproducibleTestSpec.id}`,
-          isolatedPatchProposal.changeSummary,
-        ],
+        highlights: blockedByGovernance
+          ? [
+              'No code patch proposed — candidate path collided with governance-protected pattern; human discussion required (Q57/Q64).',
+              isolatedPatchProposal.changeSummary,
+            ]
+          : [
+              ...touchedPaths.map((p) => `Planned target: ${p}`),
+              `Planned reproducible test: ${reproducibleTestSpec.id}`,
+              isolatedPatchProposal.changeSummary,
+            ],
       },
       impactGraphUrns: impactUrns,
       evidenceRefs: [
@@ -296,6 +327,8 @@ export function huntRecurringDefects(
           verifiedAt: nowIso,
         },
       ],
+      initialStatus: blockedByGovernance ? 'discussing' : 'pending',
+      requiresDiscussion: blockedByGovernance ? true : undefined,
       actors: options?.actors,
       createdAt: nowIso,
     });
@@ -311,6 +344,13 @@ export function huntRecurringDefects(
       isolatedPatchProposal,
       crossLocaleRegressionMatrix,
       approvalReport,
+      ...(blockedByGovernance
+        ? {
+            blockedByGovernance: true,
+            humanDiscussionRequired: true,
+            governanceViolations: tamperCheck.violations,
+          }
+        : {}),
     });
   }
 
@@ -329,6 +369,8 @@ export interface FeatureCandidateFinding {
   rationale: string;
   evidenceEventIds: string[];
   approvalReport?: ApprovalReport;
+  blockedByGovernance?: boolean;
+  humanDiscussionRequired?: boolean;
 }
 
 const DIRECTION_CHANGE_KEYWORDS = [
@@ -393,7 +435,13 @@ export function exploreFeatureCandidates(
       (reqEvents.length * 10 + uniqueScopes * 15 + impactWeight * 10).toFixed(2),
     );
 
+    const featureTamperCheck = checkGovernanceTampering({
+      touchedPaths: [`packages/design-intelligence/src/features/${slug}.ts`],
+    });
+    const blockedByGovernance = featureTamperCheck.blocked;
+
     const altersDirection =
+      blockedByGovernance ||
       directionKeys.has(featureKey.toLowerCase()) ||
       reqEvents.some(
         (e) =>
@@ -410,7 +458,9 @@ export function exploreFeatureCandidates(
       ? buildApprovalReport({
           id: `imp_feat_${slug}_${idHash}`,
           title: `Feature Direction Discussion: ${featureKey}`,
-          summary: `Mined ${reqEvents.length} repeated requests across ${uniqueScopes} scope(s); alters product direction/scope so user discussion is required before implementation (Q60).`,
+          summary: blockedByGovernance
+            ? `Mined ${reqEvents.length} repeated requests across ${uniqueScopes} scope(s); candidate key collided with governance-protected pattern so human discussion is required (Q57/Q60).`
+            : `Mined ${reqEvents.length} repeated requests across ${uniqueScopes} scope(s); alters product direction/scope so user discussion is required before implementation (Q60).`,
           problem: `Users/agents repeatedly requested "${featureKey}" (${reqEvents.length} times).`,
           rootCause: 'Current design system scope does not cover this capability.',
           beforeAfterMetrics: [
@@ -422,7 +472,12 @@ export function exploreFeatureCandidates(
             },
             { label: 'Priority score', before: 0, after: priorityScore, improved: false },
           ],
-          remainingRisks: ['Expanding scope may alter product direction and maintenance commitments.'],
+          remainingRisks: blockedByGovernance
+            ? [
+                'Candidate feature key collided with governance-protected pattern; escalated for human discussion (Q57/Q64).',
+                ...featureTamperCheck.violations.map((v) => `${v.surface}=${v.value}: ${v.reason}`),
+              ]
+            : ['Expanding scope may alter product direction and maintenance commitments.'],
           affectedScreens: ['roadmap-scope'],
           codeDiffSummary: {
             filesChanged: 0,
@@ -454,11 +509,16 @@ export function exploreFeatureCandidates(
       priorityScore,
       scopeClassification,
       gate,
-      rationale: altersDirection
-        ? 'Alters product direction or supported scope; gated behind user discussion before coding (Q60).'
-        : 'Fits within current product goal; eligible for isolated experiment implementation (Q60).',
+      rationale: blockedByGovernance
+        ? 'Candidate key collided with governance-protected pattern; gated behind human discussion before coding (Q57/Q60).'
+        : altersDirection
+          ? 'Alters product direction or supported scope; gated behind user discussion before coding (Q60).'
+          : 'Fits within current product goal; eligible for isolated experiment implementation (Q60).',
       evidenceEventIds: reqEvents.map((e) => e.id),
       approvalReport,
+      ...(blockedByGovernance
+        ? { blockedByGovernance: true, humanDiscussionRequired: true }
+        : {}),
     });
   }
 

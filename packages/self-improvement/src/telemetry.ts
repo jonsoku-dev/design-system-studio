@@ -99,7 +99,7 @@ const SENSITIVE_KEY_PATTERNS: Array<{
     reason: 'COMPANY_PRIVATE_DATA',
   },
   {
-    regex: /(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|private[_-]?key|figma[_-]?token|bearer|auth[_-]?token)/i,
+    regex: /(api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?token|secret|password|passwd|db[_-]?pass|database[_-]?url|authorization|private[_-]?key|figma[_-]?token|bearer|auth[_-]?token)/i,
     reason: 'CREDENTIAL_LEAK',
   },
   {
@@ -123,27 +123,31 @@ const CREDENTIAL_VALUE_PATTERNS: RegExp[] = [
   /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,
   /-----BEGIN\s+(RSA|EC|OPENSSH|DSA|PGP)?\s*PRIVATE KEY-----/,
   /\bAKIA[0-9A-Z]{16}\b/,
-  // Escaped JSON key-value secrets (including prefixed env-style keys like DB_PASSWORD, AWS_SECRET_ACCESS_KEY)
-  /\\["'](?:[A-Za-z0-9_-]*(?:client[_-]?secret|password|passwd|secret[_-]?access[_-]?key|secret[_-]?key|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token|private[_-]?key)[A-Za-z0-9_-]*|token)\\["']\s*:\s*\\["'][^"'\r\n\\]+\\["']/i,
+  // Database / broker connection URIs (e.g. DATABASE_URL=postgres://user:pass@host/db)
+  /\b(?:DATABASE_URL|DB_URL|CONNECTION_STRING)\s*[:=]\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
+  /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|mssql):\/\/[^\s"'`,;)}\]]+/i,
+  // Escaped JSON key-value secrets (including prefixed env-style keys like DB_PASSWORD, DB_PASS, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)
+  /\\["'](?:[A-Za-z0-9_-]*(?:client[_-]?secret|password|passwd|db[_-]?pass|database[_-]?url|session[_-]?token|secret[_-]?access[_-]?key|secret[_-]?key|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token|private[_-]?key)[A-Za-z0-9_-]*|token)\\["']\s*:\s*\\["'][^"'\r\n\\]+\\["']/i,
   // Standard JSON key-value secrets (including prefixed env-style keys like {"DB_PASSWORD":"..."})
-  /["'](?:[A-Za-z0-9_-]*(?:client[_-]?secret|password|passwd|secret[_-]?access[_-]?key|secret[_-]?key|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token|private[_-]?key)[A-Za-z0-9_-]*|token)["']\s*:\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
-  // Env & YAML key-value secrets (e.g. DB_PASSWORD=x, DB_PASSWORD: x, AWS_SECRET_ACCESS_KEY: y)
-  /\b[A-Za-z0-9_-]*(?:client[_-]?secret|password|passwd|secret[_-]?access[_-]?key|secret[_-]?key|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token|private[_-]?key)[A-Za-z0-9_-]*\s*[:=]\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
+  /["'](?:[A-Za-z0-9_-]*(?:client[_-]?secret|password|passwd|db[_-]?pass|database[_-]?url|session[_-]?token|secret[_-]?access[_-]?key|secret[_-]?key|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token|private[_-]?key)[A-Za-z0-9_-]*|token)["']\s*:\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
+  // Env & YAML key-value secrets (e.g. DB_PASSWORD=x, DB_PASS=x, AWS_SESSION_TOKEN=y, AWS_SECRET_ACCESS_KEY: y)
+  /\b[A-Za-z0-9_-]*(?:client[_-]?secret|password|passwd|db[_-]?pass|database[_-]?url|session[_-]?token|secret[_-]?access[_-]?key|secret[_-]?key|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token|private[_-]?key)[A-Za-z0-9_-]*\s*[:=]\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
   /\b[A-Z0-9_]*TOKEN[A-Z0-9_]*\s*[:=]\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/,
+  /\bAWS_SESSION_TOKEN\b/,
 ];
 
 const EMAIL_PATTERN =
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?=$|[^A-Za-z0-9.-]|_)/;
 const PHONE_PATTERN =
   /(?:(?:\+|00)\d{1,3}[\s.-]\(?\d{1,4}\)?[\s.-]\d{3,4}[\s.-]\d{4}\b|(?<![A-Za-z0-9_+])\+[1-9]\d{9,14}\b|(?:(?:\+|00)\d{1,3}[\s.-]?|\b1[\s.-])?(?:\(\d{2,4}\)|\b0\d{1,3}|\b[2-9]\d{2})[\s.-]\d{3,4}[\s.-]\d{4}\b|\b010\d{8}\b)/;
-// Covers Korean resident (1-4) AND foreigner registration (5-8) numbers (M7)
-const KOREAN_RRN_HYPHEN_PATTERN = /\b\d{6}-[1-8]\d{6}\b/;
+// Covers Korean resident (1-4) AND foreigner registration (5-8) numbers with hyphen, space, or en-dash (M7/L4)
+const KOREAN_RRN_HYPHEN_PATTERN = /\b\d{6}[ \u2013-][1-8]\d{6}\b/;
 const KOREAN_RRN_UNHYPHEN_CANDIDATE_PATTERN = /\b(\d{2})(\d{2})(\d{2})([1-8]\d{6})\b/g;
 const FORMATTED_CARD_PATTERN = /\b(?:\d{4}[\s-]){3}\d{4}\b/;
 const CANDIDATE_CARD_SPAN_PATTERN = /\b(?:\d[\s-]?){13,19}\b/g;
 // Character-class slashes avoid embedding literal machine-path substrings in bundled artifacts.
 const LOCAL_MACHINE_PATH_PATTERN =
-  /(?:[/]Users[/]|[/]home[/]|[/]root[/]|[/]private[/]var[/]|[/]var[/]folders[/]|[A-Za-z]:(?:\\{1,2}|[/])[Uu]sers(?:\\{1,2}|[/]))[^\s"'`,;)}\]]+/;
+  /(?:[/]Users[/]|[/]home[/]|[/]root[/]|[/]private[/]var[/]|[/]private[/]tmp[/]|[/]Volumes[/]|[/]var[/]folders[/]|[A-Za-z]:(?:\\{1,2}|[/])[Uu]sers(?:\\{1,2}|[/]))[^\s"'`,;)}\]]+/;
 
 function isValidRrnDate(mmStr: string, ddStr: string): boolean {
   const mm = Number.parseInt(mmStr, 10);

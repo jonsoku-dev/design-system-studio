@@ -77,7 +77,7 @@ export interface HumanApprovalTokenRecord {
 }
 
 export interface HumanPublishTokenRecord {
-  token: string;
+  tokenHash: string;
   bundleDir: string;
   packageName?: string;
   version?: string;
@@ -147,11 +147,58 @@ export interface CreateRuntimeStateOptions {
   npmCommandRunner?: NpmPublishCommandRunner;
 }
 
+const MIN_HUMAN_TOKEN_TTL_MS = 1_000;
+const MAX_HUMAN_TOKEN_TTL_MS = 3_600_000;
 const DEFAULT_HUMAN_APPROVAL_TOKEN_TTL_MS = 10 * 60_000;
 export const GOVERNANCE_STATE_FILENAME = 'governance-state.json';
 
+function clampHumanTokenTtlMs(ttlMs: number | undefined): number {
+  if (typeof ttlMs !== 'number' || !Number.isFinite(ttlMs) || ttlMs <= 0) {
+    return DEFAULT_HUMAN_APPROVAL_TOKEN_TTL_MS;
+  }
+  return Math.min(MAX_HUMAN_TOKEN_TTL_MS, Math.max(MIN_HUMAN_TOKEN_TTL_MS, Math.trunc(ttlMs)));
+}
+
 function sha256Hex(value: string): string {
   return createHash('sha256').update(value).digest('hex');
+}
+
+function normalizePersistedPublishTokenRecord(
+  key: string,
+  raw: Record<string, unknown>,
+): HumanPublishTokenRecord | null {
+  const bundleDir = typeof raw['bundleDir'] === 'string' ? raw['bundleDir'] : '';
+  const issuedTo = typeof raw['issuedTo'] === 'string' ? raw['issuedTo'] : '';
+  const expiresAt = typeof raw['expiresAt'] === 'number' ? raw['expiresAt'] : 0;
+  if (!bundleDir || !issuedTo || !expiresAt) return null;
+
+  const rawToken = typeof raw['token'] === 'string' ? raw['token'] : '';
+  const tokenHash =
+    typeof raw['tokenHash'] === 'string' && raw['tokenHash']
+      ? raw['tokenHash']
+      : rawToken
+        ? sha256Hex(rawToken)
+        : key;
+
+  return {
+    tokenHash,
+    bundleDir,
+    packageName: typeof raw['packageName'] === 'string' ? raw['packageName'] : undefined,
+    version: typeof raw['version'] === 'string' ? raw['version'] : undefined,
+    access:
+      raw['access'] === 'public' || raw['access'] === 'restricted' ? raw['access'] : undefined,
+    registry: typeof raw['registry'] === 'string' ? raw['registry'] : undefined,
+    visibility:
+      raw['visibility'] === 'public' ||
+      raw['visibility'] === 'personal' ||
+      raw['visibility'] === 'private'
+        ? raw['visibility']
+        : undefined,
+    allowPublicPrivateOverride: raw['allowPublicPrivateOverride'] === true,
+    issuedTo,
+    expiresAt,
+    used: raw['used'] === true,
+  };
 }
 
 function normalizePersistedApprovalTokenRecord(
@@ -278,12 +325,17 @@ export function syncGovernanceStateFromDisk(state: StudioRuntimeState): void {
       }
     }
     if (raw.humanPublishTokens && typeof raw.humanPublishTokens === 'object') {
-      for (const [tok, rec] of Object.entries(raw.humanPublishTokens)) {
-        if (!rec || typeof rec !== 'object' || typeof rec.token !== 'string') continue;
-        const current = state.humanPublishTokens.get(tok);
+      for (const [tokKey, rec] of Object.entries(raw.humanPublishTokens)) {
+        if (!rec || typeof rec !== 'object') continue;
+        const normalized = normalizePersistedPublishTokenRecord(
+          tokKey,
+          rec as unknown as Record<string, unknown>,
+        );
+        if (!normalized) continue;
+        const current = state.humanPublishTokens.get(normalized.tokenHash);
         if (!current) {
-          state.humanPublishTokens.set(tok, { ...rec });
-        } else if (rec.used && !current.used) {
+          state.humanPublishTokens.set(normalized.tokenHash, normalized);
+        } else if (normalized.used && !current.used) {
           current.used = true;
         }
       }
@@ -329,9 +381,18 @@ export function saveApprovalReport(state: StudioRuntimeState, report: ApprovalRe
   persistGovernanceState(state);
 }
 
+const PLACEHOLDER_PUBLISH_ACTORS: ReadonlySet<string> = new Set([
+  'studio-operator',
+  'operator',
+  'default-operator',
+  'unknown',
+  'anonymous',
+]);
+
 export function isNonHumanPublishActor(actor: string | undefined): boolean {
   const trimmed = (actor ?? '').trim();
   if (!trimmed) return true;
+  if (PLACEHOLDER_PUBLISH_ACTORS.has(normalizeActorId(trimmed))) return true;
   return isNonHumanApproverId(trimmed);
 }
 
@@ -366,15 +427,13 @@ export function issueHumanPublishToken(
     err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
     throw err;
   }
-  const ttlMs =
-    typeof input.ttlMs === 'number' && Number.isFinite(input.ttlMs) && input.ttlMs > 0
-      ? input.ttlMs
-      : DEFAULT_HUMAN_APPROVAL_TOKEN_TTL_MS;
+  const ttlMs = clampHumanTokenTtlMs(input.ttlMs);
   const canonicalBundleDir = canonicalizeTokenPath(rawBundleDir);
   const manifestMeta = readBundlePackageMeta(canonicalBundleDir);
   const token = `hpt_${randomBytes(24).toString('hex')}`;
-  state.humanPublishTokens.set(token, {
-    token,
+  const tokenHash = sha256Hex(token);
+  state.humanPublishTokens.set(tokenHash, {
+    tokenHash,
     bundleDir: canonicalBundleDir,
     packageName: input.packageName?.trim() || manifestMeta.name || undefined,
     version: input.version?.trim() || manifestMeta.version || undefined,
@@ -407,7 +466,7 @@ export function consumeHumanPublishToken(
   const token = input.token?.trim();
   if (!token) return false;
   syncGovernanceStateFromDisk(state);
-  const record = state.humanPublishTokens.get(token);
+  const record = state.humanPublishTokens.get(sha256Hex(token));
   if (!record) return false;
   if (record.used) return false;
   if (Date.now() > record.expiresAt) return false;
@@ -465,7 +524,7 @@ export function issueHumanApprovalToken(
   syncGovernanceStateFromDisk(state);
   const existingReport = state.approvalReports.get(reportId);
   const computedReportHash = existingReport
-    ? (existingReport.contentHash ?? computeReportContentHash(existingReport))
+    ? computeReportContentHash(existingReport)
     : undefined;
   const contentHash = input.contentHash?.trim() || computedReportHash;
   if (!contentHash) {
@@ -478,10 +537,7 @@ export function issueHumanApprovalToken(
       `ContentHash mismatch when issuing humanApprovalToken for report "${reportId}".`,
     );
   }
-  const ttlMs =
-    typeof input.ttlMs === 'number' && Number.isFinite(input.ttlMs) && input.ttlMs > 0
-      ? input.ttlMs
-      : DEFAULT_HUMAN_APPROVAL_TOKEN_TTL_MS;
+  const ttlMs = clampHumanTokenTtlMs(input.ttlMs);
   const now = Date.now();
   const token = `hat_${randomBytes(24).toString('hex')}`;
   const tokenHash = sha256Hex(token);
@@ -528,7 +584,7 @@ export function consumeHumanApprovalToken(
   const existingReport = state.approvalReports.get(input.reportId);
   const expectedContentHash =
     input.contentHash?.trim() ||
-    (existingReport ? (existingReport.contentHash ?? computeReportContentHash(existingReport)) : '');
+    (existingReport ? computeReportContentHash(existingReport) : '');
   const record = validateHumanApprovalToken(state, {
     token: input.token,
     reportId: input.reportId,

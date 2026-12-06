@@ -183,15 +183,22 @@ export function resolveSafeInputPath(
   extraAllowedRoots: readonly string[] = [],
 ): string {
   const candidate = path.resolve(state.paths.workspaceRoot, rawPath);
+  if (state.paths.usingPluginRootTempFallback) {
+    const allowedViaExtra =
+      extraAllowedRoots.length > 0 &&
+      extraAllowedRoots.some((root) => isPathInsideRoot(candidate, root));
+    if (!allowedViaExtra) {
+      const err = new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
+      err.message =
+        `Workspace path rejected ("${rawPath}"): MCP launched from the plugin install directory without a target project root (isolated temp fallback active). ` +
+        `Set DSS_WORKSPACE=/abs/path/to/your-project (or pass --workspace <dir>) before reading or writing workspace files.`;
+      throw err;
+    }
+    return canonicalizePath(candidate);
+  }
   const allowedRoots = [state.paths.workspaceRoot, state.paths.stateDir, ...extraAllowedRoots];
   if (!allowedRoots.some((root) => isPathInsideRoot(candidate, root))) {
-    const err = new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
-    if (state.paths.usingPluginRootTempFallback) {
-      err.message =
-        `Path traversal rejected: "${rawPath}" escapes isolated plugin-root temp sandbox "${state.paths.workspaceRoot}". ` +
-        `MCP launched from the plugin install directory without a target project root; set DSS_WORKSPACE=/abs/path/to/your-project (or pass --workspace <dir>) to access project files.`;
-    }
-    throw err;
+    throw new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
   }
   return canonicalizePath(candidate);
 }
@@ -211,10 +218,47 @@ export function resolveSafeOutputPath(
     insideWorkspaceInternalDir ||
     /(^|\/)\.dss(-studio)?(\/|$)/i.test(posixCanonical) ||
     /(^|\/)\.dss(-studio)?(\/|$)/i.test(posixRaw) ||
+    /(^|\/)\.git(\/|$)/i.test(posixCanonical) ||
+    /(^|\/)\.git(\/|$)/i.test(posixRaw) ||
+    /(^|\/)\.env(\.[^/]*)?$/i.test(posixCanonical) ||
+    /(^|\/)\.env(\.[^/]*)?$/i.test(posixRaw) ||
+    /(^|\/)\.npmrc$/i.test(posixCanonical) ||
+    /(^|\/)\.npmrc$/i.test(posixRaw) ||
     PROTECTED_INTERNAL_STATE_FILES.has(baseName)
   ) {
     const err = new ReferencePathTraversalError(rawPath, state.paths.workspaceRoot);
-    err.message = `Path write rejected: "${rawPath}" targets protected internal state directory (.dss/.dss-studio) or state file ("${baseName}").`;
+    err.message = `Path write rejected: "${rawPath}" targets protected directory or sensitive file (.dss/.dss-studio/.git/.env/.npmrc/"${baseName}").`;
+    throw err;
+  }
+  return canonical;
+}
+
+export function resolveSafeStateHistoryPath(
+  rawPath: string,
+  state: StudioRuntimeState,
+  label = 'historyPath',
+): string {
+  const trimmed = rawPath.trim();
+  if (!trimmed) {
+    throw new Error(`${label} must be a non-empty path inside stateDir.`);
+  }
+  const candidate = path.resolve(state.paths.workspaceRoot, trimmed);
+  const canonical = canonicalizePath(candidate);
+  if (!isPathInsideRoot(canonical, state.paths.stateDir)) {
+    const err = new ReferencePathTraversalError(trimmed, state.paths.stateDir);
+    err.message = `Path write rejected: ${label} "${trimmed}" must stay strictly inside stateDir ("${state.paths.stateDir}").`;
+    throw err;
+  }
+  const ext = path.extname(canonical).toLowerCase();
+  if (ext !== '.json' && ext !== '.jsonl') {
+    throw new Error(
+      `Invalid ${label} "${trimmed}": file extension must be ".json" or ".jsonl".`,
+    );
+  }
+  const baseName = path.basename(canonical).toLowerCase();
+  if (PROTECTED_INTERNAL_STATE_FILES.has(baseName)) {
+    const err = new ReferencePathTraversalError(trimmed, state.paths.stateDir);
+    err.message = `Path write rejected: ${label} "${trimmed}" cannot target protected internal state file ("${baseName}").`;
     throw err;
   }
   return canonical;
@@ -351,9 +395,14 @@ function getSchedulerForState(
   historyPathOverride?: string,
 ): TriggerScheduler {
   if (historyPathOverride) {
-    const safeHistoryPath = resolveSafeOutputPath(historyPathOverride, state);
+    // M12: Confine scheduler historyPath strictly inside state.paths.stateDir (.json/.jsonl only)
+    const canonical = resolveSafeStateHistoryPath(
+      historyPathOverride,
+      state,
+      'scheduler historyPath',
+    );
     return new TriggerScheduler({
-      historyPath: safeHistoryPath,
+      historyPath: canonical,
       loop: state.improvementLoop,
       telemetryStore: state.telemetryStore,
       failureStore: state.failureStore,
@@ -1901,11 +1950,13 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
               spec: result.updatedSpec,
             });
           }
-          state.pushSpecRevision(
-            result.updatedSpec,
-            'dss_figma_sync',
-            `Figma live-sync cursor ${result.cursor} (${result.mergeResult.status})`,
-          );
+          if (!result.cleanApplyBlocked) {
+            state.pushSpecRevision(
+              result.updatedSpec,
+              'dss_figma_sync',
+              `Figma live-sync cursor ${result.cursor} (${result.mergeResult.status})`,
+            );
+          }
 
           return {
             mode,
@@ -2437,7 +2488,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
 
         const isTerminalTransition = nextStatus === 'approved' || nextStatus === 'rejected';
         const providedToken = asString(args['humanApprovalToken']);
-        const expectedContentHash = existing.contentHash ?? computeReportContentHash(existing);
+        const expectedContentHash = computeReportContentHash(existing);
 
         let isHumanApprover = false;
         if (isTerminalTransition) {
@@ -2614,6 +2665,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         });
         state.studioHandle = handle;
 
+        // Security invariant: NEVER return handle.operatorSecret in MCP dss_studio_start response.
         return {
           status: 'running',
           available: true,
@@ -2922,7 +2974,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
 
         const historyFilePathArg = asString(args['historyFilePath']);
         const historyFilePath = historyFilePathArg
-          ? resolveSafeOutputPath(historyFilePathArg, state)
+          ? resolveSafeStateHistoryPath(historyFilePathArg, state, 'cohort historyFilePath')
           : path.join(state.paths.stateDir, 'self-improvement', 'cohort-history.json');
 
         return await runMultiVersionCohortEvaluation({
@@ -3191,6 +3243,14 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
               type: 'string',
               enum: ['atelier', 'ledger', 'press', 'instrument', 'nordic', 'brutalist', 'glass'],
             },
+            scope: {
+              type: 'string',
+              description: 'Optional audit scope identifier for strict waiver scope matching.',
+            },
+            target: {
+              type: 'string',
+              description: 'Optional audit target identifier for strict waiver target matching.',
+            },
             mode: { type: 'string', enum: ['during', 'after', 'ask'] },
             strict: { type: 'boolean' },
             waivers: { type: 'array', items: { type: 'object' } },
@@ -3221,6 +3281,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           designMd: args['designMd'] === null ? null : asString(args['designMd']),
           spec,
           archetype: asString(args['archetype']) as DesignArchetypeId | undefined,
+          scope: asString(args['scope']),
+          target: asString(args['target']),
           mode: (asString(args['mode']) as AntiSlopWorkflowMode | undefined) ?? 'after',
           strict: asBoolean(args['strict']) === true,
           waivers: Array.isArray(args['waivers'])
@@ -3524,12 +3586,51 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const allowPublicPrivateOverride = asBoolean(args['allowPublicPrivateOverride']);
 
         if (action === 'prepare') {
+          let authorizedOverride = false;
+          if (allowPublicPrivateOverride === true) {
+            const failPrepareOverrideGate = (reason: string): never => {
+              const err = new Error(reason) as Error & { code?: string };
+              err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
+              throw err;
+            };
+            const userExplicitlyApproved = asBoolean(args['userExplicitlyApproved']);
+            const approvedBy = asString(args['approvedBy'])?.trim() ?? '';
+            const confirmationToken = asString(args['confirmationToken'])?.trim();
+            if (userExplicitlyApproved !== true) {
+              failPrepareOverrideGate(
+                'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: allowPublicPrivateOverride=true on action "prepare" requires userExplicitlyApproved: true, a real human approvedBy, and a valid human publish confirmationToken.',
+              );
+            }
+            if (!approvedBy || isNonHumanPublishActor(approvedBy)) {
+              failPrepareOverrideGate(
+                `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: allowPublicPrivateOverride=true on action "prepare" requires a real human operator in approvedBy; rejected "${approvedBy}".`,
+              );
+            }
+            const consumed = consumeHumanPublishToken(state, {
+              token: confirmationToken,
+              bundleDir: safeBundleDir,
+              approvedBy,
+              packageName,
+              version: asString(args['version']),
+              access,
+              registry,
+              visibility,
+              allowPublicPrivateOverride: true,
+            });
+            if (!consumed) {
+              failPrepareOverrideGate(
+                'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: allowPublicPrivateOverride=true on action "prepare" requires a valid, unused, unexpired human publish confirmationToken bound to bundleDir, allowPublicPrivateOverride=true, and human approvedBy.',
+              );
+            }
+            authorizedOverride = true;
+          }
           return {
             action: 'prepare',
             ...prepareNpmPackage(safeBundleDir, {
               packageName,
               version: asString(args['version']),
               visibility,
+              allowPublicPrivateOverride: authorizedOverride,
               skipCompile: asBoolean(args['skipCompile']),
             }),
           };

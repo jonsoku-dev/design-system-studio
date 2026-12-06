@@ -608,7 +608,12 @@ async function run() {
     }
 
     // B1. Claude extracted runtime/mcp-server.mjs over real stdio JSON-RPC
-    const claudeMcp = new StdioMcpClient(path.join(claudeExtDir, 'runtime', 'mcp-server.mjs'), claudeProjDir);
+    const hostOperatorSecret = 'verify-hosts-op-secret-0123456789abcdef';
+    const claudeMcp = new StdioMcpClient(
+      path.join(claudeExtDir, 'runtime', 'mcp-server.mjs'),
+      claudeProjDir,
+      { ...process.env, DSS_STUDIO_OPERATOR_SECRET: hostOperatorSecret },
+    );
     claudeMcp.start();
     try {
       const initRes = await claudeMcp.request('initialize', { protocolVersion: '2024-11-05', clientInfo: { name: 'verify-hosts', version: '1.0.0' } });
@@ -822,9 +827,11 @@ async function run() {
       // Studio start from extracted runtime/studio-server.mjs + real human browser channel approval & Figma permissions
       const studioStart = await claudeMcp.callTool('dss_studio_start', { host: '127.0.0.1', port: 0, projectDir: claudeProjDir });
       assert(!studioStart.isError && studioStart.structuredContent.status === 'running', `Expected Studio running, got ${JSON.stringify(studioStart)}`);
+      assert(!JSON.stringify(studioStart).includes(hostOperatorSecret), 'dss_studio_start MUST NEVER expose out-of-band operatorSecret');
       const studioUrl = studioStart.structuredContent.url;
       const htmlResp = await fetch(`${studioUrl}/`);
       const htmlText = await htmlResp.text();
+      assert(!htmlText.includes(hostOperatorSecret), 'Studio GET / HTML MUST NEVER embed out-of-band operatorSecret');
       const setCookieRaw = htmlResp.headers.get('set-cookie') || '';
       const cookieMatch = /dss_studio_session=([^;]+)/.exec(setCookieRaw);
       const nonceMatch = /<meta name="dss-studio-session" content="([^"]+)"/.exec(htmlText);
@@ -833,11 +840,16 @@ async function run() {
         Cookie: `dss_studio_session=${cookieMatch[1]}`,
         'X-DSS-Studio-Session': nonceMatch[1],
       };
+      const studioOperatorHeaders = {
+        ...studioSessionHeaders,
+        'X-DSS-Operator-Secret': hostOperatorSecret,
+      };
 
       const stateResp = await fetch(`${studioUrl}/api/state`);
       assert(htmlResp.status === 200 && stateResp.status === 200, 'Expected HTTP 200 on Studio / and /api/state');
       const stateJson = await stateResp.json();
       assert(stateJson.studioSessionToken === undefined, 'Expected /api/state NOT to expose session secrets (L8)');
+      assert(!JSON.stringify(stateJson).includes(hostOperatorSecret), 'Expected /api/state NOT to expose out-of-band operatorSecret');
       assert(stateJson.knowledge?.sourceCount === 9, `Expected 9 bundled knowledge sources in extracted Studio, got ${stateJson.knowledge?.sourceCount}`);
 
       // Verify human approval channel via Studio HTTP (/api/self-improvement/scan -> /api/approvals/issue-token -> /api/self-improvement/decide)
@@ -857,7 +869,7 @@ async function run() {
       assert(studioScanJson.reports?.length >= 1, 'Expected at least 1 report from Studio scan');
       const studioReportId = studioScanJson.reports[0].id;
 
-      // L8: Spoofed Origin without session cookie + header MUST be refused (403)
+      // L8 + M12: Spoofed Origin or GET /-only session headers WITHOUT out-of-band X-DSS-Operator-Secret MUST be refused (403)
       const spoofedTokResp = await fetch(`${studioUrl}/api/approvals/issue-token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: studioUrl },
@@ -865,9 +877,16 @@ async function run() {
       });
       assert(spoofedTokResp.status === 403, `Expected 403 on spoofed-Origin /api/approvals/issue-token without session secrets, got ${spoofedTokResp.status}`);
 
-      const studioTokResp = await fetch(`${studioUrl}/api/approvals/issue-token`, {
+      const sessionOnlyTokResp = await fetch(`${studioUrl}/api/approvals/issue-token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: studioUrl, ...studioSessionHeaders },
+        body: JSON.stringify({ reportId: studioReportId, issuedTo: 'host-verifier' }),
+      });
+      assert(sessionOnlyTokResp.status === 403, `Expected 403 on /api/approvals/issue-token without X-DSS-Operator-Secret, got ${sessionOnlyTokResp.status}`);
+
+      const studioTokResp = await fetch(`${studioUrl}/api/approvals/issue-token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: studioUrl, ...studioOperatorHeaders },
         body: JSON.stringify({ reportId: studioReportId, issuedTo: 'host-verifier' }),
       });
       assert(studioTokResp.status === 200, `Expected 200 on Studio /api/approvals/issue-token, got ${studioTokResp.status}`);
@@ -876,7 +895,7 @@ async function run() {
 
       const studioDecideResp = await fetch(`${studioUrl}/api/self-improvement/decide`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Origin: studioUrl, ...studioSessionHeaders },
+        headers: { 'Content-Type': 'application/json', Origin: studioUrl, ...studioOperatorHeaders },
         body: JSON.stringify({
           reportId: studioReportId,
           nextStatus: 'approved',

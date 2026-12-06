@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,12 +10,14 @@ export interface StudioStartOptions {
   projectDir?: string;
   stateDir?: string;
   knowledgeDir?: string;
+  operatorSecret?: string;
 }
 
 export interface StudioServerHandle {
   url: string;
   port: number;
   host: string;
+  operatorSecret?: string;
   close: () => Promise<void>;
   getStateSummary: () => Record<string, unknown>;
 }
@@ -116,6 +118,16 @@ function findKnowledgeDir(candidates: string[]): string {
   return path.resolve(candidates[0] ?? path.join(process.cwd(), 'knowledge', 'v1.0.0'));
 }
 
+function createIsolatedTempSandbox(): string {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'dss-mcp-session-'));
+  try {
+    chmodSync(dir, 0o700);
+  } catch {
+    // Best-effort POSIX permissions
+  }
+  return dir;
+}
+
 export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): ResolvedRuntimePaths {
   const env = options.env ?? process.env;
   const cwd = path.resolve(options.cwd ?? process.cwd());
@@ -157,7 +169,7 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
           `workspaceRoot cannot be the plugin install directory; redirected to ${fallbackEnv.key} ("${workspaceRoot}").`,
         );
       } else {
-        workspaceRoot = path.join(os.tmpdir(), `dss-mcp-session-${process.pid}`);
+        workspaceRoot = createIsolatedTempSandbox();
         usingPluginRootTempFallback = true;
         warnings.push(
           `workspaceRoot cannot be the plugin install directory; using isolated temp sandbox "${workspaceRoot}". Set DSS_WORKSPACE (or --workspace) to your project directory.`,
@@ -176,7 +188,7 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
         `cwd is the plugin install directory; resolved workspaceRoot from ${fallbackEnv.key} to avoid writing into plugin root.`,
       );
     } else {
-      workspaceRoot = path.join(os.tmpdir(), `dss-mcp-session-${process.pid}`);
+      workspaceRoot = createIsolatedTempSandbox();
       usingPluginRootTempFallback = true;
       warnings.push(
         `cwd is the plugin install directory; workspaceRoot cannot be the plugin install directory. Using isolated temp sandbox "${workspaceRoot}". Set DSS_WORKSPACE (or --workspace) to your project directory.`,
@@ -215,7 +227,10 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
       path.join(workspaceRoot, '.dss'),
   );
   const stateDir = isPluginInstallDirectory(candidateStateDir, runtimeDir)
-    ? path.join(os.tmpdir(), `dss-mcp-session-${process.pid}`, '.dss')
+    ? path.join(
+        usingPluginRootTempFallback ? workspaceRoot : createIsolatedTempSandbox(),
+        '.dss',
+      )
     : candidateStateDir;
 
   return {

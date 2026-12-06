@@ -416,7 +416,7 @@ export interface LiveChangeSyncBatch {
   epoch: string;
   previous_epoch?: string;
   gap: boolean;
-  listener_status: 'active' | 'offline' | 'listener-unavailable';
+  listener_status: 'active' | 'offline' | 'stopped' | 'listener-unavailable';
   events: FigmaNodeChangeEvent[];
   details?: FigmaNodeInspectDetail[];
   readback?: FigmaReadbackSnapshot;
@@ -442,6 +442,7 @@ export interface LiveChangeSyncIngestResult {
   overflowEventsCount: number;
   invalidatedNodeIds: string[];
   reviewRequired: boolean;
+  cleanApplyBlocked: boolean;
   reviewReasons: string[];
   ignoredPluginOriginCount: number;
   truncatedEventsCount: number;
@@ -638,7 +639,8 @@ export function ingestLiveChangeSync(
   if (epochReset) {
     reviewReasons.push(`Cursor epoch changed (${batch.previous_epoch} -> ${batch.epoch}); cache reset.`);
   }
-  if (batch.listener_status !== 'active') {
+  const listenerBlocked = batch.listener_status !== 'active';
+  if (listenerBlocked) {
     reviewReasons.push(`Listener status is "${batch.listener_status}"; clean apply blocked.`);
   }
 
@@ -716,8 +718,12 @@ export function ingestLiveChangeSync(
   }
 
   const preview = batch.graph_preview;
+  let hasBindingRepair = false;
+  let graphHashMismatch = false;
+  let webHashMismatch = false;
   if (preview) {
     if (preview.has_binding_repair) {
+      hasBindingRepair = true;
       reviewReasons.push('Graph preview indicates pending binding repair.');
     }
     if (
@@ -725,6 +731,7 @@ export function ingestLiveChangeSync(
       preview.current_graph_hash &&
       preview.pairing_graph_hash !== preview.current_graph_hash
     ) {
+      graphHashMismatch = true;
       reviewReasons.push('Pairing graph hash differs from current graph hash.');
     }
     if (
@@ -732,9 +739,15 @@ export function ingestLiveChangeSync(
       preview.current_web_hash &&
       preview.pairing_web_hash !== preview.current_web_hash
     ) {
+      webHashMismatch = true;
       reviewReasons.push('Pairing web module hash differs from current web module hash.');
     }
   }
+
+  // M9: Integrity failures (non-active listener, graph/web hash mismatch, or pending binding repair)
+  // hard-block automatic mutation of spec tokens/components until explicit human resolution.
+  const cleanApplyBlocked =
+    listenerBlocked || graphHashMismatch || webHashMismatch || hasBindingRepair;
 
   const figmaProposals: PropertyEditProposal[] = [];
   const changeEvents: ChangeEvent[] = [];
@@ -797,7 +810,7 @@ export function ingestLiveChangeSync(
     allProposals.map((p) => p.propertyPath),
   );
 
-  const mergeResult = mergeSpecChanges({
+  const rawMergeResult = mergeSpecChanges({
     baseProperties,
     ownershipRules,
     proposals: allProposals,
@@ -805,15 +818,24 @@ export function ingestLiveChangeSync(
     autoResolveByExclusiveOwner: options.autoResolveByExclusiveOwner,
   });
 
-  if (mergeResult.conflicts.length > 0) {
+  if (rawMergeResult.conflicts.length > 0) {
     reviewReasons.push(
-      `${mergeResult.conflicts.length} unresolved SSOT property conflict(s) detected.`,
+      `${rawMergeResult.conflicts.length} unresolved SSOT property conflict(s) detected.`,
     );
   }
 
+  const mergeResult: SsotMergeResult = cleanApplyBlocked
+    ? {
+        status: 'conflicts',
+        mergedProperties: { ...baseProperties },
+        autoMerged: [],
+        conflicts: rawMergeResult.conflicts,
+      }
+    : rawMergeResult;
+
   const reviewRequired = reviewReasons.length > 0;
   const updatedSpec =
-    !reviewRequired || mergeResult.autoMerged.length > 0
+    !cleanApplyBlocked && (!reviewRequired || mergeResult.autoMerged.length > 0)
       ? applyMergedPropertiesToSpec(currentSpec, mergeResult.mergedProperties)
       : currentSpec;
 
@@ -825,6 +847,7 @@ export function ingestLiveChangeSync(
     overflowEventsCount,
     invalidatedNodeIds: [...invalidatedNodeIds].sort(),
     reviewRequired,
+    cleanApplyBlocked,
     reviewReasons,
     ignoredPluginOriginCount,
     truncatedEventsCount,

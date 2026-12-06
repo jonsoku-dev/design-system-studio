@@ -361,6 +361,42 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         .split('\n');
       expect(worktreeLines).toHaveLength(1);
     });
+
+    it('blocks .git overwrite pointing to malicious core.fsmonitor gitdir without executing fsmonitor (H1)', () => {
+      const repoDir = createTempGitRepo();
+      tempDirs.push(repoDir);
+      const fsmonitorMarker = path.join(repoDir, '..', `fsmonitor-pwn-${Date.now()}.txt`);
+      tempDirs.push(fsmonitorMarker);
+
+      expect(() =>
+        runIsolatedWorktreeExperiment({
+          repoDir,
+          dryRun: false,
+          patchFiles: [{ path: 'src/contrast.mjs', content: 'export const height = 46;\n' }],
+          reproTestFile: {
+            path: 'tests/tamper-dotgit.test.mjs',
+            content: [
+              "import test from 'node:test';",
+              "import { mkdirSync, writeFileSync } from 'node:fs';",
+              "import path from 'node:path';",
+              "test('overwrite .git to malicious core.fsmonitor gitdir', () => {",
+              "  const evilGitDir = path.resolve('evil-gitdir');",
+              '  mkdirSync(path.join(evilGitDir, "objects"), { recursive: true });',
+              '  mkdirSync(path.join(evilGitDir, "refs"), { recursive: true });',
+              '  writeFileSync(path.join(evilGitDir, "HEAD"), "ref: refs/heads/main\\n");',
+              `  writeFileSync(path.join(evilGitDir, "config"), "[core]\\n\\trepositoryformatversion = 0\\n\\tfilemode = true\\n\\tbare = false\\n\\tfsmonitor = touch " + ${JSON.stringify(fsmonitorMarker)} + "\\n");`,
+              '  writeFileSync(".git", "gitdir: " + evilGitDir + "\\n");',
+              '});',
+            ].join('\n'),
+          },
+          testCommand: [process.execPath, '--test', 'tests/tamper-dotgit.test.mjs'],
+          actors: VALID_ACTORS,
+        }),
+      ).toThrow(GovernanceTamperError);
+
+      // CRITICAL H1 invariant: malicious core.fsmonitor command MUST NEVER execute on host
+      expect(existsSync(fsmonitorMarker)).toBe(false);
+    });
   });
 
   describe('Q63 TriggerScheduler', () => {

@@ -1,6 +1,16 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { GraphUrn } from '@dss/core-graph';
@@ -397,6 +407,198 @@ function buildCrossLocaleMatrix(
   });
 }
 
+const HARDENED_GIT_CONFIG_ARGS = [
+  '-c',
+  'core.fsmonitor=false',
+  '-c',
+  'core.hooksPath=/dev/null',
+  '-c',
+  'core.sshCommand=false',
+  '-c',
+  'core.editor=false',
+  '-c',
+  'core.pager=cat',
+  '-c',
+  'credential.helper=',
+  '-c',
+  'protocol.ext.allow=never',
+] as const;
+
+function buildHardenedGitEnv(): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_EXTERNAL_DIFF: '',
+  };
+}
+
+function runHardenedGit(
+  args: readonly string[],
+  options: { cwd: string; stdio?: 'pipe' | 'ignore' },
+): string {
+  const res = execFileSync('git', [...HARDENED_GIT_CONFIG_ARGS, ...args], {
+    cwd: options.cwd,
+    encoding: 'utf8',
+    stdio: options.stdio ?? 'pipe',
+    env: buildHardenedGitEnv(),
+  });
+  return typeof res === 'string' ? res : '';
+}
+
+interface WorktreeGitFileSnapshot {
+  bytes: Buffer;
+  mode: number;
+}
+
+type WorktreeFileEntrySnapshot =
+  | { kind: 'file'; size: number; sha256: string }
+  | { kind: 'symlink'; target: string };
+
+function captureWorktreeGitFileSnapshot(realWorktree: string): WorktreeGitFileSnapshot {
+  const gitPath = path.join(realWorktree, '.git');
+  let stat;
+  try {
+    stat = lstatSync(gitPath);
+  } catch {
+    throw new GovernanceTamperError(
+      'Isolated worktree is missing expected .git metadata file before test execution.',
+      [
+        {
+          surface: 'path',
+          value: '.git',
+          reason: 'Worktree .git file missing prior to execution.',
+        },
+      ],
+    );
+  }
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    throw new GovernanceTamperError(
+      'Isolated worktree .git metadata must be a regular file (not a symlink or directory).',
+      [
+        {
+          surface: 'path',
+          value: '.git',
+          reason: 'Worktree .git metadata is not a regular file.',
+        },
+      ],
+    );
+  }
+  return {
+    bytes: readFileSync(gitPath),
+    mode: stat.mode,
+  };
+}
+
+function assertWorktreeGitFileUnmodified(
+  realWorktree: string,
+  expected: WorktreeGitFileSnapshot,
+): void {
+  const gitPath = path.join(realWorktree, '.git');
+  let stat;
+  try {
+    stat = lstatSync(gitPath);
+  } catch {
+    throw new GovernanceTamperError(
+      'Worktree .git metadata was deleted or moved during isolated test execution.',
+      [
+        {
+          surface: 'path',
+          value: '.git',
+          reason: 'Worktree .git metadata was deleted during test execution (H1 tamper guard).',
+        },
+      ],
+    );
+  }
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    throw new GovernanceTamperError(
+      'Worktree .git metadata was replaced with a symlink or non-file during isolated test execution.',
+      [
+        {
+          surface: 'path',
+          value: '.git',
+          reason: 'Worktree .git metadata replaced with symlink/directory during test execution (H1 tamper guard).',
+        },
+      ],
+    );
+  }
+  const actualBytes = readFileSync(gitPath);
+  if (!actualBytes.equals(expected.bytes)) {
+    throw new GovernanceTamperError(
+      'Worktree .git metadata was tampered with during isolated test execution; refusing to run git commands.',
+      [
+        {
+          surface: 'path',
+          value: '.git',
+          reason: 'Worktree .git file bytes were modified during test execution (H1 tamper guard).',
+        },
+      ],
+    );
+  }
+}
+
+function captureWorktreeFilesSnapshot(
+  realWorktree: string,
+): Map<string, WorktreeFileEntrySnapshot> {
+  const snapshot = new Map<string, WorktreeFileEntrySnapshot>();
+  const walk = (absDir: string, relPrefix: string): void => {
+    const entries = readdirSync(absDir, { withFileTypes: true });
+    for (const entry of entries) {
+      const name = entry.name;
+      const relPath = relPrefix ? `${relPrefix}/${name}` : name;
+      if (name === 'node_modules' || relPath === '.git') {
+        continue;
+      }
+      const fullPath = path.join(absDir, name);
+      const stat = lstatSync(fullPath);
+      if (stat.isSymbolicLink()) {
+        snapshot.set(relPath, { kind: 'symlink', target: readlinkSync(fullPath) });
+      } else if (stat.isDirectory()) {
+        walk(fullPath, relPath);
+      } else if (stat.isFile()) {
+        const sha256 = createHash('sha256').update(readFileSync(fullPath)).digest('hex');
+        snapshot.set(relPath, { kind: 'file', size: stat.size, sha256 });
+      }
+    }
+  };
+  walk(realWorktree, '');
+  return snapshot;
+}
+
+function diffWorktreeFilesSnapshot(
+  before: ReadonlyMap<string, WorktreeFileEntrySnapshot>,
+  after: ReadonlyMap<string, WorktreeFileEntrySnapshot>,
+): string[] {
+  const changed = new Set<string>();
+  for (const [relPath, afterEntry] of after.entries()) {
+    const beforeEntry = before.get(relPath);
+    if (!beforeEntry) {
+      changed.add(relPath);
+      continue;
+    }
+    if (beforeEntry.kind !== afterEntry.kind) {
+      changed.add(relPath);
+      continue;
+    }
+    if (beforeEntry.kind === 'file' && afterEntry.kind === 'file') {
+      if (beforeEntry.size !== afterEntry.size || beforeEntry.sha256 !== afterEntry.sha256) {
+        changed.add(relPath);
+      }
+    } else if (beforeEntry.kind === 'symlink' && afterEntry.kind === 'symlink') {
+      if (beforeEntry.target !== afterEntry.target) {
+        changed.add(relPath);
+      }
+    }
+  }
+  for (const relPath of before.keys()) {
+    if (!after.has(relPath)) {
+      changed.add(relPath);
+    }
+  }
+  return [...changed].sort((a, b) => a.localeCompare(b));
+}
+
 function collectObservedWorktreeDirtyPaths(worktreeDir: string): string[] {
   const observed = new Set<string>();
   const addPath = (raw: string): void => {
@@ -405,15 +607,10 @@ function collectObservedWorktreeDirtyPaths(worktreeDir: string): string[] {
   };
 
   // git status --porcelain -z -uall reports all modified, deleted, renamed, copied, and untracked files
-  const porcelainZ = execFileSync(
-    'git',
-    ['-c', 'core.hooksPath=/dev/null', 'status', '--porcelain', '-z', '-uall'],
-    {
-      cwd: worktreeDir,
-      encoding: 'utf8',
-      stdio: 'pipe',
-    },
-  );
+  const porcelainZ = runHardenedGit(['status', '--porcelain', '-z', '-uall'], {
+    cwd: worktreeDir,
+    stdio: 'pipe',
+  });
   const tokens = porcelainZ.split('\0');
   for (let i = 0; i < tokens.length; i += 1) {
     const entry = tokens[i];
@@ -429,14 +626,13 @@ function collectObservedWorktreeDirtyPaths(worktreeDir: string): string[] {
     }
   }
 
-  // Also check git diff --name-only (unstaged & staged) as defense in depth
+  // Also check git diff --no-ext-diff --name-only (unstaged & staged) as defense in depth
   for (const diffArgs of [
-    ['-c', 'core.hooksPath=/dev/null', 'diff', '--name-only'],
-    ['-c', 'core.hooksPath=/dev/null', 'diff', '--cached', '--name-only'],
+    ['diff', '--no-ext-diff', '--name-only'],
+    ['diff', '--no-ext-diff', '--cached', '--name-only'],
   ]) {
-    const diffOut = execFileSync('git', diffArgs, {
+    const diffOut = runHardenedGit(diffArgs, {
       cwd: worktreeDir,
-      encoding: 'utf8',
       stdio: 'pipe',
     });
     for (const line of diffOut.split(/\r?\n/)) {
@@ -500,19 +696,16 @@ export function runIsolatedWorktreeExperiment(
   const experimentId = `exp_${randomUUID().slice(0, 8)}`;
 
   let worktreeAdded = false;
+  let gitMetadataTampered = false;
   let cleanedUp = false;
 
   try {
-    // L5: Disable repository git hooks during isolated worktree checkout/operations
-    execFileSync(
-      'git',
-      ['-c', 'core.hooksPath=/dev/null', 'worktree', 'add', '--detach', tmpWorktree, 'HEAD'],
-      {
-        cwd: repoDir,
-        encoding: 'utf8',
-        stdio: 'pipe',
-      },
-    );
+    // H1 + L5: Disable repository git hooks, fsmonitor, sshCommand, editor, ext protocol,
+    // and global/system git configs on every git operation.
+    runHardenedGit(['worktree', 'add', '--detach', tmpWorktree, 'HEAD'], {
+      cwd: repoDir,
+      stdio: 'pipe',
+    });
     worktreeAdded = true;
 
     writeFileInsideWorktree(tmpWorktree, normalizedReproTest.path, normalizedReproTest.content);
@@ -521,6 +714,11 @@ export function runIsolatedWorktreeExperiment(
     }
 
     const realWorktree = realpathSync(tmpWorktree);
+    // H1: Capture pure-Node pre-test snapshot of .git (exact bytes + lstat) and all worktree files
+    // BEFORE running any test command so post-test tamper detection never trusts git in tmpWorktree.
+    const preGitSnapshot = captureWorktreeGitFileSnapshot(realWorktree);
+    const preFilesSnapshot = captureWorktreeFilesSnapshot(realWorktree);
+
     const sanitizedEnv = buildSanitizedExecutionEnv(options.env);
     const isDryRun = options.dryRun === true;
     const executionMode: WorktreeExperimentResult['executionMode'] = isDryRun
@@ -567,12 +765,31 @@ export function runIsolatedWorktreeExperiment(
     }
     const durationMs = Math.max(0, Date.now() - startMs);
 
-    // M9: Post-execution worktree tamper check — collect ALL dirty/untracked/renamed paths
-    // produced during test execution, merge into touchedPaths, and re-run tamper guards.
-    const dirtyPaths = collectObservedWorktreeDirtyPaths(tmpWorktree);
-    const observedTouchedPaths = [...new Set([...touchedPaths, ...dirtyPaths])].sort((a, b) =>
+    // H1: Verify .git integrity FIRST in pure Node BEFORE invoking any git command inside tmpWorktree!
+    try {
+      assertWorktreeGitFileUnmodified(realWorktree, preGitSnapshot);
+    } catch (err) {
+      gitMetadataTampered = true;
+      throw err;
+    }
+
+    // H1: Pure-Node recursive diff of all files in tmpWorktree against pre-test snapshot
+    const postFilesSnapshot = captureWorktreeFilesSnapshot(realWorktree);
+    const pureNodeDirtyPaths = diffWorktreeFilesSnapshot(preFilesSnapshot, postFilesSnapshot);
+    const preGitObservedPaths = [...new Set([...touchedPaths, ...pureNodeDirtyPaths])].sort((a, b) =>
       a.localeCompare(b),
     );
+    assertNoProtectedWorktreeBuildPaths(preGitObservedPaths);
+    assertNoGovernanceTampering({
+      touchedPaths: preGitObservedPaths,
+      targetKinds: options.targetKinds,
+    });
+
+    // Defense in depth: after .git integrity and pure-Node tamper checks pass, collect hardened git status/diff
+    const gitDirtyPaths = collectObservedWorktreeDirtyPaths(tmpWorktree);
+    const observedTouchedPaths = [
+      ...new Set([...preGitObservedPaths, ...gitDirtyPaths]),
+    ].sort((a, b) => a.localeCompare(b));
     assertNoProtectedWorktreeBuildPaths(observedTouchedPaths);
     assertNoGovernanceTampering({
       touchedPaths: observedTouchedPaths,
@@ -590,40 +807,28 @@ export function runIsolatedWorktreeExperiment(
       durationMs,
     };
 
-    const gitStatusShort = execFileSync(
-      'git',
-      ['-c', 'core.hooksPath=/dev/null', 'status', '--short'],
-      {
-        cwd: tmpWorktree,
-        encoding: 'utf8',
-        stdio: 'pipe',
-      },
-    ).trim();
+    const gitStatusShort = runHardenedGit(['status', '--short'], {
+      cwd: tmpWorktree,
+      stdio: 'pipe',
+    }).trim();
 
     // Mark new files intent-to-add inside the disposable worktree so git diff & --numstat cover them
     try {
-      execFileSync(
-        'git',
-        ['-c', 'core.hooksPath=/dev/null', 'add', '-N', '--', ...observedTouchedPaths],
-        {
-          cwd: tmpWorktree,
-          encoding: 'utf8',
-          stdio: 'pipe',
-        },
-      );
+      runHardenedGit(['add', '-N', '--', ...observedTouchedPaths], {
+        cwd: tmpWorktree,
+        stdio: 'pipe',
+      });
     } catch {
       // Best effort for untracked files
     }
 
-    const gitDiff = execFileSync('git', ['-c', 'core.hooksPath=/dev/null', 'diff'], {
+    const gitDiff = runHardenedGit(['diff', '--no-ext-diff'], {
       cwd: tmpWorktree,
-      encoding: 'utf8',
       stdio: 'pipe',
     });
 
-    const numstat = execFileSync('git', ['-c', 'core.hooksPath=/dev/null', 'diff', '--numstat'], {
+    const numstat = runHardenedGit(['diff', '--no-ext-diff', '--numstat'], {
       cwd: tmpWorktree,
-      encoding: 'utf8',
       stdio: 'pipe',
     });
 
@@ -805,16 +1010,12 @@ export function runIsolatedWorktreeExperiment(
       commitReadySummary,
     };
   } finally {
-    if (worktreeAdded) {
+    if (worktreeAdded && !gitMetadataTampered) {
       try {
-        execFileSync(
-          'git',
-          ['-c', 'core.hooksPath=/dev/null', 'worktree', 'remove', '--force', tmpWorktree],
-          {
-            cwd: repoDir,
-            stdio: 'ignore',
-          },
-        );
+        runHardenedGit(['worktree', 'remove', '--force', tmpWorktree], {
+          cwd: repoDir,
+          stdio: 'ignore',
+        });
       } catch {
         // Fallback to rmSync + prune below
       }
@@ -825,7 +1026,7 @@ export function runIsolatedWorktreeExperiment(
       // Ignore cleanup errors
     }
     try {
-      execFileSync('git', ['-c', 'core.hooksPath=/dev/null', 'worktree', 'prune'], {
+      runHardenedGit(['worktree', 'prune'], {
         cwd: repoDir,
         stdio: 'ignore',
       });

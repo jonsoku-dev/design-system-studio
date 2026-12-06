@@ -548,6 +548,7 @@ describe('MCP Server over real child stdio', () => {
 
   it('supports injected Studio loader and graceful fallback for dss_studio_start / dss_studio_status', async () => {
     let closed = false;
+    const mockOperatorSecret = 'op_secret_never_leak_via_mcp_123456';
     const serverWithMock = createMcpServer({
       workspaceRoot: repoRoot,
       studioLoader: async () => ({
@@ -555,6 +556,7 @@ describe('MCP Server over real child stdio', () => {
           url: `http://${opts.host ?? '127.0.0.1'}:4321`,
           host: opts.host ?? '127.0.0.1',
           port: 4321,
+          operatorSecret: mockOperatorSecret,
           close: async () => {
             closed = true;
           },
@@ -566,9 +568,12 @@ describe('MCP Server over real child stdio', () => {
     const startRes = await serverWithMock.callTool('dss_studio_start', { port: 4321 });
     expect(startRes.isError).toBe(false);
     expect((startRes.structuredContent as { url: string }).url).toBe('http://127.0.0.1:4321');
+    // Directive: dss_studio_start MUST NEVER return operatorSecret in MCP response!
+    expect(JSON.stringify(startRes)).not.toContain(mockOperatorSecret);
 
     const statusRes = await serverWithMock.callTool('dss_studio_status', {});
     expect((statusRes.structuredContent as { running: boolean }).running).toBe(true);
+    expect(JSON.stringify(statusRes)).not.toContain(mockOperatorSecret);
 
     await serverWithMock.close();
     expect(closed).toBe(true);

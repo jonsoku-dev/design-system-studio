@@ -353,6 +353,7 @@ describe('CLI subcommands & runtime path resolution', () => {
     expect(JSON.parse(impScan.stdout).stopReason).toBe('completed');
 
     // 7. studio command with injected mock loader (--once for fast non-blocking CLI test)
+    const mockCliOperatorSecret = 'cli_op_secret_stderr_only_987654';
     const studioRes = await captureCli(
       ['studio', '--port', '4444', '--once', '--workspace', repoRoot, '--state-dir', stateDir],
       {
@@ -361,6 +362,7 @@ describe('CLI subcommands & runtime path resolution', () => {
             url: `http://127.0.0.1:${opts.port ?? 4444}`,
             host: '127.0.0.1',
             port: opts.port ?? 4444,
+            operatorSecret: mockCliOperatorSecret,
             close: async () => {},
             getStateSummary: () => ({ ok: true }),
           }),
@@ -369,6 +371,9 @@ describe('CLI subcommands & runtime path resolution', () => {
     );
     expect(studioRes.exitCode).toBe(0);
     expect(JSON.parse(studioRes.stdout).port).toBe(4444);
+    // Directive: stdout JSON MUST NEVER contain operatorSecret; human CLI stderr prints it out-of-band
+    expect(studioRes.stdout).not.toContain(mockCliOperatorSecret);
+    expect(studioRes.stderr).toContain(mockCliOperatorSecret);
 
     // 8. New CLI subcommands: anti-slop, design-md, triage, npm-publish
     const mdPath = path.join(stateDir, 'DESIGN.md');
@@ -621,5 +626,59 @@ describe('CLI subcommands & runtime path resolution', () => {
     expect(JSON.parse(badActorWithPreToken.stderr).code).toBe(
       'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
     );
+
+    // Carbon R5 #3: CLI npm-publish prepare --allow-public-private-override fails closed on non-TTY without token,
+    // and succeeds on interactive human TTY confirmation!
+    const nonTtyPrepOverride = await captureCli([
+      'npm-publish',
+      'prepare',
+      '--bundle-dir',
+      npmBundle,
+      '--package-name',
+      '@cli-demo/ledger-ui',
+      '--visibility',
+      'private',
+      '--allow-public-private-override',
+      '--skip-compile',
+      '--workspace',
+      repoRoot,
+      '--state-dir',
+      stateDir,
+    ]);
+    expect(nonTtyPrepOverride.exitCode).toBe(1);
+    expect(JSON.parse(nonTtyPrepOverride.stderr).code).toBe(
+      'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
+    );
+
+    const ttyPrepOut = new PassThrough();
+    const ttyPrepErr = new PassThrough();
+    const ttyPrepCode = await runCli(
+      [
+        'npm-publish',
+        'prepare',
+        '--bundle-dir',
+        npmBundle,
+        '--package-name',
+        '@cli-demo/ledger-ui',
+        '--visibility',
+        'private',
+        '--allow-public-private-override',
+        '--user-explicitly-approved',
+        '--approved-by',
+        'Aiko Tanaka',
+        '--skip-compile',
+        '--workspace',
+        repoRoot,
+        '--state-dir',
+        stateDir,
+      ],
+      {
+        stdout: ttyPrepOut,
+        stderr: ttyPrepErr,
+        isInteractiveTty: true,
+        interactiveConfirm: async () => true,
+      },
+    );
+    expect(ttyPrepCode).toBe(0);
   });
 });
