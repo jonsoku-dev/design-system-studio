@@ -15,43 +15,79 @@ import {
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const interviewDir = path.join(rootDir, 'docs', 'interview');
 const packagesDir = path.join(rootDir, 'packages');
+const benchmarksDocsDir = path.join(rootDir, 'docs', 'benchmarks');
+const knowledgeDir = path.join(rootDir, 'knowledge', 'v1.0.0');
 const graphOutputPath = path.join(rootDir, 'graph', 'project-graph.json');
 const coverageOutputPath = path.join(rootDir, 'docs', 'coverage', 'COVERAGE_MATRIX.md');
 const isCheckMode = process.argv.includes('--check');
 
+const VERIFIED_PACKAGES = new Set([
+  'core-graph',
+  'benchmark-pipeline',
+  'design-intelligence',
+  'integrations',
+  'self-improvement',
+]);
+
+const PACKAGE_MILESTONE = {
+  'core-graph': 'M1',
+  'benchmark-pipeline': 'M2',
+  'design-intelligence': 'M3',
+  integrations: 'M4',
+  'self-improvement': 'M4',
+  'studio-app': 'M5',
+  'mcp-server': 'M6',
+  'plugin-packager': 'M7',
+};
+
 /**
  * Coverage mapping for P01-P06 and Q01-Q67 grounded in real workspace artifacts.
- * @typedef {{ status: 'verified' | 'partial' | 'planned'; milestone: string; code: string[]; docs: string[]; tests: string[]; evidence: string[]; gap: string }} CoverageEntry
+ * @typedef {{ status: 'verified' | 'partial' | 'planned'; milestone: string; code: string[]; docs: string[]; tests: string[]; evidence: string[]; evidenceSuites?: Array<'M1' | 'M2' | 'M3' | 'M4'>; gap: string }} CoverageEntry
  */
 
 /** @type {Record<string, CoverageEntry>} */
 const POLICY_COVERAGE = {
   P01: {
     status: 'partial',
-    milestone: 'M1 / M4 / M6',
+    milestone: 'M1 / M4 / M5 / M6',
     code: [
       'packages/core-graph/src/graph-store.ts',
       'packages/core-graph/src/change-detector.ts',
       'packages/core-graph/src/impact-engine.ts',
       'packages/core-graph/src/consistency-checker.ts',
+      'packages/integrations/src/figma-flow-adapter.ts',
       'scripts/sync-project-graph.mjs',
     ],
     docs: ['docs/interview/README.md#p01', 'docs/coverage/COVERAGE_MATRIX.md'],
     tests: [
       'packages/core-graph/tests/change-and-impact.test.ts',
       'packages/core-graph/tests/consistency-and-query.test.ts',
+      'packages/integrations/tests/figma-flow-adapter.test.ts',
     ],
     evidence: ['graph/project-graph.json'],
-    gap: 'Core Graph SSOT & sync/check verified in M1; live Studio/Figma watchers planned in M4/M6.',
+    evidenceSuites: ['M1', 'M4'],
+    gap: 'Core Graph SSOT, sync/check, and Figma live-change-sync verified in M1/M4; live Studio watchers (M5) and MCP graph tools (M6) pending.',
   },
   P02: {
-    status: 'planned',
-    milestone: 'M5',
-    code: ['packages/self-improvement/src/index.ts'],
-    docs: ['docs/interview/README.md#p02'],
-    tests: [],
-    evidence: [],
-    gap: 'Self-improvement loop, isolated experiment runner, and approval workflow planned in M5.',
+    status: 'partial',
+    milestone: 'M4 / M5 / M6 / M8',
+    code: [
+      'packages/self-improvement/src/telemetry.ts',
+      'packages/self-improvement/src/governance.ts',
+      'packages/self-improvement/src/approval-report.ts',
+      'packages/self-improvement/src/loop.ts',
+      'packages/self-improvement/src/cohort-metrics.ts',
+      'packages/self-improvement/src/dual-scope.ts',
+    ],
+    docs: ['docs/interview/README.md#p02', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/self-improvement/tests/telemetry-and-governance.test.ts',
+      'packages/self-improvement/tests/loop-and-approval.test.ts',
+      'packages/self-improvement/tests/cohort-and-dual-scope.test.ts',
+    ],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M4'],
+    gap: 'Telemetry, governance, defect/feature loop, approval state machine, and opt-in Scope B isolation verified in M4; Studio approval UI (M5), MCP tool exposure (M6), and live isolated worktree/CI execution (M8) pending.',
   },
   P03: {
     status: 'verified',
@@ -60,39 +96,384 @@ const POLICY_COVERAGE = {
     docs: ['docs/interview/README.md#p03', 'docs/interview/graph.json'],
     tests: ['packages/core-graph/tests/interview-sync.test.ts'],
     evidence: ['graph/project-graph.json'],
-    gap: 'None for M1 baseline immutability & SHA-256 verification.',
+    evidenceSuites: ['M1'],
+    gap: 'None for baseline immutability & SHA-256 verification.',
   },
   P04: {
     status: 'partial',
-    milestone: 'M1 / M5 / M7',
-    code: ['packages/core-graph/src/interview-sync.ts'],
-    docs: ['docs/interview/README.md#p04'],
-    tests: ['packages/core-graph/tests/interview-sync.test.ts'],
+    milestone: 'M1 / M4 / M8',
+    code: [
+      'packages/core-graph/src/interview-sync.ts',
+      'packages/self-improvement/src/governance.ts',
+    ],
+    docs: ['docs/interview/README.md#p04', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/core-graph/tests/interview-sync.test.ts',
+      'packages/self-improvement/tests/telemetry-and-governance.test.ts',
+    ],
     evidence: ['graph/project-graph.json'],
-    gap: 'Policy rule tracked in Graph SSOT; automated Orca runtime/model verification audit planned in M5/M7.',
+    evidenceSuites: ['M1', 'M4'],
+    gap: 'Policy rule tracked in Graph SSOT and governance contracts; automated Orca orchestrator runtime/model verification against live execution logs planned in M8.',
   },
   P05: {
     status: 'partial',
-    milestone: 'M1 / M5 / M7',
-    code: ['packages/core-graph/src/interview-sync.ts'],
-    docs: ['docs/interview/README.md#p05'],
-    tests: ['packages/core-graph/tests/interview-sync.test.ts'],
+    milestone: 'M1 / M4 / M8',
+    code: [
+      'packages/core-graph/src/interview-sync.ts',
+      'packages/self-improvement/src/governance.ts',
+    ],
+    docs: ['docs/interview/README.md#p05', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/core-graph/tests/interview-sync.test.ts',
+      'packages/self-improvement/tests/telemetry-and-governance.test.ts',
+    ],
     evidence: ['graph/project-graph.json'],
-    gap: 'Policy rule tracked in Graph SSOT; automated dev-runtime gate planned in M5/M7.',
+    evidenceSuites: ['M1', 'M4'],
+    gap: 'Policy rule tracked in Graph SSOT and governance contracts; automated Antigravity Neon dev-runtime gate planned in M8.',
   },
   P06: {
     status: 'partial',
-    milestone: 'M1 / M5 / M7',
-    code: ['packages/core-graph/src/interview-sync.ts'],
-    docs: ['docs/interview/README.md#p06'],
-    tests: ['packages/core-graph/tests/interview-sync.test.ts'],
+    milestone: 'M1 / M4 / M8',
+    code: [
+      'packages/core-graph/src/interview-sync.ts',
+      'packages/self-improvement/src/governance.ts',
+    ],
+    docs: ['docs/interview/README.md#p06', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/core-graph/tests/interview-sync.test.ts',
+      'packages/self-improvement/tests/telemetry-and-governance.test.ts',
+    ],
     evidence: ['graph/project-graph.json'],
-    gap: 'Policy rule tracked in Graph SSOT; context-isolated independent review harness planned in M5/M7.',
+    evidenceSuites: ['M1', 'M4'],
+    gap: 'Separation-of-powers and context-isolation guards verified in M4; live separate-session cross-model review harness planned in M8.',
   },
 };
 
 /** @type {Record<string, CoverageEntry>} */
 const DECISION_COVERAGE_OVERRIDES = {
+  // Round 1 (Q01-Q10)
+  Q01: {
+    status: 'partial',
+    milestone: 'M3 / M4 / M5 / M7',
+    code: [
+      'packages/design-intelligence/src/artifact-generator.ts',
+      'packages/integrations/src/common-spec.ts',
+      'packages/integrations/src/figma-flow-adapter.ts',
+    ],
+    docs: ['docs/interview/round-1.md#q01', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
+      'packages/integrations/tests/common-spec-and-extensions.test.ts',
+      'packages/integrations/tests/figma-flow-adapter.test.ts',
+    ],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3', 'M4'],
+    gap: 'Real bundle generator (principles, DTCG tokens, UI library, static docs/playground, Figma assets, AI spec, service example) verified in M3/M4; interactive Studio workbench (M5) and Claude/Codex plugin packaging (M7) pending.',
+  },
+  Q02: {
+    status: 'partial',
+    milestone: 'M1 / M3 / M4 / M5 / M6',
+    code: [
+      'packages/design-intelligence/src/intake.ts',
+      'packages/integrations/src/ai-consumer.ts',
+      'packages/core-graph/src/query-engine.ts',
+    ],
+    docs: ['docs/interview/round-1.md#q02', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/design-intelligence/tests/intake-preferences-types.test.ts',
+      'packages/integrations/tests/ai-consumer.test.ts',
+      'packages/core-graph/tests/consistency-and-query.test.ts',
+    ],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M1', 'M3', 'M4'],
+    gap: 'NL intake, AI consumer pipeline, and Korean/English graph queries verified in M1/M3/M4; Studio workbench UI (M5), MCP server tools (M6), and Claude/Codex plugin packaging (M7) pending.',
+  },
+  Q03: {
+    status: 'verified',
+    milestone: 'M3',
+    code: ['packages/design-intelligence/src/type-and-style.ts'],
+    docs: ['docs/interview/round-1.md#q03', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/intake-preferences-types.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Multi-axis composition matrix, 6 presets, 12 style families, and custom registry verified in M3; Studio selector UI planned in M5.',
+  },
+  Q04: {
+    status: 'partial',
+    milestone: 'M3 / M4 / M5 / M6',
+    code: [
+      'packages/design-intelligence/src/artifact-generator.ts',
+      'packages/integrations/src/figma-flow-adapter.ts',
+      'packages/self-improvement/src/loop.ts',
+    ],
+    docs: ['docs/interview/round-1.md#q04', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
+      'packages/integrations/tests/figma-flow-adapter.test.ts',
+      'packages/self-improvement/tests/loop-and-approval.test.ts',
+    ],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3', 'M4'],
+    gap: 'Greenfield generation, codebase extraction/audit, Figma sync adapter, and improvement loop verified in M3/M4; live Figma MCP extraction (M6) and Studio entry flows (M5) pending.',
+  },
+  Q05: {
+    status: 'verified',
+    milestone: 'M3',
+    code: [
+      'packages/design-intelligence/src/intake.ts',
+      'packages/design-intelligence/src/directions.ts',
+    ],
+    docs: ['docs/interview/round-1.md#q05', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/design-intelligence/tests/intake-preferences-types.test.ts',
+      'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
+    ],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Guided core-question flow, autonomous mode, and 3-direction visual candidates verified in M3; Studio interactive presentation planned in M5.',
+  },
+  Q06: {
+    status: 'partial',
+    milestone: 'M2 / M8',
+    code: [
+      'packages/benchmark-pipeline/src/downloader.ts',
+      'packages/benchmark-pipeline/src/analyzer.ts',
+      'packages/benchmark-pipeline/src/knowledge-publisher.ts',
+    ],
+    docs: [
+      'docs/interview/round-1.md#q06',
+      'docs/benchmarks/README.md',
+      'docs/coverage/COVERAGE_MATRIX.md',
+    ],
+    tests: [
+      'packages/benchmark-pipeline/tests/downloader-and-license.test.ts',
+      'packages/benchmark-pipeline/tests/analyzer-and-cross-compare.test.ts',
+      'packages/benchmark-pipeline/tests/publisher-privacy-and-updates.test.ts',
+    ],
+    evidence: ['knowledge/v1.0.0/catalog.json', 'knowledge/v1.0.0/knowledge-graph.json'],
+    evidenceSuites: ['M2'],
+    gap: 'Permitted OSS cloning, structural/source analysis, license isolation, and published knowledge v1.0.0 verified in M2; live browser execution/rendering benchmark comparison planned in M8.',
+  },
+  Q07: {
+    status: 'verified',
+    milestone: 'M3',
+    code: [
+      'packages/design-intelligence/src/architecture-and-brand.ts',
+      'packages/design-intelligence/src/directions.ts',
+      'packages/design-intelligence/src/evaluator.ts',
+    ],
+    docs: ['docs/interview/round-1.md#q07', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/design-intelligence/tests/architecture-brand-craft.test.ts',
+      'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
+    ],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Brand philosophy, project identity anchoring, structural diversity validation, and originality checks verified in M3.',
+  },
+  Q08: {
+    status: 'partial',
+    milestone: 'M1 / M3 / M4 / M5 / M6',
+    code: [
+      'packages/core-graph/src/inheritance.ts',
+      'packages/core-graph/src/consistency-checker.ts',
+      'packages/design-intelligence/src/artifact-generator.ts',
+      'packages/self-improvement/src/loop.ts',
+    ],
+    docs: ['docs/interview/round-1.md#q08', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/core-graph/tests/ssot-inheritance-failure.test.ts',
+      'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
+      'packages/self-improvement/tests/loop-and-approval.test.ts',
+    ],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M1', 'M3', 'M4'],
+    gap: 'Generation, versioning, migration guide, violation audit, consistency checks, and improvement loop verified in M1/M3/M4; Studio lifecycle UI (M5) and CLI/MCP commands (M6) pending.',
+  },
+  Q09: {
+    status: 'verified',
+    milestone: 'M4',
+    code: [
+      'packages/integrations/src/common-spec.ts',
+      'packages/integrations/src/figma-flow-adapter.ts',
+      'packages/integrations/src/extension-sdk.ts',
+    ],
+    docs: ['docs/interview/round-1.md#q09', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/integrations/tests/common-spec-and-extensions.test.ts',
+      'packages/integrations/tests/figma-flow-adapter.test.ts',
+    ],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M4'],
+    gap: 'Standalone Common Spec v1 (figmaFlowRequired=false), Figma Flow 1.5.1 adapter, Extension SDK, and LineStarterWebAdapter verified in M4; live MCP transport wiring planned in M6/M7.',
+  },
+  Q10: {
+    status: 'partial',
+    milestone: 'M2 / M3 / M4 / M7 / M8',
+    code: [
+      'packages/design-intelligence/src/evaluator.ts',
+      'packages/self-improvement/src/cohort-metrics.ts',
+    ],
+    docs: [
+      'docs/interview/round-1.md#q10',
+      'docs/benchmarks/COMPARISON_MATRIX.md',
+      'docs/coverage/COVERAGE_MATRIX.md',
+    ],
+    tests: [
+      'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
+      'packages/self-improvement/tests/cohort-and-dual-scope.test.ts',
+    ],
+    evidence: ['knowledge/v1.0.0/comparisons.json', 'graph/project-graph.json'],
+    evidenceSuites: ['M2', 'M3', 'M4'],
+    gap: '12-dimension quality evaluator, blind comparison harness, cohort metrics, and OSS benchmark matrix verified in M2/M3/M4; external release packaging (M7) and human/browser competitive E2E evaluation (M8) pending.',
+  },
+
+  // Round 2 (Q11-Q28)
+  Q11: {
+    status: 'verified',
+    milestone: 'M3',
+    code: ['packages/design-intelligence/src/intake.ts'],
+    docs: ['docs/interview/round-2.md#q11', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/intake-preferences-types.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'All 5 input specificity levels classified and verified in M3.',
+  },
+  Q12: {
+    status: 'verified',
+    milestone: 'M3',
+    code: ['packages/design-intelligence/src/intake.ts'],
+    docs: ['docs/interview/round-2.md#q12', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/intake-preferences-types.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Quick, Guided (3-7 questions), Deep, and Autonomous interview sessions verified in M3; interactive Studio/MCP UX planned in M5/M6.',
+  },
+  Q13: {
+    status: 'partial',
+    milestone: 'M3 / M6',
+    code: ['packages/design-intelligence/src/intake.ts'],
+    docs: ['docs/interview/round-2.md#q13', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/intake-preferences-types.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'All 12 reference types with per-reference aspect scoping parsed and verified in M3; live external URL/Figma/PDF ingestion connectors planned in M6.',
+  },
+  Q14: {
+    status: 'partial',
+    milestone: 'M2 / M3 / M6',
+    code: ['packages/design-intelligence/src/intake.ts'],
+    docs: [
+      'docs/interview/round-2.md#q14',
+      'docs/benchmarks/README.md',
+      'docs/coverage/COVERAGE_MATRIX.md',
+    ],
+    tests: ['packages/design-intelligence/tests/intake-preferences-types.test.ts'],
+    evidence: ['knowledge/v1.0.0/catalog.json', 'graph/project-graph.json'],
+    evidenceSuites: ['M2', 'M3'],
+    gap: 'KnowledgeCatalog-backed research and offline local-only fallback verified in M2/M3; live external market/competitor fetcher adapter planned in M6.',
+  },
+  Q15: {
+    status: 'partial',
+    milestone: 'M3 / M5',
+    code: ['packages/design-intelligence/src/directions.ts'],
+    docs: ['docs/interview/round-2.md#q15', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: '3 structurally distinct desktop/mobile interactive prototypes and color-only clone rejection verified in M3; side-by-side live preview in Studio UI planned in M5.',
+  },
+  Q16: {
+    status: 'partial',
+    milestone: 'M3 / M5',
+    code: ['packages/design-intelligence/src/directions.ts'],
+    docs: ['docs/interview/round-2.md#q16', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Partial element selection remix and rule-conflict reconciliation verified in M3; visual Studio remix board planned in M5.',
+  },
+  Q17: {
+    status: 'partial',
+    milestone: 'M3 / M5',
+    code: ['packages/design-intelligence/src/directions.ts'],
+    docs: ['docs/interview/round-2.md#q17', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Korean/Japanese/English emotional feedback interpreter with design deltas and diff preview verified in M3; visual before/after Studio comparison planned in M5.',
+  },
+  Q18: {
+    status: 'partial',
+    milestone: 'M3 / M5',
+    code: ['packages/design-intelligence/src/preferences.ts'],
+    docs: ['docs/interview/round-2.md#q18', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/intake-preferences-types.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: '3-scope (personal/org/project) CRUD, JSON persistence, precedence, and strict cross-project isolation verified in M3; Studio preferences UI planned in M5.',
+  },
+  Q19: {
+    status: 'verified',
+    milestone: 'M3',
+    code: ['packages/design-intelligence/src/architecture-and-brand.ts'],
+    docs: ['docs/interview/round-2.md#q19', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/architecture-brand-craft.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: '6-layer component architecture planner (foundations through templates + domain components) verified across domains in M3.',
+  },
+  Q20: {
+    status: 'verified',
+    milestone: 'M3',
+    code: ['packages/design-intelligence/src/architecture-and-brand.ts'],
+    docs: ['docs/interview/round-2.md#q20', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/architecture-brand-craft.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Adaptive default sizing and selectable scale tiers verified in M3.',
+  },
+  Q21: {
+    status: 'verified',
+    milestone: 'M3',
+    code: ['packages/design-intelligence/src/architecture-and-brand.ts'],
+    docs: ['docs/interview/round-2.md#q21', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/architecture-brand-craft.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Existing-brand priority, optional brand generation, and headless omission verified in M3.',
+  },
+  Q22: {
+    status: 'partial',
+    milestone: 'M3 / M5',
+    code: [
+      'packages/design-intelligence/src/artifact-generator.ts',
+      'packages/studio-app/src/index.ts',
+    ],
+    docs: ['docs/interview/round-2.md#q22', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Static documentation site & playground bundle generation verified in M3; interactive branded doc site app and external doc platform adapters planned in M5.',
+  },
+  Q23: {
+    status: 'planned',
+    milestone: 'M5',
+    code: ['packages/studio-app/src/index.ts'],
+    docs: ['docs/interview/round-2.md#q23', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [],
+    evidence: [],
+    gap: 'Planned for M5 (packages/studio-app); local Studio workbench UI and live NL preview not yet implemented.',
+  },
+  Q24: {
+    status: 'planned',
+    milestone: 'M5',
+    code: ['packages/studio-app/src/index.ts'],
+    docs: ['docs/interview/round-2.md#q24', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [],
+    evidence: [],
+    gap: 'Planned for M5 (packages/studio-app); direct property/state/variant/motion editor with undo/history not yet implemented.',
+  },
   Q25: {
     status: 'verified',
     milestone: 'M1',
@@ -100,64 +481,378 @@ const DECISION_COVERAGE_OVERRIDES = {
     docs: ['docs/interview/round-2.md#q25', 'docs/coverage/COVERAGE_MATRIX.md'],
     tests: ['packages/core-graph/tests/ssot-inheritance-failure.test.ts'],
     evidence: ['graph/project-graph.json'],
-    gap: 'Core inheritance/pinning/selective-update engine verified in M1; Studio UI integration planned in M6.',
+    evidenceSuites: ['M1'],
+    gap: 'Core inheritance, version pinning, selective upstream update, and override preservation verified in M1; Studio inheritance UI planned in M5.',
+  },
+  Q26: {
+    status: 'partial',
+    milestone: 'M3 / M4 / M6 / M7',
+    code: [
+      'packages/integrations/src/ai-consumer.ts',
+      'packages/design-intelligence/src/artifact-generator.ts',
+    ],
+    docs: ['docs/interview/round-2.md#q26', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/integrations/tests/ai-consumer.test.ts',
+      'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
+    ],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3', 'M4'],
+    gap: '7-step AI consumer pipeline (discover, inspect, reuse, compose, audit, request) verified in M3/M4; MCP server tool exposure (M6) and Claude/Codex plugin hooks (M7) pending.',
+  },
+  Q27: {
+    status: 'verified',
+    milestone: 'M3 / M4',
+    code: [
+      'packages/integrations/src/ai-consumer.ts',
+      'packages/design-intelligence/src/artifact-generator.ts',
+    ],
+    docs: ['docs/interview/round-2.md#q27', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/integrations/tests/ai-consumer.test.ts',
+      'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
+    ],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3', 'M4'],
+    gap: 'Composition-first check and C->D missing-component triage (project-local one-off vs approval-gated shared candidate) verified in M3/M4.',
   },
   Q28: {
     status: 'verified',
-    milestone: 'M1',
-    code: ['packages/core-graph/src/ssot-merge.ts'],
+    milestone: 'M1 / M4',
+    code: [
+      'packages/core-graph/src/ssot-merge.ts',
+      'packages/integrations/src/figma-flow-adapter.ts',
+    ],
     docs: ['docs/interview/round-2.md#q28', 'docs/coverage/COVERAGE_MATRIX.md'],
-    tests: ['packages/core-graph/tests/ssot-inheritance-failure.test.ts'],
+    tests: [
+      'packages/core-graph/tests/ssot-inheritance-failure.test.ts',
+      'packages/integrations/tests/figma-flow-adapter.test.ts',
+    ],
     evidence: ['graph/project-graph.json'],
-    gap: 'SSOT merge & property ownership verified in M1; Figma Flow transport adapter planned in M4.',
+    evidenceSuites: ['M1', 'M4'],
+    gap: 'SSOT merge, multi-wildcard property ownership rules, 3-way conflict resolution, and Figma Flow readback sync verified in M1/M4/M4b; Studio direct-edit channel planned in M5.',
+  },
+
+  // Round 3 (Q29-Q50)
+  Q29: {
+    status: 'verified',
+    milestone: 'M3',
+    code: ['packages/design-intelligence/src/evaluator.ts'],
+    docs: ['docs/interview/round-3.md#q29', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: '12-dimension evaluator with purpose-based weighting verified in M3; live browser visual telemetry planned in M5/M8.',
+  },
+  Q30: {
+    status: 'verified',
+    milestone: 'M3',
+    code: ['packages/design-intelligence/src/evaluator.ts'],
+    docs: ['docs/interview/round-3.md#q30', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Non-bypassable accessibility & essential usability priority hierarchy verified in M3.',
+  },
+  Q31: {
+    status: 'verified',
+    milestone: 'M3',
+    code: ['packages/design-intelligence/src/evaluator.ts'],
+    docs: ['docs/interview/round-3.md#q31', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Context-aware AI design cliché detection verified in M3.',
   },
   Q32: {
-    status: 'partial',
-    milestone: 'M1 / M3',
-    code: ['packages/core-graph/src/contracts.ts', 'packages/core-graph/src/query-engine.ts'],
+    status: 'verified',
+    milestone: 'M1 / M3 / M4',
+    code: [
+      'packages/core-graph/src/contracts.ts',
+      'packages/core-graph/src/query-engine.ts',
+      'packages/design-intelligence/src/evaluator.ts',
+      'packages/integrations/src/common-spec.ts',
+    ],
     docs: ['docs/interview/round-3.md#q32', 'docs/coverage/COVERAGE_MATRIX.md'],
-    tests: ['packages/core-graph/tests/consistency-and-query.test.ts'],
+    tests: [
+      'packages/core-graph/tests/consistency-and-query.test.ts',
+      'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
+      'packages/integrations/tests/common-spec-and-extensions.test.ts',
+    ],
     evidence: ['graph/project-graph.json'],
-    gap: 'DecisionRationale contract and rationale queries implemented in M1; generator rationale authoring in M3.',
+    evidenceSuites: ['M1', 'M3', 'M4'],
+    gap: 'DecisionRationale contracts, authoring/editing, Graph SSOT queries, and cross-plugin Common Spec export verified in M1/M3/M4; Studio rationale UI planned in M5.',
+  },
+  Q33: {
+    status: 'verified',
+    milestone: 'M3',
+    code: ['packages/design-intelligence/src/evaluator.ts'],
+    docs: ['docs/interview/round-3.md#q33', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Multi-axis structural similarity checker distinguishing brand consistency vs excessive cloning with visibility boundaries verified in M3.',
+  },
+  Q34: {
+    status: 'verified',
+    milestone: 'M3',
+    code: ['packages/design-intelligence/src/type-and-style.ts'],
+    docs: ['docs/interview/round-3.md#q34', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/intake-preferences-types.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Extensible style registry (12 built-in families + custom registration & composition) verified in M3.',
+  },
+  Q35: {
+    status: 'partial',
+    milestone: 'M3 / M8',
+    code: ['packages/design-intelligence/src/culture-type-motion-writing.ts'],
+    docs: ['docs/interview/round-3.md#q35', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/architecture-brand-craft.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Localized ko-KR, ja-JP, and en-US culture profiles verified in M3; live local-service visual benchmark evidence planned in M8.',
+  },
+  Q36: {
+    status: 'partial',
+    milestone: 'M3 / M5 / M8',
+    code: ['packages/design-intelligence/src/culture-type-motion-writing.ts'],
+    docs: ['docs/interview/round-3.md#q36', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/architecture-brand-craft.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Multilingual font pairing, license metadata, size compensation, tabular figures, and responsive scales verified in M3; live font-loaded browser comparison planned in M5/M8.',
+  },
+  Q37: {
+    status: 'partial',
+    milestone: 'M3 / M6',
+    code: ['packages/design-intelligence/src/culture-type-motion-writing.ts'],
+    docs: ['docs/interview/round-3.md#q37', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/architecture-brand-craft.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Editable SVG icon (>=12), illustration, and pattern system plus art-directed image provider contract verified in M3; external raster/3D generation provider wiring planned in M6.',
+  },
+  Q38: {
+    status: 'partial',
+    milestone: 'M3 / M5 / M8',
+    code: ['packages/design-intelligence/src/culture-type-motion-writing.ts'],
+    docs: ['docs/interview/round-3.md#q38', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/architecture-brand-craft.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Motion tokens, reduced-motion handling, and frame-budget/layout-thrash validation verified in M3; interactive playback-speed Studio preview and runtime FPS profiling planned in M5/M8.',
+  },
+  Q39: {
+    status: 'verified',
+    milestone: 'M3 / M4',
+    code: [
+      'packages/design-intelligence/src/culture-type-motion-writing.ts',
+      'packages/integrations/src/common-spec.ts',
+    ],
+    docs: ['docs/interview/round-3.md#q39', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/architecture-brand-craft.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3', 'M4'],
+    gap: 'Locale-aware UX Writing guide (tone, messages, currency, PII masking) verified in M3 and exposed via Common Spec in M4.',
+  },
+  Q40: {
+    status: 'verified',
+    milestone: 'M2',
+    code: [
+      'packages/benchmark-pipeline/src/registry.ts',
+      'packages/benchmark-pipeline/src/license-inspector.ts',
+      'packages/benchmark-pipeline/src/downloader.ts',
+    ],
+    docs: [
+      'docs/interview/round-3.md#q40',
+      'docs/benchmarks/README.md',
+      'docs/benchmarks/LICENSES.md',
+      'docs/coverage/COVERAGE_MATRIX.md',
+    ],
+    tests: ['packages/benchmark-pipeline/tests/downloader-and-license.test.ts'],
+    evidence: ['knowledge/v1.0.0/licenses.json', 'knowledge/v1.0.0/catalog.json'],
+    evidenceSuites: ['M2'],
+    gap: '7 permitted OSS benchmark repos and 2 restricted proprietary reference pointers verified with license & scope checks in M2.',
+  },
+  Q41: {
+    status: 'partial',
+    milestone: 'M2 / M8',
+    code: [
+      'packages/benchmark-pipeline/src/analyzer.ts',
+      'packages/benchmark-pipeline/src/types.ts',
+    ],
+    docs: [
+      'docs/interview/round-3.md#q41',
+      'docs/benchmarks/README.md',
+      'docs/coverage/COVERAGE_MATRIX.md',
+    ],
+    tests: ['packages/benchmark-pipeline/tests/analyzer-and-cross-compare.test.ts'],
+    evidence: ['knowledge/v1.0.0/analyses.json'],
+    evidenceSuites: ['M2'],
+    gap: '12-dimension source/structural analysis across 7 OSS libraries with commit-linked evidence verified in M2; live runtime/browser execution profiling planned in M8.',
+  },
+  Q42: {
+    status: 'verified',
+    milestone: 'M2',
+    code: ['packages/benchmark-pipeline/src/cross-compare.ts'],
+    docs: [
+      'docs/interview/round-3.md#q42',
+      'docs/benchmarks/COMPARISON_MATRIX.md',
+      'docs/coverage/COVERAGE_MATRIX.md',
+    ],
+    tests: ['packages/benchmark-pipeline/tests/analyzer-and-cross-compare.test.ts'],
+    evidence: ['knowledge/v1.0.0/comparisons.json'],
+    evidenceSuites: ['M2'],
+    gap: 'Cross-library comparison across 10 core components with purpose-based strengths and constraints verified in M2.',
   },
   Q43: {
-    status: 'partial',
+    status: 'verified',
     milestone: 'M1 / M2',
-    code: ['packages/core-graph/src/contracts.ts', 'packages/core-graph/src/graph-store.ts'],
-    docs: ['docs/interview/round-3.md#q43', 'docs/coverage/COVERAGE_MATRIX.md'],
-    tests: ['packages/core-graph/tests/contracts-and-store.test.ts'],
+    code: [
+      'packages/core-graph/src/contracts.ts',
+      'packages/core-graph/src/graph-store.ts',
+      'packages/benchmark-pipeline/src/knowledge-publisher.ts',
+    ],
+    docs: [
+      'docs/interview/round-3.md#q43',
+      'docs/benchmarks/README.md',
+      'docs/coverage/COVERAGE_MATRIX.md',
+    ],
+    tests: [
+      'packages/core-graph/tests/contracts-and-store.test.ts',
+      'packages/benchmark-pipeline/tests/publisher-privacy-and-updates.test.ts',
+    ],
+    evidence: [
+      'knowledge/v1.0.0/catalog.json',
+      'knowledge/v1.0.0/knowledge-graph.json',
+      'graph/project-graph.json',
+    ],
+    evidenceSuites: ['M1', 'M2'],
+    gap: 'Structured KnowledgeGraph v1.0.0 (sources, patterns, anti-patterns, decisions, evidence) and human-readable benchmark docs verified in M1/M2.',
+  },
+  Q44: {
+    status: 'verified',
+    milestone: 'M2',
+    code: [
+      'packages/benchmark-pipeline/src/downloader.ts',
+      'packages/benchmark-pipeline/src/knowledge-publisher.ts',
+      'packages/benchmark-pipeline/src/license-inspector.ts',
+    ],
+    docs: [
+      'docs/interview/round-3.md#q44',
+      'docs/benchmarks/LICENSES.md',
+      'docs/coverage/COVERAGE_MATRIX.md',
+    ],
+    tests: [
+      'packages/benchmark-pipeline/tests/downloader-and-license.test.ts',
+      'packages/benchmark-pipeline/tests/publisher-privacy-and-updates.test.ts',
+    ],
+    evidence: ['knowledge/v1.0.0/licenses.json', 'knowledge/v1.0.0/catalog.json'],
+    evidenceSuites: ['M2'],
+    gap: '.benchmark-workspace/ isolation, clean-room versioned knowledge export, and leak scanner verified in M2.',
+  },
+  Q45: {
+    status: 'verified',
+    milestone: 'M2',
+    code: ['packages/benchmark-pipeline/src/custom-registry.ts'],
+    docs: ['docs/interview/round-3.md#q45', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/benchmark-pipeline/tests/publisher-privacy-and-updates.test.ts'],
     evidence: ['graph/project-graph.json'],
-    gap: 'KnowledgeGraph store & KnowledgeCatalog contracts ready in M1; benchmark population in M2.',
+    evidenceSuites: ['M2'],
+    gap: 'Public/personal/private benchmark partitioning and public export isolation verified in M2; Studio/CLI registration UX planned in M5/M6.',
   },
   Q46: {
-    status: 'partial',
+    status: 'verified',
     milestone: 'M1 / M2',
-    code: ['packages/core-graph/src/inheritance.ts', 'packages/core-graph/src/change-detector.ts'],
+    code: [
+      'packages/core-graph/src/inheritance.ts',
+      'packages/core-graph/src/change-detector.ts',
+      'packages/benchmark-pipeline/src/update-tracker.ts',
+    ],
     docs: ['docs/interview/round-3.md#q46', 'docs/coverage/COVERAGE_MATRIX.md'],
     tests: [
       'packages/core-graph/tests/ssot-inheritance-failure.test.ts',
       'packages/core-graph/tests/change-and-impact.test.ts',
+      'packages/benchmark-pipeline/tests/publisher-privacy-and-updates.test.ts',
     ],
     evidence: ['graph/project-graph.json'],
-    gap: 'Version pinning and external library change detection verified in M1; benchmark repo diffing in M2.',
+    evidenceSuites: ['M1', 'M2'],
+    gap: 'Upstream drift diffing, selective stale revalidation, semver bumping, and project version pinning verified in M1/M2.',
+  },
+  Q47: {
+    status: 'partial',
+    milestone: 'M3 / M4 / M8',
+    code: [
+      'packages/design-intelligence/src/evaluator.ts',
+      'packages/self-improvement/src/governance.ts',
+    ],
+    docs: ['docs/interview/round-3.md#q47', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
+      'packages/self-improvement/tests/telemetry-and-governance.test.ts',
+    ],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3', 'M4'],
+    gap: '8-role critique separation and reviewer independence guard verified in M3/M4; live separate-session cross-model review execution planned in M8.',
+  },
+  Q48: {
+    status: 'partial',
+    milestone: 'M3 / M5 / M8',
+    code: ['packages/design-intelligence/src/evaluator.ts'],
+    docs: ['docs/interview/round-3.md#q48', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Bounded critique/revise/compare loop with budget/delta stoppers and best-snapshot rollback verified in M3; live headless browser render verification inside loop planned in M5/M8.',
+  },
+  Q49: {
+    status: 'partial',
+    milestone: 'M3 / M8',
+    code: ['packages/design-intelligence/src/evaluator.ts'],
+    docs: ['docs/interview/round-3.md#q49', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M3'],
+    gap: 'Source-redacted blind comparison separating AI vs human scores verified in M3; live rendered comparison & real user evaluation panel planned in M8.',
   },
   Q50: {
-    status: 'partial',
-    milestone: 'M1 / M3 / M5',
-    code: ['packages/core-graph/src/failure-store.ts'],
+    status: 'verified',
+    milestone: 'M1 / M3 / M4',
+    code: [
+      'packages/core-graph/src/failure-store.ts',
+      'packages/design-intelligence/src/evaluator.ts',
+      'packages/self-improvement/src/loop.ts',
+    ],
     docs: ['docs/interview/round-3.md#q50', 'docs/coverage/COVERAGE_MATRIX.md'],
-    tests: ['packages/core-graph/tests/ssot-inheritance-failure.test.ts'],
+    tests: [
+      'packages/core-graph/tests/ssot-inheritance-failure.test.ts',
+      'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
+      'packages/self-improvement/tests/loop-and-approval.test.ts',
+    ],
     evidence: ['graph/project-graph.json'],
-    gap: 'Personal-preference vs general-defect separation implemented in M1; design critique loop hook in M3/M5.',
+    evidenceSuites: ['M1', 'M3', 'M4'],
+    gap: 'Failure linkage and personal-preference vs general-defect separation verified across M1/M3/M4.',
   },
+
+  // Round 4 (Q51-Q67)
   Q51: {
     status: 'verified',
-    milestone: 'M1',
-    code: ['packages/core-graph/src/contracts.ts', 'packages/core-graph/src/graph-store.ts'],
+    milestone: 'M1 / M2',
+    code: [
+      'packages/core-graph/src/contracts.ts',
+      'packages/core-graph/src/graph-store.ts',
+      'packages/benchmark-pipeline/src/knowledge-publisher.ts',
+      'scripts/sync-project-graph.mjs',
+    ],
     docs: ['docs/interview/round-4.md#q51', 'docs/coverage/COVERAGE_MATRIX.md'],
-    tests: ['packages/core-graph/tests/contracts-and-store.test.ts'],
-    evidence: ['graph/project-graph.json'],
-    gap: 'None for M1 triple-graph URN & cross-link foundation.',
+    tests: [
+      'packages/core-graph/tests/contracts-and-store.test.ts',
+      'packages/benchmark-pipeline/tests/publisher-privacy-and-updates.test.ts',
+    ],
+    evidence: ['graph/project-graph.json', 'knowledge/v1.0.0/knowledge-graph.json'],
+    evidenceSuites: ['M1', 'M2'],
+    gap: 'Triple-graph URN architecture linking Project, Knowledge v1.0.0, and DesignSystem graphs verified in M1/M2.',
   },
   Q52: {
     status: 'verified',
@@ -170,25 +865,40 @@ const DECISION_COVERAGE_OVERRIDES = {
     docs: ['docs/interview/round-4.md#q52', 'docs/coverage/COVERAGE_MATRIX.md'],
     tests: ['packages/core-graph/tests/contracts-and-store.test.ts'],
     evidence: ['graph/project-graph.json'],
-    gap: 'All 26 entity kinds & 12 edge relations modeled; deeper AST symbol extraction planned for later milestones.',
+    evidenceSuites: ['M1'],
+    gap: 'All 26 entity kinds & 12 edge relations modeled and synchronized; deeper AST symbol-level extraction planned in later milestones.',
   },
   Q53: {
-    status: 'verified',
-    milestone: 'M1',
-    code: ['packages/core-graph/src/change-detector.ts'],
+    status: 'partial',
+    milestone: 'M1 / M4 / M5 / M6',
+    code: [
+      'packages/core-graph/src/change-detector.ts',
+      'packages/integrations/src/figma-flow-adapter.ts',
+    ],
     docs: ['docs/interview/round-4.md#q53', 'docs/coverage/COVERAGE_MATRIX.md'],
-    tests: ['packages/core-graph/tests/change-and-impact.test.ts'],
+    tests: [
+      'packages/core-graph/tests/change-and-impact.test.ts',
+      'packages/integrations/tests/figma-flow-adapter.test.ts',
+    ],
     evidence: ['graph/project-graph.json'],
-    gap: 'Multi-channel change tracking & offline snapshot reconciliation verified in M1; live watchers in M4/M6.',
+    evidenceSuites: ['M1', 'M4'],
+    gap: 'Multi-channel change tracking, Figma live-change-sync ingestion, and offline snapshot reconciliation verified in M1/M4; live FS/Git/Studio daemon watchers planned in M5/M6.',
   },
   Q54: {
     status: 'verified',
-    milestone: 'M1',
-    code: ['packages/core-graph/src/impact-engine.ts'],
+    milestone: 'M1 / M4',
+    code: [
+      'packages/core-graph/src/impact-engine.ts',
+      'packages/integrations/src/figma-flow-adapter.ts',
+    ],
     docs: ['docs/interview/round-4.md#q54', 'docs/coverage/COVERAGE_MATRIX.md'],
-    tests: ['packages/core-graph/tests/change-and-impact.test.ts'],
+    tests: [
+      'packages/core-graph/tests/change-and-impact.test.ts',
+      'packages/integrations/tests/figma-flow-adapter.test.ts',
+    ],
     evidence: ['graph/project-graph.json'],
-    gap: 'Direct/indirect impact propagation, stale invalidation, and minimal retest computation verified in M1.',
+    evidenceSuites: ['M1', 'M4'],
+    gap: 'Direct/indirect impact propagation, stale invalidation, minimal retest computation, and Figma sync impact integration verified in M1/M4.',
   },
   Q55: {
     status: 'verified',
@@ -197,47 +907,153 @@ const DECISION_COVERAGE_OVERRIDES = {
     docs: ['docs/interview/round-4.md#q55', 'docs/coverage/COVERAGE_MATRIX.md'],
     tests: ['packages/core-graph/tests/consistency-and-query.test.ts'],
     evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M1'],
     gap: 'Mismatch detection, release gate verdict, and guarded auto-block preservation verified in M1.',
   },
   Q56: {
     status: 'partial',
-    milestone: 'M1 / M6',
+    milestone: 'M1 / M5 / M6',
     code: ['packages/core-graph/src/query-engine.ts'],
     docs: ['docs/interview/round-4.md#q56', 'docs/coverage/COVERAGE_MATRIX.md'],
     tests: ['packages/core-graph/tests/consistency-and-query.test.ts'],
     evidence: ['graph/project-graph.json'],
-    gap: 'Graph Explorer summary backend & Korean/English NL queries verified in M1; visual Studio UI planned in M6.',
+    evidenceSuites: ['M1'],
+    gap: 'Graph Explorer summary backend & Korean/English NL queries verified in M1; visual Studio Graph Explorer UI (M5) and MCP query tool (M6) pending.',
+  },
+  Q57: {
+    status: 'verified',
+    milestone: 'M4',
+    code: [
+      'packages/self-improvement/src/governance.ts',
+      'packages/self-improvement/src/loop.ts',
+    ],
+    docs: ['docs/interview/round-4.md#q57', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: [
+      'packages/self-improvement/tests/telemetry-and-governance.test.ts',
+      'packages/self-improvement/tests/loop-and-approval.test.ts',
+    ],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M4'],
+    gap: 'Improvement target catalog and tamper guard blocking self-relaxation of permissions, approval rules, thresholds, or golden tests verified in M4.',
+  },
+  Q58: {
+    status: 'verified',
+    milestone: 'M4',
+    code: ['packages/self-improvement/src/telemetry.ts'],
+    docs: ['docs/interview/round-4.md#q58', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/self-improvement/tests/telemetry-and-governance.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M4'],
+    gap: 'Local JSONL/JSON telemetry across all 15 signal types with strict PrivacyViolationError blocking raw chat/private/credential export verified in M4.',
+  },
+  Q59: {
+    status: 'partial',
+    milestone: 'M4 / M8',
+    code: ['packages/self-improvement/src/loop.ts'],
+    docs: ['docs/interview/round-4.md#q59', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/self-improvement/tests/loop-and-approval.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M4'],
+    gap: 'Proactive recurring defect clustering, hypothesis, repro test, isolated patch proposal, and cross-locale verification verified in M4; live isolated git worktree/CI execution planned in M8.',
+  },
+  Q60: {
+    status: 'partial',
+    milestone: 'M4 / M5',
+    code: ['packages/self-improvement/src/loop.ts'],
+    docs: ['docs/interview/round-4.md#q60', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/self-improvement/tests/loop-and-approval.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M4'],
+    gap: 'Demand-driven feature mining separating within-goal isolated experiments from discussion_required direction changes verified in M4; interactive Studio discussion UI planned in M5.',
+  },
+  Q61: {
+    status: 'verified',
+    milestone: 'M4',
+    code: ['packages/self-improvement/src/governance.ts'],
+    docs: ['docs/interview/round-4.md#q61', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/self-improvement/tests/telemetry-and-governance.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M4'],
+    gap: 'Immutable 17-category governance policy matrix separating autonomous, low-risk policy-gated, and explicit-approval actions verified in M4; Studio approval queue planned in M5.',
+  },
+  Q62: {
+    status: 'partial',
+    milestone: 'M4 / M5',
+    code: ['packages/self-improvement/src/approval-report.ts'],
+    docs: ['docs/interview/round-4.md#q62', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/self-improvement/tests/loop-and-approval.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M4'],
+    gap: 'Structured approval report builder and audited state machine (approve/iterate/defer/reject/discuss) verified in M4; visual Studio approval dashboard with rendered screenshots planned in M5.',
+  },
+  Q63: {
+    status: 'partial',
+    milestone: 'M4 / M6 / M8',
+    code: ['packages/self-improvement/src/loop.ts'],
+    docs: ['docs/interview/round-4.md#q63', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/self-improvement/tests/loop-and-approval.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M4'],
+    gap: 'Trigger taxonomy and budget/time/no-new-evidence loop stoppers verified in M4; scheduled idle/CI trigger daemon planned in M6/M8.',
+  },
+  Q64: {
+    status: 'partial',
+    milestone: 'M4 / M8',
+    code: ['packages/self-improvement/src/governance.ts'],
+    docs: ['docs/interview/round-4.md#q64', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/self-improvement/tests/telemetry-and-governance.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M4'],
+    gap: 'Separation of powers (blocking self-evaluation, tainted review, self-approval) and golden-test tamper guard verified in M4; live separate-session cross-model review runner planned in M8.',
   },
   Q65: {
     status: 'verified',
-    milestone: 'M1',
-    code: ['packages/core-graph/src/failure-store.ts'],
+    milestone: 'M1 / M4',
+    code: [
+      'packages/core-graph/src/failure-store.ts',
+      'packages/self-improvement/src/loop.ts',
+    ],
     docs: ['docs/interview/round-4.md#q65', 'docs/coverage/COVERAGE_MATRIX.md'],
-    tests: ['packages/core-graph/tests/ssot-inheritance-failure.test.ts'],
+    tests: [
+      'packages/core-graph/tests/ssot-inheritance-failure.test.ts',
+      'packages/self-improvement/tests/loop-and-approval.test.ts',
+    ],
     evidence: ['graph/project-graph.json'],
-    gap: 'FailureRecord Graph SSOT linkage, similarity lookup, and retry re-evaluation verified in M1.',
+    evidenceSuites: ['M1', 'M4'],
+    gap: 'FailureRecord Graph SSOT linkage, similarity lookup, loop reuse to skip repeated failed attempts, and retry-condition re-evaluation verified in M1/M4.',
+  },
+  Q66: {
+    status: 'partial',
+    milestone: 'M4 / M8',
+    code: ['packages/self-improvement/src/cohort-metrics.ts'],
+    docs: ['docs/interview/round-4.md#q66', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/self-improvement/tests/cohort-and-dual-scope.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M4'],
+    gap: 'Longitudinal cohort metrics tracker across all 11 areas and version-to-version success criteria verified in M4; multi-release live benchmark tracking planned in M8.',
+  },
+  Q67: {
+    status: 'verified',
+    milestone: 'M4',
+    code: ['packages/self-improvement/src/dual-scope.ts'],
+    docs: ['docs/interview/round-4.md#q67', 'docs/coverage/COVERAGE_MATRIX.md'],
+    tests: ['packages/self-improvement/tests/cohort-and-dual-scope.test.ts'],
+    evidence: ['graph/project-graph.json'],
+    evidenceSuites: ['M4'],
+    gap: 'Dual-scope (Scope A plugin vs Scope B external projects) isolation with OFF-by-default opt-in, isolated data dirs, and per-project permission checks verified in M4.',
   },
 };
 
 const MILESTONE_BY_DECISION = {
-  M2: ['Q06', 'Q40', 'Q41', 'Q42', 'Q44', 'Q45'],
-  M3: [
-    'Q01', 'Q02', 'Q03', 'Q04', 'Q05', 'Q07', 'Q10', 'Q11', 'Q12', 'Q13',
-    'Q14', 'Q15', 'Q16', 'Q17', 'Q18', 'Q19', 'Q20', 'Q21', 'Q29', 'Q30',
-    'Q31', 'Q33', 'Q34', 'Q35', 'Q36', 'Q37', 'Q38', 'Q39', 'Q47', 'Q48',
-    'Q49',
-  ],
-  M4: ['Q09', 'Q26', 'Q27'],
-  M5: ['Q08', 'Q57', 'Q58', 'Q59', 'Q60', 'Q61', 'Q62', 'Q63', 'Q64', 'Q66', 'Q67'],
-  M6: ['Q22', 'Q23', 'Q24'],
+  M5: ['Q23', 'Q24'],
 };
 
 const PACKAGE_BY_MILESTONE = {
   M2: 'packages/benchmark-pipeline/src/index.ts',
   M3: 'packages/design-intelligence/src/index.ts',
   M4: 'packages/integrations/src/index.ts',
-  M5: 'packages/self-improvement/src/index.ts',
-  M6: 'packages/studio-app/src/index.ts',
+  M5: 'packages/studio-app/src/index.ts',
+  M6: 'packages/mcp-server/src/index.ts',
   M7: 'packages/plugin-packager/src/index.ts',
 };
 
@@ -289,6 +1105,36 @@ function relPosix(filePath) {
 }
 
 /**
+ * Validate all coverage map file paths exist on disk (excluding files generated by this script).
+ * @param {Record<string, CoverageEntry>} policies
+ * @param {Record<string, CoverageEntry>} decisions
+ * @returns {string[]}
+ */
+function findBrokenCoverageReferences(policies, decisions) {
+  const generatedRelPaths = new Set([
+    relPosix(graphOutputPath),
+    relPosix(coverageOutputPath),
+  ]);
+  /** @type {string[]} */
+  const broken = [];
+
+  const inspectEntry = (id, entry) => {
+    const allRefs = [...entry.code, ...entry.docs, ...entry.tests, ...entry.evidence];
+    for (const ref of allRefs) {
+      const cleanPath = ref.split('#')[0];
+      if (!cleanPath || generatedRelPaths.has(cleanPath)) continue;
+      if (!existsSync(path.join(rootDir, cleanPath))) {
+        broken.push(`${id} -> ${cleanPath}`);
+      }
+    }
+  };
+
+  for (const [id, entry] of Object.entries(policies)) inspectEntry(id, entry);
+  for (const [id, entry] of Object.entries(decisions)) inspectEntry(id, entry);
+  return broken;
+}
+
+/**
  * Build deterministic TripleGraphStore and coverage matrix auto-blocks.
  */
 function buildProjectGraphAndCoverage() {
@@ -299,6 +1145,16 @@ function buildProjectGraphAndCoverage() {
   if (!baseline.verification.valid) {
     throw new Error(
       `Interview baseline SHA-256 verification failed! Mismatched: [${baseline.verification.mismatchedFiles.join(', ')}], Missing: [${baseline.verification.missingFiles.join(', ')}]`,
+    );
+  }
+
+  const brokenCoverageRefs = findBrokenCoverageReferences(
+    POLICY_COVERAGE,
+    DECISION_COVERAGE_OVERRIDES,
+  );
+  if (brokenCoverageRefs.length > 0) {
+    throw new Error(
+      `Broken file references in coverage mapping:\n  - ${brokenCoverageRefs.join('\n  - ')}`,
     );
   }
 
@@ -317,7 +1173,7 @@ function buildProjectGraphAndCoverage() {
     sourceDigests: baseline.snapshot.files,
   });
 
-  // 1. Import interview nodes & edges (updating verified status where M1 coverage proves them)
+  // 1. Import interview nodes & edges (updating verified status where M1-M4 coverage proves them)
   for (const node of baseline.nodes) {
     const interviewId = node.slug;
     const cov =
@@ -341,7 +1197,19 @@ function buildProjectGraphAndCoverage() {
       status,
       metadata: {
         ...node.metadata,
-        ...(cov ? { coverageStatus: cov.status, milestone: cov.milestone, gap: cov.gap } : {}),
+        ...(cov
+          ? {
+              implementationStatus:
+                cov.status === 'verified'
+                  ? 'verified'
+                  : cov.status === 'partial'
+                    ? 'partial'
+                    : 'unverified',
+              coverageStatus: cov.status,
+              milestone: cov.milestone,
+              gap: cov.gap,
+            }
+          : {}),
       },
     });
   }
@@ -353,7 +1221,7 @@ function buildProjectGraphAndCoverage() {
     .map((name) => path.join(packagesDir, name))
     .filter((p) => statSync(p).isDirectory() && existsSync(path.join(p, 'package.json')));
 
-  /** @type {Array<{ name: string; relDir: string; srcFiles: string[]; testFiles: string[]; deps: string[] }>} */
+  /** @type {Array<{ name: string; slug: string; relDir: string; status: 'verified' | 'planned'; milestone: string; srcFiles: string[]; testFiles: string[]; deps: string[] }>} */
   const workspacePackages = [];
   /** @type {Map<string, import('../packages/core-graph/dist/index.js').GraphUrn>} */
   const filePathToUrn = new Map();
@@ -365,6 +1233,11 @@ function buildProjectGraphAndCoverage() {
     const localDeps = Object.keys(pkgJson.dependencies ?? {})
       .filter((d) => d.startsWith('@dss/'))
       .sort();
+
+    const srcFiles = walkFiles(path.join(pkgDir, 'src')).filter((f) => f.endsWith('.ts'));
+    const testFiles = walkFiles(path.join(pkgDir, 'tests')).filter((f) => f.endsWith('.test.ts'));
+    const isVerifiedPackage = VERIFIED_PACKAGES.has(pkgSlug) && testFiles.length > 0;
+    const nodeStatus = isVerifiedPackage ? 'verified' : 'unknown';
 
     const pkgUrn = formatGraphUrn({
       scope: 'project',
@@ -381,16 +1254,13 @@ function buildProjectGraphAndCoverage() {
       version: pkgJson.version || '1.0.0',
       title: pkgName,
       summary: `Workspace package ${pkgName}`,
-      status: pkgSlug === 'core-graph' ? 'verified' : 'unknown',
+      status: nodeStatus,
       sourcePath: relPosix(path.join(pkgDir, 'package.json')),
       sha256: hashContent(readFileSync(path.join(pkgDir, 'package.json'))),
-      tags: ['workspace-package', pkgSlug],
+      tags: ['workspace-package', pkgSlug, PACKAGE_MILESTONE[pkgSlug] ?? 'unassigned'],
       createdAt: interviewDate,
       updatedAt: interviewDate,
     });
-
-    const srcFiles = walkFiles(path.join(pkgDir, 'src')).filter((f) => f.endsWith('.ts'));
-    const testFiles = walkFiles(path.join(pkgDir, 'tests')).filter((f) => f.endsWith('.test.ts'));
 
     for (const srcFile of srcFiles) {
       const rel = relPosix(srcFile);
@@ -409,7 +1279,7 @@ function buildProjectGraphAndCoverage() {
         version: pkgJson.version || '1.0.0',
         title: path.basename(rel),
         summary: `Source module in ${pkgName}`,
-        status: pkgSlug === 'core-graph' ? 'verified' : 'unknown',
+        status: nodeStatus,
         sourcePath: rel,
         sha256: hashContent(readFileSync(srcFile)),
         tags: ['source-module', pkgSlug],
@@ -448,7 +1318,10 @@ function buildProjectGraphAndCoverage() {
 
     workspacePackages.push({
       name: pkgName,
+      slug: pkgSlug,
       relDir: relPosix(pkgDir),
+      status: isVerifiedPackage ? 'verified' : 'planned',
+      milestone: PACKAGE_MILESTONE[pkgSlug] ?? '-',
       srcFiles: srcFiles.map(relPosix),
       testFiles: testFiles.map(relPosix),
       deps: localDeps,
@@ -457,11 +1330,10 @@ function buildProjectGraphAndCoverage() {
 
   // Wire inter-package dependencies
   for (const pkg of workspacePackages) {
-    const pkgSlug = path.basename(pkg.relDir);
     const srcUrn = formatGraphUrn({
       scope: 'project',
       kind: 'Module',
-      slug: `packages/${pkgSlug}`,
+      slug: `packages/${pkg.slug}`,
       version: '1.0.0',
     });
     for (const dep of pkg.deps) {
@@ -478,7 +1350,141 @@ function buildProjectGraphAndCoverage() {
     }
   }
 
-  // Add sync script module & coverage doc node & verification evidence node
+  // 3. Import published Knowledge Graph v1.0.0 and register knowledge/v1.0.0/* + docs/benchmarks/*
+  const benchmarkPkgUrn = formatGraphUrn({
+    scope: 'project',
+    kind: 'Module',
+    slug: 'packages/benchmark-pipeline',
+    version: '1.0.0',
+  });
+
+  const knowledgeGraphPath = path.join(knowledgeDir, 'knowledge-graph.json');
+  const knowledgeFiles = walkFiles(knowledgeDir).filter((f) => f.endsWith('.json'));
+  /** @type {Record<string, string>} */
+  const knowledgeDigests = {};
+  for (const file of knowledgeFiles) {
+    const rel = relPosix(file);
+    const sha256 = hashContent(readFileSync(file));
+    knowledgeDigests[path.basename(file)] = sha256;
+
+    const urn = formatGraphUrn({
+      scope: 'project',
+      kind: 'Specification',
+      slug: rel,
+      version: '1.0.0',
+    });
+    filePathToUrn.set(rel, urn);
+    store.upsertNode({
+      id: urn,
+      scope: 'project',
+      kind: 'Specification',
+      slug: rel,
+      version: '1.0.0',
+      title: path.basename(rel),
+      summary: `Published knowledge artifact (${rel}) produced by @dss/benchmark-pipeline`,
+      status: 'verified',
+      sourcePath: rel,
+      sha256,
+      tags: ['knowledge-artifact', 'v1.0.0', 'm2'],
+      createdAt: interviewDate,
+      updatedAt: interviewDate,
+    });
+    if (store.hasNode(benchmarkPkgUrn)) {
+      store.addEdge({
+        source: urn,
+        relation: 'derives_from',
+        target: benchmarkPkgUrn,
+        createdAt: interviewDate,
+      });
+    }
+  }
+
+  if (existsSync(knowledgeGraphPath)) {
+    const knowledgeDoc = JSON.parse(readFileSync(knowledgeGraphPath, 'utf8'));
+    if (Array.isArray(knowledgeDoc.nodes)) {
+      store.upsertNodes(knowledgeDoc.nodes);
+    }
+    if (Array.isArray(knowledgeDoc.edges)) {
+      store.addEdges(knowledgeDoc.edges);
+    }
+    store.setScopeMetadata('knowledge', {
+      generatedAt:
+        typeof knowledgeDoc.generatedAt === 'string' ? knowledgeDoc.generatedAt : interviewDate,
+      sourceDigests: knowledgeDigests,
+    });
+
+    // Wire cross-scope links from project knowledge-graph.json artifact to all knowledge BenchmarkSources
+    const knowledgeGraphArtifactUrn = filePathToUrn.get('knowledge/v1.0.0/knowledge-graph.json');
+    if (knowledgeGraphArtifactUrn) {
+      for (const sourceNode of store.listNodes({ scope: 'knowledge', kind: 'BenchmarkSource' })) {
+        store.addEdge({
+          source: knowledgeGraphArtifactUrn,
+          relation: 'references',
+          target: sourceNode.id,
+          createdAt: interviewDate,
+        });
+      }
+    }
+  }
+
+  const benchmarkDocFiles = walkFiles(benchmarksDocsDir).filter((f) => f.endsWith('.md'));
+  for (const docFile of benchmarkDocFiles) {
+    const rel = relPosix(docFile);
+    const urn = formatGraphUrn({
+      scope: 'project',
+      kind: 'Documentation',
+      slug: rel,
+      version: '1.0.0',
+    });
+    filePathToUrn.set(rel, urn);
+    const isLibraryReport = rel.startsWith('docs/benchmarks/libraries/');
+    store.upsertNode({
+      id: urn,
+      scope: 'project',
+      kind: 'Documentation',
+      slug: rel,
+      version: '1.0.0',
+      title: path.basename(rel),
+      summary: isLibraryReport
+        ? `Benchmark library analysis report (${rel})`
+        : `Published benchmark documentation (${rel})`,
+      status: 'verified',
+      sourcePath: rel,
+      sha256: hashContent(readFileSync(docFile)),
+      tags: isLibraryReport
+        ? ['benchmarks', 'library-report', 'm2']
+        : ['benchmarks', 'auto-guarded', 'm2'],
+      createdAt: interviewDate,
+      updatedAt: interviewDate,
+    });
+    if (store.hasNode(benchmarkPkgUrn)) {
+      store.addEdge({
+        source: urn,
+        relation: 'derives_from',
+        target: benchmarkPkgUrn,
+        createdAt: interviewDate,
+      });
+    }
+    if (isLibraryReport) {
+      const libSlug = path.basename(rel, '.md');
+      const benchmarkSourceUrn = formatGraphUrn({
+        scope: 'knowledge',
+        kind: 'BenchmarkSource',
+        slug: libSlug,
+        version: '1.0.0',
+      });
+      if (store.hasNode(benchmarkSourceUrn)) {
+        store.addEdge({
+          source: urn,
+          relation: 'documents',
+          target: benchmarkSourceUrn,
+          createdAt: interviewDate,
+        });
+      }
+    }
+  }
+
+  // 4. Add sync script module, coverage doc node, and M1-M4 VerificationEvidence nodes
   const syncScriptRel = 'scripts/sync-project-graph.mjs';
   const syncScriptUrn = formatGraphUrn({
     scope: 'project',
@@ -494,7 +1500,7 @@ function buildProjectGraphAndCoverage() {
     slug: syncScriptRel,
     version: '1.0.0',
     title: 'sync-project-graph.mjs',
-    summary: 'Synchronizes interview baseline, workspace modules, project graph JSON, and coverage matrix.',
+    summary: 'Synchronizes interview baseline, workspace modules, knowledge v1.0.0, project graph JSON, and coverage matrix.',
     status: 'verified',
     sourcePath: syncScriptRel,
     sha256: hashContent(readFileSync(path.join(rootDir, syncScriptRel))),
@@ -524,28 +1530,94 @@ function buildProjectGraphAndCoverage() {
     updatedAt: interviewDate,
   });
 
-  const m1EvidenceUrn = formatGraphUrn({
-    scope: 'project',
-    kind: 'VerificationEvidence',
-    slug: 'm1-core-graph-suite',
-    version: '1.0.0',
-  });
-  store.upsertNode({
-    id: m1EvidenceUrn,
-    scope: 'project',
-    kind: 'VerificationEvidence',
-    slug: 'm1-core-graph-suite',
-    version: '1.0.0',
-    title: 'M1 Core Graph Build, Typecheck, Vitest & Graph Check Evidence',
-    summary: 'Verified via pnpm run build, pnpm run typecheck, pnpm test, and pnpm run graph:check.',
-    status: 'verified',
-    sourcePath: 'packages/core-graph/tests/contracts-and-store.test.ts',
-    tags: ['evidence', 'm1'],
-    createdAt: interviewDate,
-    updatedAt: interviewDate,
-  });
+  /** @type {Record<'M1' | 'M2' | 'M3' | 'M4', import('../packages/core-graph/dist/index.js').GraphUrn>} */
+  const evidenceSuiteUrns = {
+    M1: formatGraphUrn({
+      scope: 'project',
+      kind: 'VerificationEvidence',
+      slug: 'm1-core-graph-suite',
+      version: '1.0.0',
+    }),
+    M2: formatGraphUrn({
+      scope: 'project',
+      kind: 'VerificationEvidence',
+      slug: 'm2-benchmark-pipeline-suite',
+      version: '1.0.0',
+    }),
+    M3: formatGraphUrn({
+      scope: 'project',
+      kind: 'VerificationEvidence',
+      slug: 'm3-design-intelligence-suite',
+      version: '1.0.0',
+    }),
+    M4: formatGraphUrn({
+      scope: 'project',
+      kind: 'VerificationEvidence',
+      slug: 'm4-integrations-self-improvement-suite',
+      version: '1.0.0',
+    }),
+  };
 
-  // Wire code, tests, docs, and evidence edges to PolicyRules and DesignDecisions
+  store.upsertNodes([
+    {
+      id: evidenceSuiteUrns.M1,
+      scope: 'project',
+      kind: 'VerificationEvidence',
+      slug: 'm1-core-graph-suite',
+      version: '1.0.0',
+      title: 'M1 Core Graph Build, Typecheck, Vitest & Graph Check Evidence',
+      summary: 'Verified via pnpm run build, pnpm run typecheck, pnpm test (@dss/core-graph), and pnpm run graph:check.',
+      status: 'verified',
+      sourcePath: 'packages/core-graph/tests/contracts-and-store.test.ts',
+      tags: ['evidence', 'm1'],
+      createdAt: interviewDate,
+      updatedAt: interviewDate,
+    },
+    {
+      id: evidenceSuiteUrns.M2,
+      scope: 'project',
+      kind: 'VerificationEvidence',
+      slug: 'm2-benchmark-pipeline-suite',
+      version: '1.0.0',
+      title: 'M2 Benchmark Pipeline & Knowledge v1.0.0 Verification Evidence',
+      summary: 'Verified via @dss/benchmark-pipeline Vitest suites, published knowledge/v1.0.0/* artifacts, and leak-free docs/benchmarks/* reports.',
+      status: 'verified',
+      sourcePath: 'packages/benchmark-pipeline/tests/analyzer-and-cross-compare.test.ts',
+      tags: ['evidence', 'm2'],
+      createdAt: interviewDate,
+      updatedAt: interviewDate,
+    },
+    {
+      id: evidenceSuiteUrns.M3,
+      scope: 'project',
+      kind: 'VerificationEvidence',
+      slug: 'm3-design-intelligence-suite',
+      version: '1.0.0',
+      title: 'M3 Design Intelligence Engine Verification Evidence',
+      summary: 'Verified via @dss/design-intelligence Vitest suites covering intake, architecture, craft, directions, bundle generation, and evaluation.',
+      status: 'verified',
+      sourcePath: 'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
+      tags: ['evidence', 'm3'],
+      createdAt: interviewDate,
+      updatedAt: interviewDate,
+    },
+    {
+      id: evidenceSuiteUrns.M4,
+      scope: 'project',
+      kind: 'VerificationEvidence',
+      slug: 'm4-integrations-self-improvement-suite',
+      version: '1.0.0',
+      title: 'M4 Integrations & Self-Improvement Verification Evidence',
+      summary: 'Verified via @dss/integrations and @dss/self-improvement Vitest suites covering Common Spec v1, Figma Flow 1.5.1, AI consumer, telemetry, governance, and self-improvement loop.',
+      status: 'verified',
+      sourcePath: 'packages/integrations/tests/figma-flow-adapter.test.ts',
+      tags: ['evidence', 'm4'],
+      createdAt: interviewDate,
+      updatedAt: interviewDate,
+    },
+  ]);
+
+  // 5. Wire code, tests, docs, and evidence edges to PolicyRules and DesignDecisions
   const linkCoverage = (targetId, cov) => {
     const targetUrn = baseline.idToUrn[targetId];
     if (!targetUrn) return;
@@ -556,14 +1628,33 @@ function buildProjectGraphAndCoverage() {
         store.addEdge({ source: codeUrn, relation: 'implements', target: targetUrn, createdAt: interviewDate });
       }
     }
+    for (const docPath of cov.docs) {
+      const cleanDocPath = docPath.split('#')[0];
+      const docUrn = filePathToUrn.get(cleanDocPath);
+      if (docUrn) {
+        store.addEdge({ source: docUrn, relation: 'documents', target: targetUrn, createdAt: interviewDate });
+      }
+    }
     for (const testPath of cov.tests) {
       const testUrn = filePathToUrn.get(testPath);
       if (testUrn) {
         store.addEdge({ source: testUrn, relation: 'tests', target: targetUrn, createdAt: interviewDate });
       }
     }
+    for (const evidencePath of cov.evidence) {
+      const evidenceArtifactUrn = filePathToUrn.get(evidencePath);
+      if (evidenceArtifactUrn) {
+        store.addEdge({ source: evidenceArtifactUrn, relation: 'references', target: targetUrn, createdAt: interviewDate });
+      }
+    }
     if (cov.status === 'verified') {
-      store.addEdge({ source: m1EvidenceUrn, relation: 'verifies', target: targetUrn, createdAt: interviewDate });
+      const suites = cov.evidenceSuites && cov.evidenceSuites.length > 0 ? cov.evidenceSuites : ['M1'];
+      for (const suiteKey of suites) {
+        const suiteUrn = evidenceSuiteUrns[suiteKey];
+        if (suiteUrn) {
+          store.addEdge({ source: suiteUrn, relation: 'verifies', target: targetUrn, createdAt: interviewDate });
+        }
+      }
     }
   };
 
@@ -577,7 +1668,7 @@ function buildProjectGraphAndCoverage() {
     linkCoverage(decision.id, cov);
   }
 
-  // 3. Build guarded auto-blocks for docs/coverage/COVERAGE_MATRIX.md
+  // 6. Build guarded auto-blocks for docs/coverage/COVERAGE_MATRIX.md
   const counts = { verified: 0, partial: 0, planned: 0 };
   const decisionRows = baseline.decisions
     .sort((a, b) => a.id.localeCompare(b.id))
@@ -592,10 +1683,12 @@ function buildProjectGraphAndCoverage() {
       return `| ${d.id} | R${d.round} | ${d.topic} | \`${cov.status}\` | ${cov.milestone} | ${codeCell} | ${docsCell} | ${testsCell} | ${evidenceCell} | ${cov.gap} |`;
     });
 
+  const policyCounts = { verified: 0, partial: 0, planned: 0 };
   const policyRows = baseline.policies
     .sort((a, b) => a.id.localeCompare(b.id))
     .map((p) => {
       const cov = POLICY_COVERAGE[p.id];
+      policyCounts[cov.status] += 1;
       const codeCell = cov.code.map((c) => `\`${c}\``).join(', ');
       const docsCell = cov.docs.map((doc) => `\`${doc}\``).join(', ');
       const testsCell = cov.tests.length > 0 ? cov.tests.map((t) => `\`${t}\``).join(', ') : '-';
@@ -610,10 +1703,19 @@ function buildProjectGraphAndCoverage() {
       return `| ${u.id} | ${u.title} | \`verified\` | \`docs/interview/users.md#${u.id.toLowerCase()}\` | \`${urn}\` | \`packages/core-graph/tests/interview-sync.test.ts\` | Immutable user directive verified via SHA-256 baseline. |`;
     });
 
+  const verifiedPkgCount = workspacePackages.filter((pkg) => pkg.status === 'verified').length;
   const moduleRows = workspacePackages.map((pkg) => {
     const deps = pkg.deps.length > 0 ? pkg.deps.map((d) => `\`${d}\``).join(', ') : 'none';
-    return `| \`${pkg.name}\` | \`${pkg.relDir}\` | ${pkg.srcFiles.length} | ${pkg.testFiles.length} | ${deps} |`;
+    return `| \`${pkg.name}\` | \`${pkg.relDir}\` | \`${pkg.status}\` (${pkg.milestone}) | ${pkg.srcFiles.length} | ${pkg.testFiles.length} | ${deps} |`;
   });
+
+  const projectNodesCount = store.listNodes({ scope: 'project' }).length;
+  const projectEdgesCount = store.listEdges({ scope: 'project' }).length;
+  const knowledgeNodesCount = store.listNodes({ scope: 'knowledge' }).length;
+  const knowledgeEdgesCount = store.listEdges({ scope: 'knowledge' }).length;
+  const crossScopeEdgesCount = store.listEdges({ crossScopeOnly: true }).length;
+  const totalNodesCount = store.listNodes().length;
+  const totalEdgesCount = store.listEdges().length;
 
   const summaryBlock = [
     '| Metric | Value |',
@@ -621,10 +1723,14 @@ function buildProjectGraphAndCoverage() {
     `| Interview Baseline Date | ${interviewDate} |`,
     `| Interview SHA-256 Integrity | \`verified\` (${baseline.verification.files.length} files matched, 0 drift) |`,
     `| User Directives (U0-U5) | ${baseline.userDirectives.length} verified |`,
-    `| Policy Rules (P01-P06) | ${baseline.policies.length} tracked |`,
+    `| Policy Rules (P01-P06) | ${baseline.policies.length} tracked (\`${policyCounts.verified}\` verified, \`${policyCounts.partial}\` partial, \`${policyCounts.planned}\` planned) |`,
     `| Decisions (Q01-Q67) | ${baseline.decisions.length} total (\`${counts.verified}\` verified, \`${counts.partial}\` partial, \`${counts.planned}\` planned) |`,
-    `| Workspace Packages | ${workspacePackages.length} |`,
-    `| Project Graph Nodes / Edges | ${store.listNodes({ scope: 'project' }).length} nodes / ${store.listEdges({ scope: 'project' }).length} edges |`,
+    `| Workspace Packages | ${workspacePackages.length} (\`${verifiedPkgCount}\` verified M1–M4, \`${workspacePackages.length - verifiedPkgCount}\` planned stubs M5–M7) |`,
+    `| Published Knowledge & Benchmark Artifacts | ${knowledgeFiles.length} knowledge JSON files (\`knowledge/v1.0.0/*\`), ${benchmarkDocFiles.length} benchmark docs (\`docs/benchmarks/*\`) |`,
+    `| Project Graph Nodes / Edges | ${projectNodesCount} nodes / ${projectEdgesCount} edges |`,
+    `| Knowledge Graph Nodes / Edges | ${knowledgeNodesCount} nodes / ${knowledgeEdgesCount} edges |`,
+    `| Cross-Scope Links (Project ↔ Knowledge) | ${crossScopeEdgesCount} edges |`,
+    `| Total Triple-Graph Nodes / Edges | ${totalNodesCount} nodes / ${totalEdgesCount} edges |`,
   ].join('\n');
 
   const userDirectivesBlock = [
@@ -646,8 +1752,8 @@ function buildProjectGraphAndCoverage() {
   ].join('\n');
 
   const workspaceModulesBlock = [
-    '| Package | Directory | Source Files | Test Files | Local Dependencies |',
-    '| --- | --- | --- | --- | --- |',
+    '| Package | Directory | Status | Source Files | Test Files | Local Dependencies |',
+    '| --- | --- | --- | --- | --- | --- |',
     ...moduleRows,
   ].join('\n');
 

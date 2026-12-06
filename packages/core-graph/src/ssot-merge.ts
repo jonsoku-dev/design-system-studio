@@ -49,32 +49,50 @@ function deepEqual(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function matchesOwnershipPattern(pattern: string, propertyPath: string): boolean {
+function escapeSegmentPattern(segmentPattern: string): string {
+  return segmentPattern
+    .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*/g, '[^.]+');
+}
+
+export function matchesOwnershipPattern(pattern: string, propertyPath: string): boolean {
+  if (!pattern || !propertyPath) return false;
   if (pattern === propertyPath) return true;
+  if (!pattern.includes('*')) return false;
+
   if (pattern.endsWith('.*')) {
-    const prefix = pattern.slice(0, -1);
-    return propertyPath.startsWith(prefix);
+    const prefixPattern = pattern.slice(0, -2);
+    if (!prefixPattern) return false;
+    const prefixRegex = escapeSegmentPattern(prefixPattern);
+    return new RegExp(`^${prefixRegex}\\.[^.]+(?:\\.[^.]+)*$`).test(propertyPath);
   }
-  if (pattern.includes('*')) {
-    const escaped = pattern
-      .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-      .replace(/\*/g, '[^.]+');
-    return new RegExp(`^${escaped}$`).test(propertyPath);
-  }
-  return false;
+
+  return new RegExp(`^${escapeSegmentPattern(pattern)}$`).test(propertyPath);
+}
+
+function compareWildcardSpecificity(a: PropertyOwnership, b: PropertyOwnership): number {
+  const aLiteralLen = a.propertyPath.replace(/\*/g, '').length;
+  const bLiteralLen = b.propertyPath.replace(/\*/g, '').length;
+  if (bLiteralLen !== aLiteralLen) return bLiteralLen - aLiteralLen;
+
+  const aWildcards = a.propertyPath.split('*').length - 1;
+  const bWildcards = b.propertyPath.split('*').length - 1;
+  if (aWildcards !== bWildcards) return aWildcards - bWildcards;
+
+  return b.propertyPath.length - a.propertyPath.length;
 }
 
 export function resolvePropertyOwnership(
   propertyPath: string,
   rules: PropertyOwnership[] = [],
 ): PropertyOwnership {
-  // Exact match takes precedence over wildcard match, then longest pattern wins
+  // Exact match takes precedence over wildcard match, then most specific pattern wins
   const exact = rules.find((r) => r.propertyPath === propertyPath);
   if (exact) return exact;
 
   const wildcardMatches = rules
     .filter((r) => matchesOwnershipPattern(r.propertyPath, propertyPath))
-    .sort((a, b) => b.propertyPath.length - a.propertyPath.length);
+    .sort(compareWildcardSpecificity);
   if (wildcardMatches[0]) return wildcardMatches[0];
 
   return {

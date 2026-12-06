@@ -4,10 +4,12 @@ import {
   createInheritedSystem,
   FailureStore,
   formatGraphUrn,
+  matchesOwnershipPattern,
   mergeSpecChanges,
   planUpstreamUpdate,
   resolveEffectiveSpec,
   resolveMergeConflict,
+  resolvePropertyOwnership,
   TripleGraphStore,
   type DesignSystemSpec,
 } from '@dss/core-graph';
@@ -99,6 +101,142 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     });
     expect(step2.status).toBe('merged');
     expect(step2.mergedProperties['tokens.color.brand']).toBe('#0055ff');
+  });
+
+  it('matches multi-wildcard ownership patterns (including trailing .* and interior *) with specificity precedence', () => {
+    // Trailing .* without interior wildcard (including nested subtrees)
+    expect(matchesOwnershipPattern('tokens.color.*', 'tokens.color.brand')).toBe(true);
+    expect(matchesOwnershipPattern('tokens.color.*', 'tokens.color.brand.primary')).toBe(true);
+    expect(matchesOwnershipPattern('tokens.color.*', 'tokens.color')).toBe(false);
+    expect(matchesOwnershipPattern('tokens.color.*', 'tokens.color.')).toBe(false);
+    expect(matchesOwnershipPattern('tokens.color.*', 'tokens.color2.brand')).toBe(false);
+
+    // Earlier * combined with trailing .*
+    expect(matchesOwnershipPattern('components.*.radius.*', 'components.button.radius.sm')).toBe(true);
+    expect(matchesOwnershipPattern('components.*.radius.*', 'components.button.radius.sm.hover')).toBe(true);
+    expect(matchesOwnershipPattern('components.*.radius.*', 'components.button.radius')).toBe(false);
+    expect(matchesOwnershipPattern('components.*.radius.*', 'components.button.radius.')).toBe(false);
+    expect(matchesOwnershipPattern('components.*.radius.*', 'components.nested.button.radius.sm')).toBe(false);
+    expect(matchesOwnershipPattern('components.*.radius.*', 'components..radius.sm')).toBe(false);
+
+    expect(matchesOwnershipPattern('components.*.behavior.*', 'components.button.behavior.loading')).toBe(true);
+    expect(matchesOwnershipPattern('components.*.props.*', 'components.input.props.disabled')).toBe(true);
+
+    // Multi-wildcard without trailing .*
+    expect(matchesOwnershipPattern('components.*.states.*.color', 'components.button.states.hover.color')).toBe(true);
+    expect(matchesOwnershipPattern('components.*.states.*.color', 'components.input.states.focus.color')).toBe(true);
+    expect(matchesOwnershipPattern('components.*.states.*.color', 'components.button.states.hover.color.alpha')).toBe(false);
+    expect(matchesOwnershipPattern('components.*.states.*.color', 'components.button.states.color')).toBe(false);
+    expect(matchesOwnershipPattern('components.*.states.*.color', 'components.nested.button.states.hover.color')).toBe(false);
+
+    // Leading wildcard + trailing .* and escaped regex metacharacters
+    expect(matchesOwnershipPattern('*.color.*', 'tokens.color.brand')).toBe(true);
+    expect(matchesOwnershipPattern('*.color.*', 'tokens.color.brand.500')).toBe(true);
+    expect(matchesOwnershipPattern('*.color.*', 'a.b.color.brand')).toBe(false);
+    expect(matchesOwnershipPattern('components.btn[0].radius.*', 'components.btn[0].radius.sm')).toBe(true);
+    expect(matchesOwnershipPattern('components.btn[0].radius.*', 'components.btn0.radius.sm')).toBe(false);
+    expect(matchesOwnershipPattern('', 'tokens.color.brand')).toBe(false);
+    expect(matchesOwnershipPattern('tokens.color.*', '')).toBe(false);
+
+    // Specificity precedence: exact > more literal chars / fewer wildcards > broader wildcard
+    const rules = [
+      { propertyPath: 'components.*.radius.*', owner: 'figma' as const },
+      { propertyPath: 'components.a.radius.*', owner: 'studio' as const },
+      { propertyPath: 'components.button.radius.*', owner: 'code' as const },
+      { propertyPath: 'components.button.radius.lg', owner: 'shared' as const },
+      { propertyPath: 'components.*.states.*', owner: 'code' as const },
+      { propertyPath: 'components.*.states.*.color', owner: 'figma' as const },
+    ];
+
+    expect(resolvePropertyOwnership('components.button.radius.lg', rules).owner).toBe('shared');
+    expect(resolvePropertyOwnership('components.button.radius.sm', rules).owner).toBe('code');
+    expect(resolvePropertyOwnership('components.a.radius.sm', rules).owner).toBe('studio');
+    expect(resolvePropertyOwnership('components.card.radius.sm', rules).owner).toBe('figma');
+    expect(resolvePropertyOwnership('components.card.states.hover.color', rules).owner).toBe('figma');
+    expect(resolvePropertyOwnership('components.card.states.hover.opacity', rules).owner).toBe('code');
+    expect(resolvePropertyOwnership('tokens.spacing.md', rules).owner).toBe('shared');
+  });
+
+  it('enforces multi-wildcard ownership rules end-to-end in mergeSpecChanges', () => {
+    const mergeResult = mergeSpecChanges({
+      baseProperties: {
+        'components.button.behavior.loading': 'spinner',
+        'components.card.radius.sm': '6px',
+        'components.button.states.hover.color': '#0044cc',
+        'components.button.states.hover.opacity': '0.9',
+      },
+      ownershipRules: [
+        { propertyPath: 'components.*.behavior.*', owner: 'code', rationale: 'Engineering owns interaction behavior' },
+        { propertyPath: 'components.*.radius.*', owner: 'figma', rationale: 'Design owns corner radius scale' },
+        { propertyPath: 'components.*.states.*.color', owner: 'figma', rationale: 'Design owns state colors' },
+      ],
+      proposals: [
+        // Unauthorized Figma edit on code-owned components.*.behavior.*
+        {
+          propertyPath: 'components.button.behavior.loading',
+          change: { actor: 'designer-a', channel: 'figma', value: 'skeleton', timestamp: '2026-12-06T12:00:00Z' },
+        },
+        // Authorized Figma edit on figma-owned components.*.radius.*
+        {
+          propertyPath: 'components.card.radius.sm',
+          change: { actor: 'designer-a', channel: 'figma', value: '8px', timestamp: '2026-12-06T12:01:00Z' },
+        },
+        // Unauthorized code edit on figma-owned components.*.states.*.color
+        {
+          propertyPath: 'components.button.states.hover.color',
+          change: { actor: 'dev-b', channel: 'code', value: '#112233', timestamp: '2026-12-06T12:02:00Z' },
+        },
+        // Unmatched property falls back to shared and auto-merges
+        {
+          propertyPath: 'components.button.states.hover.opacity',
+          change: { actor: 'dev-b', channel: 'code', value: '0.85', timestamp: '2026-12-06T12:03:00Z' },
+        },
+      ],
+    });
+
+    expect(mergeResult.status).toBe('conflicts');
+    expect(mergeResult.mergedProperties['components.card.radius.sm']).toBe('8px');
+    expect(mergeResult.mergedProperties['components.button.states.hover.opacity']).toBe('0.85');
+    expect(mergeResult.autoMerged.map((m) => m.propertyPath)).toEqual([
+      'components.button.states.hover.opacity',
+      'components.card.radius.sm',
+    ]);
+    expect(mergeResult.conflicts).toHaveLength(2);
+    expect(mergeResult.conflicts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          propertyPath: 'components.button.behavior.loading',
+          owner: 'code',
+          reason: 'ownership_violation',
+        }),
+        expect.objectContaining({
+          propertyPath: 'components.button.states.hover.color',
+          owner: 'figma',
+          reason: 'ownership_violation',
+        }),
+      ]),
+    );
+
+    // Concurrent edit with autoResolveByExclusiveOwner respects multi-wildcard owner
+    const autoResolved = mergeSpecChanges({
+      baseProperties: { 'components.card.radius.sm': '6px' },
+      ownershipRules: [{ propertyPath: 'components.*.radius.*', owner: 'figma' }],
+      autoResolveByExclusiveOwner: true,
+      proposals: [
+        {
+          propertyPath: 'components.card.radius.sm',
+          change: { actor: 'designer-a', channel: 'figma', value: '10px', timestamp: '2026-12-06T12:04:00Z' },
+        },
+        {
+          propertyPath: 'components.card.radius.sm',
+          change: { actor: 'dev-b', channel: 'code', value: '4px', timestamp: '2026-12-06T12:05:00Z' },
+        },
+      ],
+    });
+
+    expect(autoResolved.status).toBe('merged');
+    expect(autoResolved.mergedProperties['components.card.radius.sm']).toBe('10px');
+    expect(autoResolved.conflicts).toHaveLength(0);
   });
 
   it('supports multi-project inheritance, version pinning, selective upstream update, and override preservation (Q25, Q46)', () => {
