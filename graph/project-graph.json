@@ -4492,7 +4492,7 @@
         "summary": "Runs all 10 automated end-to-end verification stages and renders VERIFICATION_REPORT.md.",
         "status": "verified",
         "sourcePath": "scripts/verify-all.mjs",
-        "sha256": "0f88aa9bd3c202c504dbcaf1c8b264cbaeb11ec363e259e128ec2ca57d9df710",
+        "sha256": "839ba538bf037a456937b867bf87a97fe5bf898d0c1ccdc640f2cf30f8f78d8c",
         "tags": [
           "m7",
           "script"

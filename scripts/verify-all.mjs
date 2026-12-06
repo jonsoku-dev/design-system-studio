@@ -197,7 +197,7 @@ function renderVerificationReport({
     '',
     '---',
     '',
-    '## 4. Real Headless Google Chrome Studio E2E & Stage 9 Render/Eval Suite',
+    '## 4. Real Headless Google Chrome Studio E2E & Stage 7 Render/Eval Suite',
     '',
     '### 4.1 Local Studio Workbench E2E (All 7 Tabs + 23 Visual Captures)',
     '',
@@ -210,7 +210,7 @@ function renderVerificationReport({
     '| --- | --- | --- | --- |',
     studioAssertionRows,
     '',
-    '### 4.2 Stage 9 — Chrome Runtime Benchmarks, Culture/Typography/Motion, Browser Loop & Blind Eval (`scripts/verify-render-eval.mjs`)',
+    '### 4.2 Stage 7 — Chrome Runtime Benchmarks, Culture/Typography/Motion, Browser Loop & Blind Eval (`scripts/verify-render-eval.mjs`)',
     '',
     `| Suite | Scope | Verified Metrics & Evidence | Status |`,
     `| --- | --- | --- | --- |`,
@@ -279,7 +279,6 @@ async function main() {
     const testStep = runStep('Vitest Suite', 'pnpm', ['test']);
     steps.push(testStep);
     steps.push(runStep('Graph SSOT Check', 'pnpm', ['run', 'graph:check']));
-    steps.push(runStep('Reproducible Release Build & Leak Scan', 'pnpm', ['run', 'release:build']));
     steps.push(
       runStep('Chrome Studio E2E & Visual Captures', 'node', [
         'scripts/verify-studio-browser.mjs',
@@ -295,17 +294,18 @@ async function main() {
       ]),
     );
     steps.push(
-      runStep('Extracted-Host Claude & Codex Verification', 'node', [
-        'scripts/verify-extracted-hosts.mjs',
-        '--report-json',
-        hostsReportPath,
-      ]),
-    );
-    steps.push(
       runStep('Chrome Render, Runtime Benchmarks & Blind Eval', 'node', [
         'scripts/verify-render-eval.mjs',
         '--report-json',
         renderEvalReportPath,
+      ]),
+    );
+    steps.push(runStep('Reproducible Release Build & Leak Scan', 'pnpm', ['run', 'release:build']));
+    steps.push(
+      runStep('Extracted-Host Claude & Codex Verification', 'node', [
+        'scripts/verify-extracted-hosts.mjs',
+        '--report-json',
+        hostsReportPath,
       ]),
     );
     steps.push(
