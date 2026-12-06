@@ -1,8 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Readable, Writable } from 'node:stream';
+import type { FigmaPermissionPolicy } from '@dss/integrations';
 import { createMcpServer, MCP_SERVER_NAME, MCP_SERVER_VERSION, runMcpStdio } from './server.js';
 import type { StudioModuleLoader } from './runtime-paths.js';
+import { issueHumanApprovalToken } from './state.js';
 
 export interface ParsedCliArgs {
   positionals: string[];
@@ -73,7 +75,7 @@ function formatHelpText(): string {
     '',
     'Commands:',
     '  mcp                                   Start JSON-RPC 2.0 MCP server over stdio',
-    '  studio [--port N] [--host H]          Start local Design System Studio workbench',
+    '  studio [--port N] [--host H] [--once] Start local Design System Studio workbench',
     '  directions --prompt "..."             Generate 3 distinct design direction prototypes',
     '  generate --prompt "..." [--scale S]   Generate full Design System bundle',
     '  audit --project-dir DIR --spec FILE   Audit project code against a DesignSystemSpec',
@@ -101,6 +103,7 @@ export interface RunCliOptions {
   stdin?: Readable;
   cwd?: string;
   studioLoader?: StudioModuleLoader;
+  keepAlive?: boolean;
 }
 
 function writeOut(stream: Writable, text: string): void {
@@ -184,16 +187,31 @@ export async function runCli(
   try {
     switch (command) {
       case 'studio': {
-        const code = await invokeTool('dss_studio_start', {
+        const res = await server.callTool('dss_studio_start', {
           host: getStringFlag(flags, 'host'),
           port: getNumberFlag(flags, 'port'),
           projectDir: getStringFlag(flags, 'project-dir'),
           knowledgeDir,
         });
-        if (code === 0 && !getBoolFlag(flags, 'keep-alive')) {
-          await server.close();
+        if (res.isError) {
+          writeJson(stderr, res.structuredContent ?? { error: res.content[0]?.text ?? 'Tool error' });
+          return 1;
         }
-        return code;
+        // Single-line JSON output so child process launchers can parse the readiness line immediately
+        writeOut(stdout, JSON.stringify(res.structuredContent));
+        const runOnce = getBoolFlag(flags, 'once') || options.keepAlive === false;
+        if (!runOnce) {
+          await new Promise<void>((resolve) => {
+            const onSignal = (): void => {
+              process.off('SIGINT', onSignal);
+              process.off('SIGTERM', onSignal);
+              resolve();
+            };
+            process.once('SIGINT', onSignal);
+            process.once('SIGTERM', onSignal);
+          });
+        }
+        return 0;
       }
 
       case 'directions': {
@@ -319,13 +337,15 @@ export async function runCli(
         if (sub === 'sync') {
           const policyRaw = getStringFlag(flags, 'policy-json');
           const batchRaw = getStringFlag(flags, 'batch-json');
+          if (policyRaw) {
+            server.state.figmaPolicy = JSON.parse(policyRaw) as FigmaPermissionPolicy;
+          }
           return await invokeTool('dss_figma_sync', {
             mode: getStringFlag(flags, 'mode') ?? 'plan',
             specPath: getStringFlag(flags, 'spec'),
             fileKey: getStringFlag(flags, 'file-key'),
             pageId: getStringFlag(flags, 'page-id'),
             expectedRevision: getStringFlag(flags, 'expected-revision'),
-            policy: policyRaw ? (JSON.parse(policyRaw) as Record<string, unknown>) : undefined,
             batch: batchRaw ? (JSON.parse(batchRaw) as Record<string, unknown>) : undefined,
           });
         }
@@ -364,11 +384,27 @@ export async function runCli(
         }
         if (sub === 'decide') {
           const reportRaw = getStringFlag(flags, 'report-json');
+          const reportId = getStringFlag(flags, 'report-id');
+          const nextStatus = getStringFlag(flags, 'status') ?? getStringFlag(flags, 'next-status');
+          const decidedBy = getStringFlag(flags, 'decided-by') ?? 'cli-operator';
+          let humanApprovalToken = getStringFlag(flags, 'human-token');
+          if (
+            !humanApprovalToken &&
+            nextStatus === 'approved' &&
+            getBoolFlag(flags, 'confirm-human-approval') &&
+            reportId
+          ) {
+            humanApprovalToken = issueHumanApprovalToken(server.state, {
+              reportId,
+              issuedTo: decidedBy,
+            });
+          }
           return await invokeTool('dss_improve_decide', {
-            reportId: getStringFlag(flags, 'report-id'),
+            reportId,
             report: reportRaw ? (JSON.parse(reportRaw) as Record<string, unknown>) : undefined,
-            nextStatus: getStringFlag(flags, 'status') ?? getStringFlag(flags, 'next-status'),
-            decidedBy: getStringFlag(flags, 'decided-by') ?? 'cli-operator',
+            nextStatus,
+            decidedBy,
+            humanApprovalToken,
             note: getStringFlag(flags, 'note'),
           });
         }

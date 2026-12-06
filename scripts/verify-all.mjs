@@ -33,14 +33,41 @@ function runStep(name, cmd, args) {
   };
 }
 
+function parseCliArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--benchmark-workspace' && argv[i + 1]) {
+      out.benchmarkWorkspace = path.resolve(argv[i + 1]);
+      i += 1;
+    }
+  }
+  return out;
+}
+
+function hasCargoToolchain() {
+  const res = spawnSync('cargo', ['--version'], {
+    cwd: rootDir,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    timeout: 10_000,
+  });
+  return res.status === 0;
+}
+
 function parseVitestSummary(stdout) {
-  const filesMatch = /Test Files\s+(\d+)\s+passed\s+\((\d+)\)/.exec(stdout);
-  const testsMatch = /Tests\s+(\d+)\s+passed\s+\((\d+)\)/.exec(stdout);
+  const filesPassedMatch = /Test Files\s+(?:\d+\s+failed\s+\|\s+)?(\d+)\s+passed/.exec(stdout);
+  const filesTotalMatch = /Test Files[^\n]*\((\d+)\)/.exec(stdout);
+  const testsPassedMatch = /Tests\s+(?:\d+\s+failed\s+\|\s+)?(\d+)\s+passed/.exec(stdout);
+  const testsSkippedMatch = /Tests[^\n]*?(\d+)\s+skipped/.exec(stdout);
+  const testsFailedMatch = /Tests[^\n]*?(\d+)\s+failed/.exec(stdout);
+  const testsTotalMatch = /Tests[^\n]*\((\d+)\)/.exec(stdout);
   return {
-    testFilesPassed: filesMatch ? Number(filesMatch[1]) : 0,
-    testFilesTotal: filesMatch ? Number(filesMatch[2]) : 0,
-    testsPassed: testsMatch ? Number(testsMatch[1]) : 0,
-    testsTotal: testsMatch ? Number(testsMatch[2]) : 0,
+    testFilesPassed: filesPassedMatch ? Number(filesPassedMatch[1]) : 0,
+    testFilesTotal: filesTotalMatch ? Number(filesTotalMatch[1]) : 0,
+    testsPassed: testsPassedMatch ? Number(testsPassedMatch[1]) : 0,
+    testsSkipped: testsSkippedMatch ? Number(testsSkippedMatch[1]) : 0,
+    testsFailed: testsFailedMatch ? Number(testsFailedMatch[1]) : 0,
+    testsTotal: testsTotalMatch ? Number(testsTotalMatch[1]) : 0,
   };
 }
 
@@ -72,12 +99,19 @@ function renderVerificationReport({
   renderEvalReport,
   governanceReport,
   rustBinaryBuilt,
+  rustTestsPassed,
   tempReportsDir,
 }) {
   const claude = manifest.archives.claude;
   const codex = manifest.archives.codex;
   const totalVisualCaptures =
     studioReport.screenshots.length + renderEvalReport.screenshots.length;
+  const studioPassedCount = Array.isArray(studioReport.assertions)
+    ? studioReport.assertions.filter((a) => a.passed !== false).length
+    : Number(studioReport.passedAssertions ?? studioReport.totalAssertions ?? 0);
+  const consumerPassedCount = Array.isArray(consumerReport.assertions)
+    ? consumerReport.assertions.filter((a) => a.passed !== false).length
+    : Number(consumerReport.passedAssertions ?? consumerReport.totalAssertions ?? 0);
 
   const stepRows = steps
     .map(
@@ -151,7 +185,7 @@ function renderVerificationReport({
     '| --- | --- | ---: | ---: | --- |',
     stepRows,
     '',
-    `- **Vitest Unit & Integration Suite**: **${vitestSummary.testFilesPassed}/${vitestSummary.testFilesTotal} test files**, **${vitestSummary.testsPassed}/${vitestSummary.testsTotal} tests passed** (0 skipped, 0 failed).`,
+    `- **Vitest Unit & Integration Suite**: **${vitestSummary.testFilesPassed}/${vitestSummary.testFilesTotal} test files**, **${vitestSummary.testsPassed}/${vitestSummary.testsTotal} tests passed** (${vitestSummary.testsSkipped} skipped, ${vitestSummary.testsFailed} failed).`,
     '',
     '---',
     '',
@@ -213,9 +247,9 @@ function renderVerificationReport({
     '',
     '## 4. Real Headless Google Chrome Studio E2E & Stage 7 Render/Eval Suite',
     '',
-    '### 4.1 Local Studio Workbench E2E (All 7 Tabs + 23 Visual Captures)',
+    `### 4.1 Local Studio Workbench E2E (All 7 Tabs + ${studioReport.screenshots.length} Visual Captures)`,
     '',
-    `- **Assertions Passed**: ${studioReport.totalAssertions}/${studioReport.totalAssertions}`,
+    `- **Assertions Passed**: ${studioPassedCount}/${studioReport.totalAssertions}`,
     `- **Chrome Console Errors**: ${studioReport.consoleErrors.length}`,
     `- **Uncaught Page Exceptions**: ${studioReport.pageExceptions.length}`,
     `- **Visual Captures**: ${studioReport.screenshots.length} PNGs preserved in \`${studioReport.visualEvidenceDir}/\` and directly inspected by Antigravity Neon (see [VISUAL_INSPECTION.md](./VISUAL_INSPECTION.md)).`,
@@ -241,7 +275,7 @@ function renderVerificationReport({
     '',
     '### 5.1 Clean Consumer React Project Build & Real Chrome Keyboard E2E',
     '',
-    `- **Assertions Passed**: ${consumerReport.totalAssertions}/${consumerReport.totalAssertions}`,
+    `- **Assertions Passed**: ${consumerPassedCount}/${consumerReport.totalAssertions}`,
     `- **Chrome Console Errors**: ${consumerReport.consoleErrors.length}`,
     `- **Uncaught Page Exceptions**: ${consumerReport.pageExceptions.length}`,
     '',
@@ -259,7 +293,7 @@ function renderVerificationReport({
     '### 5.3 Optional Native Rust Batch Accelerator (`native/dss-fast`)',
     '',
     `- **Architecture & Benchmarks**: Documented in [RUST_ACCELERATION.md](../../architecture/RUST_ACCELERATION.md) (\`packages/core-graph/src/rust-bridge.ts\`, \`packages/core-graph/tests/rust-bridge.test.ts\`, \`scripts/bench-rust-hotpath.mjs\`).`,
-    `- **Local Release Binary Status**: \`${rustBinaryBuilt ? 'built (native/dss-fast/target/release/dss-fast available)' : 'pure-JS fallback active (portable mode)'}\` — zero external crates, \`#![forbid(unsafe_code)]\`, 12/12 byte-for-byte JSON parity with V8 reference, instant rollback via \`DSS_RUST_DISABLE=1\`, and up to **4.14x** speedup on 2,500-file trees (\`native/dss-fast/target/\` remains gitignored and excluded from release ZIPs).`,
+    `- **Local Release Binary Status**: \`${rustBinaryBuilt ? 'built (native/dss-fast/target/release/dss-fast available)' : 'pure-JS fallback active (portable mode)'}\` — zero external crates, \`#![forbid(unsafe_code)]\`, Rust unit tests=\`${rustTestsPassed ? 'PASS' : 'skipped (cargo unavailable)'}\`, Vitest Rust/JS parity suite=\`${rustBinaryBuilt ? 'executed & passed' : 'guarded/skipped (no local binary)'}\`, instant rollback via \`DSS_RUST_DISABLE=1\`. Standalone throughput microbenchmarks are measured separately via \`node scripts/bench-rust-hotpath.mjs\` (\`native/dss-fast/target/\` remains gitignored and excluded from release ZIPs).`,
     '',
     '---',
     '',
@@ -280,6 +314,7 @@ function renderVerificationReport({
 }
 
 async function main() {
+  const cliArgs = parseCliArgs(process.argv.slice(2));
   const tempReports = mkdtempSync(path.join(os.tmpdir(), 'dss-verify-all-'));
   const studioReportPath = path.join(tempReports, 'studio-e2e.json');
   const consumerReportPath = path.join(tempReports, 'consumer-e2e.json');
@@ -287,14 +322,36 @@ async function main() {
   const renderEvalReportPath = path.join(tempReports, 'render-eval.json');
   const upstreamBenchReportPath = path.join(tempReports, 'upstream-bench.json');
   const governanceReportPath = path.join(tempReports, 'governance-audit.json');
-  const hasUpstreamWorkspace = [
-    path.join(rootDir, '.benchmark-workspace'),
-    path.resolve(rootDir, '..', 'r1-fix-benchmarks', '.benchmark-workspace'),
-    path.resolve(rootDir, '..', 'm2-benchmarks', '.benchmark-workspace'),
-  ].some((dir) => existsSync(path.join(dir, 'radix-primitives', '.git')));
+
+  // Strictly check ONLY in-repo .benchmark-workspace or explicitly provided --benchmark-workspace / DSS_BENCHMARK_WORKSPACE (never probe sibling worktrees)
+  const benchmarkWorkspaceDir =
+    cliArgs.benchmarkWorkspace ??
+    (process.env['DSS_BENCHMARK_WORKSPACE']
+      ? path.resolve(process.env['DSS_BENCHMARK_WORKSPACE'])
+      : path.join(rootDir, '.benchmark-workspace'));
+  const hasUpstreamWorkspace = existsSync(path.join(benchmarkWorkspaceDir, 'radix-primitives', '.git'));
 
   try {
     const steps = [];
+    let rustTestsPassed = false;
+    if (hasCargoToolchain() && existsSync(path.join(rootDir, 'native', 'dss-fast', 'Cargo.toml'))) {
+      steps.push(
+        runStep('Native Rust Accelerator Tests', 'cargo', [
+          'test',
+          '--manifest-path',
+          'native/dss-fast/Cargo.toml',
+        ]),
+      );
+      steps.push(
+        runStep('Native Rust Accelerator Release Build', 'cargo', [
+          'build',
+          '--release',
+          '--manifest-path',
+          'native/dss-fast/Cargo.toml',
+        ]),
+      );
+      rustTestsPassed = true;
+    }
     steps.push(runStep('Workspace Build', 'pnpm', ['run', 'build']));
     steps.push(runStep('Workspace Typecheck', 'pnpm', ['run', 'typecheck']));
     const testStep = runStep('Vitest Suite', 'pnpm', ['test']);
@@ -370,6 +427,7 @@ async function main() {
       renderEvalReport,
       governanceReport,
       rustBinaryBuilt,
+      rustTestsPassed,
       tempReportsDir: tempReports,
     });
 

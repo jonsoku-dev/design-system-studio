@@ -26,14 +26,18 @@ export {
 } from './stdio-transport.js';
 
 export {
+  consumeHumanApprovalToken,
   createRuntimeState,
+  issueHumanApprovalToken,
   type CreateRuntimeStateOptions,
+  type HumanApprovalTokenRecord,
   type SpecRevisionEntry,
   type StudioRuntimeState,
 } from './state.js';
 
 export {
   createToolRegistry,
+  resolveSafeOutputPath,
   validateWorktreeTestCommand,
   type McpToolDefinition,
   type McpToolHandler,

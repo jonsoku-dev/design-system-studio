@@ -114,4 +114,32 @@ describe('Interview baseline verification and import (P03)', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('marks valid=false when dangling edges exist even with clean digests, and rejects path traversal digest keys (LOW #16)', () => {
+    const tempDir = mkdtempSync(path.join(tmpdir(), 'dss-interview-dangling-only-'));
+    try {
+      cpSync(interviewDir, tempDir, { recursive: true });
+      const graphJsonPath = path.join(tempDir, 'graph.json');
+      const parsed = JSON.parse(readFileSync(graphJsonPath, 'utf8')) as {
+        files: Record<string, string>;
+        edges: Array<{ source: string; relation: string; target: string }>;
+      };
+
+      // Add ONLY a dangling edge with all file digests intact
+      parsed.edges.push({ source: 'Q01', relation: 'see_also', target: 'GHOST_NODE' });
+      writeFileSync(graphJsonPath, JSON.stringify(parsed, null, 2), 'utf8');
+
+      const report = verifyInterviewBaseline(tempDir);
+      expect(report.driftDetected).toBe(false);
+      expect(report.danglingEdges).toHaveLength(1);
+      expect(report.valid).toBe(false);
+
+      // Path traversal digest key must throw before reading outside interviewDir
+      parsed.files['../package.json'] = '0000000000000000000000000000000000000000000000000000000000000000';
+      writeFileSync(graphJsonPath, JSON.stringify(parsed, null, 2), 'utf8');
+      expect(() => verifyInterviewBaseline(tempDir)).toThrow(/path traversal|Unsafe interview digest key/i);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
 });

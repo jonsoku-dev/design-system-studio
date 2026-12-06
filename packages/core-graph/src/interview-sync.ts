@@ -242,13 +242,22 @@ export function verifyInterviewFiles(
   const missingFiles: string[] = [];
   const missingDigestFiles: string[] = [];
 
+  const resolvedInterviewDir = path.resolve(interviewDir);
+
   for (const file of [...fileSet].sort()) {
     const rawExpected = snapshot.files[file];
     const expectedSha256 =
       typeof rawExpected === 'string' && rawExpected.trim().length > 0
         ? rawExpected
         : null;
-    const fullPath = path.join(interviewDir, file);
+    if (!file || path.isAbsolute(file)) {
+      throw new Error(`Unsafe interview digest key rejected (absolute/empty path): "${file}".`);
+    }
+    const fullPath = path.resolve(resolvedInterviewDir, file);
+    const rel = path.relative(resolvedInterviewDir, fullPath);
+    if (rel.startsWith('..') || path.isAbsolute(rel)) {
+      throw new Error(`Unsafe interview digest key rejected (path traversal): "${file}".`);
+    }
     if (!existsSync(fullPath)) {
       results.push({
         file,
@@ -297,7 +306,7 @@ export function verifyInterviewFiles(
     missingFiles.length > 0 ||
     missingDigestFiles.length > 0;
   return {
-    valid: !driftDetected,
+    valid: !driftDetected && danglingEdges.length === 0,
     driftDetected,
     interviewDir,
     graphVersion: snapshot.version,

@@ -2,6 +2,7 @@ import type { GraphUrn } from '@dss/core-graph';
 import {
   assertSeparationOfPowers,
   evaluateActionPolicy,
+  isNonHumanApproverId,
   normalizeActorId,
   SeparationOfPowersError,
   type GovernanceActionCategory,
@@ -213,6 +214,33 @@ export function applyApprovalDecision(
     const actors = decision.actors ?? report.actors;
     const action = decision.action ?? report.action;
     const normalizedDecider = normalizeActorId(decision.decidedBy);
+    const effectiveActors: GovernanceActorRecord = actors
+      ? { ...actors, approverId: decision.decidedBy }
+      : {
+          proposerId: '',
+          implementerId: '',
+          evaluatorId: '',
+          approverId: decision.decidedBy,
+        };
+
+    // Always enforce human-approver identity and explicit isHumanApprover === true
+    // regardless of action tier (including auto-tier actions like isolated_code_edit
+    // and reports without actors), so automation cannot bypass human approval (Q61/Q64).
+    if (isNonHumanApproverId(decision.decidedBy)) {
+      throw new SeparationOfPowersError(
+        'HUMAN_APPROVAL_REQUIRED',
+        `Non-human/automation actor "${decision.decidedBy}" cannot approve report "${report.id}"; explicit human approval is required (Q61/Q64).`,
+        effectiveActors,
+      );
+    }
+
+    if (decision.isHumanApprover !== true) {
+      throw new SeparationOfPowersError(
+        'HUMAN_APPROVAL_REQUIRED',
+        `Approval of report "${report.id}" requires explicit isHumanApprover === true (Q61/Q64).`,
+        effectiveActors,
+      );
+    }
 
     if (actors) {
       const proposerId = normalizeActorId(actors.proposerId);
@@ -227,35 +255,24 @@ export function applyApprovalDecision(
         throw new SeparationOfPowersError(
           'SELF_APPROVAL_FORBIDDEN',
           `Actor "${decision.decidedBy}" cannot approve report "${report.id}" after acting as proposer/implementer/evaluator (Q64).`,
-          { ...actors, approverId: decision.decidedBy },
+          effectiveActors,
         );
       }
 
       assertSeparationOfPowers({
         action: action ?? 'major_feature_addition',
-        actors: {
-          ...actors,
-          approverId: decision.decidedBy,
-        },
-        isHumanApprover: decision.isHumanApprover,
+        actors: effectiveActors,
+        isHumanApprover: true,
         preApprovedPolicyId: decision.preApprovedPolicyId,
         isolatedWorkspace: decision.isolatedWorkspace ?? actors.isolatedWorkspace,
         independentReviewContext:
           decision.independentReviewContext ?? actors.independentReviewContext,
       });
-    } else if (
-      decision.isHumanApprover === false ||
-      (action !== undefined && evaluateActionPolicy(action) === 'approval-required')
-    ) {
+    } else if (action !== undefined && evaluateActionPolicy(action) === 'approval-required') {
       throw new SeparationOfPowersError(
         'HUMAN_APPROVAL_REQUIRED',
-        `Approval of report "${report.id}" requires explicit GovernanceActorRecord and human approval (Q61/Q64).`,
-        {
-          proposerId: '',
-          implementerId: '',
-          evaluatorId: '',
-          approverId: decision.decidedBy,
-        },
+        `Approval of approval-required report "${report.id}" requires explicit GovernanceActorRecord (Q61/Q64).`,
+        effectiveActors,
       );
     }
   }

@@ -273,9 +273,26 @@ describe('Approval Report State Machine (Q62)', () => {
       decidedBy: 'self-improvement-agent',
       note: 'Updated patch preserves 360px button height',
     });
+
+    // Carbon R2 #2: Even when actors is omitted, approving without explicit isHumanApprover: true or with non-human ID MUST fail closed!
+    expect(() =>
+      applyApprovalDecision(resubmitted, {
+        nextStatus: 'approved',
+        decidedBy: 'product-owner',
+      }),
+    ).toThrow(SeparationOfPowersError);
+    expect(() =>
+      applyApprovalDecision(resubmitted, {
+        nextStatus: 'approved',
+        decidedBy: 'claude-agent',
+        isHumanApprover: true,
+      }),
+    ).toThrow(SeparationOfPowersError);
+
     const approved = applyApprovalDecision(resubmitted, {
       nextStatus: 'approved',
       decidedBy: 'product-owner',
+      isHumanApprover: true,
       note: 'Looks great, approved',
     });
 
@@ -353,6 +370,48 @@ describe('Approval Report State Machine (Q62)', () => {
       isHumanApprover: true,
     });
     expect(approved.status).toBe('approved');
+
+    // Carbon R2 #2: Auto-tier actions (isolated_code_edit) still enforce human approval & non-human ID checks
+    const autoTierReport = buildApprovalReport({
+      id: 'rep_auto_001',
+      title: 'Isolated Code Edit Proposal',
+      summary: 'Isolated worktree fix.',
+      problem: 'Small contrast gap.',
+      rootCause: 'Token value.',
+      beforeAfterMetrics: [{ label: 'Contrast', before: 4.1, after: 4.9, improved: true }],
+      remainingRisks: ['None'],
+      affectedScreens: ['Card'],
+      codeDiffSummary: { filesChanged: 1, insertions: 2, deletions: 1, highlights: ['Fix token'] },
+      impactGraphUrns: [urn],
+      evidenceRefs: [{ id: 'ev_auto', kind: 'audit', summary: 'Passed' }],
+      action: 'isolated_code_edit',
+      actors: {
+        proposerId: 'Agent-Proposer',
+        implementerId: 'Agent-Worker-1',
+        evaluatorId: 'Independent-Reviewer',
+        isolatedWorkspace: true,
+        independentReviewContext: true,
+      },
+    });
+    expect(() =>
+      applyApprovalDecision(autoTierReport, {
+        nextStatus: 'approved',
+        decidedBy: 'human-director',
+      }),
+    ).toThrow(SeparationOfPowersError);
+    expect(() =>
+      applyApprovalDecision(autoTierReport, {
+        nextStatus: 'approved',
+        decidedBy: 'codex-bot',
+        isHumanApprover: true,
+      }),
+    ).toThrow(SeparationOfPowersError);
+    const autoApproved = applyApprovalDecision(autoTierReport, {
+      nextStatus: 'approved',
+      decidedBy: 'human-director',
+      isHumanApprover: true,
+    });
+    expect(autoApproved.status).toBe('approved');
   });
 
   it('enforces pre-flight tamper guard, post-flight rollback, runtime separation, and finite budget/iteration validation in SelfImprovementLoop', () => {

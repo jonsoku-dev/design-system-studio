@@ -9,6 +9,7 @@ import { formatGraphUrn, TripleGraphStore } from '@dss/core-graph';
 import {
   STUDIO_APP_PACKAGE,
   STUDIO_CLIENT_JS,
+  StudioStateStore,
   startStudioServer,
   type StudioBootstrapPayload,
   type StudioServerHandle,
@@ -982,6 +983,156 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       method: 'POST',
     });
     expect(missingCtPost.status).toBe(415);
+
+    // LOW #12: Exact MIME type check — application/json-patch and text/plain; x=application/json MUST return 415
+    const jsonPatchPost = await fetch(`${server.url}/api/ssot/undo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json-patch+json' },
+      body: '{}',
+    });
+    expect(jsonPatchPost.status).toBe(415);
+
+    const smuggledJsonCtPost = await fetch(`${server.url}/api/ssot/undo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain; x=application/json' },
+      body: '{}',
+    });
+    expect(smuggledJsonCtPost.status).toBe(415);
+
+    // LOW #12: Non-loopback host binding is refused unless allowNonLoopback: true is explicitly passed
+    await expect(
+      startStudioServer({
+        host: '0.0.0.0',
+        port: 0,
+        workspaceRoot: brokenWs,
+        projectDir: createTempProjectDir('dss-studio-nonloopback-'),
+      }),
+    ).rejects.toThrow(/non-loopback host/i);
+
+    // HIGH #2 & Carbon R2 #2: /api/approvals/issue-token + Studio human approval channel
+    const scanForToken = await requestJson<{ reports: Array<{ id: string }> }>(
+      server.url,
+      '/api/self-improvement/scan',
+      { method: 'POST', body: { trigger: 'periodic' } },
+    );
+    expect(scanForToken.status).toBe(200);
+    const targetReportId = scanForToken.data.reports[0]!.id;
+
+    // Non-human actor cannot be issued a human approval token -> 403
+    const nonHumanTokRes = await requestJson<{ code: string }>(
+      server.url,
+      '/api/approvals/issue-token',
+      {
+        method: 'POST',
+        body: { reportId: targetReportId, issuedTo: 'claude-agent' },
+      },
+    );
+    expect(nonHumanTokRes.status).toBe(403);
+
+    // Non-human actor cannot approve via /api/self-improvement/decide -> 403
+    const nonHumanDecideRes = await requestJson<{ code: string }>(
+      server.url,
+      '/api/self-improvement/decide',
+      {
+        method: 'POST',
+        body: { reportId: targetReportId, nextStatus: 'approved', decidedBy: 'claude-bot' },
+      },
+    );
+    expect(nonHumanDecideRes.status).toBe(403);
+
+    // Issue real single-use human approval token, approve once -> 200, replay -> 403
+    const tokRes = await requestJson<{ token: string; reportId: string; issuedTo: string }>(
+      server.url,
+      '/api/approvals/issue-token',
+      {
+        method: 'POST',
+        body: { reportId: targetReportId, issuedTo: 'design-director' },
+      },
+    );
+    expect(tokRes.status).toBe(200);
+    expect(tokRes.data.token).toMatch(/^hat_/);
+
+    const approveWithTok = await requestJson<{ report: { status: string } }>(
+      server.url,
+      '/api/self-improvement/decide',
+      {
+        method: 'POST',
+        body: {
+          reportId: targetReportId,
+          nextStatus: 'approved',
+          decidedBy: 'design-director',
+          humanApprovalToken: tokRes.data.token,
+        },
+      },
+    );
+    expect(approveWithTok.status).toBe(200);
+    expect(approveWithTok.data.report.status).toBe('approved');
+
+    // Replay of already-used token -> 403
+    const replayTok = await requestJson<{ code: string }>(
+      server.url,
+      '/api/self-improvement/decide',
+      {
+        method: 'POST',
+        body: {
+          reportId: targetReportId,
+          nextStatus: 'approved',
+          decidedBy: 'design-director',
+          humanApprovalToken: tokRes.data.token,
+        },
+      },
+    );
+    expect(replayTok.status).toBe(403);
+
+    // Carbon R2 #2: Real human operator in Studio CAN approve an approval-required report with actors (major_feature_addition) without hitting 400/403
+    const govProjDir = createTempProjectDir('dss-studio-gov-actors-');
+    const govStore = new StudioStateStore({
+      workspaceRoot: brokenWs,
+      projectDir: govProjDir,
+      knowledgeDir: path.join(WORKSPACE_ROOT, 'knowledge', 'v1.0.0'),
+    });
+    try {
+      const stateFile = JSON.parse(readFileSync(govStore.stateFilePath, 'utf8')) as {
+        approvalReports: Array<Record<string, unknown>>;
+      };
+      stateFile.approvalReports.push({
+        id: 'apr_major_feature_test',
+        title: 'Add enterprise theming tokens',
+        summary: 'Major feature addition requiring human approval.',
+        problem: 'Enterprise multi-brand teams need layered themes.',
+        rootCause: 'Single theme slot.',
+        beforeAfterMetrics: [{ label: 'Brands', before: 1, after: 4, improved: true }],
+        remainingRisks: ['Migration guide required'],
+        affectedScreens: ['ThemeEditor'],
+        codeDiffSummary: { filesChanged: 2, insertions: 30, deletions: 4, highlights: ['Multi-theme tokens'] },
+        impactGraphUrns: [],
+        evidenceRefs: [{ id: 'ev_1', kind: 'audit', summary: 'Verified' }],
+        status: 'pending',
+        action: 'major_feature_addition',
+        actors: {
+          proposerId: 'agent-proposer',
+          implementerId: 'agent-worker',
+          evaluatorId: 'independent-reviewer',
+          isolatedWorkspace: true,
+          independentReviewContext: true,
+        },
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        history: [],
+      });
+      writeFileSync(govStore.stateFilePath, `${JSON.stringify(stateFile, null, 2)}\n`, 'utf8');
+      govStore.reloadFromDiskIfChanged();
+
+      const approvedMajor = govStore.decideApprovalReport({
+        reportId: 'apr_major_feature_test',
+        nextStatus: 'approved',
+        decidedBy: 'human-product-owner',
+        note: 'Approved in Studio UI',
+      });
+      expect(approvedMajor.report.status).toBe('approved');
+    } finally {
+      govStore.close();
+    }
 
     // 6. Default offline: true on POST /api/references/ingest when offline is omitted
     let hitCount = 0;

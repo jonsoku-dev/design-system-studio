@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
@@ -5,6 +6,8 @@ import {
   FailureStore,
   TripleGraphStore,
   type DesignSystemSpec,
+  type GraphEdge,
+  type GraphNode,
   type KnowledgeCatalog,
   type SsotMergeResult,
 } from '@dss/core-graph';
@@ -20,14 +23,19 @@ import {
 } from '@dss/design-intelligence';
 import {
   CommonSpecDiscoveryIndex,
+  DEFAULT_RESTRICTIVE_FIGMA_POLICY,
   ExtensionRegistry,
   createCommonSpecEnvelope,
   registerLineStarterWebAdapter,
+  type FigmaPermissionPolicy,
 } from '@dss/integrations';
 import {
   CohortMetricsTracker,
   DualScopeManager,
+  isNonHumanApproverId,
+  normalizeActorId,
   SelfImprovementLoop,
+  SeparationOfPowersError,
   TelemetryStore,
   type ApprovalReport,
 } from '@dss/self-improvement';
@@ -45,6 +53,14 @@ export interface SpecRevisionEntry {
   actor: string;
   summary: string;
   spec: DesignSystemSpec;
+}
+
+export interface HumanApprovalTokenRecord {
+  token: string;
+  reportId: string;
+  issuedTo: string;
+  expiresAt: number;
+  used: boolean;
 }
 
 export interface StudioRuntimeState {
@@ -65,6 +81,7 @@ export interface StudioRuntimeState {
   customBenchmarks: CustomBenchmarkRegistry;
   studioLoader: StudioModuleLoader;
   allowPrivateNetwork: boolean;
+  figmaPolicy: FigmaPermissionPolicy;
   loadWarnings: string[];
 
   // Live session caches
@@ -74,6 +91,7 @@ export interface StudioRuntimeState {
   specHistory: SpecRevisionEntry[];
   pendingMerges: Map<string, { mergeResult: SsotMergeResult; spec: DesignSystemSpec }>;
   approvalReports: Map<string, ApprovalReport>;
+  humanApprovalTokens: Map<string, HumanApprovalTokenRecord>;
   studioHandle: StudioServerHandle | null;
 
   pushSpecRevision: (spec: DesignSystemSpec, actor: string, summary: string) => SpecRevisionEntry;
@@ -87,6 +105,62 @@ export interface CreateRuntimeStateOptions {
   runtimeDir?: string;
   studioLoader?: StudioModuleLoader;
   allowPrivateNetwork?: boolean;
+  figmaPolicy?: FigmaPermissionPolicy;
+}
+
+const DEFAULT_HUMAN_APPROVAL_TOKEN_TTL_MS = 10 * 60_000;
+
+/**
+ * Out-of-band server/operator helper (intentionally NOT exposed as an MCP tool)
+ * that mints a single-use human approval token bound to a specific reportId and human actor.
+ */
+export function issueHumanApprovalToken(
+  state: StudioRuntimeState,
+  input: { reportId: string; issuedTo: string; ttlMs?: number },
+): string {
+  const reportId = input.reportId?.trim();
+  const issuedTo = input.issuedTo?.trim();
+  if (!reportId) {
+    throw new Error('issueHumanApprovalToken requires a non-empty reportId.');
+  }
+  if (!issuedTo || isNonHumanApproverId(issuedTo)) {
+    throw new SeparationOfPowersError(
+      'HUMAN_APPROVAL_REQUIRED',
+      `Cannot issue human approval token to non-human/automation actor "${String(input.issuedTo ?? '')}".`,
+      { proposerId: '', implementerId: '', evaluatorId: '', approverId: issuedTo ?? '' },
+    );
+  }
+  const ttlMs =
+    typeof input.ttlMs === 'number' && Number.isFinite(input.ttlMs) && input.ttlMs > 0
+      ? input.ttlMs
+      : DEFAULT_HUMAN_APPROVAL_TOKEN_TTL_MS;
+  const token = `hat_${randomBytes(24).toString('hex')}`;
+  state.humanApprovalTokens.set(token, {
+    token,
+    reportId,
+    issuedTo,
+    expiresAt: Date.now() + ttlMs,
+    used: false,
+  });
+  return token;
+}
+
+export function consumeHumanApprovalToken(
+  state: StudioRuntimeState,
+  input: { token: string | undefined; reportId: string; decidedBy: string },
+): boolean {
+  const token = input.token?.trim();
+  if (!token) return false;
+  const record = state.humanApprovalTokens.get(token);
+  if (!record) return false;
+  if (record.used) return false;
+  if (Date.now() > record.expiresAt) return false;
+  if (record.reportId !== input.reportId) return false;
+  if (normalizeActorId(record.issuedTo) !== normalizeActorId(input.decidedBy)) {
+    return false;
+  }
+  record.used = true;
+  return true;
 }
 
 function readJsonIfExists<T>(
@@ -137,11 +211,25 @@ function loadCombinedGraphStore(
   const knowledgeGraphPath = path.join(paths.knowledgeDir, 'knowledge-graph.json');
   if (existsSync(knowledgeGraphPath)) {
     try {
-      const kStore = TripleGraphStore.loadFromFile(knowledgeGraphPath);
-      const bundle = kStore.toBundle();
-      if (store.listNodes({ scope: 'knowledge' }).length === 0 && bundle.knowledge.nodes.length > 0) {
-        store.upsertNodes(bundle.knowledge.nodes);
-        store.addEdges(bundle.knowledge.edges);
+      const rawParsed = JSON.parse(readFileSync(knowledgeGraphPath, 'utf8')) as {
+        scope?: unknown;
+        nodes?: unknown;
+        edges?: unknown;
+      };
+      if (rawParsed && rawParsed.scope === 'knowledge' && Array.isArray(rawParsed.nodes)) {
+        if (store.listNodes({ scope: 'knowledge' }).length === 0 && rawParsed.nodes.length > 0) {
+          store.upsertNodes(rawParsed.nodes as GraphNode[]);
+          if (Array.isArray(rawParsed.edges) && rawParsed.edges.length > 0) {
+            store.addEdges(rawParsed.edges as GraphEdge[]);
+          }
+        }
+      } else {
+        const kStore = TripleGraphStore.loadFromFile(knowledgeGraphPath);
+        const bundle = kStore.toBundle();
+        if (store.listNodes({ scope: 'knowledge' }).length === 0 && bundle.knowledge.nodes.length > 0) {
+          store.upsertNodes(bundle.knowledge.nodes);
+          store.addEdges(bundle.knowledge.edges);
+        }
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -210,6 +298,9 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
     customBenchmarks: new CustomBenchmarkRegistry(path.join(paths.stateDir, 'benchmarks')),
     studioLoader: options.studioLoader ?? (() => loadStudioModule(paths.runtimeDir)),
     allowPrivateNetwork: options.allowPrivateNetwork === true,
+    figmaPolicy: options.figmaPolicy
+      ? structuredClone(options.figmaPolicy)
+      : structuredClone(DEFAULT_RESTRICTIVE_FIGMA_POLICY),
     loadWarnings,
 
     interviews: new Map(),
@@ -218,6 +309,7 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
     specHistory,
     pendingMerges: new Map(),
     approvalReports: new Map(),
+    humanApprovalTokens: new Map(),
     studioHandle: null,
 
     pushSpecRevision(spec: DesignSystemSpec, actor: string, summary: string): SpecRevisionEntry {
