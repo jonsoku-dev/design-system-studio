@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { transform as esbuildTransform } from 'esbuild';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FailureStore, TripleGraphStore, formatGraphUrn } from '@dss/core-graph';
 import {
@@ -135,6 +136,90 @@ describe('directions, diversity validation, remix, and emotional feedback (Q15-Q
     expect(res3.matchedCues).toEqual(
       expect.arrayContaining(['too-startup-generic', 'cute-not-childish']),
     );
+
+    // R1 regression: expanded Japanese emotional feedback cues
+    const jp1 = interpretEmotionalFeedback('高級感があるけど古くさくない感じで、AIっぽい雰囲気は避けて', bundle.spec);
+    expect(jp1.matchedCues).toEqual(expect.arrayContaining(['luxury-not-old', 'too-ai-like']));
+
+    const jp2 = interpretEmotionalFeedback('日本サービスらしく、もちもちした操作感にして。今は窮屈で息苦しい', bundle.spec);
+    expect(jp2.matchedCues).toEqual(
+      expect.arrayContaining(['more-japanese-service', 'snappy-tactile-interaction', 'cramped-stuffy']),
+    );
+
+    const jp3 = interpretEmotionalFeedback('スタートアップっぽさを抑えて、かわいいけど幼くないトーンに', bundle.spec);
+    expect(jp3.matchedCues).toEqual(
+      expect.arrayContaining(['too-startup-generic', 'cute-not-childish']),
+    );
+  });
+
+  it('derives domain-driven concepts, distinct DOM skeletons, dynamic html lang, and non-gameable diversity', () => {
+    const jpBeautyDirs = generateThreeDirections({ brief: BEAUTY_JP_BRIEF });
+    const usFintechDirs = generateThreeDirections({
+      brief: {
+        projectId: 'us-fintech-1',
+        prompt: 'US institutional wealth & instant transfer platform',
+        domain: 'fintech',
+        locale: 'en-US',
+        targetAudience: 'treasury operators',
+      },
+    });
+    const koFintechDirs = generateThreeDirections({
+      brief: {
+        projectId: 'ko-fintech-1',
+        prompt: '한국 모바일 송금 금융 앱',
+        domain: 'fintech',
+        locale: 'ko-KR',
+      },
+    });
+
+    // Domain-driven concepts must differ across beauty-commerce (ja-JP) vs fintech (en-US)
+    expect(jpBeautyDirs.map((d) => d.concept)).not.toEqual(usFintechDirs.map((d) => d.concept));
+
+    // Dynamic <html lang="..."> matching locale
+    expect(jpBeautyDirs[0]!.prototypeHtml).toContain('<html lang="ja">');
+    expect(usFintechDirs[0]!.prototypeHtml).toContain('<html lang="en">');
+    expect(koFintechDirs[0]!.prototypeHtml).toContain('<html lang="ko">');
+
+    // Genuinely distinct HTML/DOM skeletons across Directions A, B, C
+    expect(jpBeautyDirs[0]!.prototypeHtml).toContain('<article class="editorial-story"');
+    expect(jpBeautyDirs[0]!.prototypeHtml).toContain('<figure class="story-figure"');
+    expect(jpBeautyDirs[0]!.prototypeHtml).toContain('<aside class="editorial-margin-note"');
+
+    expect(jpBeautyDirs[1]!.prototypeHtml).toContain('<nav class="workspace-subnav"');
+    expect(jpBeautyDirs[1]!.prototypeHtml).toContain('<section class="kpi-strip"');
+    expect(jpBeautyDirs[1]!.prototypeHtml).toContain('<dl class="kpi-list"');
+
+    expect(jpBeautyDirs[2]!.prototypeHtml).toContain('<aside class="action-rail"');
+    expect(jpBeautyDirs[2]!.prototypeHtml).toContain('<section class="rail-sheet"');
+    expect(jpBeautyDirs[2]!.prototypeHtml).toContain('<section class="timeline"');
+    expect(jpBeautyDirs[2]!.prototypeHtml).toContain('<ol class="timeline-list"');
+
+    // Non-gameable diversity validation: mutating ONLY token labels without changing HTML/CSS MUST fail
+    const base = jpBeautyDirs[0]!;
+    const spoofedLabels: DirectionCandidate = {
+      ...structuredClone(base),
+      id: 'direction-spoofed-labels',
+      tokens: {
+        ...structuredClone(base.tokens),
+        typography: { ...base.tokens.typography, displayFont: '"Fake Serif", serif', headingScaleRatio: 1.9 },
+        spacing: { ...base.tokens.spacing, density: 'dense', cardPaddingPx: 8 },
+        shape: { ...base.tokens.shape, elevation: 'tactile-framed', buttonSilhouette: 'pill-tactile', radiusMdPx: 20 },
+        layout: { ...base.tokens.layout, grammar: 'compact-rail-split', desktopColumns: 4 },
+        motion: { ...base.tokens.motion, dynamics: 'snappy-spring', durationNormalMs: 90 },
+      },
+    };
+    const spoofedReport = validateDirectionDiversity([base, spoofedLabels]);
+    expect(spoofedReport.valid).toBe(false);
+
+    // Trivial padding tweak with identical DOM MUST also fail
+    const trivialPaddingClone: DirectionCandidate = {
+      ...structuredClone(base),
+      id: 'direction-trivial-pad',
+      css: base.css.replace('--dir-card-pad: 28px;', '--dir-card-pad: 30px;'),
+      prototypeHtml: base.prototypeHtml.replace('--dir-card-pad: 28px;', '--dir-card-pad: 30px;'),
+    };
+    const trivialReport = validateDirectionDiversity([base, trivialPaddingClone]);
+    expect(trivialReport.valid).toBe(false);
   });
 });
 
@@ -159,7 +244,12 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
       'tokens/tokens.css',
       'components/index.ts',
       'components/Button.tsx',
-      'components/registry.json',
+      'components/Dialog.tsx',
+      'components/Tabs.tsx',
+      'components/Select.tsx',
+      'components/utils.ts',
+      'components/tokens.local.css',
+      'SOURCE_COPY_USAGE.md',
       'figma/figma-assets.json',
       'docs-site/index.html',
       'docs-site/styles.css',
@@ -171,6 +261,8 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     for (const rel of requiredFiles) {
       expect(existsSync(path.join(outDir, rel)), `missing ${rel}`).toBe(true);
     }
+    expect(existsSync(path.join(outDir, 'package.json'))).toBe(false);
+    expect(existsSync(path.join(outDir, 'registry.json'))).toBe(false);
 
     // Validate DTCG JSON structure
     const dtcg = JSON.parse(readFileSync(path.join(outDir, 'tokens/tokens.dtcg.json'), 'utf8')) as Record<string, unknown>;
@@ -201,7 +293,7 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     expect(docsJs).toContain('pg-copy-code');
     expect(docsJs).toContain('pg-motion-speed');
 
-    // Validate headless distribution emits unstyled data-headless components
+    // Validate headless distribution emits unstyled data-headless components + valid package.json
     const headlessDir = makeTempDir('dss-headless-bundle-');
     generateDesignSystemBundle(
       {
@@ -213,7 +305,42 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     );
     const headlessBtn = readFileSync(path.join(headlessDir, 'components/Button.tsx'), 'utf8');
     expect(headlessBtn).toContain('data-headless="true"');
-    expect(existsSync(path.join(headlessDir, 'components/registry.json'))).toBe(false);
+    expect(headlessBtn).toContain('const Component = (as ??');
+    expect(headlessBtn).not.toContain('{...(rest as Record<string, unknown>)}');
+    expect(existsSync(path.join(headlessDir, 'registry.json'))).toBe(false);
+    expect(existsSync(path.join(headlessDir, 'SOURCE_COPY_USAGE.md'))).toBe(false);
+    const pkgJson = JSON.parse(readFileSync(path.join(headlessDir, 'package.json'), 'utf8')) as {
+      name: string;
+      version: string;
+      type: string;
+      exports: Record<string, unknown>;
+      peerDependencies: Record<string, string>;
+    };
+    expect(pkgJson.type).toBe('module');
+    expect(pkgJson.exports['./tokens.css']).toBe('./tokens/tokens.css');
+    expect(pkgJson.peerDependencies['react']).toBeTruthy();
+
+    // Validate registry distribution emits shadcn-style registry.json catalog
+    const registryDir = makeTempDir('dss-registry-bundle-');
+    generateDesignSystemBundle(
+      {
+        brief: { ...BEAUTY_JP_BRIEF, locale: 'ko-KR' },
+        distribution: 'registry',
+        styleMode: 'styled',
+      },
+      registryDir,
+    );
+    expect(existsSync(path.join(registryDir, 'registry.json'))).toBe(true);
+    expect(existsSync(path.join(registryDir, 'package.json'))).toBe(false);
+    expect(existsSync(path.join(registryDir, 'SOURCE_COPY_USAGE.md'))).toBe(false);
+    const registryJson = JSON.parse(readFileSync(path.join(registryDir, 'registry.json'), 'utf8')) as {
+      $schema: string;
+      items: Array<{ name: string; dependencies: string[]; files: Array<{ path: string; target: string }> }>;
+    };
+    expect(registryJson.$schema).toContain('registry.json');
+    expect(registryJson.items.length).toBeGreaterThan(5);
+    expect(registryJson.items[0]!.dependencies).toContain('react');
+    expect(registryJson.items[0]!.files[0]!.target).toContain('src/components/ui/');
 
     const mdxAdapter = JSON.parse(
       readFileSync(path.join(outDir, 'docs-site/platform-adapters/mdx-docs.json'), 'utf8'),
@@ -240,6 +367,81 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     );
     expect(additionDecision.strategy).toBe('propose-system-addition');
     expect(additionDecision.requiresApproval).toBe(true);
+  });
+
+  it('emits real interactive accessible Dialog, Tabs, Select, localized 5-variant Button, and clean polymorphic headless TSX', async () => {
+    const jpDir = makeTempDir('dss-comp-jp-');
+    const koDir = makeTempDir('dss-comp-ko-');
+    const enDir = makeTempDir('dss-comp-en-');
+
+    generateDesignSystemBundle({ brief: BEAUTY_JP_BRIEF, distribution: 'package', styleMode: 'styled' }, jpDir);
+    generateDesignSystemBundle(
+      { brief: { ...BEAUTY_JP_BRIEF, locale: 'ko-KR' }, distribution: 'source-copy', styleMode: 'styled' },
+      koDir,
+    );
+    generateDesignSystemBundle(
+      { brief: { ...BEAUTY_JP_BRIEF, locale: 'en-US' }, distribution: 'registry', styleMode: 'headless' },
+      enDir,
+    );
+
+    const dialogTsx = readFileSync(path.join(jpDir, 'components/Dialog.tsx'), 'utf8');
+    expect(dialogTsx).toContain('useState');
+    expect(dialogTsx).toContain('useEffect');
+    expect(dialogTsx).toContain('useRef');
+    expect(dialogTsx).toContain('role="dialog"');
+    expect(dialogTsx).toContain('aria-modal="true"');
+    expect(dialogTsx).toContain('aria-labelledby');
+    expect(dialogTsx).toContain('aria-describedby');
+    expect(dialogTsx).toContain("event.key === 'Escape'");
+    expect(dialogTsx).toContain("event.key === 'Tab'");
+    expect(dialogTsx).toContain('event.shiftKey');
+    expect(dialogTsx).toContain('previousFocusRef.current?.focus()');
+    expect(dialogTsx).toContain('event.target === event.currentTarget');
+
+    const tabsTsx = readFileSync(path.join(jpDir, 'components/Tabs.tsx'), 'utf8');
+    expect(tabsTsx).toContain('role="tablist"');
+    expect(tabsTsx).toContain('role="tab"');
+    expect(tabsTsx).toContain('role="tabpanel"');
+    expect(tabsTsx).toContain('aria-selected');
+    expect(tabsTsx).toContain('aria-controls');
+    expect(tabsTsx).toContain("'ArrowRight'");
+    expect(tabsTsx).toContain("'ArrowLeft'");
+    expect(tabsTsx).toContain("'Home'");
+    expect(tabsTsx).toContain("'End'");
+
+    const selectTsx = readFileSync(path.join(jpDir, 'components/Select.tsx'), 'utf8');
+    expect(selectTsx).toContain('role="combobox"');
+    expect(selectTsx).toContain('aria-expanded={open}');
+    expect(selectTsx).toContain('aria-haspopup="listbox"');
+    expect(selectTsx).toContain('role="listbox"');
+    expect(selectTsx).toContain('role="option"');
+    expect(selectTsx).toContain("'ArrowDown'");
+    expect(selectTsx).toContain("'ArrowUp'");
+    expect(selectTsx).toContain("'Enter'");
+    expect(selectTsx).toContain("'Escape'");
+
+    const jpButtonTsx = readFileSync(path.join(jpDir, 'components/Button.tsx'), 'utf8');
+    const koButtonTsx = readFileSync(path.join(koDir, 'components/Button.tsx'), 'utf8');
+    const enCardHeadlessTsx = readFileSync(path.join(enDir, 'components/Card.tsx'), 'utf8');
+
+    // All 5 variants distinctly styled & localized loading labels
+    for (const v of ['primary', 'secondary', 'destructive', 'ghost', 'outline']) {
+      expect(jpButtonTsx).toContain(`dss-btn--${v}`);
+    }
+    expect(jpButtonTsx).toContain('読み込み中...');
+    expect(koButtonTsx).toContain('로딩 중...');
+    expect(jpButtonTsx).toContain('loadingLabel?: string');
+
+    // Headless polymorphic `as` destructured out of rest props
+    expect(enCardHeadlessTsx).toMatch(/export function Card\(\{\s*as,/);
+    expect(enCardHeadlessTsx).toContain("const Component = (as ?? 'div') as React.ElementType;");
+    expect(enCardHeadlessTsx).toContain('<Component');
+
+    // Every generated component compiles cleanly as valid TSX
+    for (const tsx of [dialogTsx, tabsTsx, selectTsx, jpButtonTsx, koButtonTsx, enCardHeadlessTsx]) {
+      const compiled = await esbuildTransform(tsx, { loader: 'tsx', format: 'esm' });
+      expect(compiled.code.length).toBeGreaterThan(50);
+    }
   });
 
   it('extracts tokens/components from existing codebase, audits violations, and generates migration guides', () => {
@@ -343,6 +545,29 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     );
     expect(experimentalEval.a11yFloorViolated).toBe(true);
     expect(experimentalEval.passed).toBe(false);
+    expect(experimentalEval.dimensions.accessibility.score).toBeLessThanOrEqual(60);
+
+    // R1 regression: #AAAAAA on #FFFFFF (~2.32:1) MUST fail a11y floor and cap a11y score <= 60 even with perfect HTML!
+    const lowContrastSpec = structuredClone(bundle.spec);
+    for (const tok of lowContrastSpec.tokens) {
+      if (tok.name === 'color.surface.default') tok.value = '#FFFFFF';
+      if (tok.name === 'color.ink.primary') tok.value = '#AAAAAA';
+    }
+    const lowContrastEval = evaluateDesignSystem(lowContrastSpec, fullHtml, 'beauty-commerce');
+    expect(lowContrastEval.dimensions.accessibility.score).toBeLessThanOrEqual(60);
+    expect(lowContrastEval.a11yFloorViolated).toBe(true);
+    expect(lowContrastEval.passed).toBe(false);
+
+    // R1 regression: missing required color tokens (ink/surface) MUST NOT substitute passing defaults!
+    const missingColorsSpec = structuredClone(bundle.spec);
+    missingColorsSpec.tokens = missingColorsSpec.tokens.filter(
+      (t) => t.name !== 'color.ink.primary' && t.name !== 'color.surface.default',
+    );
+    const missingColorsEval = evaluateDesignSystem(missingColorsSpec, fullHtml, 'beauty-commerce');
+    expect(missingColorsEval.dimensions.accessibility.score).toBeLessThanOrEqual(55);
+    expect(missingColorsEval.a11yFloorViolated).toBe(true);
+    expect(missingColorsEval.passed).toBe(false);
+    expect(missingColorsEval.dimensions.accessibility.issues.join(' ')).toContain('Missing required');
   });
 
   it('evaluates AI clichés contextually (unjustified in fintech vs justified in game)', () => {
@@ -486,6 +711,43 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     expect(rollbackRun.stopReason).toBe('rolled_back_regression');
     expect(rollbackRun.finalScore).toBe(rollbackRun.initialScore);
     expect(rollbackRun.bestIteration).toBe(0);
+
+    // R1 regression: Q30 accessibility priority overrides raw weighted composite score
+    const highScoreBrokenA11ySpec = structuredClone(bundle.spec);
+    for (const tok of highScoreBrokenA11ySpec.tokens) {
+      if (tok.name === 'color.surface.default') tok.value = '#FFFFFF';
+      if (tok.name === 'color.ink.primary') tok.value = '#AAAAAA'; // fails AA
+    }
+    const polishedHtml = desktopHtml.replace(
+      '</style>',
+      ':focus-visible { outline: 2px solid #000; } @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; } }</style>',
+    );
+    const q30PriorityRun = runAutoImprovementLoop(
+      { spec: highScoreBrokenA11ySpec, renderedHtml: polishedHtml },
+      {
+        purpose: 'experimental',
+        qualityTarget: 99,
+        maxIterations: 1,
+        refineStep: (curr) => {
+          // Fixes a11y contrast while intentionally reducing non-a11y polish so composite score can dip
+          const fixed = structuredClone(curr.spec);
+          for (const tok of fixed.tokens) {
+            if (tok.name === 'color.ink.primary') tok.value = '#111827';
+            delete tok.modes;
+          }
+          fixed.decisions = [];
+          fixed.principles = [];
+          fixed.description = '';
+          return {
+            spec: fixed,
+            renderedHtml: polishedHtml.replace('<h2', '<div').replace('</h2>', '</div>'),
+          };
+        },
+      },
+    );
+    expect(q30PriorityRun.rolledBackToBest).toBe(false);
+    expect(q30PriorityRun.bestIteration).toBe(1);
+    expect(q30PriorityRun.bestEvaluation.a11yFloorViolated).toBe(false);
   });
 
   it('runs blind comparisons separating AI vs human scores and records failures into core-graph FailureStore', () => {
@@ -534,10 +796,87 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
 
     expect(blind.fairnessVerified).toBe(true);
     expect(blind.attributionStripped).toBe(true);
+    expect(blind.sharedContentHash).toMatch(/^[a-f0-9]{64}$/);
     expect(blind.aiLeaderId).toBe('cand-dss');
     expect(blind.humanLeaderId).toBe('cand-dss');
     expect(blind.rankings[0]?.aiAverageScore).toBe(91);
     expect(blind.rankings[0]?.humanAverageScore).toBe(88);
+
+    // R1 regression: spoofed contentHash on differing HTML MUST fail fairness verification
+    expect(() =>
+      runBlindComparison(
+        [
+          {
+            id: 'c1',
+            sourceAttribution: 'Brand A',
+            contentHash: 'spoofed-same',
+            viewport: '1280x800',
+            spec: bundle.spec,
+            renderedHtml: '<main><h1>Banking App</h1></main>',
+          },
+          {
+            id: 'c2',
+            sourceAttribution: 'Brand B',
+            contentHash: 'spoofed-same',
+            viewport: '1280x800',
+            spec: bundle.spec,
+            renderedHtml: '<main><h1>Beauty Storefront</h1></main>',
+          },
+        ],
+        [{ id: 'ai-1', evaluatorType: 'ai', scoreCandidate: () => ({ score: 80 }) }],
+      ),
+    ).toThrow(/fairness violation/i);
+
+    // R1 regression: strip urn, description, extends.baseSystemId, brand token prefixes, and guard empty sourceAttribution
+    const brandedSpec = structuredClone(bundle.spec);
+    brandedSpec.id = 'acme-bank';
+    brandedSpec.name = 'Acme Bank';
+    brandedSpec.urn = formatGraphUrn({ scope: 'design-system', kind: 'Specification', slug: 'acme-bank', version: '1.0.0' });
+    brandedSpec.description = 'Acme Bank proprietary confidential philosophy';
+    brandedSpec.extends = { baseSystemId: 'acme-core-v1', pinnedVersion: '1.0.0' };
+    brandedSpec.tokens.push({
+      id: 'acme-color-highlight',
+      name: 'acme.color.highlight',
+      category: 'color',
+      tier: 'semantic',
+      value: '#0F172A',
+    });
+
+    runBlindComparison(
+      [
+        {
+          id: 'empty-attr-1',
+          sourceAttribution: '   ',
+          viewport: '1280x800',
+          spec: brandedSpec,
+          renderedHtml: '<main><h1>Shared Title</h1><p>Body copy</p></main>',
+        },
+        {
+          id: 'empty-attr-2',
+          sourceAttribution: '',
+          viewport: '1280x800',
+          spec: structuredClone(brandedSpec),
+          renderedHtml: '<main><h1>Shared Title</h1><p>Body copy</p></main>',
+        },
+      ],
+      [
+        {
+          id: 'audit-anon',
+          evaluatorType: 'ai',
+          scoreCandidate: (view) => {
+            expect(view.renderedHtml).toContain('Shared Title');
+            expect(view.renderedHtml).not.toContain('Candidate AS');
+            expect((view.spec as Record<string, unknown>)['urn']).toBeUndefined();
+            expect((view.spec as Record<string, unknown>)['description']).toBeUndefined();
+            expect((view.spec as Record<string, unknown>)['extends']).toBeUndefined();
+            const tokenNames = view.spec.tokens.map((t) => t.name);
+            expect(tokenNames).not.toContain('acme.color.highlight');
+            expect(tokenNames).toContain('color.highlight');
+            return { score: 85 };
+          },
+        },
+      ],
+    );
 
     // Q50 FailureStore bridge separating personal-preference from general-defect
     const failureStore = new FailureStore();

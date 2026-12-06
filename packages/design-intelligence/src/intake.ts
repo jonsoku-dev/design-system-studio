@@ -123,10 +123,31 @@ export interface ParsedReference {
   inferredAspects: boolean;
 }
 
+export interface ExternalResearchFinding {
+  title: string;
+  url?: string;
+  summary: string;
+  competitorName?: string;
+  patterns?: string[];
+}
+
+export type DomainWebFetcherResult =
+  | ExternalResearchFinding[]
+  | {
+      summary?: string;
+      findings?: ExternalResearchFinding[];
+      competitors?: CompetitorInsight[];
+      differentiators?: string[];
+    }
+  | string;
+
+export type DomainWebFetcher = (query: string) => Promise<DomainWebFetcherResult>;
+
 export interface ResearchDomainOptions {
   offline?: boolean;
   allowedVisibilities?: KnowledgeVisibility[];
   maxPatterns?: number;
+  webFetcher?: DomainWebFetcher;
 }
 
 export interface CompetitorInsight {
@@ -150,6 +171,7 @@ export interface DomainResearchReport {
   mode: 'offline-local-only' | 'hybrid-with-catalog';
   externalNetworkUsed: boolean;
   externalResearchNote: string;
+  externalFindings?: ExternalResearchFinding[];
   marketSummary: string;
   targetUserTraits: string[];
   competitors: CompetitorInsight[];
@@ -190,6 +212,10 @@ const DOMAIN_DETECTORS: ReadonlyArray<{ domain: DomainKind; pattern: RegExp }> =
   {
     domain: 'healthcare',
     pattern: /의료|헬스케어|병원|건강|health|medical|clinic|patient|医療/i,
+  },
+  {
+    domain: 'education',
+    pattern: /교육|학습|강의|에듀테크|education|edtech|learning|course|lms|student|教育|学習/i,
   },
   {
     domain: 'developer-tools',
@@ -738,16 +764,15 @@ export function parseReferences(
   });
 }
 
-const LOCAL_MARKET_KNOWLEDGE: Record<
-  string,
-  {
-    marketSummary: string;
-    targetUserTraits: string[];
-    competitors: CompetitorInsight[];
-    libraries: RecommendedUiLibrary[];
-    differentiators: string[];
-  }
-> = {
+interface DomainMarketProfile {
+  marketSummary: string;
+  targetUserTraits: string[];
+  competitors: CompetitorInsight[];
+  libraries: RecommendedUiLibrary[];
+  differentiators: string[];
+}
+
+const LOCAL_MARKET_KNOWLEDGE: Record<string, DomainMarketProfile> = {
   'beauty-commerce:ja-JP': {
     marketSummary:
       'Japanese beauty commerce balances rich editorial product imagery with meticulous shade/ingredient details, transparent tax-included pricing, and mobile-first review credibility.',
@@ -780,6 +805,40 @@ const LOCAL_MARKET_KNOWLEDGE: Record<
       'Editorial gallery framing paired with structured shade/skin-type micro-cards',
       'Warm porcelain neutrals instead of default SaaS purple gradients',
       'Refined micro-transitions with strict prefers-reduced-motion compliance',
+    ],
+  },
+  'commerce:en-US': {
+    marketSummary:
+      'Modern digital commerce balances scannable product merchandising, transparent shipping and return assurances, and low-friction cart and checkout flows.',
+    targetUserTraits: [
+      'Compares product specs, ratings, and delivery dates across mobile and desktop',
+      'Expects clear price hierarchy, variant swatches, and zero hidden checkout fees',
+      'Abandons storefronts with sluggish image loading or aggressive overlay popups',
+    ],
+    competitors: [
+      {
+        name: 'Shopify Polaris Storefront Patterns',
+        market: 'en-US',
+        designPatterns: ['Sticky purchase drawer', 'Structured variant picker', 'Inline trust badges'],
+        strengths: ['Fast checkout conversion', 'Predictable cart recovery'],
+        differentiationOpportunity: 'Craft editorial brand character and richer visual storytelling beyond standard templates.',
+      },
+      {
+        name: 'SSENSE / Aesop Editorial Retail',
+        market: 'en-US',
+        designPatterns: ['Generous whitespace', 'Editorial product plates', 'Quiet hairline metadata'],
+        strengths: ['Memorable luxury identity', 'Focused product framing'],
+        differentiationOpportunity: 'Combine editorial calm with faster faceted filtering and accessible contrast.',
+      },
+    ],
+    libraries: [
+      { name: 'Radix Primitives', role: 'Accessible drawers, dialogs, and variant selectors', license: 'MIT', reason: 'Unstyled keyboard-accessible merchandising controls.' },
+      { name: 'CSS Custom Properties', role: 'Themeable storefront tokens', license: 'Standard', reason: 'Zero-runtime styling suited to fast LCP storefronts.' },
+    ],
+    differentiators: [
+      'Editorial product pacing paired with instant variant and stock clarity',
+      'High-contrast tabular pricing and upfront shipping/return summaries',
+      'Mobile thumb-zone purchase bar without intrusive interstitial modals',
     ],
   },
   'fintech:ko-KR': {
@@ -816,6 +875,210 @@ const LOCAL_MARKET_KNOWLEDGE: Record<
       'Calm, authoritative Korean copy without gimmicky exclamation marks',
     ],
   },
+  'fintech:en-US': {
+    marketSummary:
+      'Global and US fintech platforms emphasize audit-grade ledger legibility, tabular numeric alignment, transparent fee breakdowns, and multi-factor confirmation ergonomics.',
+    targetUserTraits: [
+      'Verifies balances, settlement timelines, and fee schedules before approving transactions',
+      'Expects institutional trust cues, clear status semantics, and predictable error recovery',
+      'Uses both desktop portfolio views and mobile approval flows',
+    ],
+    competitors: [
+      {
+        name: 'Mercury',
+        market: 'en-US',
+        designPatterns: ['Quiet hairline account ledgers', 'Tabular balance typography', 'Fast transfer command bar'],
+        strengths: ['Institutional calm', 'High scannability'],
+        differentiationOpportunity: 'Deliver richer multi-currency workflow templates and deeper accessibility parity.',
+      },
+      {
+        name: 'Wise',
+        market: 'en-US',
+        designPatterns: ['Real-time fee calculator', 'Step-by-step transfer tracker', 'Plain-language transparency'],
+        strengths: ['Radical fee clarity', 'Trustworthy localization'],
+        differentiationOpportunity: 'Pair fee transparency with editorial wealth-management polish.',
+      },
+    ],
+    libraries: [
+      { name: 'React Aria', role: 'Accessible number inputs, dialogs, and comboboxes', license: 'Apache-2.0', reason: 'Locale-aware numeric and currency formatting with strict ARIA.' },
+      { name: 'TanStack Table', role: 'Filterable account ledgers and statements', license: 'MIT', reason: 'Headless tabular architecture for large transaction histories.' },
+    ],
+    differentiators: [
+      'Tabular-numeral ledger precision with zero decorative clutter',
+      'Explicit confirmation checkpoints and reversible pending states',
+      'High-contrast semantic status tokens across light and dark modes',
+    ],
+  },
+  'healthcare:en-US': {
+    marketSummary:
+      'Healthcare and clinical platforms prioritize anxiety-reducing visual calm, strict WCAG AA/AAA readability, unambiguous clinical statuses, and mistake-proof appointment and medication workflows.',
+    targetUserTraits: [
+      'Patients and caregivers often access records under stress or with visual/motor impairments',
+      'Clinicians scan vitals, allergies, and lab reference ranges rapidly without color-only ambiguity',
+      'Requires clear privacy/consent disclosures and plain-language instructions',
+    ],
+    competitors: [
+      {
+        name: 'One Medical',
+        market: 'en-US',
+        designPatterns: ['Warm reassuring typography', 'Guided appointment booking', 'Clear visit summaries'],
+        strengths: ['Approachable patient tone', 'Low cognitive load'],
+        differentiationOpportunity: 'Combine patient warmth with stronger clinician data-density modes and WCAG AAA contrast.',
+      },
+      {
+        name: 'Epic MyChart',
+        market: 'en-US',
+        designPatterns: ['Structured lab range indicators', 'Medication refill lists', 'Care-team messaging'],
+        strengths: ['Comprehensive clinical coverage', 'Familiar patient records'],
+        differentiationOpportunity: 'Replace dense legacy menus with clear hierarchy, larger touch targets, and plain-language labs.',
+      },
+    ],
+    libraries: [
+      { name: 'React Aria', role: 'WCAG AA/AAA forms, calendars, and alert dialogs', license: 'Apache-2.0', reason: 'Industry-leading screen reader and keyboard accessibility compliance.' },
+      { name: 'Radix Primitives', role: 'Accessible disclosures and patient care modals', license: 'MIT', reason: 'Reliable focus trapping and Escape handling for clinical alerts.' },
+    ],
+    differentiators: [
+      'Color + icon + text triple-encoded clinical status indicators (never color-only)',
+      'Generous typography scale, 44px+ hit targets, and calm non-alarmist neutrals',
+      'Plain-language medical microcopy paired with structured reference ranges',
+    ],
+  },
+  'game:en-US': {
+    marketSummary:
+      'Gaming and interactive entertainment UI systems emphasize immediate diegetic visual feedback, controller and keyboard focus rings, crisp HUD hierarchy, and 60fps compositor-safe motion.',
+    targetUserTraits: [
+      'Navigates inventories, loadouts, and quests rapidly via mouse, keyboard, or gamepad',
+      'Expects unmistakable rarity/state visual coding and tactile audiovisual response',
+      'Needs reduced-motion and high-contrast HUD options for long play sessions',
+    ],
+    competitors: [
+      {
+        name: 'Destiny 2 Director UI',
+        market: 'en-US',
+        designPatterns: ['Spatial loadout grids', 'Clear power-level typography', 'Distinct rarity framing'],
+        strengths: ['Fast gear comparison', 'Strong atmospheric cohesion'],
+        differentiationOpportunity: 'Deliver faster keyboard/gamepad navigation and cleaner WCAG contrast on dark HUDs.',
+      },
+      {
+        name: 'Hades / Supergiant HUD',
+        market: 'en-US',
+        designPatterns: ['Expressive ornate framing', 'Instant boon comparison cards', 'Snappy transitions'],
+        strengths: ['Unmistakable art direction', 'Immediate combat readability'],
+        differentiationOpportunity: 'Systematize expressive framing into token-driven accessible components.',
+      },
+    ],
+    libraries: [
+      { name: 'CSS GPU Transform Tokens', role: '60fps compositor-only HUD motion', license: 'Standard', reason: 'Avoids layout thrash during real-time overlays.' },
+      { name: 'Radix Primitives', role: 'Accessible modal overlays and roving focus groups', license: 'MIT', reason: 'Solid focus management adaptable to gamepad/keyboard shortcuts.' },
+    ],
+    differentiators: [
+      'Tactile framed silhouettes with deliberate kinetic spring curves and reduced-motion fallbacks',
+      'High-legibility dark HUD surfaces with triple-coded rarity/status indicators',
+      'Roving focus navigation engineered for rapid keyboard and controller traversal',
+    ],
+  },
+  'education:en-US': {
+    marketSummary:
+      'Education and learning platforms balance distraction-free reading and focus modes with motivating mastery progression, clear curriculum structure, and inclusive accessibility for diverse learners.',
+    targetUserTraits: [
+      'Learners switch between long-form lessons, interactive quizzes, and progress reviews',
+      'Educators manage cohorts, rubrics, and feedback queues across varied devices',
+      'Benefits from calm reading typography, clear feedback loops, and keyboard/screen-reader support',
+    ],
+    competitors: [
+      {
+        name: 'Khan Academy',
+        market: 'en-US',
+        designPatterns: ['Mastery progress bars', 'Step-by-step practice hints', 'Clean distraction-free canvas'],
+        strengths: ['High reading clarity', 'Supportive error feedback'],
+        differentiationOpportunity: 'Elevate visual warmth and modular interactive exercise components.',
+      },
+      {
+        name: 'Duolingo',
+        market: 'en-US',
+        designPatterns: ['Tactile lesson checkpoints', 'Clear positive reinforcement', 'Focused single-prompt cards'],
+        strengths: ['Strong habit formation', 'Immediate feedback clarity'],
+        differentiationOpportunity: 'Retain encouraging tactile clarity with mature typography suited to deeper study.',
+      },
+    ],
+    libraries: [
+      { name: 'React Aria', role: 'Accessible quiz controls, progress bars, and keyboard menus', license: 'Apache-2.0', reason: 'Strong accessibility compliance for institutional education.' },
+      { name: 'Radix Primitives', role: 'Lesson dialogs, tooltips, and accordions', license: 'MIT', reason: 'Clean progressive disclosure for hints and syllabus sections.' },
+    ],
+    differentiators: [
+      'Long-form reading ergonomics (60-72ch measure, generous line-height) paired with crisp quiz states',
+      'Encouraging, non-punitive feedback patterns for incorrect answers',
+      'Clear mastery progress indicators accessible without relying on color alone',
+    ],
+  },
+  'travel:en-US': {
+    marketSummary:
+      'Travel and hospitality platforms combine evocative destination photography with effortless date-range and guest selection, transparent total-price breakdowns, and mobile itinerary reliability.',
+    targetUserTraits: [
+      'Compares stays, locations, cancellation rules, and total nightly costs side-by-side',
+      'Relies on mobile confirmations and itineraries while offline or in transit',
+      'Expects authentic photography and honest review summaries without dark-pattern urgency',
+    ],
+    competitors: [
+      {
+        name: 'Airbnb',
+        market: 'en-US',
+        designPatterns: ['Category icon rail', 'Photo-first listing cards', 'Total-price toggle'],
+        strengths: ['Intuitive visual discovery', 'Clean mobile date picker'],
+        differentiationOpportunity: 'Introduce calmer editorial curation and clearer multi-stop itinerary timelines.',
+      },
+      {
+        name: 'Booking.com / Rakuten Travel',
+        market: 'en-US',
+        designPatterns: ['Dense filter sidebars', 'Cancellation policy badges', 'Verified guest ratings'],
+        strengths: ['Comprehensive filtering', 'High booking confidence'],
+        differentiationOpportunity: 'Strip away urgency banner clutter in favor of transparent, calm pricing clarity.',
+      },
+    ],
+    libraries: [
+      { name: 'React Aria DatePicker', role: 'Accessible localized date-range calendars', license: 'Apache-2.0', reason: 'Handles international calendars, keyboard grids, and screen readers cleanly.' },
+      { name: 'Radix Primitives', role: 'Filter sheets, photo lightboxes, and popovers', license: 'MIT', reason: 'Smooth mobile/desktop overlay ergonomics.' },
+    ],
+    differentiators: [
+      'Editorial destination framing paired with upfront taxes/fees and cancellation clarity',
+      'Zero fake-scarcity dark patterns; grounded trust badges and map/list parity',
+      'Offline-resilient mobile itinerary cards with high outdoor sunlight contrast',
+    ],
+  },
+  'developer-tools:en-US': {
+    marketSummary:
+      'Developer tools prioritize keyboard-first navigation, crisp monospace/code legibility, dark-mode-native contrast calibration, and high-signal technical documentation and diagnostics.',
+    targetUserTraits: [
+      'Operates via command palettes, keyboard shortcuts, and split code/log panes',
+      'Scans stack traces, API schemas, and latency metrics where alignment and contrast matter',
+      'Distrusts marketing fluff and expects copyable code snippets and instant feedback',
+    ],
+    competitors: [
+      {
+        name: 'Vercel Dashboard & Geist',
+        market: 'en-US',
+        designPatterns: ['Monochrome hairline surfaces', 'Deployment log streams', 'Copyable CLI snippets'],
+        strengths: ['Crisp technical restraint', 'Fast visual scanning'],
+        differentiationOpportunity: 'Improve semantic color distinction for complex multi-service diagnostics.',
+      },
+      {
+        name: 'GitHub Primer',
+        market: 'en-US',
+        designPatterns: ['Accessible diff views', 'Keyboard shortcut overlays', 'Dense metadata tables'],
+        strengths: ['Battle-tested accessibility', 'High information density'],
+        differentiationOpportunity: 'Deliver faster visual hierarchy and cohesive modern token primitives.',
+      },
+    ],
+    libraries: [
+      { name: 'Radix Primitives', role: 'Command dialogs, dropdown menus, and tabs', license: 'MIT', reason: 'Predictable keyboard navigation for developer workflows.' },
+      { name: 'TanStack Table', role: 'Log streams, metrics, and API key tables', license: 'MIT', reason: 'High-throughput virtualizable tabular UI.' },
+    ],
+    differentiators: [
+      'Monospace tabular precision paired with calibrated dark/light syntax-safe surfaces',
+      'Keyboard-first command palette and focus-visible states everywhere',
+      'Zero decorative bloat; every visual token maps directly to system state',
+    ],
+  },
   'b2b-saas:en-US': {
     marketSummary:
       'Modern B2B SaaS prioritizes keyboard-first efficiency, dense scannable tables, crisp semantic status systems, and low-glare surfaces suitable for extended daily sessions.',
@@ -850,24 +1113,76 @@ const LOCAL_MARKET_KNOWLEDGE: Record<
       'First-class auditability and keyboard affordances',
     ],
   },
+  'general:en-US': {
+    marketSummary:
+      'General-purpose digital products succeed through clear typographic hierarchy, adaptable layout rhythm, accessible interactive primitives, and cohesive brand identity across desktop and mobile.',
+    targetUserTraits: [
+      'Expects intuitive navigation, readable typography, and responsive mobile/desktop parity',
+      'Values clear primary actions, predictable feedback, and fast task completion',
+      'Requires WCAG AA contrast and full keyboard navigation across core flows',
+    ],
+    competitors: [
+      {
+        name: 'Apple HIG Reference Patterns',
+        market: 'en-US',
+        designPatterns: ['Clear spatial hierarchy', 'Restrained semantic color', 'Consistent tactile feedback'],
+        strengths: ['High legibility', 'Effortless predictability'],
+        differentiationOpportunity: 'Establish bespoke web typography and distinctive brand silhouette.',
+      },
+      {
+        name: 'Radix + Tailwind Modern Web Systems',
+        market: 'en-US',
+        designPatterns: ['Accessible headless primitives', 'Tokenized spacing/radius scales', 'Light/dark parity'],
+        strengths: ['Composable ownership', 'Strong accessibility baseline'],
+        differentiationOpportunity: 'Replace generic boilerplate visuals with domain-grounded art direction.',
+      },
+    ],
+    libraries: [
+      { name: 'Radix Primitives', role: 'Accessible interactive overlays, tabs, and selects', license: 'MIT', reason: 'Clean WAI-ARIA primitives without visual lock-in.' },
+      { name: 'CSS Custom Properties', role: 'Portable light/dark design tokens', license: 'Standard', reason: 'Framework-agnostic token distribution.' },
+    ],
+    differentiators: [
+      'Purpose-built visual grammar derived from the product brief rather than generic templates',
+      'Strict WCAG AA contrast and reduced-motion safeguards built into foundation tokens',
+      'Consistent cross-viewport layout and writing voice tailored to the target locale',
+    ],
+  },
 };
 
-export function researchDomain(
+function resolveLocalMarketProfile(domain: DomainKind, locale: LocaleCode): DomainMarketProfile {
+  const normalizedDomain = domain.trim().toLowerCase();
+  const aliasMap: Record<string, string> = {
+    gaming: 'game',
+    saas: 'b2b-saas',
+    beauty: 'beauty-commerce',
+    hospitality: 'travel',
+    universal: 'general',
+  };
+  const canonicalDomain = aliasMap[normalizedDomain] ?? normalizedDomain;
+  const exactKey = `${canonicalDomain}:${locale}`;
+  if (LOCAL_MARKET_KNOWLEDGE[exactKey]) {
+    return LOCAL_MARKET_KNOWLEDGE[exactKey]!;
+  }
+  const domainPrefixKey = Object.keys(LOCAL_MARKET_KNOWLEDGE).find((k) =>
+    k.startsWith(`${canonicalDomain}:`),
+  );
+  if (domainPrefixKey && LOCAL_MARKET_KNOWLEDGE[domainPrefixKey]) {
+    return LOCAL_MARKET_KNOWLEDGE[domainPrefixKey]!;
+  }
+  return LOCAL_MARKET_KNOWLEDGE['general:en-US']!;
+}
+
+function buildBaseResearchReport(
   brief: ProjectBrief,
   catalog: KnowledgeCatalog,
-  options: ResearchDomainOptions = {},
+  options: ResearchDomainOptions,
 ): DomainResearchReport {
   const offline = options.offline ?? false;
   const allowedVisibilities = new Set<KnowledgeVisibility>(
     options.allowedVisibilities ?? ['public', 'personal'],
   );
   const maxPatterns = options.maxPatterns ?? 10;
-
-  const key = `${brief.domain}:${brief.locale}`;
-  const fallbackKey =
-    Object.keys(LOCAL_MARKET_KNOWLEDGE).find((k) => k.startsWith(`${brief.domain}:`)) ??
-    'b2b-saas:en-US';
-  const localKnowledge = LOCAL_MARKET_KNOWLEDGE[key] ?? LOCAL_MARKET_KNOWLEDGE[fallbackKey]!;
+  const localKnowledge = resolveLocalMarketProfile(brief.domain, brief.locale);
 
   const domainTokens = new Set(
     `${brief.domain} ${brief.locale} ${brief.prompt} ${(brief.styleIds ?? []).join(' ')}`
@@ -907,7 +1222,7 @@ export function researchDomain(
     externalNetworkUsed: false,
     externalResearchNote: offline
       ? 'Offline mode active: restricted strictly to local domain profiles and provided KnowledgeCatalog.'
-      : 'Synthesized from local domain intelligence and provided KnowledgeCatalog (no unrequested network calls performed).',
+      : 'Synthesized from local domain intelligence and provided KnowledgeCatalog (no external webFetcher invoked).',
     marketSummary: localKnowledge.marketSummary,
     targetUserTraits: [...localKnowledge.targetUserTraits],
     competitors: localKnowledge.competitors.map((c) => ({
@@ -923,4 +1238,84 @@ export function researchDomain(
     },
     differentiationDirections: [...localKnowledge.differentiators],
   };
+}
+
+function mergeExternalResearch(
+  base: DomainResearchReport,
+  query: string,
+  fetched: DomainWebFetcherResult,
+): DomainResearchReport {
+  const externalFindings: ExternalResearchFinding[] = [];
+  const extraCompetitors: CompetitorInsight[] = [];
+  const extraDifferentiators: string[] = [];
+  let summarySuffix = '';
+
+  if (typeof fetched === 'string') {
+    const trimmed = fetched.trim();
+    if (trimmed.length > 0) {
+      externalFindings.push({ title: query, summary: trimmed });
+      summarySuffix = ` External lookup: ${trimmed}`;
+    }
+  } else if (Array.isArray(fetched)) {
+    for (const item of fetched) {
+      externalFindings.push(item);
+      if (item.competitorName) {
+        extraCompetitors.push({
+          name: item.competitorName,
+          market: base.locale,
+          designPatterns: item.patterns ?? [],
+          strengths: [item.summary],
+          differentiationOpportunity: `Differentiate from ${item.competitorName} with bespoke domain architecture.`,
+        });
+      }
+    }
+  } else if (fetched && typeof fetched === 'object') {
+    if (fetched.summary) summarySuffix = ` External lookup: ${fetched.summary}`;
+    if (Array.isArray(fetched.findings)) externalFindings.push(...fetched.findings);
+    if (Array.isArray(fetched.competitors)) extraCompetitors.push(...fetched.competitors);
+    if (Array.isArray(fetched.differentiators)) extraDifferentiators.push(...fetched.differentiators);
+  }
+
+  return {
+    ...base,
+    externalNetworkUsed: true,
+    externalResearchNote: `Executed external webFetcher lookup for "${query}" and merged ${externalFindings.length} finding(s) with local domain intelligence.`,
+    externalFindings,
+    marketSummary: `${base.marketSummary}${summarySuffix}`.trim(),
+    competitors: [...base.competitors, ...extraCompetitors],
+    differentiationDirections: [...base.differentiationDirections, ...extraDifferentiators],
+  };
+}
+
+export function researchDomain(
+  brief: ProjectBrief,
+  catalog: KnowledgeCatalog,
+  options: Omit<ResearchDomainOptions, 'webFetcher'> & { webFetcher: DomainWebFetcher },
+): Promise<DomainResearchReport>;
+export function researchDomain(
+  brief: ProjectBrief,
+  catalog: KnowledgeCatalog,
+  options?: Omit<ResearchDomainOptions, 'webFetcher'> & { webFetcher?: undefined },
+): DomainResearchReport;
+export function researchDomain(
+  brief: ProjectBrief,
+  catalog: KnowledgeCatalog,
+  options?: ResearchDomainOptions,
+): DomainResearchReport | Promise<DomainResearchReport>;
+export function researchDomain(
+  brief: ProjectBrief,
+  catalog: KnowledgeCatalog,
+  options: ResearchDomainOptions = {},
+): DomainResearchReport | Promise<DomainResearchReport> {
+  const baseReport = buildBaseResearchReport(brief, catalog, options);
+
+  if (options.webFetcher) {
+    if (options.offline) {
+      return Promise.resolve(baseReport);
+    }
+    const query = `${brief.domain} ${brief.locale} design system UX patterns ${brief.prompt.slice(0, 80)}`.trim();
+    return options.webFetcher(query).then((fetched) => mergeExternalResearch(baseReport, query, fetched));
+  }
+
+  return baseReport;
 }

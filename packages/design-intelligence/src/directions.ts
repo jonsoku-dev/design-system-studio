@@ -6,7 +6,7 @@ import {
   buildTypographySystem,
   formatLocalizedCurrency,
 } from './culture-type-motion-writing.js';
-import type { ProjectBrief } from './types.js';
+import type { LocaleCode, ProjectBrief } from './types.js';
 import { escapeHtml } from './types.js';
 
 export type LayoutGrammar =
@@ -95,6 +95,7 @@ export interface DirectionCandidate {
   label: string;
   concept: string;
   summary: string;
+  locale?: LocaleCode;
   tokens: DirectionDesignTokens;
   sharedContent: SharedServiceContent;
   prototypeHtml: string;
@@ -181,9 +182,22 @@ export interface EmotionalFeedbackInterpretation {
   };
 }
 
+function localeToHtmlLang(locale: LocaleCode | undefined): string {
+  const normalized = (locale ?? 'en-US').trim().toLowerCase();
+  if (normalized.startsWith('ko')) return 'ko';
+  if (normalized.startsWith('ja')) return 'ja';
+  if (normalized.startsWith('en')) return 'en';
+  const primary = normalized.split('-')[0];
+  return primary && /^[a-z]{2,3}$/.test(primary) ? primary : 'en';
+}
+
 function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdentity): SharedServiceContent {
-  if (brief.domain === 'beauty-commerce') {
-    if (brief.locale === 'ja-JP') {
+  const domain = brief.domain.toLowerCase();
+  const isJa = brief.locale.toLowerCase().startsWith('ja');
+  const isKo = brief.locale.toLowerCase().startsWith('ko');
+
+  if (domain === 'beauty-commerce' || domain === 'beauty') {
+    if (isJa) {
       return {
         serviceTitle: brand.name,
         eyebrow: '2026 AUTUMN COLLECTION',
@@ -200,38 +214,126 @@ function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdentity): S
         reassuranceNote: '全品税込表示 · 3,000円以上で送料無料 · 14日以内返品可能',
       };
     }
+    if (isKo) {
+      return {
+        serviceTitle: brand.name,
+        eyebrow: 'SEASONAL CURATION',
+        headline: '피부 결을 살리는 투명 글로우 메이크업',
+        subheadline: '실제 발색과 피부 타입별 리뷰를 한눈에 비교하고 나에게 맞는 컬러를 선택해 보세요.',
+        primaryCta: '장바구니 담기',
+        secondaryCta: '발색 비교하기',
+        tabs: ['베스트', '립 컬러', '스킨케어'],
+        items: [
+          { id: 'item-1', title: '실키 글로우 립 틴트 04 로즈피그', subtitle: '촉촉한 광택 · 뉴트럴 톤 추천', price: formatLocalizedCurrency(24000, brief.locale), meta: '★ 4.8 (342)', swatchColor: '#B55B52' },
+          { id: 'item-2', title: '보태니컬 듀 카밍 세럼 40ml', subtitle: '민감성 피부 저자극 테스트 완료', price: formatLocalizedCurrency(38000, brief.locale), meta: '★ 4.9 (518)', swatchColor: '#D9A78B' },
+          { id: 'item-3', title: '소프트 베일 쿠션 21호', subtitle: '얇은 밀착 · SPF40 PA+++', price: formatLocalizedCurrency(32000, brief.locale), meta: '★ 4.7 (209)', swatchColor: '#E3C6B0' },
+        ],
+        reassuranceNote: '오늘 출발 무료배송 · 개봉 전 14일 무료 교환',
+      };
+    }
     return {
       serviceTitle: brand.name,
-      eyebrow: 'SEASONAL CURATION',
-      headline: '피부 결을 살리는 투명 글로우 메이크업',
-      subheadline: '실제 발색과 피부 타입별 리뷰를 한눈에 비교하고 나에게 맞는 컬러를 선택해 보세요.',
-      primaryCta: '장바구니 담기',
-      secondaryCta: '발색 비교하기',
-      tabs: ['베스트', '립 컬러', '스킨케어'],
+      eyebrow: 'AUTUMN EDIT',
+      headline: 'Sheer-buildable pigment and barrier-first skincare',
+      subheadline: 'Compare undertone swatches, dermatologist-tested ingredients, and real wear reviews.',
+      primaryCta: 'Add to bag',
+      secondaryCta: 'Compare shades',
+      tabs: ['Bestsellers', 'Lip Tints', 'Skincare'],
       items: [
-        { id: 'item-1', title: '실키 글로우 립 틴트 04 로즈피그', subtitle: '촉촉한 광택 · 뉴트럴 톤 추천', price: formatLocalizedCurrency(24000, brief.locale), meta: '★ 4.8 (342)', swatchColor: '#B55B52' },
-        { id: 'item-2', title: '보태니컬 듀 카밍 세럼 40ml', subtitle: '민감성 피부 저자극 테스트 완료', price: formatLocalizedCurrency(38000, brief.locale), meta: '★ 4.9 (518)', swatchColor: '#D9A78B' },
-        { id: 'item-3', title: '소프트 베일 쿠션 21호', subtitle: '얇은 밀착 · SPF40 PA+++', price: formatLocalizedCurrency(32000, brief.locale), meta: '★ 4.7 (209)', swatchColor: '#E3C6B0' },
+        { id: 'item-1', title: 'Silky Glow Lip Tint 04 Rose Fig', subtitle: 'Neutral rose undertone · hydrating glaze', price: formatLocalizedCurrency(28, brief.locale), meta: '★ 4.8 (342)', swatchColor: '#B55B52' },
+        { id: 'item-2', title: 'Botanical Dew Barrier Serum 40mL', subtitle: 'Fragrance-free · sensitive skin tested', price: formatLocalizedCurrency(44, brief.locale), meta: '★ 4.9 (518)', swatchColor: '#D9A78B' },
+        { id: 'item-3', title: 'Soft Veil Cushion SPF40', subtitle: 'Shade 02 Porcelain · breathable finish', price: formatLocalizedCurrency(38, brief.locale), meta: '★ 4.7 (209)', swatchColor: '#E3C6B0' },
       ],
-      reassuranceNote: '오늘 출발 무료배송 · 개봉 전 14일 무료 교환',
+      reassuranceNote: 'Free shipping over $50 · 30-day shade guarantee',
     };
   }
 
-  if (brief.domain === 'fintech') {
+  if (domain === 'fintech') {
+    if (isJa) {
+      return {
+        serviceTitle: brand.name,
+        eyebrow: '資産ポートフォリオ',
+        headline: '残高と即時送金をひと目で把握する資産管理',
+        subheadline: '手数料・予想残高・認証ステータスを送金前に透明に表示します。',
+        primaryCta: '送金する',
+        secondaryCta: '取引明細を見る',
+        tabs: ['口座一覧', '投資信託', '定期振込'],
+        items: [
+          { id: 'item-1', title: '普通預金メイン口座', subtitle: '口座番号 ***-8842', price: formatLocalizedCurrency(1428000, 'ja-JP'), meta: '年利 0.25%' },
+          { id: 'item-2', title: 'グローバル配当ETF口座', subtitle: '東証 · NASDAQ', price: formatLocalizedCurrency(4890000, 'ja-JP'), meta: '+4.2% (30日)' },
+          { id: 'item-3', title: '緊急予備リザーブ', subtitle: '即時出金対応', price: formatLocalizedCurrency(950000, 'ja-JP'), meta: '年利 0.35%' },
+        ],
+        reassuranceNote: '振込手数料無料 · 預金保険制度対象 · 生体認証保護',
+      };
+    }
     return {
       serviceTitle: brand.name,
-      eyebrow: brief.locale === 'ko-KR' ? '내 자산 현황' : 'PORTFOLIO OVERVIEW',
-      headline: brief.locale === 'ko-KR' ? '한눈에 확인하는 자산과 안전한 즉시 송금' : 'Clear balances and verifiable instant transfers',
-      subheadline: brief.locale === 'ko-KR' ? '수수료와 예상 잔액을 송금 전에 정확히 안내해 드려요.' : 'Transparent fees, tabular precision, and step-by-step verification.',
-      primaryCta: brief.locale === 'ko-KR' ? '송금하기' : 'Send money',
-      secondaryCta: brief.locale === 'ko-KR' ? '거래 내역 보기' : 'View ledger',
-      tabs: brief.locale === 'ko-KR' ? ['전체 계좌', '투자', '자동이체'] : ['Accounts', 'Investments', 'Scheduled'],
+      eyebrow: isKo ? '내 자산 현황' : 'PORTFOLIO OVERVIEW',
+      headline: isKo ? '한눈에 확인하는 자산과 안전한 즉시 송금' : 'Clear balances and verifiable instant transfers',
+      subheadline: isKo ? '수수료와 예상 잔액을 송금 전에 정확히 안내해 드려요.' : 'Transparent fees, tabular precision, and step-by-step verification.',
+      primaryCta: isKo ? '송금하기' : 'Send money',
+      secondaryCta: isKo ? '거래 내역 보기' : 'View ledger',
+      tabs: isKo ? ['전체 계좌', '투자', '자동이체'] : ['Accounts', 'Investments', 'Scheduled'],
       items: [
-        { id: 'item-1', title: brief.locale === 'ko-KR' ? '생활비 입출금 통장' : 'Primary Checking', subtitle: '110-***-8842', price: formatLocalizedCurrency(4280500, brief.locale), meta: '+1.8% APY' },
-        { id: 'item-2', title: brief.locale === 'ko-KR' ? '글로벌 배당 ETF 계좌' : 'Dividend ETF Portfolio', subtitle: 'KRX · NASDAQ', price: formatLocalizedCurrency(18940000, brief.locale), meta: '+4.2% (30d)' },
-        { id: 'item-3', title: brief.locale === 'ko-KR' ? '비상금 파킹 통장' : 'Reserve Vault', subtitle: 'Instant withdrawal', price: formatLocalizedCurrency(6500000, brief.locale), meta: '+3.1% APY' },
+        { id: 'item-1', title: isKo ? '생활비 입출금 통장' : 'Primary Checking', subtitle: '110-***-8842', price: formatLocalizedCurrency(isKo ? 4280500 : 14280, brief.locale), meta: '+1.8% APY' },
+        { id: 'item-2', title: isKo ? '글로벌 배당 ETF 계좌' : 'Dividend ETF Portfolio', subtitle: 'KRX · NASDAQ', price: formatLocalizedCurrency(isKo ? 18940000 : 84920, brief.locale), meta: '+4.2% (30d)' },
+        { id: 'item-3', title: isKo ? '비상금 파킹 통장' : 'Reserve Vault', subtitle: 'Instant withdrawal', price: formatLocalizedCurrency(isKo ? 6500000 : 26500, brief.locale), meta: '+3.1% APY' },
       ],
-      reassuranceNote: brief.locale === 'ko-KR' ? '이체 수수료 무료 · 예금자보호 대상 · 생체인증 보호' : 'Zero transfer fee · FDIC insured · Biometric confirmation',
+      reassuranceNote: isKo ? '이체 수수료 무료 · 예금자보호 대상 · 생체인증 보호' : 'Zero transfer fee · FDIC insured · Biometric confirmation',
+    };
+  }
+
+  if (domain === 'healthcare') {
+    return {
+      serviceTitle: brand.name,
+      eyebrow: isKo ? '환자 케어 포털' : isJa ? '診療ポータル' : 'PATIENT CARE PORTAL',
+      headline: isKo ? '진료 예약과 검사 결과를 명확하고 안심할 수 있게' : isJa ? '予約・検査結果・処方を迷わず確認' : 'Clear appointments, lab results, and care plans',
+      subheadline: isKo ? '높은 가독성과 명확한 복약 안내로 환자의 불안을 줄입니다.' : isJa ? '高コントラストと落ち着いた情報設計で受診手続きを支援します。' : 'Calm high-contrast readability for scheduling, prescriptions, and clinician messaging.',
+      primaryCta: isKo ? '진료 예약하기' : isJa ? '診療を予約する' : 'Book visit',
+      secondaryCta: isKo ? '검사 결과 보기' : isJa ? '検査結果を見る' : 'View lab results',
+      tabs: isKo ? ['예정 진료', '처방약', '검사 기록'] : isJa ? ['予約', '処方箋', '検査結果'] : ['Upcoming Visits', 'Prescriptions', 'Lab Results'],
+      items: [
+        { id: 'item-1', title: 'Annual Preventive Checkup', subtitle: 'Dr. S. Park · Telehealth or Clinic', price: '15 min', meta: 'Confirmed · Thu 10:00' },
+        { id: 'item-2', title: 'Comprehensive Metabolic Panel', subtitle: 'All biomarkers within reference range', price: '98/100', meta: 'Reviewed by clinician' },
+        { id: 'item-3', title: 'Prescription Refill Ready', subtitle: 'Local pharmacy pickup available', price: formatLocalizedCurrency(12, brief.locale), meta: '2 refills remaining' },
+      ],
+      reassuranceNote: 'WCAG AA+ clinical legibility · Encrypted health records · Clear care instructions',
+    };
+  }
+
+  if (domain === 'game' || domain === 'gaming') {
+    return {
+      serviceTitle: brand.name,
+      eyebrow: 'SEASON IV · ARENA COMMAND',
+      headline: 'Diegetic loadout clarity and high-frame-rate HUD controls',
+      subheadline: 'Instant visual hierarchy for quests, inventory gear, and party readiness across desktop and controller.',
+      primaryCta: 'Equip loadout',
+      secondaryCta: 'Inspect stats',
+      tabs: ['Loadout', 'Quests', 'Guild'],
+      items: [
+        { id: 'item-1', title: 'Aether Blade Mk.IV', subtitle: 'Kinetic · +18% Crit Velocity', price: 'PWR 940', meta: 'Legendary · Slot 1' },
+        { id: 'item-2', title: 'Chrono Ward Mantle', subtitle: 'Arc Shield · 4.2s Cooldown', price: 'DEF 780', meta: 'Masterwork · Slot 2' },
+        { id: 'item-3', title: 'Sunken Citadel Raid', subtitle: '4-player co-op · Weekly milestone', price: '3 / 4', meta: 'Party ready' },
+      ],
+      reassuranceNote: '60fps compositor-safe transitions · Reduced-motion mode · Gamepad + keyboard focus',
+    };
+  }
+
+  if (domain === 'hospitality' || domain === 'travel') {
+    return {
+      serviceTitle: brand.name,
+      eyebrow: isJa ? '季節の宿と旅' : 'CURATED STAYS & ITINERARIES',
+      headline: isJa ? '静謐な宿と透明な料金プランを比較して予約' : 'Serene stays with transparent nightly rates and flexible cancellation',
+      subheadline: isJa ? '写真・アクセス・キャンセル規定をひと目で確認できます。' : 'Editorial photography balanced with instant availability, neighborhood context, and verified reviews.',
+      primaryCta: isJa ? '空室を確認する' : 'Check availability',
+      secondaryCta: isJa ? '日程を比較する' : 'Compare dates',
+      tabs: isJa ? ['おすすめ宿', '温泉旅館', '都市ホテル'] : ['Featured Stays', 'Boutique', 'City Guides'],
+      items: [
+        { id: 'item-1', title: 'Komorebi Courtyard Ryokan', subtitle: 'Kyoto Higashiyama · Private hinoki bath', price: formatLocalizedCurrency(isJa ? 38000 : 290, brief.locale), meta: '★ 4.94 · Free cancel' },
+        { id: 'item-2', title: 'Alba Coastal Pavilion', subtitle: 'Naoshima · Sea-view terrace', price: formatLocalizedCurrency(isJa ? 31500 : 240, brief.locale), meta: '★ 4.89 · Breakfast incl.' },
+        { id: 'item-3', title: 'Atrium Loft Residence', subtitle: 'Shibuya · 3 min walk to station', price: formatLocalizedCurrency(isJa ? 24800 : 195, brief.locale), meta: '★ 4.85 · Self check-in' },
+      ],
+      reassuranceNote: 'Taxes & service fees shown upfront · Instant confirmation · 24/7 traveler support',
     };
   }
 
@@ -258,7 +360,9 @@ function buildPrototypeBundle(
   concept: string,
   tokens: DirectionDesignTokens,
   content: SharedServiceContent,
+  locale: LocaleCode = 'en-US',
 ): { css: string; js: string; prototypeHtml: string; desktopHtml: string; mobileHtml: string } {
+  const htmlLang = localeToHtmlLang(locale);
   const shadowValue =
     tokens.shape.elevation === 'flat-hairline'
       ? 'none'
@@ -277,6 +381,55 @@ function buildPrototypeBundle(
     tokens.shape.cardSilhouette === 'borderless-gallery'
       ? `0px solid transparent`
       : `${tokens.shape.borderWidthPx}px solid var(--dir-border)`;
+
+  const grammarCss =
+    tokens.layout.grammar === 'editorial-asymmetric-magazine'
+      ? `
+.layout-editorial { display: grid; grid-template-columns: 1fr; gap: var(--dir-section-gap); margin-top: var(--dir-section-gap); }
+.editorial-story { display: grid; grid-template-columns: 1.45fr 0.85fr; gap: var(--dir-grid-gap); align-items: stretch; padding: ${tokens.spacing.cardPaddingPx + 8}px; background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-lg); box-shadow: var(--dir-shadow); }
+.story-figure { margin: 0; padding: var(--dir-card-pad); background: var(--dir-surface-subtle); border-left: 2px solid var(--dir-primary); display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+.story-specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.story-specs dt { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dir-ink-muted); }
+.story-specs dd { margin: 2px 0 0; font-weight: 600; }
+.editorial-margin-note { border-top: 1px solid var(--dir-border); border-bottom: 1px solid var(--dir-border); padding: 14px 0; }
+.editorial-margin-note blockquote { margin: 0; font-family: var(--dir-font-display); font-style: italic; color: var(--dir-ink-muted); }
+.editorial-gallery { display: grid; grid-template-columns: repeat(${tokens.layout.desktopColumns}, minmax(0, 1fr)); gap: var(--dir-grid-gap); }
+.editorial-plate { display: grid; grid-template-columns: 0.95fr 1.05fr; gap: 18px; align-items: center; background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-md); padding: var(--dir-card-pad); box-shadow: var(--dir-shadow); transition: transform var(--dir-motion-normal) var(--dir-ease); }
+.editorial-plate:hover { transform: translateY(-2px); }
+.proto-shell[data-viewport="mobile"] .editorial-story,
+.proto-shell[data-viewport="mobile"] .editorial-gallery,
+.proto-shell[data-viewport="mobile"] .editorial-plate { grid-template-columns: 1fr; }`
+      : tokens.layout.grammar === 'structured-modular-grid'
+        ? `
+.workspace-subnav { margin-top: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--dir-border); padding-bottom: 10px; }
+.layout-modular { display: flex; flex-direction: column; gap: var(--dir-section-gap); margin-top: 20px; }
+.kpi-strip { background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-lg); padding: var(--dir-card-pad); box-shadow: var(--dir-shadow); }
+.kpi-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--dir-grid-gap); margin: 0; }
+.kpi-tile { padding: 12px 14px; background: var(--dir-surface-subtle); border-radius: var(--dir-radius-sm); }
+.kpi-tile dt { font-size: 0.78rem; color: var(--dir-ink-muted); }
+.kpi-tile dd { margin: 4px 0 0; font-family: var(--dir-font-mono); font-variant-numeric: tabular-nums; font-size: 1.15rem; font-weight: 700; }
+.modular-hero { text-align: center; padding: ${tokens.spacing.cardPaddingPx + 6}px; background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-lg); box-shadow: var(--dir-shadow); }
+.modular-hero .proto-sub { margin-left: auto; margin-right: auto; }
+.modular-hero .proto-actions { justify-content: center; }
+.proto-grid { display: grid; grid-template-columns: repeat(${tokens.layout.desktopColumns}, minmax(0, 1fr)); gap: var(--dir-grid-gap); }
+.item-card { background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-md); padding: var(--dir-card-pad); box-shadow: var(--dir-shadow); display: flex; flex-direction: column; gap: 10px; transition: transform var(--dir-motion-normal) var(--dir-ease); }
+.item-card:hover { transform: translateY(-2px); }
+.proto-shell[data-viewport="mobile"] .kpi-list,
+.proto-shell[data-viewport="mobile"] .proto-grid { grid-template-columns: 1fr; }`
+        : `
+.rail-workspace { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--dir-grid-gap); margin-top: var(--dir-section-gap); align-items: start; }
+.action-rail { display: flex; flex-direction: column; gap: 14px; background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-lg); padding: var(--dir-card-pad); box-shadow: var(--dir-shadow); }
+.rail-nav { display: flex; flex-direction: column; gap: 6px; }
+.rail-sheet { border-top: ${tokens.shape.borderWidthPx}px solid var(--dir-border); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.layout-rail-main { display: flex; flex-direction: column; gap: var(--dir-section-gap); }
+.rail-summary-bar { background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-lg); padding: var(--dir-card-pad); box-shadow: var(--dir-shadow); }
+.timeline { background: var(--dir-surface-elevated); border: ${cardBorderStyle}; border-radius: var(--dir-radius-lg); padding: var(--dir-card-pad); box-shadow: var(--dir-shadow); }
+.timeline-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dir-grid-gap); }
+.timeline-entry { border-left: 3px solid var(--dir-accent); padding-left: 14px; }
+.timeline-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--dir-surface-subtle); border: ${cardBorderStyle}; border-radius: var(--dir-radius-md); padding: var(--dir-card-pad); transition: transform var(--dir-motion-normal) var(--dir-ease); }
+.timeline-card:hover { transform: translateX(3px); }
+.proto-shell[data-viewport="mobile"] .rail-workspace,
+.proto-shell[data-viewport="mobile"] .timeline-card { grid-template-columns: 1fr; }`;
 
   const css = `
 :root {
@@ -323,23 +476,11 @@ body {
 .proto-controls { display: flex; gap: 8px; flex-wrap: wrap; }
 .proto-chip { background: var(--dir-surface-subtle); color: var(--dir-ink); border: 1px solid var(--dir-border); border-radius: var(--dir-radius-sm); padding: 6px 10px; font-size: 0.8rem; cursor: pointer; }
 .proto-chip[aria-pressed="true"] { background: var(--dir-primary); color: var(--dir-on-primary); border-color: var(--dir-primary); }
-.proto-hero {
-  display: grid;
-  grid-template-columns: ${tokens.layout.heroAlignment === 'asymmetric-split' ? '1.35fr 0.65fr' : tokens.layout.heroAlignment === 'rail-dashboard' ? '220px 1fr' : '1fr'};
-  gap: var(--dir-grid-gap);
-  margin-top: var(--dir-section-gap);
-  padding: ${tokens.spacing.cardPaddingPx + 6}px;
-  background: var(--dir-surface-elevated);
-  border: ${cardBorderStyle};
-  border-radius: var(--dir-radius-lg);
-  box-shadow: var(--dir-shadow);
-  text-align: ${tokens.layout.heroAlignment === 'centered-focused' ? 'center' : 'left'};
-}
-.proto-shell[data-viewport="mobile"] .proto-hero { grid-template-columns: 1fr; padding: var(--dir-card-pad); }
 .proto-eyebrow { font-family: var(--dir-font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dir-accent); margin-bottom: 8px; }
 h1 { font-family: var(--dir-font-display); font-size: ${(tokens.typography.bodySizePx * tokens.typography.headingScaleRatio * 1.45).toFixed(1)}px; line-height: 1.2; letter-spacing: ${tokens.typography.letterSpacingDisplay}; margin: 0 0 12px; }
+h2 { font-family: var(--dir-font-display); margin: 0 0 6px; font-size: ${(tokens.typography.bodySizePx * tokens.typography.headingScaleRatio).toFixed(1)}px; }
 .proto-sub { color: var(--dir-ink-muted); margin: 0 0 20px; max-width: 56ch; }
-.proto-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: ${tokens.layout.heroAlignment === 'centered-focused' ? 'center' : 'flex-start'}; }
+.proto-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .btn-primary {
   background: var(--dir-primary); color: var(--dir-on-primary); border: var(--dir-border-w) solid var(--dir-primary);
   border-radius: var(--dir-btn-radius); padding: 12px 20px; font-weight: 600; cursor: pointer; min-height: 44px;
@@ -354,27 +495,11 @@ h1 { font-family: var(--dir-font-display); font-size: ${(tokens.typography.bodyS
 .btn-primary:focus-visible, .btn-secondary:focus-visible, .tab-btn:focus-visible, .proto-chip:focus-visible {
   outline: 2px solid var(--dir-primary); outline-offset: 2px;
 }
-.proto-tabs { display: flex; gap: 8px; margin-top: var(--dir-section-gap); border-bottom: 1px solid var(--dir-border); padding-bottom: 8px; }
-.tab-btn { background: transparent; border: none; color: var(--dir-ink-muted); padding: 8px 14px; border-radius: var(--dir-radius-sm); cursor: pointer; font-weight: 600; }
+.proto-tabs { display: flex; gap: 8px; }
+.tab-btn { background: transparent; border: none; color: var(--dir-ink-muted); padding: 8px 14px; border-radius: var(--dir-radius-sm); cursor: pointer; font-weight: 600; text-align: left; }
 .tab-btn[aria-selected="true"] { background: var(--dir-surface-subtle); color: var(--dir-ink); border-bottom: 2px solid var(--dir-primary); }
-.proto-grid {
-  display: grid;
-  grid-template-columns: repeat(${tokens.layout.desktopColumns}, minmax(0, 1fr));
-  gap: var(--dir-grid-gap);
-  margin-top: 20px;
-}
-.proto-shell[data-viewport="mobile"] .proto-grid { grid-template-columns: 1fr; }
-.item-card {
-  background: var(--dir-surface-elevated);
-  border: ${cardBorderStyle};
-  border-radius: var(--dir-radius-md);
-  padding: var(--dir-card-pad);
-  box-shadow: var(--dir-shadow);
-  display: flex; flex-direction: column; gap: 10px;
-  transition: transform var(--dir-motion-normal) var(--dir-ease);
-}
-.item-card:hover { transform: translateY(-2px); }
 .item-media {
+  margin: 0;
   aspect-ratio: ${tokens.layout.mediaAspectRatio};
   border-radius: var(--dir-radius-sm);
   background: var(--dir-surface-subtle);
@@ -382,12 +507,12 @@ h1 { font-family: var(--dir-font-display); font-size: ${(tokens.typography.bodyS
 }
 .item-price { font-family: var(--dir-font-mono); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.05rem; }
 .item-meta { font-size: 0.82rem; color: var(--dir-ink-muted); }
+${grammarCss}
 .proto-footer { margin-top: var(--dir-section-gap); padding-top: 16px; border-top: 1px solid var(--dir-border); font-size: 0.84rem; color: var(--dir-ink-muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .toast-banner { position: fixed; bottom: 20px; right: 20px; background: var(--dir-ink); color: var(--dir-surface); padding: 12px 16px; border-radius: var(--dir-radius-md); opacity: 0; pointer-events: none; transition: opacity var(--dir-motion-fast) var(--dir-ease); }
 .toast-banner[data-open="true"] { opacity: 1; }
 @media (max-width: 640px) {
-  .proto-hero { grid-template-columns: 1fr; }
-  .proto-grid { grid-template-columns: 1fr; }
+  .editorial-story, .editorial-gallery, .editorial-plate, .kpi-list, .proto-grid, .rail-workspace, .timeline-card { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -435,8 +560,156 @@ h1 { font-family: var(--dir-font-display); font-size: ${(tokens.typography.bodyS
   });
 })();`.trim();
 
+  const tabsMarkup = content.tabs
+    .map(
+      (tab, idx) =>
+        `<button type="button" class="tab-btn" role="tab" aria-selected="${idx === 0}">${escapeHtml(tab)}</button>`,
+    )
+    .join('\n        ');
+
+  const renderMainBody = (): string => {
+    if (tokens.layout.grammar === 'editorial-asymmetric-magazine') {
+      return `    <main class="layout-editorial">
+      <article class="editorial-story" aria-label="Editorial lead feature">
+        <div class="story-copy">
+          <div class="proto-eyebrow">${escapeHtml(content.eyebrow)} · ${escapeHtml(concept)}</div>
+          <h1>${escapeHtml(content.headline)}</h1>
+          <p class="proto-sub">${escapeHtml(content.subheadline)}</p>
+          <div class="proto-actions">
+            <button type="button" class="btn-primary" data-action="select-item" data-item-title="${escapeHtml(content.items[0]?.title ?? 'Featured')}">${escapeHtml(content.primaryCta)}</button>
+            <button type="button" class="btn-secondary">${escapeHtml(content.secondaryCta)}</button>
+          </div>
+        </div>
+        <figure class="story-figure" aria-label="Editorial specification plate">
+          <figcaption class="proto-eyebrow">EDITORIAL PLATE · ${escapeHtml(concept)}</figcaption>
+          <dl class="story-specs">
+            <div><dt>Grammar</dt><dd>${escapeHtml(tokens.layout.grammar)}</dd></div>
+            <div><dt>Density</dt><dd>${escapeHtml(tokens.spacing.density)} (${tokens.spacing.cardPaddingPx}px)</dd></div>
+            <div><dt>Elevation</dt><dd>${escapeHtml(tokens.shape.elevation)}</dd></div>
+            <div><dt>Motion</dt><dd>${escapeHtml(tokens.motion.dynamics)} (${tokens.motion.durationNormalMs}ms)</dd></div>
+          </dl>
+        </figure>
+      </article>
+      <aside class="editorial-margin-note" aria-label="Curator reassurance">
+        <blockquote>${escapeHtml(content.reassuranceNote)}</blockquote>
+      </aside>
+      <div class="proto-tabs" role="tablist" aria-label="Editorial chapters">
+        ${tabsMarkup}
+      </div>
+      <section class="editorial-gallery" aria-label="Curated feature plates">
+        ${content.items
+          .map(
+            (item) => `<article class="editorial-plate">
+          <figure class="item-media" style="${item.swatchColor ? `border-bottom: 4px solid ${escapeHtml(item.swatchColor)};` : ''}">
+            <figcaption class="item-meta">${escapeHtml(item.meta)}</figcaption>
+          </figure>
+          <div class="plate-body">
+            <h2>${escapeHtml(item.title)}</h2>
+            <p class="item-meta">${escapeHtml(item.subtitle)}</p>
+            <div class="item-price" data-numeric="true">${escapeHtml(item.price)}</div>
+            <button type="button" class="btn-secondary" data-action="select-item" data-item-title="${escapeHtml(item.title)}">${escapeHtml(content.primaryCta)}</button>
+          </div>
+        </article>`,
+          )
+          .join('\n        ')}
+      </section>
+    </main>`;
+    }
+
+    if (tokens.layout.grammar === 'structured-modular-grid') {
+      return `    <nav class="workspace-subnav" aria-label="Modular workspace sections">
+      <div class="proto-tabs" role="tablist" aria-label="Service sections">
+        ${tabsMarkup}
+      </div>
+      <span class="item-meta">${escapeHtml(concept)}</span>
+    </nav>
+    <main class="layout-modular">
+      <section class="kpi-strip" aria-label="Key metrics strip">
+        <dl class="kpi-list">
+          ${content.items
+            .map(
+              (item) => `<div class="kpi-tile">
+            <dt>${escapeHtml(item.title)}</dt>
+            <dd data-numeric="true">${escapeHtml(item.price)}</dd>
+          </div>`,
+            )
+            .join('\n          ')}
+        </dl>
+      </section>
+      <section class="modular-hero" aria-label="Overview banner">
+        <div class="proto-eyebrow">${escapeHtml(content.eyebrow)} · ${escapeHtml(concept)}</div>
+        <h1>${escapeHtml(content.headline)}</h1>
+        <p class="proto-sub">${escapeHtml(content.subheadline)}</p>
+        <div class="proto-actions">
+          <button type="button" class="btn-primary" data-action="select-item" data-item-title="${escapeHtml(content.items[0]?.title ?? 'Featured')}">${escapeHtml(content.primaryCta)}</button>
+          <button type="button" class="btn-secondary">${escapeHtml(content.secondaryCta)}</button>
+        </div>
+      </section>
+      <section class="proto-grid modular-cards" aria-label="Service catalog grid">
+        ${content.items
+          .map(
+            (item) => `<article class="item-card">
+          <div class="item-media" style="${item.swatchColor ? `border-bottom: 4px solid ${escapeHtml(item.swatchColor)};` : ''}">
+            <span class="item-meta">${escapeHtml(item.meta)}</span>
+          </div>
+          <h2>${escapeHtml(item.title)}</h2>
+          <p class="item-meta">${escapeHtml(item.subtitle)}</p>
+          <div class="item-price" data-numeric="true">${escapeHtml(item.price)}</div>
+          <button type="button" class="btn-secondary" data-action="select-item" data-item-title="${escapeHtml(item.title)}">${escapeHtml(content.primaryCta)}</button>
+        </article>`,
+          )
+          .join('\n        ')}
+      </section>
+    </main>`;
+    }
+
+    // compact-rail-split (Direction C): Action-rail + quick-sheet + timeline
+    return `    <div class="rail-workspace">
+      <aside class="action-rail" aria-label="Action rail and quick sheet">
+        <div class="proto-eyebrow">${escapeHtml(concept)}</div>
+        <nav class="rail-nav" role="tablist" aria-label="Rail sections">
+          ${tabsMarkup}
+        </nav>
+        <section class="rail-sheet" aria-label="Quick action sheet">
+          <p class="item-meta">${escapeHtml(tokens.layout.grammar)} · ${tokens.motion.durationNormalMs}ms</p>
+          <div class="proto-actions">
+            <button type="button" class="btn-primary" data-action="select-item" data-item-title="${escapeHtml(content.items[0]?.title ?? 'Featured')}">${escapeHtml(content.primaryCta)}</button>
+            <button type="button" class="btn-secondary">${escapeHtml(content.secondaryCta)}</button>
+          </div>
+        </section>
+      </aside>
+      <main class="layout-rail-main">
+        <section class="rail-summary-bar" aria-label="Summary header">
+          <div class="proto-eyebrow">${escapeHtml(content.eyebrow)}</div>
+          <h1>${escapeHtml(content.headline)}</h1>
+          <p class="proto-sub">${escapeHtml(content.subheadline)}</p>
+        </section>
+        <section class="timeline" aria-label="Tactile activity timeline">
+          <ol class="timeline-list">
+            ${content.items
+              .map(
+                (item) => `<li class="timeline-entry">
+              <article class="timeline-card">
+                <div>
+                  <h2>${escapeHtml(item.title)}</h2>
+                  <p class="item-meta">${escapeHtml(item.subtitle)} · ${escapeHtml(item.meta)}</p>
+                </div>
+                <div>
+                  <div class="item-price" data-numeric="true">${escapeHtml(item.price)}</div>
+                  <button type="button" class="btn-secondary" data-action="select-item" data-item-title="${escapeHtml(item.title)}">${escapeHtml(content.primaryCta)}</button>
+                </div>
+              </article>
+            </li>`,
+              )
+              .join('\n            ')}
+          </ol>
+        </section>
+      </main>
+    </div>`;
+  };
+
   const renderHtml = (viewport: 'desktop' | 'mobile'): string => `<!doctype html>
-<html lang="en">
+<html lang="${htmlLang}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=${viewport === 'mobile' ? '390' : '1280'}, initial-scale=1" />
@@ -453,44 +726,7 @@ h1 { font-family: var(--dir-font-display); font-size: ${(tokens.typography.bodyS
         <span class="proto-chip" aria-live="polite">Selected: <strong id="proto-selection-count">0</strong></span>
       </nav>
     </header>
-    <main>
-      <section class="proto-hero" aria-label="Featured overview">
-        <div>
-          <div class="proto-eyebrow">${escapeHtml(content.eyebrow)} · ${escapeHtml(concept)}</div>
-          <h1>${escapeHtml(content.headline)}</h1>
-          <p class="proto-sub">${escapeHtml(content.subheadline)}</p>
-          <div class="proto-actions">
-            <button type="button" class="btn-primary" data-action="select-item" data-item-title="${escapeHtml(content.items[0]?.title ?? 'Featured')}">${escapeHtml(content.primaryCta)}</button>
-            <button type="button" class="btn-secondary">${escapeHtml(content.secondaryCta)}</button>
-          </div>
-        </div>
-        <aside aria-label="Direction signature">
-          <div class="proto-eyebrow">STRUCTURE</div>
-          <p class="item-meta">Grammar: ${escapeHtml(tokens.layout.grammar)}</p>
-          <p class="item-meta">Density: ${escapeHtml(tokens.spacing.density)} (${tokens.spacing.cardPaddingPx}px pad)</p>
-          <p class="item-meta">Elevation: ${escapeHtml(tokens.shape.elevation)}</p>
-          <p class="item-meta">Motion: ${escapeHtml(tokens.motion.dynamics)} (${tokens.motion.durationNormalMs}ms)</p>
-        </aside>
-      </section>
-      <div class="proto-tabs" role="tablist" aria-label="Service sections">
-        ${content.tabs.map((tab, idx) => `<button type="button" class="tab-btn" role="tab" aria-selected="${idx === 0}">${escapeHtml(tab)}</button>`).join('\n        ')}
-      </div>
-      <section class="proto-grid" aria-label="Service items">
-        ${content.items
-          .map(
-            (item) => `<article class="item-card">
-          <div class="item-media" style="${item.swatchColor ? `border-bottom: 4px solid ${escapeHtml(item.swatchColor)};` : ''}">
-            <span class="item-meta">${escapeHtml(item.meta)}</span>
-          </div>
-          <h2>${escapeHtml(item.title)}</h2>
-          <p class="item-meta">${escapeHtml(item.subtitle)}</p>
-          <div class="item-price" data-numeric="true">${escapeHtml(item.price)}</div>
-          <button type="button" class="btn-secondary" data-action="select-item" data-item-title="${escapeHtml(item.title)}">${escapeHtml(content.primaryCta)}</button>
-        </article>`,
-          )
-          .join('\n        ')}
-      </section>
-    </main>
+${renderMainBody()}
     <footer class="proto-footer">
       <span>${escapeHtml(content.reassuranceNote)}</span>
       <span>Direction ${escapeHtml(label)} · ${escapeHtml(concept)}</span>
@@ -513,11 +749,187 @@ h1 { font-family: var(--dir-font-display); font-size: ${(tokens.typography.bodyS
   };
 }
 
+interface DomainDirectionConceptSet {
+  a: { concept: string; tagline: string; displayFont: string };
+  b: { concept: string; tagline: string; displayFont: string; bodyFont: string };
+  c: { concept: string; tagline: string; displayFont: string; bodyFont: string };
+}
+
+function buildDomainDirectionConceptSet(brief: ProjectBrief, brand: BrandIdentity): DomainDirectionConceptSet {
+  const domain = brief.domain.toLowerCase();
+  const isJa = brief.locale.toLowerCase().startsWith('ja');
+  const isKo = brief.locale.toLowerCase().startsWith('ko');
+  const audienceCue = brief.targetAudience ? ` for ${brief.targetAudience}` : '';
+  const brandCue = brief.existingBrand?.name ? ` (${brief.existingBrand.name} DNA)` : ` (${brand.name})`;
+
+  const serifDisplay = isJa
+    ? '"Shippori Mincho", "Fraunces", "Hiragino Mincho ProN", serif'
+    : isKo
+      ? '"Noto Serif KR", "Fraunces", Georgia, serif'
+      : '"Fraunces", "Instrument Serif", Georgia, serif';
+  const sansDisplay = isJa
+    ? '"Zen Kaku Gothic New", "Plus Jakarta Sans", "Noto Sans JP", sans-serif'
+    : isKo
+      ? '"Pretendard Variable", "Plus Jakarta Sans", sans-serif'
+      : '"Plus Jakarta Sans", "Satoshi", sans-serif';
+  const sansBody = isJa
+    ? '"Noto Sans JP", "IBM Plex Sans", sans-serif'
+    : isKo
+      ? '"Pretendard Variable", "IBM Plex Sans", sans-serif'
+      : '"IBM Plex Sans", system-ui, sans-serif';
+  const kineticDisplay = isJa
+    ? '"Zen Kaku Gothic New", "Space Grotesk", "Noto Sans JP", sans-serif'
+    : isKo
+      ? '"Space Grotesk", "Pretendard Variable", sans-serif'
+      : '"Space Grotesk", "Syne", sans-serif';
+  const kineticBody = isJa
+    ? '"JetBrains Mono", "Noto Sans JP", monospace'
+    : isKo
+      ? '"JetBrains Mono", "Pretendard Variable", monospace'
+      : '"JetBrains Mono", "IBM Plex Mono", monospace';
+
+  if (domain === 'beauty-commerce' || domain === 'beauty') {
+    return {
+      a: {
+        concept: isJa ? '透明感エディトリアル・ルックブック' : 'Botanical Lookbook Atelier',
+        tagline: `Asymmetric beauty lookbook layout${audienceCue}${brandCue} pairing serif storytelling, shade specification plates, and calm decelerated motion.`,
+        displayFont: serifDisplay,
+      },
+      b: {
+        concept: isJa ? 'シェード比較モジュラーストア' : 'Shade & Review Modular Counter',
+        tagline: `Structured beauty catalog workspace${audienceCue}${brandCue} with top review/price KPI strip, balanced rounded cards, and effortless shade filtering.`,
+        displayFont: sansDisplay,
+        bodyFont: sansBody,
+      },
+      c: {
+        concept: isJa ? 'タッチ＆スウォッチ・レールスタジオ' : 'Tactile Swatch Rail Boutique',
+        tagline: `Compact beauty studio${audienceCue}${brandCue} featuring a persistent shade action-rail, quick bag sheet, and snappy spring feedback.`,
+        displayFont: kineticDisplay,
+        bodyFont: kineticBody,
+      },
+    };
+  }
+
+  if (domain === 'fintech') {
+    return {
+      a: {
+        concept: isKo ? '프라이빗 웰스 에디토리얼 원장' : isJa ? '資産エディトリアル台帳' : 'Private Wealth Editorial Ledger',
+        tagline: `Composed financial briefing layout${audienceCue}${brandCue} with asymmetric balance narrative, hairline audit specs, and calm precision.`,
+        displayFont: serifDisplay,
+      },
+      b: {
+        concept: isKo ? '인스티튜셔널 KPI 커맨드 그리드' : isJa ? '資産KPIモジュラーグリッド' : 'Institutional KPI Command Grid',
+        tagline: `Tabular-first multi-account workspace${audienceCue}${brandCue} led by a top balance KPI strip and structured account overview grid.`,
+        displayFont: sansDisplay,
+        bodyFont: sansBody,
+      },
+      c: {
+        concept: isKo ? '즉시 송금 액션 레일 스튜디오' : isJa ? '即時送金アクションレール' : 'Instant Transfer Action Rail',
+        tagline: `High-velocity fintech rail layout${audienceCue}${brandCue} combining a sticky transfer quick-sheet with a chronological ledger timeline.`,
+        displayFont: kineticDisplay,
+        bodyFont: kineticBody,
+      },
+    };
+  }
+
+  if (domain === 'healthcare') {
+    return {
+      a: {
+        concept: 'Clinical Sanctuary Journal',
+        tagline: `Reassuring patient editorial layout${audienceCue}${brandCue} prioritizing generous line-height, calm porcelain contrast, and clear care notes.`,
+        displayFont: serifDisplay,
+      },
+      b: {
+        concept: 'Care Metrics Modular Portal',
+        tagline: `Structured clinical portal${audienceCue}${brandCue} with biomarker KPI strip, predictable visit cards, and WCAG AA+ legibility.`,
+        displayFont: sansDisplay,
+        bodyFont: sansBody,
+      },
+      c: {
+        concept: 'Triage & Care Timeline Rail',
+        tagline: `Fast-access care workspace${audienceCue}${brandCue} with appointment quick-action rail and chronological treatment timeline.`,
+        displayFont: kineticDisplay,
+        bodyFont: kineticBody,
+      },
+    };
+  }
+
+  if (domain === 'game' || domain === 'gaming') {
+    return {
+      a: {
+        concept: 'Lore Codex Chronicle',
+        tagline: `Asymmetric narrative codex${audienceCue}${brandCue} showcasing artifact lore plates, dramatic serif titles, and atmospheric pacing.`,
+        displayFont: serifDisplay,
+      },
+      b: {
+        concept: 'Tactical Armory Grid',
+        tagline: `Structured loadout command center${audienceCue}${brandCue} with live stat KPI strip and modular gear cards.`,
+        displayFont: sansDisplay,
+        bodyFont: sansBody,
+      },
+      c: {
+        concept: 'Diegetic Action HUD Rail',
+        tagline: `High-response compact HUD${audienceCue}${brandCue} pairing a persistent command rail with a mission timeline and spring micro-feedback.`,
+        displayFont: kineticDisplay,
+        bodyFont: kineticBody,
+      },
+    };
+  }
+
+  if (domain === 'hospitality' || domain === 'travel') {
+    return {
+      a: {
+        concept: isJa ? '静謐リョカン・エディトリアル' : 'Slow Travel Editorial Monograph',
+        tagline: `Magazine-grade destination monograph${audienceCue}${brandCue} with asymmetric photography plates and serene vertical cadence.`,
+        displayFont: serifDisplay,
+      },
+      b: {
+        concept: isJa ? '透明プライス比較モジュラー' : 'Transparent Rate & Stay Grid',
+        tagline: `Structured stay-comparison workspace${audienceCue}${brandCue} featuring nightly rate KPI highlights and clean modular property cards.`,
+        displayFont: sansDisplay,
+        bodyFont: sansBody,
+      },
+      c: {
+        concept: isJa ? '旅程タイムライン・コンシェルジュ' : 'Concierge Itinerary Rail',
+        tagline: `Compact trip planner${audienceCue}${brandCue} combining a sticky booking rail with a day-by-day chronological itinerary timeline.`,
+        displayFont: kineticDisplay,
+        bodyFont: kineticBody,
+      },
+    };
+  }
+
+  const domainTitle = brief.domain
+    .split(/[-_]+/)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+
+  return {
+    a: {
+      concept: `${domainTitle} Editorial Folio`,
+      tagline: `Asymmetric editorial showcase for ${brief.domain}${audienceCue}${brandCue} with high-contrast serif hierarchy and gallery plates.`,
+      displayFont: serifDisplay,
+    },
+    b: {
+      concept: `${domainTitle} Modular KPI Workspace`,
+      tagline: `Balanced modular workspace for ${brief.domain}${audienceCue}${brandCue} featuring a top KPI summary strip and crisp 3-column grid.`,
+      displayFont: sansDisplay,
+      bodyFont: sansBody,
+    },
+    c: {
+      concept: `${domainTitle} Tactile Rail Timeline`,
+      tagline: `Compact action-rail studio for ${brief.domain}${audienceCue}${brandCue} with tactile framed controls and live workflow timeline.`,
+      displayFont: kineticDisplay,
+      bodyFont: kineticBody,
+    },
+  };
+}
+
 export function generateThreeDirections(context: DirectionGenerationContext): DirectionCandidate[] {
   const brand = context.brand ?? generateBrandIdentity(context.brief);
   const culture = buildCultureProfile(context.brief.locale, context.brief.domain);
   const typo = buildTypographySystem(brand, culture);
   const content = buildSharedServiceContent(context.brief, brand);
+  const concepts = buildDomainDirectionConceptSet(context.brief, brand);
 
   const specs: Array<{
     id: string;
@@ -529,8 +941,8 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
     {
       id: 'direction-a',
       label: 'Direction A',
-      concept: 'Editorial Atelier',
-      summary: 'High-contrast serif typography, airy gallery spacing, sharp borderless silhouettes, asymmetric magazine layout, and calm decelerated motion.',
+      concept: concepts.a.concept,
+      summary: concepts.a.tagline,
       tokens: {
         colors: {
           surface: brand.palette.surface,
@@ -544,7 +956,7 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
           border: brand.palette.border,
         },
         typography: {
-          displayFont: '"Fraunces", "Shippori Mincho", "Noto Serif KR", Georgia, serif',
+          displayFont: concepts.a.displayFont,
           bodyFont: typo.primaryBodyFont.fallbackStack,
           monoFont: typo.monoFont.fallbackStack,
           headingScaleRatio: 1.55,
@@ -586,8 +998,8 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
     {
       id: 'direction-b',
       label: 'Direction B',
-      concept: 'Soft Modular Minimal',
-      summary: 'Clean geometric sans typography, balanced density, softly elevated rounded cards, centered structured 3-column modular grid, and natural responsive transitions.',
+      concept: concepts.b.concept,
+      summary: concepts.b.tagline,
       tokens: {
         colors: {
           surface: '#F7F8FA',
@@ -601,8 +1013,8 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
           border: '#DCE2EB',
         },
         typography: {
-          displayFont: '"Plus Jakarta Sans", "Pretendard Variable", "Noto Sans JP", sans-serif',
-          bodyFont: '"IBM Plex Sans", "Pretendard Variable", "Noto Sans JP", sans-serif',
+          displayFont: concepts.b.displayFont,
+          bodyFont: concepts.b.bodyFont,
           monoFont: typo.monoFont.fallbackStack,
           headingScaleRatio: 1.32,
           bodySizePx: 15,
@@ -643,8 +1055,8 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
     {
       id: 'direction-c',
       label: 'Direction C',
-      concept: 'Tactile Kinetic Compact',
-      summary: 'Expressive display + monospace typography, high-efficiency compact density, tactile framed borders with pill CTAs, rail-split layout, and snappy spring feedback.',
+      concept: concepts.c.concept,
+      summary: concepts.c.tagline,
       tokens: {
         colors: {
           surface: '#F4F1EA',
@@ -658,8 +1070,8 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
           border: '#161412',
         },
         typography: {
-          displayFont: '"Space Grotesk", "Zen Kaku Gothic New", "Pretendard Variable", sans-serif',
-          bodyFont: '"JetBrains Mono", "Noto Sans JP", monospace',
+          displayFont: concepts.c.displayFont,
+          bodyFont: concepts.c.bodyFont,
           monoFont: typo.monoFont.fallbackStack,
           headingScaleRatio: 1.24,
           bodySizePx: 14,
@@ -700,12 +1112,20 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
   ];
 
   return specs.map((entry) => {
-    const bundle = buildPrototypeBundle(entry.id, entry.label, entry.concept, entry.tokens, content);
+    const bundle = buildPrototypeBundle(
+      entry.id,
+      entry.label,
+      entry.concept,
+      entry.tokens,
+      content,
+      context.brief.locale,
+    );
     return {
       id: entry.id,
       label: entry.label,
       concept: entry.concept,
       summary: entry.summary,
+      locale: context.brief.locale,
       tokens: entry.tokens,
       sharedContent: content,
       prototypeHtml: bundle.prototypeHtml,
@@ -718,6 +1138,158 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
       js: bundle.js,
     };
   });
+}
+
+interface ParsedDomFingerprint {
+  skeletonSignature: string;
+  tagCounts: Record<string, number>;
+  roleSignature: string;
+  landmarkClasses: string[];
+}
+
+interface ParsedCssFingerprint {
+  displayFont: string;
+  bodyFont: string;
+  h1FontSizePx: number | null;
+  bodyLineHeight: number | null;
+  cardPadPx: number | null;
+  sectionGapPx: number | null;
+  gridGapPx: number | null;
+  radiusMdPx: number | null;
+  btnRadius: string;
+  borderWidthPx: number | null;
+  shadow: string;
+  gridTemplates: string[];
+  displayModes: string[];
+  motionNormalMs: number | null;
+  motionFastMs: number | null;
+  easing: string;
+  pressScale: number | null;
+  primaryColor: string;
+  surfaceColor: string;
+}
+
+function extractDomFingerprint(html: string): ParsedDomFingerprint {
+  const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  const bodyHtml = (bodyMatch?.[1] ?? html)
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+
+  const structuralTags = new Set([
+    'header',
+    'nav',
+    'main',
+    'article',
+    'aside',
+    'section',
+    'figure',
+    'figcaption',
+    'blockquote',
+    'dl',
+    'ol',
+    'ul',
+    'li',
+    'footer',
+    'table',
+    'form',
+  ]);
+  const tagSequence: string[] = [];
+  const tagCounts: Record<string, number> = {};
+  const roles: string[] = [];
+  const landmarkClasses = new Set<string>();
+
+  const tagRegex = /<([a-z][a-z0-9]*)([^>]*)>/gi;
+  let match: RegExpExecArray | null = tagRegex.exec(bodyHtml);
+  while (match !== null) {
+    const tag = match[1]!.toLowerCase();
+    const attrs = match[2] ?? '';
+    if (structuralTags.has(tag)) {
+      tagCounts[tag] = (tagCounts[tag] ?? 0) + 1;
+      const roleMatch = attrs.match(/\brole=["']([^"']+)["']/i);
+      const classMatch = attrs.match(/\bclass=["']([^"']+)["']/i);
+      const primaryClass = classMatch?.[1]?.trim().split(/\s+/)[0] ?? '';
+      if (primaryClass) landmarkClasses.add(`${tag}.${primaryClass}`);
+      tagSequence.push(roleMatch?.[1] ? `${tag}[${roleMatch[1]}]` : tag);
+      if (roleMatch?.[1]) roles.push(`${tag}:${roleMatch[1]}`);
+    }
+    match = tagRegex.exec(bodyHtml);
+  }
+
+  return {
+    skeletonSignature: tagSequence.join('>'),
+    tagCounts,
+    roleSignature: roles.join('|'),
+    landmarkClasses: [...landmarkClasses].sort(),
+  };
+}
+
+function extractCssFingerprint(candidate: DirectionCandidate): ParsedCssFingerprint {
+  const inlineStyles = [...candidate.prototypeHtml.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)]
+    .map((m) => m[1] ?? '')
+    .join('\n');
+  const cssText = candidate.css && candidate.css.trim().length > 0 ? candidate.css : inlineStyles;
+
+  const getVar = (name: string): string => {
+    const m = cssText.match(new RegExp(`${name}\\s*:\\s*([^;\\n}]+)`, 'i'));
+    return m?.[1]?.trim() ?? '';
+  };
+  const parsePx = (value: string): number | null => {
+    const m = value.match(/(-?\d+(?:\.\d+)?)\s*px/i);
+    return m?.[1] ? Number.parseFloat(m[1]) : null;
+  };
+  const parseMs = (value: string): number | null => {
+    const m = value.match(/(-?\d+(?:\.\d+)?)\s*ms/i);
+    if (m?.[1]) return Number.parseFloat(m[1]);
+    const s = value.match(/(-?\d+(?:\.\d+)?)\s*s\b/i);
+    return s?.[1] ? Number.parseFloat(s[1]) * 1000 : null;
+  };
+  const parseNum = (value: string): number | null => {
+    const m = value.match(/(-?\d+(?:\.\d+)?)/);
+    return m?.[1] ? Number.parseFloat(m[1]) : null;
+  };
+
+  const h1FontMatch = cssText.match(/h1\s*\{[^}]*font-size\s*:\s*([^;}\n]+)/i);
+  const bodyLhMatch = cssText.match(/body\s*\{[^}]*line-height\s*:\s*([^;}\n]+)/i);
+  const gridTemplates = [...cssText.matchAll(/grid-template-columns\s*:\s*([^;}\n]+)/gi)]
+    .map((m) => m[1]!.replace(/\s+/g, ' ').trim())
+    .sort();
+  const displayModes = [...cssText.matchAll(/display\s*:\s*(grid|flex|inline-flex|block)/gi)]
+    .map((m) => m[1]!.toLowerCase());
+
+  const fallbackPadding = parsePx(cssText.match(/padding\s*:\s*(\d+(?:\.\d+)?px)/i)?.[1] ?? '');
+  const fallbackRadius = parsePx(cssText.match(/border-radius\s*:\s*(\d+(?:\.\d+)?px)/i)?.[1] ?? '');
+
+  return {
+    displayFont: getVar('--dir-font-display') || (cssText.match(/font-family\s*:\s*([^;}\n]+)/i)?.[1]?.trim() ?? ''),
+    bodyFont: getVar('--dir-font-body'),
+    h1FontSizePx: parsePx(h1FontMatch?.[1] ?? ''),
+    bodyLineHeight: parseNum(bodyLhMatch?.[1] ?? ''),
+    cardPadPx: parsePx(getVar('--dir-card-pad')) ?? fallbackPadding,
+    sectionGapPx: parsePx(getVar('--dir-section-gap')),
+    gridGapPx: parsePx(getVar('--dir-grid-gap')),
+    radiusMdPx: parsePx(getVar('--dir-radius-md')) ?? fallbackRadius,
+    btnRadius: getVar('--dir-btn-radius'),
+    borderWidthPx: parsePx(getVar('--dir-border-w')),
+    shadow: getVar('--dir-shadow') || (cssText.match(/box-shadow\s*:\s*([^;}\n]+)/i)?.[1]?.trim() ?? ''),
+    gridTemplates: [...new Set(gridTemplates)],
+    displayModes: [...new Set(displayModes)].sort(),
+    motionNormalMs: parseMs(getVar('--dir-motion-normal')),
+    motionFastMs: parseMs(getVar('--dir-motion-fast')),
+    easing: getVar('--dir-ease'),
+    pressScale: parseNum(getVar('--dir-press-scale')),
+    primaryColor: getVar('--dir-primary'),
+    surfaceColor: getVar('--dir-surface'),
+  };
+}
+
+function domStructuralDivergence(a: ParsedDomFingerprint, b: ParsedDomFingerprint): boolean {
+  if (a.skeletonSignature !== b.skeletonSignature) return true;
+  const keys = new Set([...Object.keys(a.tagCounts), ...Object.keys(b.tagCounts)]);
+  for (const k of keys) {
+    if ((a.tagCounts[k] ?? 0) !== (b.tagCounts[k] ?? 0)) return true;
+  }
+  if (a.landmarkClasses.join('|') !== b.landmarkClasses.join('|')) return true;
+  return false;
 }
 
 export function validateDirectionDiversity(
@@ -733,6 +1305,8 @@ export function validateDirectionDiversity(
     };
   }
 
+  const parsedDoms = candidates.map((c) => extractDomFingerprint(c.prototypeHtml));
+  const parsedCss = candidates.map((c) => extractCssFingerprint(c));
   const pairwise: PairwiseDiversityScore[] = [];
   const reasons: string[] = [];
 
@@ -740,62 +1314,84 @@ export function validateDirectionDiversity(
     for (let j = i + 1; j < candidates.length; j += 1) {
       const a = candidates[i]!;
       const b = candidates[j]!;
+      const domA = parsedDoms[i]!;
+      const domB = parsedDoms[j]!;
+      const cssA = parsedCss[i]!;
+      const cssB = parsedCss[j]!;
 
       const changedAxes: string[] = [];
       const unchangedAxes: string[] = [];
 
-      // 1. Typography system
+      // 1. Typography system (parsed from actual CSS font-family, h1 scale, line-height)
       const typoDiff =
-        a.tokens.typography.displayFont !== b.tokens.typography.displayFont ||
-        Math.abs(a.tokens.typography.headingScaleRatio - b.tokens.typography.headingScaleRatio) >= 0.12;
+        (cssA.displayFont !== cssB.displayFont && Boolean(cssA.displayFont || cssB.displayFont)) ||
+        (cssA.bodyFont !== cssB.bodyFont && Boolean(cssA.bodyFont || cssB.bodyFont)) ||
+        (cssA.h1FontSizePx !== null && cssB.h1FontSizePx !== null && Math.abs(cssA.h1FontSizePx - cssB.h1FontSizePx) >= 3) ||
+        (cssA.bodyLineHeight !== null && cssB.bodyLineHeight !== null && Math.abs(cssA.bodyLineHeight - cssB.bodyLineHeight) >= 0.1);
       (typoDiff ? changedAxes : unchangedAxes).push('typography');
 
-      // 2. Spacing & density
-      const densityDiff =
-        a.tokens.spacing.density !== b.tokens.spacing.density ||
-        Math.abs(a.tokens.spacing.cardPaddingPx - b.tokens.spacing.cardPaddingPx) >= 6;
+      // 2. Spacing & density (parsed from actual CSS spacing declarations; rejects trivial 1-3px tweaks)
+      const cardPadDiff =
+        cssA.cardPadPx !== null && cssB.cardPadPx !== null && Math.abs(cssA.cardPadPx - cssB.cardPadPx) >= 6;
+      const sectionGapDiff =
+        cssA.sectionGapPx !== null && cssB.sectionGapPx !== null && Math.abs(cssA.sectionGapPx - cssB.sectionGapPx) >= 8;
+      const gridGapDiff =
+        cssA.gridGapPx !== null && cssB.gridGapPx !== null && Math.abs(cssA.gridGapPx - cssB.gridGapPx) >= 6;
+      const densityDiff = cardPadDiff || sectionGapDiff || gridGapDiff;
       (densityDiff ? changedAxes : unchangedAxes).push('density');
 
-      // 3. Radius & elevation / silhouette
+      // 3. Radius, border & elevation silhouette (parsed from actual CSS declarations)
+      const radiusDiff =
+        cssA.radiusMdPx !== null && cssB.radiusMdPx !== null && Math.abs(cssA.radiusMdPx - cssB.radiusMdPx) >= 4;
       const shapeDiff =
-        a.tokens.shape.elevation !== b.tokens.shape.elevation ||
-        a.tokens.shape.buttonSilhouette !== b.tokens.shape.buttonSilhouette ||
-        a.tokens.shape.cardSilhouette !== b.tokens.shape.cardSilhouette ||
-        Math.abs(a.tokens.shape.radiusMdPx - b.tokens.shape.radiusMdPx) >= 4;
+        radiusDiff ||
+        cssA.btnRadius !== cssB.btnRadius ||
+        cssA.shadow !== cssB.shadow ||
+        (cssA.borderWidthPx !== null && cssB.borderWidthPx !== null && cssA.borderWidthPx !== cssB.borderWidthPx);
       (shapeDiff ? changedAxes : unchangedAxes).push('shape-and-elevation');
 
-      // 4. Layout grammar
-      const layoutDiff =
-        a.tokens.layout.grammar !== b.tokens.layout.grammar ||
-        a.tokens.layout.heroAlignment !== b.tokens.layout.heroAlignment ||
-        a.tokens.layout.desktopColumns !== b.tokens.layout.desktopColumns;
+      // 4. Layout grammar (parsed from ACTUAL HTML DOM skeleton + CSS grid-template-columns)
+      const domDiff = domStructuralDivergence(domA, domB);
+      const gridDiff = cssA.gridTemplates.join('|') !== cssB.gridTemplates.join('|');
+      const layoutDiff = domDiff || gridDiff;
       (layoutDiff ? changedAxes : unchangedAxes).push('layout-grammar');
 
-      // 5. Interaction & motion dynamics
+      // 5. Interaction & motion dynamics (parsed from actual motion CSS)
+      const motionDurationDiff =
+        cssA.motionNormalMs !== null &&
+        cssB.motionNormalMs !== null &&
+        Math.abs(cssA.motionNormalMs - cssB.motionNormalMs) >= 40;
       const motionDiff =
-        a.tokens.motion.dynamics !== b.tokens.motion.dynamics ||
-        Math.abs(a.tokens.motion.durationNormalMs - b.tokens.motion.durationNormalMs) >= 50;
+        motionDurationDiff ||
+        cssA.easing !== cssB.easing ||
+        (cssA.pressScale !== null && cssB.pressScale !== null && Math.abs(cssA.pressScale - cssB.pressScale) >= 0.015);
       (motionDiff ? changedAxes : unchangedAxes).push('motion-dynamics');
 
       const structuralDistance = Number((changedAxes.length / 5).toFixed(2));
       const colorChanged =
         a.tokens.colors.primary !== b.tokens.colors.primary ||
-        a.tokens.colors.surface !== b.tokens.colors.surface;
+        a.tokens.colors.surface !== b.tokens.colors.surface ||
+        cssA.primaryColor !== cssB.primaryColor ||
+        cssA.surfaceColor !== cssB.surfaceColor;
       const isColorOnlyClone = changedAxes.length <= 1 && (colorChanged || changedAxes.length === 0);
 
       if (isColorOnlyClone) {
         reasons.push(
-          `Pair (${a.id}, ${b.id}) rejected as color-only clone: only ${changedAxes.length}/5 non-color structural axes differ (unchanged: ${unchangedAxes.join(', ')}).`,
+          `Pair (${a.id}, ${b.id}) rejected as color-only clone: only ${changedAxes.length}/5 rendered DOM/CSS structural axes differ (unchanged: ${unchangedAxes.join(', ')}).`,
+        );
+      } else if (!domDiff) {
+        reasons.push(
+          `Pair (${a.id}, ${b.id}) rejected: HTML DOM structural skeleton is identical (${domA.skeletonSignature.slice(0, 80)}...).`,
         );
       } else if (structuralDistance < 0.6) {
         reasons.push(
-          `Pair (${a.id}, ${b.id}) has insufficient structural divergence (${changedAxes.length}/5 axes; minimum 3/5 required).`,
+          `Pair (${a.id}, ${b.id}) has insufficient rendered structural divergence (${changedAxes.length}/5 axes; minimum 3/5 required).`,
         );
       }
 
       pairwise.push({
         pair: [a.id, b.id],
-        structuralDistance,
+        structuralDistance: domDiff ? structuralDistance : Math.min(structuralDistance, 0.4),
         changedAxes,
         unchangedAxes,
         isColorOnlyClone,
@@ -805,7 +1401,7 @@ export function validateDirectionDiversity(
 
   const minimumPairwiseDistance = Math.min(...pairwise.map((p) => p.structuralDistance));
   const anyColorOnlyClone = pairwise.some((p) => p.isColorOnlyClone);
-  const valid = !anyColorOnlyClone && minimumPairwiseDistance >= 0.6;
+  const valid = !anyColorOnlyClone && reasons.length === 0 && minimumPairwiseDistance >= 0.6;
 
   return {
     valid,
@@ -928,13 +1524,18 @@ export function remixDirections(
   const id = `remix-${base.id}-${buttonSource.id}-${cardSource.id}`;
   const label = 'Remixed Direction';
   const concept = `${base.concept} + ${buttonSource.concept} Controls`;
-  const bundle = buildPrototypeBundle(id, label, concept, tokens, base.sharedContent);
+  const inferredLocale =
+    base.locale ??
+    (base.prototypeHtml.match(/<html[^>]+lang=["']([^"']+)["']/i)?.[1] as LocaleCode | undefined) ??
+    'en-US';
+  const bundle = buildPrototypeBundle(id, label, concept, tokens, base.sharedContent, inferredLocale);
 
   return {
     candidate: {
       id,
       label,
       concept,
+      locale: inferredLocale,
       summary: `Coherent remix combining ${base.id} atmosphere, ${buttonSource.id} buttons, ${cardSource.id} cards, and ${motionSource.id} motion.`,
       tokens,
       sharedContent: base.sharedContent,
@@ -1007,7 +1608,7 @@ function setOrAddToken(
 const EMOTIONAL_CUE_RULES: readonly CueRule[] = [
   {
     id: 'too-ai-like',
-    pattern: /너무\s*ai|ai\s*같|ai가\s*만든|too\s*ai|ai-like|generic\s*ai|aiっぽい/i,
+    pattern: /너무\s*ai|ai\s*같|ai가\s*만든|too\s*ai|ai-like|generic\s*ai|aiっぽい|ａｉっぽい|aiみたい|テンプレっぽい|量産型/i,
     summary: 'Remove default AI SaaS clichés (purple gradients, excessive glow/blur, pill-card overuse) in favor of grounded ink/paper contrast and deliberate hierarchy.',
     apply: (tokens, deltas) => {
       setOrAddToken(tokens, 'color.brand.primary', 'color', '#1D3557', 'Replace generic violet/indigo default with grounded deep ink blue', deltas.token, 'token');
@@ -1019,7 +1620,7 @@ const EMOTIONAL_CUE_RULES: readonly CueRule[] = [
   },
   {
     id: 'more-japanese-service',
-    pattern: /일본\s*서비스|일본스럽|japanese\s*service|japan\s*style|日本サービス|日本っぽ/i,
+    pattern: /일본\s*서비스|일본스럽|japanese\s*service|japan\s*style|日本の?サービス|日本っぽ|日本らしく|日本語サービス|国内サービス/i,
     summary: 'Adopt Japanese service ergonomics: strict CJK line-breaking, warm clean neutrals, clear tax-included price/badge structure, and compact scannable detail density.',
     apply: (tokens, deltas) => {
       setOrAddToken(tokens, 'typography.font.body', 'typography', '"Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif', 'Apply Japanese-native readability font stack', deltas.typography, 'typography');
@@ -1031,7 +1632,7 @@ const EMOTIONAL_CUE_RULES: readonly CueRule[] = [
   },
   {
     id: 'luxury-not-old',
-    pattern: /고급스럽지만\s*올드|고급.*모던|luxur.*not\s*old|modern\s*luxury|高級感.*古くなく/i,
+    pattern: /고급스럽지만\s*올드|고급.*모던|luxur.*not\s*old|modern\s*luxury|高級感.*古く(?:さ)?くな|古く(?:さ)?くな.*高級感|高級感|古くさくない|モダン.*ラグジュアリー/i,
     summary: 'Achieve contemporary luxury through crisp ink-on-porcelain contrast, refined modern serif paired with clean sans, minimal 2-4px geometry, and quiet motion.',
     apply: (tokens, deltas) => {
       setOrAddToken(tokens, 'color.surface.default', 'color', '#FCFBF9', 'Use crisp warm porcelain rather than heavy dark gold/beige', deltas.token, 'token');
@@ -1043,7 +1644,7 @@ const EMOTIONAL_CUE_RULES: readonly CueRule[] = [
   },
   {
     id: 'snappy-tactile-interaction',
-    pattern: /쫀득|탄력|snappy|springy|tactile\s*interaction|もちっと|気持ちいい/i,
+    pattern: /쫀득|탄력|snappy|springy|tactile\s*interaction|もちもち|もちっと|ぷにっと|気持ちいい|心地よい(?:押し心地|操作感|動き)|弾力/i,
     summary: 'Introduce tactile spring response with crisp press feedback (scale 0.96), snappy 130ms response, and slight overshoot easing.',
     apply: (tokens, deltas) => {
       setOrAddToken(tokens, 'motion.duration.fast', 'motion', '130ms', 'Tighten immediate micro-interaction latency', deltas.motion, 'motion');
@@ -1054,7 +1655,7 @@ const EMOTIONAL_CUE_RULES: readonly CueRule[] = [
   },
   {
     id: 'cramped-stuffy',
-    pattern: /답답|좁아|빡빡|cramped|stuffy|cluttered|窮屈/i,
+    pattern: /답답|좁아|빡빡|cramped|stuffy|cluttered|窮屈|息苦しい|圧迫感|ごちゃごちゃ|余白が(?:少ない|足りない)/i,
     summary: 'Relieve visual congestion by expanding section/card padding, increasing line-height, thinning borders, and clarifying typographic hierarchy.',
     apply: (tokens, deltas) => {
       setOrAddToken(tokens, 'space.cardPadding', 'spacing', '24px', 'Increase internal card breathing room', deltas.layout, 'layout');
@@ -1065,7 +1666,7 @@ const EMOTIONAL_CUE_RULES: readonly CueRule[] = [
   },
   {
     id: 'too-startup-generic',
-    pattern: /스타트업\s*느낌|startup\s*feel|too\s*startup|スタートアップ感/i,
+    pattern: /스타트업\s*느낌|startup\s*feel|too\s*startup|スタートアップ(?:感|っぽ|風|みたい)?/i,
     summary: 'Move away from generic bright-blue/rounded startup templates toward composed institutional restraint, sharper structure, and mature color contrast.',
     apply: (tokens, deltas) => {
       setOrAddToken(tokens, 'color.brand.primary', 'color', '#18362F', 'Replace bright SaaS blue with mature deep pine', deltas.token, 'token');
@@ -1075,7 +1676,7 @@ const EMOTIONAL_CUE_RULES: readonly CueRule[] = [
   },
   {
     id: 'cute-not-childish',
-    pattern: /귀엽지만\s*유치|cute.*not\s*childish|playful.*mature|可愛い.*幼くなく/i,
+    pattern: /귀엽지만\s*유치|cute.*not\s*childish|playful.*mature|(?:可愛い|かわいい).*(?:幼くな|子供っぽくな|子どもっぽくな)|(?:幼くな|子供っぽくな|子どもっぽくな).*(?:可愛い|かわいい)|大人(?:可愛い|かわいい)|幼くない/i,
     summary: 'Balance warmth and charm with adult restraint: soft muted pastels on clean neutrals, subtle 10–12px rounding, clean typography, and gentle micro-springs.',
     apply: (tokens, deltas) => {
       setOrAddToken(tokens, 'color.accent', 'color', '#D48C84', 'Use desaturated terracotta-blush instead of neon candy pink', deltas.token, 'token');

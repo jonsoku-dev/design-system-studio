@@ -30,6 +30,12 @@ export interface PreferenceUpsertInput {
   confidential?: boolean;
   rationale?: string;
   tags?: string[];
+  context?: PreferenceScopeContext;
+}
+
+export interface PreferenceToJsonOptions {
+  context?: PreferenceScopeContext;
+  includeAllForPersistence?: boolean;
 }
 
 export interface PreferenceScopeContext {
@@ -65,44 +71,58 @@ export class PreferenceIsolationError extends Error {
 }
 
 export function assertIsolatedScope(
-  context: PreferenceScopeContext,
+  context: PreferenceScopeContext | undefined,
   entries: PreferenceEntry | readonly PreferenceEntry[],
 ): void {
+  const ctx: PreferenceScopeContext = context ?? {};
   const list = Array.isArray(entries) ? entries : [entries];
 
   for (const entry of list) {
     if (entry.scope === 'organization') {
-      if (!context.organizationId || context.organizationId !== entry.ownerId) {
+      if (!ctx.organizationId || ctx.organizationId !== entry.ownerId) {
         throw new PreferenceIsolationError(
           `Cross-organization access blocked for preference "${entry.id}" owned by organization "${entry.ownerId}".`,
           {
             scope: entry.scope,
             entryOwnerId: entry.ownerId,
-            requestingOwnerId: context.organizationId,
+            requestingOwnerId: ctx.organizationId,
           },
         );
       }
     } else if (entry.scope === 'project') {
-      if (!context.projectId || context.projectId !== entry.ownerId) {
+      if (!ctx.projectId || ctx.projectId !== entry.ownerId) {
         throw new PreferenceIsolationError(
           `Cross-project access blocked for preference "${entry.id}" owned by project "${entry.ownerId}".`,
           {
             scope: entry.scope,
             entryOwnerId: entry.ownerId,
-            requestingOwnerId: context.projectId,
+            requestingOwnerId: ctx.projectId,
           },
         );
       }
-    } else if (entry.scope === 'personal' && entry.confidential) {
-      if (context.userId && context.userId !== entry.ownerId) {
-        throw new PreferenceIsolationError(
-          `Cross-user access blocked for confidential personal preference "${entry.id}".`,
-          {
-            scope: entry.scope,
-            entryOwnerId: entry.ownerId,
-            requestingOwnerId: context.userId,
-          },
-        );
+    } else if (entry.scope === 'personal') {
+      if (entry.confidential) {
+        if (!ctx.userId || ctx.userId !== entry.ownerId) {
+          throw new PreferenceIsolationError(
+            `Cross-user or unauthenticated access blocked for confidential personal preference "${entry.id}".`,
+            {
+              scope: entry.scope,
+              entryOwnerId: entry.ownerId,
+              requestingOwnerId: ctx.userId,
+            },
+          );
+        }
+      } else if (entry.ownerId.trim().length > 0) {
+        if (!ctx.userId || ctx.userId !== entry.ownerId) {
+          throw new PreferenceIsolationError(
+            `Cross-user or unauthenticated access blocked for personal preference "${entry.id}" owned by "${entry.ownerId}".`,
+            {
+              scope: entry.scope,
+              entryOwnerId: entry.ownerId,
+              requestingOwnerId: ctx.userId,
+            },
+          );
+        }
       }
     }
   }
@@ -166,24 +186,29 @@ function validatePreferenceEntry(raw: unknown): PreferenceEntry {
 
 export class PreferenceStore {
   private readonly entries = new Map<string, PreferenceEntry>();
-  private sequence = 0;
+  private sequence = 1;
 
   private nextId(scope: PreferenceScope): string {
+    let candidate = `pref_${scope}_${String(this.sequence).padStart(4, '0')}`;
+    while (this.entries.has(candidate)) {
+      this.sequence += 1;
+      candidate = `pref_${scope}_${String(this.sequence).padStart(4, '0')}`;
+    }
     this.sequence += 1;
-    return `pref_${scope}_${String(this.sequence).padStart(4, '0')}`;
+    return candidate;
   }
 
   get(id: string, context?: PreferenceScopeContext): PreferenceEntry | undefined {
     const entry = this.entries.get(id);
     if (!entry) return undefined;
-    if (context) {
-      assertIsolatedScope(context, entry);
-    }
+    // Default-deny: always verify caller context against entry scope & ownership
+    assertIsolatedScope(context ?? {}, entry);
     return { ...entry, tags: entry.tags ? [...entry.tags] : undefined };
   }
 
   list(filter?: PreferenceFilter): PreferenceEntry[] {
     const results: PreferenceEntry[] = [];
+    const ctx = filter?.context ?? {};
     for (const entry of this.entries.values()) {
       if (filter?.scope && entry.scope !== filter.scope) continue;
       if (filter?.ownerId && entry.ownerId !== filter.ownerId) continue;
@@ -191,12 +216,11 @@ export class PreferenceStore {
       if (filter?.polarity && entry.polarity !== filter.polarity) continue;
       if (filter?.key && entry.key !== filter.key) continue;
 
-      if (filter?.context) {
-        try {
-          assertIsolatedScope(filter.context, entry);
-        } catch {
-          continue;
-        }
+      // Default-deny: omit any entry not explicitly authorized by caller context
+      try {
+        assertIsolatedScope(ctx, entry);
+      } catch {
+        continue;
       }
 
       results.push({ ...entry, tags: entry.tags ? [...entry.tags] : undefined });
@@ -204,31 +228,68 @@ export class PreferenceStore {
     return results.sort((a, b) => a.id.localeCompare(b.id));
   }
 
-  upsert(input: PreferenceUpsertInput): PreferenceEntry {
-    if (!input.ownerId.trim()) {
+  upsert(input: PreferenceUpsertInput, context?: PreferenceScopeContext): PreferenceEntry {
+    const trimmedOwnerId = input.ownerId.trim();
+    const trimmedKey = input.key.trim();
+    if (!trimmedOwnerId) {
       throw new Error('Preference ownerId must be non-empty.');
     }
-    if (!input.key.trim()) {
+    if (!trimmedKey) {
       throw new Error('Preference key must be non-empty.');
     }
 
+    const effectiveContext = context ?? input.context;
     const now = new Date().toISOString();
     const existingById = input.id ? this.entries.get(input.id) : undefined;
+
+    if (existingById) {
+      if (input.scope !== existingById.scope || trimmedOwnerId !== existingById.ownerId) {
+        throw new PreferenceIsolationError(
+          `Cross-owner or cross-scope hijack blocked when updating preference "${existingById.id}" (existing ${existingById.scope}:${existingById.ownerId}, attempted ${input.scope}:${trimmedOwnerId}).`,
+          {
+            scope: existingById.scope,
+            entryOwnerId: existingById.ownerId,
+            requestingOwnerId:
+              effectiveContext?.userId ??
+              effectiveContext?.organizationId ??
+              effectiveContext?.projectId ??
+              trimmedOwnerId,
+          },
+        );
+      }
+      assertIsolatedScope(effectiveContext ?? {}, existingById);
+    }
+
     const existingByComposite =
       existingById ??
       [...this.entries.values()].find(
         (e) =>
           e.scope === input.scope &&
-          e.ownerId === input.ownerId &&
-          e.key === input.key,
+          e.ownerId === trimmedOwnerId &&
+          e.key === trimmedKey,
       );
+
+    if (!existingById && effectiveContext) {
+      assertIsolatedScope(effectiveContext, {
+        id: existingByComposite?.id ?? input.id ?? 'pending',
+        scope: input.scope,
+        ownerId: trimmedOwnerId,
+        key: trimmedKey,
+        value: input.value,
+        polarity: input.polarity ?? 'prefer',
+        category: input.category ?? 'general',
+        confidential: input.confidential ?? input.scope === 'organization',
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
 
     const id = existingByComposite?.id ?? input.id ?? this.nextId(input.scope);
     const entry: PreferenceEntry = {
       id,
       scope: input.scope,
-      ownerId: input.ownerId.trim(),
-      key: input.key.trim(),
+      ownerId: trimmedOwnerId,
+      key: trimmedKey,
       value: input.value,
       polarity: input.polarity ?? existingByComposite?.polarity ?? 'prefer',
       category: input.category ?? existingByComposite?.category ?? 'general',
@@ -249,9 +310,8 @@ export class PreferenceStore {
   delete(id: string, context?: PreferenceScopeContext): boolean {
     const existing = this.entries.get(id);
     if (!existing) return false;
-    if (context) {
-      assertIsolatedScope(context, existing);
-    }
+    // Default-deny: always verify caller context before deletion
+    assertIsolatedScope(context ?? {}, existing);
     return this.entries.delete(id);
   }
 
@@ -275,10 +335,19 @@ export class PreferenceStore {
     return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
   }
 
-  toJSON(): { version: string; entries: PreferenceEntry[] } {
+  toJSON(options?: PreferenceToJsonOptions): { version: string; entries: PreferenceEntry[] } {
+    if (options?.includeAllForPersistence === true) {
+      const all = [...this.entries.values()]
+        .map((entry) => ({ ...entry, tags: entry.tags ? [...entry.tags] : undefined }))
+        .sort((a, b) => a.id.localeCompare(b.id));
+      return {
+        version: '1.0.0',
+        entries: all,
+      };
+    }
     return {
       version: '1.0.0',
-      entries: this.list(),
+      entries: this.list({ context: options?.context }),
     };
   }
 
@@ -292,18 +361,30 @@ export class PreferenceStore {
     if (!list) {
       throw new Error('PreferenceStore JSON must be an array or { entries: [...] } object.');
     }
+    let maxSuffix = 0;
     for (const item of list) {
       const validated = validatePreferenceEntry(item);
       store.entries.set(validated.id, validated);
+      const match = validated.id.match(/(\d+)$/);
+      if (match?.[1]) {
+        const parsed = Number.parseInt(match[1], 10);
+        if (Number.isFinite(parsed) && parsed > maxSuffix) {
+          maxSuffix = parsed;
+        }
+      }
     }
-    store.sequence = store.entries.size;
+    store.sequence = maxSuffix + 1;
     return store;
   }
 
   saveToFile(filePath: string): void {
     const dir = path.dirname(filePath);
     mkdirSync(dir, { recursive: true });
-    writeFileSync(filePath, `${JSON.stringify(this.toJSON(), null, 2)}\n`, 'utf8');
+    writeFileSync(
+      filePath,
+      `${JSON.stringify(this.toJSON({ includeAllForPersistence: true }), null, 2)}\n`,
+      'utf8',
+    );
   }
 
   static loadFromFile(filePath: string): PreferenceStore {

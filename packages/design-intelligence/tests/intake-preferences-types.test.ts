@@ -205,6 +205,77 @@ describe('intake (Q5, Q11-Q14)', () => {
     // Private source excluded by default visibility
     expect(offlineReport.catalogMatches.sources.map((s) => s.id)).not.toContain('src-private-org');
   });
+
+  it('provides tailored domain profiles (no blind B2B SaaS fallback) and executes webFetcher honestly', async () => {
+    const emptyCatalog: KnowledgeCatalog = {
+      version: '1.0.0',
+      generatedAt: new Date().toISOString(),
+      sources: [],
+      patterns: [],
+      antiPatterns: [],
+      decisions: [],
+    };
+
+    const domains = ['healthcare', 'fintech', 'commerce', 'gaming', 'education', 'travel', 'developer-tools', 'general'] as const;
+    const reports = domains.map((domain) =>
+      researchDomain(
+        { projectId: `p-${domain}`, prompt: `${domain} platform`, domain, locale: 'en-US' },
+        emptyCatalog,
+      ),
+    );
+
+    // None of the non-SaaS domains should blindly fall back to Linear / Stripe Dashboard B2B SaaS copy
+    for (const r of reports) {
+      expect(r.externalNetworkUsed).toBe(false);
+      expect(r.competitors.length).toBeGreaterThan(0);
+      expect(r.marketSummary).not.toContain('Modern B2B SaaS prioritizes');
+    }
+    const summaries = new Set(reports.map((r) => r.marketSummary));
+    expect(summaries.size).toBe(domains.length);
+
+    // Online mode with webFetcher executes external lookup and sets externalNetworkUsed: true
+    let fetchedQuery = '';
+    const onlineReport = await researchDomain(
+      { projectId: 'health-1', prompt: 'Patient appointment and lab results portal', domain: 'healthcare', locale: 'en-US' },
+      emptyCatalog,
+      {
+        offline: false,
+        webFetcher: async (query) => {
+          fetchedQuery = query;
+          return [
+            {
+              title: 'NHS Digital Service Manual',
+              url: 'https://service-manual.nhs.uk/',
+              summary: 'Plain-language clinical content and high-contrast accessible components.',
+              competitorName: 'NHS Digital',
+              patterns: ['Action links', 'Warning callouts'],
+            },
+          ];
+        },
+      },
+    );
+    expect(fetchedQuery).toContain('healthcare');
+    expect(onlineReport.externalNetworkUsed).toBe(true);
+    expect(onlineReport.externalFindings).toHaveLength(1);
+    expect(onlineReport.competitors.some((c) => c.name === 'NHS Digital')).toBe(true);
+
+    // Offline mode with webFetcher MUST NOT invoke network fetcher
+    let calledOffline = false;
+    const blockedOfflineReport = await researchDomain(
+      { projectId: 'health-2', prompt: 'Patient portal', domain: 'healthcare', locale: 'en-US' },
+      emptyCatalog,
+      {
+        offline: true,
+        webFetcher: async () => {
+          calledOffline = true;
+          return [];
+        },
+      },
+    );
+    expect(calledOffline).toBe(false);
+    expect(blockedOfflineReport.externalNetworkUsed).toBe(false);
+    expect(blockedOfflineReport.mode).toBe('offline-local-only');
+  });
 });
 
 describe('type-and-style matrix & extensible registries (Q3, Q34)', () => {
@@ -329,8 +400,84 @@ describe('preferences store & cross-project isolation (Q18)', () => {
     store.saveToFile(file);
     const reloaded = PreferenceStore.loadFromFile(file);
 
-    expect(reloaded.get(p1.id)?.value).toBe(true);
-    expect(reloaded.list()).toHaveLength(3);
+    // Default-deny: no context MUST NOT expose confidential/personal/org/project entries
+    expect(() => reloaded.get(p1.id)).toThrow(PreferenceIsolationError);
+    expect(() => reloaded.get(orgA.id)).toThrow(PreferenceIsolationError);
+    expect(() => reloaded.delete(orgA.id)).toThrow(PreferenceIsolationError);
+    expect(reloaded.list()).toHaveLength(0);
+    expect(reloaded.toJSON().entries).toHaveLength(0);
+
+    // Explicit matching context grants access cleanly
+    expect(reloaded.get(p1.id, { userId: 'user-lee' })?.value).toBe(true);
+    expect(
+      reloaded.list({
+        context: { userId: 'user-lee', organizationId: 'org-alpha', projectId: 'proj-alpha-1' },
+      }),
+    ).toHaveLength(3);
+    expect(
+      reloaded.toJSON({ context: { userId: 'user-lee' } }).entries.map((e) => e.id),
+    ).toEqual([p1.id]);
+
+    // Non-confidential personal entry MUST NOT leak to another user or missing userId
+    expect(() => reloaded.get(p1.id, { userId: 'user-other' })).toThrow(PreferenceIsolationError);
+    expect(() => reloaded.get(p1.id, {})).toThrow(PreferenceIsolationError);
+
+    // Confidential personal entry requires exact matching userId (missing userId MUST deny!)
+    const secretPersonal = reloaded.upsert({
+      scope: 'personal',
+      ownerId: 'user-lee',
+      key: 'private-client-note',
+      value: 'confidential',
+      confidential: true,
+    });
+    expect(() => reloaded.get(secretPersonal.id, {})).toThrow(PreferenceIsolationError);
+    expect(() => reloaded.get(secretPersonal.id, { userId: 'user-other' })).toThrow(PreferenceIsolationError);
+    expect(reloaded.get(secretPersonal.id, { userId: 'user-lee' })?.value).toBe('confidential');
+
+    // Cross-owner hijack via upsert on existing id MUST throw PreferenceIsolationError
+    expect(() =>
+      reloaded.upsert({
+        id: orgA.id,
+        scope: 'organization',
+        ownerId: 'org-evil',
+        key: 'brand-grid-unit',
+        value: 99,
+      }),
+    ).toThrow(PreferenceIsolationError);
+    expect(() =>
+      reloaded.upsert({
+        id: orgA.id,
+        scope: 'project',
+        ownerId: 'proj-evil',
+        key: 'brand-grid-unit',
+        value: 99,
+      }),
+    ).toThrow(PreferenceIsolationError);
+    expect(() =>
+      reloaded.upsert(
+        {
+          id: orgA.id,
+          scope: 'organization',
+          ownerId: 'org-alpha',
+          key: 'brand-grid-unit',
+          value: 99,
+        },
+        { organizationId: 'org-evil' },
+      ),
+    ).toThrow(PreferenceIsolationError);
+    // Authorized owner can update existing id
+    const updatedOrg = reloaded.upsert(
+      {
+        id: orgA.id,
+        scope: 'organization',
+        ownerId: 'org-alpha',
+        key: 'brand-grid-unit',
+        value: 12,
+        confidential: true,
+      },
+      { organizationId: 'org-alpha' },
+    );
+    expect(updatedOrg.value).toBe(12);
 
     // Effective resolution: project overrides org for same key
     const effective = reloaded.resolveEffectivePreferences({
@@ -355,6 +502,43 @@ describe('preferences store & cross-project isolation (Q18)', () => {
 
     // Delete works for owner
     expect(reloaded.delete(projA.id, { projectId: 'proj-alpha-1' })).toBe(true);
-    expect(reloaded.get(projA.id)).toBeUndefined();
+    expect(reloaded.get(projA.id, { projectId: 'proj-alpha-1' })).toBeUndefined();
+
+    // R1 regression: fromJSON sequence uses max(existing numeric suffixes) + 1 (no collision on non-contiguous IDs)
+    const sparse = PreferenceStore.fromJSON({
+      entries: [
+        {
+          id: 'pref_personal_0002',
+          scope: 'personal',
+          ownerId: 'user-a',
+          key: 'k1',
+          value: 'v1',
+          polarity: 'prefer',
+          category: 'visual',
+          confidential: false,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+        {
+          id: 'pref_personal_0015',
+          scope: 'personal',
+          ownerId: 'user-a',
+          key: 'k2',
+          value: 'v2',
+          polarity: 'prefer',
+          category: 'visual',
+          confidential: false,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    });
+    const nextEntry = sparse.upsert({
+      scope: 'personal',
+      ownerId: 'user-a',
+      key: 'k3',
+      value: 'v3',
+    });
+    expect(nextEntry.id).toBe('pref_personal_0016');
   });
 });
