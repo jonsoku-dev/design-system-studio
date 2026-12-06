@@ -50,7 +50,7 @@ const SINGLE_LICENSE_ALIASES: Record<string, { spdxId: string; licenseName: stri
 };
 
 const RESTRICTIVE_EXCEPTION_REGEX =
-  /(?:noncommercial|non-commercial|commercial|proprietary|restricted|nc(?:-|$))/i;
+  /(?:commons(?:[-_ ]?clause)?|non[-_ ]?commercial|commercial|proprietary|restricted|nc(?:-|$))/i;
 
 type SpdxToken =
   | { type: 'LPAREN' }
@@ -245,7 +245,10 @@ function detectLicenseFromSpdxField(fieldValue: string): LicenseMatch | null {
 }
 
 const COMMONS_CLAUSE_REGEX =
-  /(?:commons\s+clause|does\s+not\s+grant\s+you\s+the\s+right\s+to\s+sell\s+the\s+software|without\s+limiting\s+other\s+conditions[\s\S]{0,160}sell\s+the\s+software|the\s+software\s+itself[\s\S]{0,160}(?:commons\s+clause|prohibited|not\s+sell|commercial\s+resale))/i;
+  /(?:commons[- ]?clause|does\s+not\s+grant\s+you\s+the\s+right\s+to\s+sell\s+the\s+software|without\s+limiting\s+other\s+conditions[\s\S]{0,160}sell\s+the\s+software|the\s+software\s+itself[\s\S]{0,160}(?:commons[- ]?clause|prohibited|not\s+sell|commercial\s+resale))/i;
+
+const NON_COMMERCIAL_RIDER_REGEX =
+  /(?:\bnon[- ]?commercial\b|commercial\s+use\s+is\s+(?:prohibited|forbidden|not\s+permitted|restricted)|no\s+commercial\s+use|not\s+for\s+commercial\s+use|personal\s+use\s+only)/i;
 
 const SPLIT_LICENSE_ASSETS_REGEX =
   /(?:(?:code|source)\s+(?:is\s+)?(?:licensed\s+under\s+)?mit[\s\S]{0,240}(?:sound|audio|icon|asset|brand|logo|trademark|font|illustration|media)s?[\s\S]{0,120}(?:all\s+rights\s+reserved|proprietary|restricted|non-commercial|not\s+covered|separate\s+license)|(?:sound|audio|icon|asset|brand|logo|trademark|font|illustration|media)s?\s+(?:are\s+)?(?:not\s+covered|restricted|proprietary|all\s+rights\s+reserved|licensed\s+separately))/i;
@@ -309,6 +312,18 @@ export function detectLicenseFromText(text: string): LicenseMatch | null {
     return {
       spdxId: 'PROPRIETARY-PRO',
       licenseName: 'Proprietary / Commercial Pro License',
+      permissive: false,
+    };
+  }
+
+  if (NON_COMMERCIAL_RIDER_REGEX.test(sample)) {
+    const hasMitBoilerplate =
+      lower.includes('mit license') || lower.includes('permission is hereby granted');
+    return {
+      spdxId: hasMitBoilerplate ? 'MIT-NonCommercial' : 'PROPRIETARY',
+      licenseName: hasMitBoilerplate
+        ? 'Modified MIT (Non-Commercial / Commercial Use Prohibited)'
+        : 'Non-Commercial / Restricted Commercial Use License',
       permissive: false,
     };
   }
@@ -436,20 +451,35 @@ export function triageLicenseCompliance(input: LicenseTriageInput): LicenseTriag
     };
   }
 
+  const hasNonCommercialRider =
+    textMatch?.spdxId === 'MIT-NonCommercial' ||
+    NON_COMMERCIAL_RIDER_REGEX.test(combinedContext);
+
   const isProprietaryPro =
+    hasNonCommercialRider ||
     textMatch?.spdxId === 'PROPRIETARY' ||
     textMatch?.spdxId === 'PROPRIETARY-PRO' ||
     (fieldMatch !== null && fieldMatch.spdxId === 'PROPRIETARY') ||
     PROPRIETARY_PRO_REGEX.test(combinedContext);
   if (isProprietaryPro) {
     warnings.push(
-      'Proprietary or paid Pro license detected: reference metadata only; copying code, tokens, or assets is prohibited.',
+      hasNonCommercialRider
+        ? 'Non-commercial / restricted commercial use rider detected: redistribution, commercial SaaS, and kit resale are prohibited.'
+        : 'Proprietary or paid Pro license detected: reference metadata only; copying code, tokens, or assets is prohibited.',
     );
     return {
       name: input.name,
       category: 'proprietary-pro',
-      spdxId: textMatch?.spdxId ?? fieldMatch?.spdxId ?? 'PROPRIETARY-PRO',
-      licenseName: textMatch?.licenseName ?? 'Proprietary / Commercial Pro Tier',
+      spdxId:
+        textMatch?.spdxId ??
+        (hasNonCommercialRider ? 'MIT-NonCommercial' : undefined) ??
+        fieldMatch?.spdxId ??
+        'PROPRIETARY-PRO',
+      licenseName:
+        textMatch?.licenseName ??
+        (hasNonCommercialRider
+          ? 'Modified MIT / Non-Commercial License'
+          : 'Proprietary / Commercial Pro Tier'),
       redistributionAllowed: false,
       commercialSaaSAllowed: false,
       selfHostedKitResaleAllowed: false,
@@ -695,6 +725,37 @@ export function inspectRepoLicense(
 
   const nonPermissiveNotes: string[] = [];
   let firstNonPermissive: LicenseMatch | null = null;
+
+  if (existsSync(repoDir)) {
+    const readmeCandidates = readdirSync(repoDir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /^readme(?:\.(?:md|txt|rst))?$/i.test(entry.name))
+      .map((entry) => entry.name)
+      .sort((a, b) => a.localeCompare(b));
+    for (const readmeFile of readmeCandidates) {
+      const readmeContent = readFileSync(path.join(repoDir, readmeFile), 'utf8').slice(0, 12000);
+      if (COMMONS_CLAUSE_REGEX.test(readmeContent)) {
+        const match: LicenseMatch = {
+          spdxId: 'MIT-Commons-Clause',
+          licenseName: 'MIT with Commons Clause (Restricted Commercial Sale)',
+          permissive: false,
+        };
+        if (!firstNonPermissive) firstNonPermissive = match;
+        nonPermissiveNotes.push(
+          `Commons Clause restriction detected in ${readmeFile}: commercial sale/redistribution prohibited.`,
+        );
+      } else if (NON_COMMERCIAL_RIDER_REGEX.test(readmeContent)) {
+        const match: LicenseMatch = {
+          spdxId: 'MIT-NonCommercial',
+          licenseName: 'Non-Commercial / Restricted Commercial Use License',
+          permissive: false,
+        };
+        if (!firstNonPermissive) firstNonPermissive = match;
+        nonPermissiveNotes.push(
+          `Non-commercial / restricted commercial use rider detected in ${readmeFile}: redistribution prohibited.`,
+        );
+      }
+    }
+  }
 
   for (const tm of textMatches) {
     if (!tm.match.permissive) {

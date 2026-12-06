@@ -394,4 +394,90 @@ describe('license inspector', () => {
     expect(splitRepoRes.classification).toBe('split-license-restricted-assets');
     expect(splitRepoRes.redistributionAllowed).toBe(false);
   });
+
+  it('H4 regression: fails closed on modified MIT (NON-COMMERCIAL rider) and MIT WITH Commons-Clause', () => {
+    // 1. Modified MIT text with NON-COMMERCIAL rider MUST NOT be permissive
+    const nonCommercialMitText = `
+      MIT License
+
+      Copyright (c) 2026 Restricted Org
+
+      Permission is hereby granted, free of charge, to any person obtaining a copy
+      of this software and associated documentation files, for NON-COMMERCIAL use only.
+      Commercial use is prohibited.
+    `;
+    const detectedNc = detectLicenseFromText(nonCommercialMitText);
+    expect(detectedNc?.permissive).toBe(false);
+    expect(detectedNc?.spdxId).toBe('MIT-NonCommercial');
+
+    const ncTriage = triageLicenseCompliance({
+      name: 'NonCommercialMitKit',
+      licenseText: nonCommercialMitText,
+      licenseField: 'MIT',
+    });
+    expect(ncTriage.category).toBe('proprietary-pro');
+    expect(ncTriage.redistributionAllowed).toBe(false);
+    expect(ncTriage.commercialSaaSAllowed).toBe(false);
+    expect(ncTriage.selfHostedKitResaleAllowed).toBe(false);
+    expect(ncTriage.warnings.some((w) => /non-commercial|commercial/i.test(w))).toBe(true);
+
+    const readmeNcTriage = triageLicenseCompliance({
+      name: 'ReadmeNonCommercialKit',
+      licenseText:
+        'MIT License\nPermission is hereby granted, free of charge, without restriction.',
+      readmeText: 'Note: This package is for personal use only; commercial use is prohibited.',
+    });
+    expect(readmeNcTriage.redistributionAllowed).toBe(false);
+    expect(readmeNcTriage.commercialSaaSAllowed).toBe(false);
+    expect(readmeNcTriage.selfHostedKitResaleAllowed).toBe(false);
+
+    // 2. SPDX expression MIT WITH Commons-Clause MUST fail closed
+    const commonsSpdx = evaluateSpdxExpression('MIT WITH Commons-Clause');
+    expect(commonsSpdx?.permissive).toBe(false);
+    expect(evaluateSpdxExpression('MIT WITH Non-Commercial')?.permissive).toBe(false);
+
+    // 3. inspectRepoLicense fails closed on BOTH repos
+    const root = createTempDir();
+
+    const ncRepoDir = path.join(root, 'mit-non-commercial');
+    mkdirSync(ncRepoDir, { recursive: true });
+    writeFileSync(path.join(ncRepoDir, 'LICENSE'), nonCommercialMitText);
+    writeFileSync(
+      path.join(ncRepoDir, 'package.json'),
+      JSON.stringify({ name: 'mit-nc', license: 'MIT' }),
+    );
+    const ncRepoRes = inspectRepoLicense(SAMPLE_TARGET, ncRepoDir);
+    expect(ncRepoRes.classification).toBe('restricted-reference-only');
+    expect(ncRepoRes.redistributionAllowed).toBe(false);
+    expect(ncRepoRes.spdxId).toBe('MIT-NonCommercial');
+
+    const ccRepoDir = path.join(root, 'mit-with-commons-clause');
+    mkdirSync(ccRepoDir, { recursive: true });
+    writeFileSync(
+      path.join(ccRepoDir, 'LICENSE'),
+      'MIT License\nPermission is hereby granted, free of charge, without restriction.',
+    );
+    writeFileSync(
+      path.join(ccRepoDir, 'package.json'),
+      JSON.stringify({ name: 'mit-cc', license: 'MIT WITH Commons-Clause' }),
+    );
+    const ccRepoRes = inspectRepoLicense(SAMPLE_TARGET, ccRepoDir);
+    expect(ccRepoRes.classification).toBe('restricted-reference-only');
+    expect(ccRepoRes.redistributionAllowed).toBe(false);
+    expect(ccRepoRes.spdxId).toBe('MIT WITH Commons-Clause');
+
+    const readmeNcDir = path.join(root, 'mit-readme-nc');
+    mkdirSync(readmeNcDir, { recursive: true });
+    writeFileSync(
+      path.join(readmeNcDir, 'LICENSE'),
+      'MIT License\nPermission is hereby granted, free of charge, without restriction.',
+    );
+    writeFileSync(
+      path.join(readmeNcDir, 'README.md'),
+      '# Kit\nLicensed for non-commercial use only. Commercial use is prohibited.\n',
+    );
+    const readmeNcRepoRes = inspectRepoLicense(SAMPLE_TARGET, readmeNcDir);
+    expect(readmeNcRepoRes.classification).toBe('restricted-reference-only');
+    expect(readmeNcRepoRes.redistributionAllowed).toBe(false);
+  });
 });

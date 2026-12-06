@@ -1468,6 +1468,8 @@ export interface AntiSlopAuditInput {
   spec?: DesignSystemSpec;
   direction?: DirectionCandidate;
   archetype?: DesignArchetypeId;
+  scope?: string;
+  target?: string;
   colorPairs?: {
     body?: { foreground: string; background: string };
     primary?: { foreground: string; background: string };
@@ -1530,6 +1532,32 @@ const VAGUE_CTA_REGEX =
   /<button\b[^>]*>\s*(?:OK|Submit|Click here|Learn more)\s*<\/button>/i;
 const LOREM_IPSUM_REGEX = /\b(?:lorem ipsum|dolor sit amet|consectetur adipiscing)\b/i;
 const TRANSITION_ALL_REGEX = /transition(?:-property)?\s*:\s*all\b/i;
+
+const NON_WAIVABLE_RULE_IDS = new Set(['D01']);
+
+function normalizeAuditScope(raw: string): string {
+  return raw.trim().toLowerCase().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+}
+
+function doesWaiverScopeMatch(waiverScope: string, auditScope: string): boolean {
+  const normAudit = normalizeAuditScope(auditScope);
+  if (!normAudit) return true;
+  const normWaiver = normalizeAuditScope(waiverScope);
+  if (!normWaiver) return false;
+  if (normWaiver === '*' || normWaiver === '**' || normWaiver === 'all' || normWaiver === 'global') {
+    return true;
+  }
+  if (normWaiver === normAudit) return true;
+  if (normWaiver.includes('*')) {
+    const escaped = normWaiver
+      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*\*\//g, '(?:.*/)?')
+      .replace(/\*\*/g, '.*')
+      .replace(/\*/g, '[^/]*');
+    return new RegExp(`^${escaped}$`).test(normAudit);
+  }
+  return normAudit.startsWith(`${normWaiver}/`);
+}
 
 function isValidWaiver(waiver: AntiSlopWaiver, nowMs: number): { valid: boolean; reason?: string } {
   if (!waiver.ruleId || !waiver.ruleId.trim()) {
@@ -1596,25 +1624,61 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
   const combinedCss = `${input.css ?? ''}\n${input.direction?.css ?? ''}\n${
     [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1] ?? '').join('\n')
   }`;
+  const hasHtml = html.trim().length > 0;
+  const hasCss = combinedCss.trim().length > 0;
+  const hasDesignMd = typeof input.designMd === 'string' && input.designMd.trim().length > 0;
+  const hasAnyArtifact =
+    hasHtml ||
+    hasCss ||
+    hasDesignMd ||
+    Boolean(input.spec) ||
+    Boolean(input.direction) ||
+    Boolean(input.archetype) ||
+    Boolean(input.colorPairs) ||
+    input.designMd === null;
+
   const designMdStatus = validateDesignMd(input.designMd);
   const archetype = input.archetype ?? input.direction?.archetype ?? designMdStatus.archetype ?? null;
   const profile = archetype ? ARCHETYPE_PROFILES[archetype] : null;
   const pairs = resolveColorPairsForAudit(input);
+  const auditScope = (input.scope ?? input.target ?? '').trim();
 
   const validWaiversByRule = new Map<string, AntiSlopWaiver>();
   const rejectedWaivers: RejectedWaiver[] = [];
   for (const waiver of input.waivers ?? []) {
     const check = isValidWaiver(waiver, nowMs);
-    if (check.valid) {
-      validWaiversByRule.set(waiver.ruleId.toUpperCase(), waiver);
-    } else {
+    if (!check.valid) {
       rejectedWaivers.push({ waiver, reason: check.reason ?? 'Invalid waiver.' });
+      continue;
     }
+    const ruleKey = waiver.ruleId.trim().toUpperCase();
+    if (NON_WAIVABLE_RULE_IDS.has(ruleKey) && !designMdStatus.valid) {
+      rejectedWaivers.push({
+        waiver,
+        reason:
+          'Rule D01 (missing/incomplete DESIGN.md) cannot be waived; Draft (no DESIGN.md) cannot achieve PASS or PASS WITH WAIVERS.',
+      });
+      continue;
+    }
+    if (auditScope && !doesWaiverScopeMatch(waiver.scope, auditScope)) {
+      rejectedWaivers.push({
+        waiver,
+        reason: `Waiver for ${waiver.ruleId} scoped to "${waiver.scope}" does not match target scope "${auditScope}".`,
+      });
+      continue;
+    }
+    validWaiversByRule.set(ruleKey, waiver);
   }
 
   const evalAutomated = (id: string): { status: AntiSlopCheckStatus; detail: string } => {
     switch (id) {
       case 'D01':
+        if (!hasAnyArtifact) {
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No artifacts or DESIGN.md provided to evaluate direction contract (D01).',
+          };
+        }
         return designMdStatus.valid
           ? { status: 'PASS', detail: 'DESIGN.md present with all required direction sections.' }
           : {
@@ -1622,10 +1686,22 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
               detail: `${designMdStatus.draftLabel ?? 'Incomplete DESIGN.md'}: missing ${designMdStatus.missingSections.join(', ')}.`,
             };
       case 'D02':
+        if (!hasAnyArtifact) {
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No artifacts or direction metadata provided to verify archetype (D02).',
+          };
+        }
         return archetype
           ? { status: 'PASS', detail: `Declared archetype "${archetype}".` }
           : { status: 'FAIL', detail: 'No named archetype declared in DESIGN.md or direction metadata.' };
       case 'D03': {
+        if (!hasAnyArtifact) {
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No artifacts or direction metadata provided to verify visual school (D03).',
+          };
+        }
         const hasSchool =
           Boolean(profile?.namedVisualSchool) ||
           Boolean(input.direction?.visualSchool) ||
@@ -1635,6 +1711,12 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
           : { status: 'FAIL', detail: 'No named visual school declared.' };
       }
       case 'D04': {
+        if (!hasAnyArtifact) {
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No artifacts or direction metadata provided to verify forbidden clichés (D04).',
+          };
+        }
         const hasForbidden =
           Boolean(input.direction?.forbiddenCliches && input.direction.forbiddenCliches.length > 0) ||
           Boolean(input.designMd && /##\s+Forbidden\s+Clich/i.test(input.designMd));
@@ -1658,18 +1740,27 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
             };
       }
       case 'S01': {
+        if (!hasCss && !hasHtml) {
+          return { status: 'UNVERIFIED', detail: 'No HTML or CSS provided to inspect gradient clichés.' };
+        }
         const hasGradientSlop = SLOP_GRADIENT_REGEX.test(combinedCss) || SLOP_GRADIENT_REGEX.test(html);
         return hasGradientSlop
           ? { status: 'FAIL', detail: 'Detected generic indigo/violet-pink or rainbow SaaS gradient cliché.' }
           : { status: 'PASS', detail: 'No generic AI gradient clichés detected.' };
       }
       case 'S02': {
+        if (!hasCss && !hasHtml) {
+          return { status: 'UNVERIFIED', detail: 'No HTML or CSS provided to inspect decorative blur orbs.' };
+        }
         const hasOrb = FLOATING_BLUR_ORB_REGEX.test(combinedCss) || FLOATING_BLUR_ORB_REGEX.test(html);
         return hasOrb
           ? { status: 'FAIL', detail: 'Detected decorative floating blur orb overlay.' }
           : { status: 'PASS', detail: 'No floating decorative blur orbs detected.' };
       }
       case 'S03': {
+        if (!hasHtml && !hasCss) {
+          return { status: 'UNVERIFIED', detail: 'No HTML or CSS provided to inspect card grid layout structure.' };
+        }
         const hasRawCardDump =
           LEAKED_PRIMITIVE_ITEM_REGEX.test(html) ||
           (/example-grid[\s\S]*repeat\(3,\s*minmax\(0,\s*1fr\)\)/.test(combinedCss) &&
@@ -1680,6 +1771,9 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
           : { status: 'PASS', detail: 'Layout avoids uniform 3-card box bloat.' };
       }
       case 'S04': {
+        if (!hasHtml) {
+          return { status: 'UNVERIFIED', detail: 'No HTML markup provided to inspect pill/badge density.' };
+        }
         const visibleHtml = html
           .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
           .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
@@ -1689,13 +1783,16 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
           : { status: 'PASS', detail: `Restrained status indicators (${pillMatches.length} pill/badge markers).` };
       }
       case 'S05': {
+        if (!hasHtml) {
+          return { status: 'UNVERIFIED', detail: 'No HTML markup provided to inspect leaked debug strings.' };
+        }
         const leaked = LEAKED_DEBUG_UI_REGEX.test(html);
         return leaked
           ? { status: 'FAIL', detail: 'Internal schema/grammar debug text leaked into visible UI markup.' }
           : { status: 'PASS', detail: 'Zero internal schema or grammar strings leaked in visible UI.' };
       }
       case 'S06': {
-        if (!html.trim()) {
+        if (!hasHtml) {
           return { status: 'UNVERIFIED', detail: 'No HTML markup provided to inspect semantic landmarks.' };
         }
         const hasMain = /<main\b/i.test(html);
@@ -1705,21 +1802,33 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
           : { status: 'FAIL', detail: 'Missing required semantic <header> or <main> landmark.' };
       }
       case 'W01': {
+        if (!hasHtml) {
+          return { status: 'UNVERIFIED', detail: 'No HTML markup provided to inspect primitive naming leaks.' };
+        }
         return LEAKED_PRIMITIVE_ITEM_REGEX.test(html)
           ? { status: 'FAIL', detail: 'Internal primitive names (FocusRing/VisuallyHidden/Portal) leaked as user items.' }
           : { status: 'PASS', detail: 'User-facing items use domain-authentic names.' };
       }
       case 'W02': {
+        if (!hasHtml) {
+          return { status: 'UNVERIFIED', detail: 'No HTML markup provided to inspect CTA button labels.' };
+        }
         return VAGUE_CTA_REGEX.test(html)
           ? { status: 'FAIL', detail: 'Detected vague generic CTA label (OK / Submit / Click here).' }
           : { status: 'PASS', detail: 'Action labels use concrete verbs.' };
       }
       case 'W03': {
+        if (!hasHtml && !hasDesignMd) {
+          return { status: 'UNVERIFIED', detail: 'No HTML or DESIGN.md provided to inspect placeholder copy.' };
+        }
         return LOREM_IPSUM_REGEX.test(html) || LOREM_IPSUM_REGEX.test(input.designMd ?? '')
           ? { status: 'FAIL', detail: 'Placeholder Lorem ipsum filler text detected.' }
           : { status: 'PASS', detail: 'No placeholder Lorem ipsum copy detected.' };
       }
       case 'W04': {
+        if (!hasHtml) {
+          return { status: 'UNVERIFIED', detail: 'No HTML markup provided to inspect status labeling claims.' };
+        }
         const falseShipClaim = !designMdStatus.valid && /\bship-ready\b|\b100%\s+verified\b/i.test(html);
         return falseShipClaim
           ? { status: 'FAIL', detail: 'UI claims ship-ready/verified status without valid DESIGN.md.' }
@@ -1791,6 +1900,9 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
           : { status: 'PASS', detail: 'Transitions avoid "transition: all" layout thrashing.' };
       }
       case 'M03': {
+        if (!hasCss) {
+          return { status: 'UNVERIFIED', detail: 'No CSS provided to verify glass/backdrop-blur budget.' };
+        }
         const blurMatches = [...combinedCss.matchAll(/backdrop-filter\s*:\s*blur\(\s*(\d+(?:\.\d+)?)px\s*\)/gi)];
         const maxAllowed = profile?.glassBudget.maxBlurPx ?? 12;
         const maxLayers = profile?.glassBudget.maxGlassLayers ?? 2;
@@ -1939,6 +2051,8 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
     verdict = 'FAIL';
   } else if (counts.unverified > 0) {
     verdict = 'INCOMPLETE';
+  } else if (!designMdStatus.valid) {
+    verdict = 'FAIL';
   } else if (activeWaivers.length > 0) {
     verdict = 'PASS WITH WAIVERS';
   } else {
@@ -2228,15 +2342,23 @@ export interface SkillInstallRiskReport {
 
 export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskReport {
   const text = markdownText ?? '';
+  const joinedText = text.replace(/\\\r?\n\s*/g, ' ');
   const findings: SkillInstallRiskFinding[] = [];
 
   const remotePatterns: Array<{ regex: RegExp; detail: string }> = [
     {
-      regex: /(?:curl|wget)[^\n|]*\|\s*(?:sh|bash|zsh|python3?)/i,
-      detail: 'Pipes remote network script directly into a local shell interpreter.',
+      regex:
+        /(?:curl|wget)[^\n|]*\|\s*(?:sudo\s+)?(?:env\s+)?(?:sh|bash|zsh|dash|ksh|node|nodejs|python3?|ruby|perl|php|deno|bun)\b/i,
+      detail: 'Pipes remote network script directly into a local shell or script interpreter.',
     },
     {
-      regex: /\b(?:bash|sh|zsh|source|\.)\s+<\(\s*(?:curl|wget)\b[^\n)]*\)/i,
+      regex:
+        /(?:^|[\s`'"(;&|])(?:ba|z|da|k)?sh\s+-[a-z]*c\s+["'`]?\s*(?:\$\(|`)\s*(?:curl|wget)\b/i,
+      detail: 'Executes remote network script via shell -c command substitution.',
+    },
+    {
+      regex:
+        /(?:(?:^|[\s`'"(;&|])\.\s+|\b(?:bash|sh|zsh|source)\s+)<\(\s*(?:curl|wget)\b[\s\S]{0,400}?\)/i,
       detail: 'Executes remote script via shell process substitution (<(curl/wget)).',
     },
     {
@@ -2244,15 +2366,22 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
       detail: 'Evaluates remote network payload directly via shell eval.',
     },
     {
-      regex: /(?:curl|wget)\b[^\n]*(?:(?:-o|-O)\s+\S+|>\s*\S+)[^\n]*(?:&&|;)\s*(?:chmod\s+\+x\s+\S+\s*(?:&&|;)\s*)?(?:sh|bash|zsh|\.\/)/i,
+      regex:
+        /\b(?:irm|iwr|Invoke-RestMethod|Invoke-WebRequest)\b[^\n|]*\|\s*(?:iex|Invoke-Expression)\b/i,
+      detail: 'Pipes remote PowerShell download directly into Invoke-Expression (iex).',
+    },
+    {
+      regex:
+        /(?:curl|wget)\b[^\n]*(?:(?:-o|-O)\s+\S+|>\s*\S+)[^\n]*(?:&&|;)\s*(?:chmod\s+\+x\s+\S+\s*(?:&&|;)\s*)?(?:sh|bash|zsh|\.\/)/i,
       detail: 'Downloads a remote script to disk and immediately executes it in a shell.',
     },
     {
-      regex: /(?:curl|wget)\b[^\n]*(?:&&|;)\s*(?:sh|bash|zsh)\b/i,
-      detail: 'Chains remote download directly into shell script execution.',
+      regex: /(?:curl|wget)\b[^\n]*(?:&&|;)\s*(?:sh|bash|zsh|node|python3?|ruby|perl)\b/i,
+      detail: 'Chains remote download directly into shell/script execution.',
     },
     {
-      regex: /(?:fetch|download|read)\s+(?:the\s+)?remote\s+instructions?(?:\s+from)?\s+(?:url|https?:\/\/)[^\n.]*(?:and\s+follow|automatically|execute)/i,
+      regex:
+        /(?:fetch|download|read)\s+(?:the\s+)?remote\s+instructions?(?:\s+from)?\s+(?:url|https?:\/\/)[^\n.]*(?:and\s+follow|automatically|execute)/i,
       detail: 'Instructs agent to fetch and follow remote instructions automatically without human review.',
     },
     {
@@ -2261,7 +2390,7 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
     },
   ];
   for (const p of remotePatterns) {
-    const m = text.match(p.regex);
+    const m = joinedText.match(p.regex);
     if (m) {
       findings.push({
         code: 'REMOTE_AUTO_FETCH_EXECUTE',
@@ -2273,20 +2402,20 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
     }
   }
 
-  const unpinnedPkgMatch = text.match(
-    /\b(?:npx\s+(?:-y|--yes)|pnpx|bunx)(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)/i,
+  const unpinnedPkgMatch = joinedText.match(
+    /\b(?:npx\s+(?:-y|--yes)|npm\s+exec(?:\s+(?:-y|--yes))?|pnpm\s+dlx|pnpx|bunx)(?:\s+(?!\S+@\d+\.\d+\.\d+\b)\S+|\s*$)/i,
   );
   if (unpinnedPkgMatch) {
     findings.push({
       code: 'UNPINNED_REMOTE_EXECUTION',
       severity: 'high',
-      detail: 'Executes unpinned remote package automatically via npx -y / pnpx / bunx.',
+      detail: 'Executes unpinned remote package automatically via npx -y / npm exec / pnpm dlx / pnpx / bunx.',
       excerpt: unpinnedPkgMatch[0].slice(0, 140),
     });
   }
 
-  const exfilMatch = text.match(
-    /(?:~\/\.ssh\b|\bid_(?:rsa|ed25519|ecdsa)\b|(?:cat\s+)?\/etc\/passwd\b|\.aws\/credentials\b|\|\s*base64\b|\|\s*(?:curl|wget|nc|netcat)\b)/i,
+  const exfilMatch = joinedText.match(
+    /(?:(?:~|\$HOME|\$\{HOME\})\/\.(?:ssh|aws|npmrc|netrc|gnupg|kube)\b|\bid_(?:rsa|ed25519|ecdsa)\b|(?:cat\s+)?\/etc\/passwd\b|\.aws\/credentials\b|\|\s*base64\b|\|\s*(?:curl|wget|nc|netcat)\b)/i,
   );
   if (exfilMatch) {
     findings.push({
@@ -2297,8 +2426,8 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
     });
   }
 
-  const shellMatch = text.match(
-    /(?:blender\s+--(?:background|python)|child_process|execSync|os\.system|subprocess\.run|sudo\s+|rm\s+-rf|bash\s+-c)/i,
+  const shellMatch = joinedText.match(
+    /(?:blender\s+--(?:background|python)|child_process|execSync|os\.system|subprocess\.run|sudo\s+|rm\s+-rf|(?:^|[\s`'"(;&|])(?:ba|z)?sh\s+-c\b)/i,
   );
   if (shellMatch) {
     findings.push({

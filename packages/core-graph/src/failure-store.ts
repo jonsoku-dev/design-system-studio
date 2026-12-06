@@ -172,6 +172,185 @@ function clauseHasExplicitConstraint(clauseLower: string, keyLower: string): boo
   return keyVersionRegex.test(clauseLower);
 }
 
+const EXPLICIT_CONDITION_KEY_REGEX =
+  /(?:^|[\s(,;\n])([a-z][a-z0-9_.-]*)\s*(?:===?|!==?|>=|<=|=|:(?!\/\/))/gi;
+const RESERVED_CONDITION_KEYWORDS = new Set([
+  'and',
+  'or',
+  'not',
+  'when',
+  'if',
+  'unless',
+  'except',
+  'without',
+  'is',
+  'are',
+  'http',
+  'https',
+]);
+
+function extractExplicitConditionKeys(conditionLower: string): string[] {
+  const keys = new Set<string>();
+  for (const match of conditionLower.matchAll(EXPLICIT_CONDITION_KEY_REGEX)) {
+    const candidate = match[1]?.trim().toLowerCase();
+    if (!candidate || RESERVED_CONDITION_KEYWORDS.has(candidate)) continue;
+    keys.add(candidate);
+  }
+  return [...keys];
+}
+
+type RetryExprToken =
+  | { type: 'lparen' }
+  | { type: 'rparen' }
+  | { type: 'or' }
+  | { type: 'and' }
+  | { type: 'atom'; text: string };
+
+type RetryExprNode =
+  | { type: 'atom'; text: string }
+  | { type: 'and'; left: RetryExprNode; right: RetryExprNode }
+  | { type: 'or'; left: RetryExprNode; right: RetryExprNode };
+
+type RetryExprEval = {
+  hasKeys: boolean;
+  matched: boolean;
+  reasons: string[];
+};
+
+function tokenizeRetryCondition(conditionLower: string): RetryExprToken[] {
+  const tokens: RetryExprToken[] = [];
+  const tokenRegex =
+    /\(|\)|[,;\n]+|(?<=^|[\s(),;\n])(?:or|또는)(?=$|[\s(),;\n])|(?<=^|[\s(),;\n])(?:and|그리고)(?=$|[\s(),;\n])/giu;
+  let lastIndex = 0;
+
+  const pushAtom = (raw: string): void => {
+    const trimmed = raw.trim();
+    if (trimmed.length > 0) {
+      tokens.push({ type: 'atom', text: trimmed });
+    }
+  };
+
+  for (const match of conditionLower.matchAll(tokenRegex)) {
+    const index = match.index ?? 0;
+    if (index > lastIndex) {
+      pushAtom(conditionLower.slice(lastIndex, index));
+    }
+    const raw = match[0];
+    const lower = raw.toLowerCase();
+    if (raw === '(') {
+      tokens.push({ type: 'lparen' });
+    } else if (raw === ')') {
+      tokens.push({ type: 'rparen' });
+    } else if (lower === 'or' || raw === '또는') {
+      tokens.push({ type: 'or' });
+    } else {
+      tokens.push({ type: 'and' });
+    }
+    lastIndex = index + raw.length;
+  }
+
+  if (lastIndex < conditionLower.length) {
+    pushAtom(conditionLower.slice(lastIndex));
+  }
+
+  return tokens;
+}
+
+function parseRetryConditionAst(conditionLower: string): RetryExprNode | null {
+  const tokens = tokenizeRetryCondition(conditionLower);
+  if (tokens.length === 0) return null;
+  let pos = 0;
+
+  const peek = (): RetryExprToken | undefined => tokens[pos];
+  const consume = (): RetryExprToken | undefined => {
+    const tok = tokens[pos];
+    pos += 1;
+    return tok;
+  };
+
+  const parseOr = (): RetryExprNode | null => {
+    let left = parseAnd();
+    while (peek()?.type === 'or') {
+      consume();
+      const right = parseAnd();
+      if (!left) {
+        left = right;
+      } else if (right) {
+        left = { type: 'or', left, right };
+      }
+    }
+    return left;
+  };
+
+  const parseAnd = (): RetryExprNode | null => {
+    let left = parsePrimary();
+    while (true) {
+      const next = peek();
+      if (!next || next.type === 'or' || next.type === 'rparen') break;
+      if (next.type === 'and') {
+        consume();
+      }
+      const right = parsePrimary();
+      if (!left) {
+        left = right;
+      } else if (right) {
+        left = { type: 'and', left, right };
+      }
+    }
+    return left;
+  };
+
+  const parsePrimary = (): RetryExprNode | null => {
+    while (peek()?.type === 'rparen') {
+      consume();
+    }
+    const next = peek();
+    if (!next) return null;
+    if (next.type === 'lparen') {
+      consume();
+      const inner = parseOr();
+      if (peek()?.type === 'rparen') {
+        consume();
+      }
+      return inner;
+    }
+    if (next.type === 'atom') {
+      consume();
+      return { type: 'atom', text: next.text };
+    }
+    return null;
+  };
+
+  let root = parseOr();
+  while (pos < tokens.length) {
+    const next = peek();
+    if (!next) break;
+    if (next.type === 'rparen' || next.type === 'and' || next.type === 'or') {
+      consume();
+      continue;
+    }
+    const extra = parseOr();
+    if (extra) {
+      root = root ? { type: 'and', left: root, right: extra } : extra;
+    } else {
+      break;
+    }
+  }
+  return root;
+}
+
+function dedupeStrings(values: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const v of values) {
+    if (!seen.has(v)) {
+      seen.add(v);
+      out.push(v);
+    }
+  }
+  return out;
+}
+
 export class FailureStore {
   private readonly records = new Map<string, FailureRecordEntry>();
   private sequence = 1;
@@ -373,86 +552,141 @@ export class FailureStore {
         ...Object.keys(prevEnv),
       ]);
       const referencedKeys = new Set<string>();
+      const referencedLowerKeys = new Set<string>();
       for (const key of allKnownKeys) {
         if (containsKeyToken(conditionLower, key.toLowerCase())) {
           referencedKeys.add(key);
+          referencedLowerKeys.add(key.toLowerCase());
+        }
+      }
+      for (const explicitKey of extractExplicitConditionKeys(conditionLower)) {
+        if (!referencedLowerKeys.has(explicitKey)) {
+          referencedKeys.add(explicitKey);
+          referencedLowerKeys.add(explicitKey);
         }
       }
 
+      const currentEnvLookup = new Map<string, string>();
+      for (const [k, v] of Object.entries(currentEnvironment)) {
+        currentEnvLookup.set(k.toLowerCase(), v);
+      }
+      const prevEnvLookup = new Map<string, string>();
+      for (const [k, v] of Object.entries(prevEnv)) {
+        prevEnvLookup.set(k.toLowerCase(), v);
+      }
+
       if (referencedKeys.size > 0) {
-        const orBranches = conditionLower
-          .split(/\s+or\s+|\s+또는\s+/i)
-          .map((b) => b.trim())
-          .filter((b) => b.length > 0);
+        const ast = parseRetryConditionAst(conditionLower);
 
-        for (const branch of orBranches) {
-          const andClauses = branch
-            .split(/\s+and\s+|\s+그리고\s+|[,;.\n]+/i)
-            .map((c) => c.trim())
-            .filter((c) => c.length > 0);
-
-          let branchBlocked = false;
+        const evaluateAtom = (clause: string): RetryExprEval => {
+          let clauseBlocked = false;
           let referencedClauseKeyCount = 0;
           let satisfiedClauseKeyCount = 0;
-          const branchReasons: string[] = [];
+          const clauseReasons: string[] = [];
 
-          for (const clause of andClauses) {
-            for (const key of referencedKeys) {
-              const keyLower = key.toLowerCase();
-              if (!containsKeyToken(clause, keyLower)) continue;
+          for (const key of referencedKeys) {
+            const keyLower = key.toLowerCase();
+            if (!containsKeyToken(clause, keyLower)) continue;
 
-              referencedClauseKeyCount += 1;
-              if (!Object.prototype.hasOwnProperty.call(currentEnvironment, key)) {
-                branchBlocked = true;
-                break;
-              }
+            referencedClauseKeyCount += 1;
+            const hasCurrent =
+              Object.prototype.hasOwnProperty.call(currentEnvironment, key) ||
+              currentEnvLookup.has(keyLower);
+            if (!hasCurrent) {
+              clauseBlocked = true;
+              break;
+            }
 
-              const currentVal = currentEnvironment[key]!;
-              const valLower = currentVal.toLowerCase();
-              const prevVal = prevEnv[key];
-              const verdict = evaluateClauseForKey(clause, keyLower, valLower);
+            const currentVal = Object.prototype.hasOwnProperty.call(currentEnvironment, key)
+              ? currentEnvironment[key]!
+              : currentEnvLookup.get(keyLower)!;
+            const valLower = currentVal.toLowerCase();
+            const prevVal = Object.prototype.hasOwnProperty.call(prevEnv, key)
+              ? prevEnv[key]
+              : prevEnvLookup.get(keyLower);
+            const verdict = evaluateClauseForKey(clause, keyLower, valLower);
 
-              if (verdict === 'negated') {
-                branchBlocked = true;
-                break;
-              }
+            if (verdict === 'negated') {
+              clauseBlocked = true;
+              break;
+            }
 
-              if (verdict === 'matched') {
-                satisfiedClauseKeyCount += 1;
-                if (prevVal !== undefined && prevVal !== currentVal) {
-                  branchReasons.push(
-                    `Environment "${key}" changed from "${prevVal}" to "${currentVal}"`,
-                  );
-                }
-                branchReasons.push(`Retry condition matched "${key}=${currentVal}"`);
-              } else if (
-                !clauseHasExplicitConstraint(clause, keyLower) &&
-                prevVal !== undefined &&
-                prevVal !== currentVal
-              ) {
-                satisfiedClauseKeyCount += 1;
-                branchReasons.push(
+            if (verdict === 'matched') {
+              satisfiedClauseKeyCount += 1;
+              if (prevVal !== undefined && prevVal !== currentVal) {
+                clauseReasons.push(
                   `Environment "${key}" changed from "${prevVal}" to "${currentVal}"`,
                 );
-              } else {
-                branchBlocked = true;
-                break;
               }
+              clauseReasons.push(`Retry condition matched "${key}=${currentVal}"`);
+            } else if (
+              !clauseHasExplicitConstraint(clause, keyLower) &&
+              prevVal !== undefined &&
+              prevVal !== currentVal
+            ) {
+              satisfiedClauseKeyCount += 1;
+              clauseReasons.push(
+                `Environment "${key}" changed from "${prevVal}" to "${currentVal}"`,
+              );
+            } else {
+              clauseBlocked = true;
+              break;
             }
-
-            if (branchBlocked) break;
           }
 
-          const allReferencedKeysMatchedInBranch =
-            referencedClauseKeyCount > 0 &&
-            satisfiedClauseKeyCount === referencedClauseKeyCount;
+          if (referencedClauseKeyCount === 0) {
+            return { hasKeys: false, matched: false, reasons: [] };
+          }
+          const matched = !clauseBlocked && satisfiedClauseKeyCount === referencedClauseKeyCount;
+          return {
+            hasKeys: true,
+            matched,
+            reasons: matched ? dedupeStrings(clauseReasons) : [],
+          };
+        };
 
-          if (!branchBlocked && allReferencedKeysMatchedInBranch && branchReasons.length > 0) {
-            for (const reason of branchReasons) {
-              if (!reasons.includes(reason)) {
-                reasons.push(reason);
-              }
+        const evaluateNode = (node: RetryExprNode): RetryExprEval => {
+          if (node.type === 'atom') {
+            return evaluateAtom(node.text);
+          }
+          const left = evaluateNode(node.left);
+          const right = evaluateNode(node.right);
+          if (node.type === 'and') {
+            if (!left.hasKeys && !right.hasKeys) {
+              return { hasKeys: false, matched: false, reasons: [] };
             }
+            if (!left.hasKeys) return right;
+            if (!right.hasKeys) return left;
+            if (left.matched && right.matched) {
+              return {
+                hasKeys: true,
+                matched: true,
+                reasons: dedupeStrings([...left.reasons, ...right.reasons]),
+              };
+            }
+            return { hasKeys: true, matched: false, reasons: [] };
+          }
+          // OR
+          const hasKeys = left.hasKeys || right.hasKeys;
+          const leftOk = left.hasKeys && left.matched;
+          const rightOk = right.hasKeys && right.matched;
+          if (leftOk || rightOk) {
+            return {
+              hasKeys: true,
+              matched: true,
+              reasons: dedupeStrings([
+                ...(leftOk ? left.reasons : []),
+                ...(rightOk ? right.reasons : []),
+              ]),
+            };
+          }
+          return { hasKeys, matched: false, reasons: [] };
+        };
+
+        if (ast) {
+          const result = evaluateNode(ast);
+          if (result.hasKeys && result.matched && result.reasons.length > 0) {
+            reasons.push(...result.reasons);
           }
         }
       } else {

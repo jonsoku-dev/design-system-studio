@@ -2074,29 +2074,130 @@ export function runBlindComparison(
       ...baseRestSpec
     } = candidate.spec;
 
-    const anonymizedTokens = baseRestSpec.tokens.map((tok) => ({
-      ...tok,
-      id: stripBrandTokenPrefix(tok.id, identifiers),
-      name: stripBrandTokenPrefix(tok.name, identifiers),
-      ...(tok.description
-        ? { description: scrubTextAttribution(tok.description, identifiers, blindLabel) }
-        : {}),
-    }));
+    const scrubField = (value: string): string =>
+      scrubTextAttribution(
+        value.replace(VENDOR_DOC_OR_CDN_URL_REGEX, '[REDACTED_URL]'),
+        identifiers,
+        blindLabel,
+      );
+
+    const scrubDeepValue = (val: unknown): unknown => {
+      if (typeof val === 'string') return scrubField(val);
+      if (Array.isArray(val)) return val.map(scrubDeepValue);
+      if (val && typeof val === 'object') {
+        const out: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+          out[k] = scrubDeepValue(v);
+        }
+        return out;
+      }
+      return val;
+    };
+
+    const anonymizedPrinciples = baseRestSpec.principles.map((p) => scrubField(p));
+
+    const anonymizedTokens = baseRestSpec.tokens.map((tok) => {
+      const { urn: _tokUrn, ...restTok } = tok;
+      return {
+        ...restTok,
+        id: scrubField(stripBrandTokenPrefix(tok.id, identifiers)),
+        name: scrubField(stripBrandTokenPrefix(tok.name, identifiers)),
+        value: typeof tok.value === 'string' ? scrubField(tok.value) : tok.value,
+        ...(tok.description ? { description: scrubField(tok.description) } : {}),
+      };
+    });
+
+    const anonymizedComponents = baseRestSpec.components.map((comp, compIdx) => {
+      const { urn: compUrn, ...restComp } = comp;
+      return {
+        ...restComp,
+        id: scrubField(stripBrandTokenPrefix(comp.id, identifiers)),
+        name: scrubField(comp.name),
+        description: scrubField(comp.description),
+        ...(comp.anatomy ? { anatomy: comp.anatomy.map(scrubField) } : {}),
+        props: comp.props.map((prop) => ({
+          ...prop,
+          ...(prop.description ? { description: scrubField(prop.description) } : {}),
+        })),
+        variants: comp.variants.map((variant) => ({
+          ...variant,
+          name: scrubField(variant.name),
+          values: variant.values.map(scrubField),
+        })),
+        states: comp.states.map((st) => ({
+          ...st,
+          name: scrubField(st.name),
+          ...(st.description ? { description: scrubField(st.description) } : {}),
+        })),
+        ...(comp.interactions
+          ? {
+              interactions: comp.interactions.map((inter) => ({
+                ...inter,
+                trigger: scrubField(inter.trigger),
+                behavior: scrubField(inter.behavior),
+                ...(inter.motionToken
+                  ? { motionToken: scrubField(stripBrandTokenPrefix(inter.motionToken, identifiers)) }
+                  : {}),
+              })),
+            }
+          : {}),
+        tokenRefs: comp.tokenRefs.map((ref) => scrubField(stripBrandTokenPrefix(ref, identifiers))),
+        ...(comp.accessibility
+          ? {
+              accessibility: {
+                ...comp.accessibility,
+                ...(comp.accessibility.role ? { role: scrubField(comp.accessibility.role) } : {}),
+                ...(comp.accessibility.keyboard
+                  ? { keyboard: comp.accessibility.keyboard.map(scrubField) }
+                  : {}),
+                ...(comp.accessibility.ariaAttributes
+                  ? { ariaAttributes: comp.accessibility.ariaAttributes.map(scrubField) }
+                  : {}),
+                ...(comp.accessibility.contrastRequirement
+                  ? { contrastRequirement: scrubField(comp.accessibility.contrastRequirement) }
+                  : {}),
+              },
+            }
+          : {}),
+        ...(compUrn
+          ? {
+              urn: `urn:dss:blind:Component:component-${compIdx + 1}:1.0.0` as typeof compUrn,
+            }
+          : {}),
+      };
+    });
 
     const anonymizedDecisions = baseRestSpec.decisions.map((dec, decIdx) => {
       const { decisionUrn: _decisionUrn, author: _author, ...restDec } = dec;
       return {
         ...restDec,
         id: `decision-${decIdx + 1}`,
-        title: scrubTextAttribution(dec.title, identifiers, blindLabel),
-        purpose: scrubTextAttribution(dec.purpose, identifiers, blindLabel),
-        chosen: scrubTextAttribution(dec.chosen, identifiers, blindLabel),
+        title: scrubField(dec.title),
+        purpose: scrubField(dec.purpose),
+        chosen: scrubField(dec.chosen),
+        alternatives: dec.alternatives.map((alt) => ({
+          option: scrubField(alt.option),
+          ...(alt.pros ? { pros: alt.pros.map(scrubField) } : {}),
+          ...(alt.cons ? { cons: alt.cons.map(scrubField) } : {}),
+          ...(alt.rejectedReason ? { rejectedReason: scrubField(alt.rejectedReason) } : {}),
+        })),
+        impact: dec.impact.map(scrubField),
+        ...(dec.sources ? { sources: dec.sources.map(scrubField) } : {}),
       };
     });
 
+    const extraSpecFields = baseRestSpec as Record<string, unknown>;
+    const scrubbedTopLevelSources =
+      'sources' in extraSpecFields
+        ? { sources: scrubDeepValue(extraSpecFields['sources']) }
+        : {};
+
     const strippedSpec: Omit<DesignSystemSpec, 'name' | 'id' | 'metadata'> = {
       ...baseRestSpec,
+      ...scrubbedTopLevelSources,
+      principles: anonymizedPrinciples,
       tokens: anonymizedTokens,
+      components: anonymizedComponents,
       decisions: anonymizedDecisions,
     };
 

@@ -360,4 +360,37 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
       expect(rustAudit.findings).toEqual(jsAudit.findings);
     }
   });
+
+  it('M3 regression: matches Rust and pure-JS on UTF-8 BOM-prefixed secrets and short non-ASCII env values', () => {
+    const dir = createTempDir('bom-unicode-parity');
+    writeFileSync(
+      path.join(dir, 'bom.env'),
+      '\uFEFFAPI_KEY=live_9876543210abcdef\n',
+      'utf8',
+    );
+    writeFileSync(
+      path.join(dir, 'unicode.env'),
+      [
+        'API_KEY=가나다라',
+        'API_KEY=🔑🔑🔑🔑',
+        'API_KEY=가나다라마바사아',
+        'API_KEY=🔑🔑🔑🔑🔑🔑🔑🔑',
+      ].join('\n') + '\n',
+      'utf8',
+    );
+
+    const jsLeaks = batchScanDirectoryLeaks(dir, { forceEngine: 'js' });
+    expect(jsLeaks.filesScanned).toBe(2);
+    expect(jsLeaks.findings.map((f) => ({ file: f.filePath, line: f.line, rule: f.rule }))).toEqual([
+      { file: 'bom.env', line: 1, rule: 'secret-env-token' },
+      { file: 'unicode.env', line: 3, rule: 'secret-env-token' },
+      { file: 'unicode.env', line: 4, rule: 'secret-env-token' },
+    ]);
+
+    if (hasRustBinary) {
+      const rustLeaks = batchScanDirectoryLeaks(dir, { forceEngine: 'rust' });
+      expect(rustLeaks.filesScanned).toBe(jsLeaks.filesScanned);
+      expect(rustLeaks.findings).toEqual(jsLeaks.findings);
+    }
+  });
 });

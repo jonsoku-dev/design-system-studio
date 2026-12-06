@@ -412,4 +412,53 @@ describe('Q53 LiveChangeWatcher', () => {
     trackedOnlyWatcher.scanOnce('manual-scan');
     expect(trackedOnlyWatcher.getStatus().watchedDirsCount).toBeGreaterThan(beforeDirs);
   });
+
+  it('M2 regression: recursively watches pre-existing subdirectories when watchPaths is omitted and emits events on edits', async () => {
+    const repoDir = initTempGitRepo();
+    cleanupDirs.push(repoDir);
+    mkdirSync(path.join(repoDir, 'src', 'deep'), { recursive: true });
+    const deepCss = path.join(repoDir, 'src', 'deep', 'a.css');
+    writeFileSync(deepCss, '.card { color: red; }\n', 'utf8');
+    execFileSync('git', ['add', '.'], { cwd: repoDir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'add src/deep/a.css'], { cwd: repoDir, stdio: 'ignore' });
+
+    const { store } = createSampleStore();
+    const watcher = new LiveChangeWatcher({
+      rootDir: repoDir,
+      graphStore: store,
+      useFsWatch: true,
+      debounceMs: 25,
+      pollIntervalMs: 0,
+    });
+    activeWatchers.push(watcher);
+
+    const events: LiveWatchEvent[] = [];
+    watcher.onEvent((evt) => events.push(evt));
+
+    const status = watcher.start();
+    // root + components + docs + src + src/deep + tokens
+    expect(status.watchedDirsCount).toBeGreaterThanOrEqual(6);
+
+    await new Promise((r) => setTimeout(r, 80));
+    writeFileSync(deepCss, '.card { color: blue; }\n', 'utf8');
+
+    const deadline = Date.now() + 2500;
+    let nudged = false;
+    while (
+      !events.some((ev) => ev.events.some((e) => e.sourcePath === 'src/deep/a.css')) &&
+      Date.now() < deadline
+    ) {
+      if (!nudged && Date.now() > deadline - 1700) {
+        nudged = true;
+        writeFileSync(deepCss, '.card { color: navy; }\n', 'utf8');
+      }
+      await new Promise((r) => setTimeout(r, 35));
+    }
+
+    expect(
+      events.some((ev) =>
+        ev.events.some((e) => e.sourcePath === 'src/deep/a.css' && e.kind === 'modified'),
+      ),
+    ).toBe(true);
+  });
 });

@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -5,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   executeNpmPublish,
   generateDesignSystemBundle,
+  isNonHumanApproverId,
   planNpmPublish,
   prepareNpmPackage,
   type NpmPublishCommandRunner,
@@ -229,7 +231,7 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(okExec.auditNote).toContain('alice-chen');
     expect(calls).toHaveLength(1);
     expect(calls[0]?.command).toBe('npm');
-    expect(calls[0]?.args).toEqual(['publish', '--access', 'public']);
+    expect(calls[0]?.args).toEqual(['publish', '--access', 'public', '--ignore-scripts']);
 
     // M8: private: true safety lock MUST be re-engaged automatically even after a successful publish
     const pkgAfterSuccess = JSON.parse(readFileSync(path.join(outDir, 'package.json'), 'utf8')) as {
@@ -345,6 +347,192 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       const leakPlan = planNpmPublish(leakDir);
       expect(leakPlan.readyToPublish).toBe(false);
       expect(leakPlan.blockers.some((b) => /Local machine path leak/i.test(b))).toBe(true);
+    }
+  });
+
+  it('H2 regression: scans glob files, omitted files, dist/** leaks, and expanded secret patterns via npm pack --dry-run', () => {
+    // 1. files: ["*"] with secret in root extra file
+    const globStarDir = makeTempDir('dss-npm-h2-star-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, globStarDir);
+    prepareNpmPackage(globStarDir);
+    const starPkgPath = path.join(globStarDir, 'package.json');
+    const starPkg = JSON.parse(readFileSync(starPkgPath, 'utf8')) as Record<string, unknown>;
+    starPkg['files'] = ['*'];
+    writeFileSync(starPkgPath, `${JSON.stringify(starPkg, null, 2)}\n`, 'utf8');
+    writeFileSync(
+      path.join(globStarDir, 'notes.txt'),
+      `leaked token: ${'ghp_'}${'A1b2C3d4E5f6G7h8I9j0'}\n`,
+      'utf8',
+    );
+    const starPlan = planNpmPublish(globStarDir);
+    expect(starPlan.tarballFiles).toContain('notes.txt');
+    expect(starPlan.readyToPublish).toBe(false);
+    expect(starPlan.blockers.some((b) => /notes\.txt/i.test(b) && /Potential secret/i.test(b))).toBe(true);
+
+    // 2. Omitted files field with secret in stray file
+    const omittedFilesDir = makeTempDir('dss-npm-h2-omitted-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, omittedFilesDir);
+    prepareNpmPackage(omittedFilesDir);
+    const omittedPkgPath = path.join(omittedFilesDir, 'package.json');
+    const omittedPkg = JSON.parse(readFileSync(omittedPkgPath, 'utf8')) as Record<string, unknown>;
+    delete omittedPkg['files'];
+    writeFileSync(omittedPkgPath, `${JSON.stringify(omittedPkg, null, 2)}\n`, 'utf8');
+    writeFileSync(
+      path.join(omittedFilesDir, 'leaked-env.txt'),
+      `local path: ${'/' + 'Users' + '/dev/private-workspace/'}\n`,
+      'utf8',
+    );
+    const omittedPlan = planNpmPublish(omittedFilesDir);
+    expect(omittedPlan.tarballFiles).toContain('leaked-env.txt');
+    expect(omittedPlan.readyToPublish).toBe(false);
+    expect(
+      omittedPlan.blockers.some((b) => /leaked-env\.txt/i.test(b) && /Local machine path leak/i.test(b)),
+    ).toBe(true);
+
+    // 3. files: ["dist/**"] with sk-ant-... inside dist/extra.js
+    const distGlobDir = makeTempDir('dss-npm-h2-distglob-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, distGlobDir);
+    prepareNpmPackage(distGlobDir);
+    const distPkgPath = path.join(distGlobDir, 'package.json');
+    const distPkg = JSON.parse(readFileSync(distPkgPath, 'utf8')) as Record<string, unknown>;
+    distPkg['files'] = ['dist/**', 'tokens/**', 'DESIGN.md', 'README.md', 'LICENSE'];
+    writeFileSync(distPkgPath, `${JSON.stringify(distPkg, null, 2)}\n`, 'utf8');
+    writeFileSync(
+      path.join(distGlobDir, 'dist', 'extra.js'),
+      `export const token = "${'sk-ant-'}${'api03-secret123456'}";\n`,
+      'utf8',
+    );
+    const distGlobPlan = planNpmPublish(distGlobDir);
+    expect(distGlobPlan.tarballFiles).toContain('dist/extra.js');
+    expect(distGlobPlan.readyToPublish).toBe(false);
+    expect(
+      distGlobPlan.blockers.some((b) => /dist\/extra\.js/i.test(b) && /Potential secret/i.test(b)),
+    ).toBe(true);
+
+    // 4. github_pat_, glpat-, and DB_PASSWORD= inside DESIGN.md
+    const secretPayloads = [
+      `${'github_pat_'}${'11ABCDEF0123456789_abcdef0123456789'}`,
+      `${'glpat-'}${'AbCdEf1234567890_-xy'}`,
+      `${'DB_PASSWORD'}=prod_secret_9876`,
+    ];
+    for (const secretPayload of secretPayloads) {
+      const secretDir = makeTempDir('dss-npm-h2-secret-');
+      generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, secretDir);
+      prepareNpmPackage(secretDir);
+      const designMdPath = path.join(secretDir, 'DESIGN.md');
+      const originalMd = readFileSync(designMdPath, 'utf8');
+      writeFileSync(designMdPath, `${originalMd}\n\n${secretPayload}\n`, 'utf8');
+      const secretPlan = planNpmPublish(secretDir);
+      expect(secretPlan.readyToPublish).toBe(false);
+      expect(secretPlan.blockers.some((b) => /DESIGN\.md/i.test(b) && /Potential secret/i.test(b))).toBe(
+        true,
+      );
+    }
+  });
+
+  it('H3 regression: preserves private/restricted visibility across re-prepare calls', () => {
+    const dir = makeTempDir('dss-npm-h3-reprepare-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, dir);
+
+    prepareNpmPackage(dir, { visibility: 'private' });
+    const firstPkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
+      publishConfig?: { access?: string };
+    };
+    expect(firstPkg.publishConfig?.access).toBe('restricted');
+
+    // Re-prepare without visibility option MUST preserve publishConfig.access === 'restricted'
+    prepareNpmPackage(dir, {});
+    const secondPkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
+      publishConfig?: { access?: string };
+    };
+    expect(secondPkg.publishConfig?.access).toBe('restricted');
+
+    const plan = planNpmPublish(dir);
+    expect(plan.access).toBe('restricted');
+    expect(plan.readyToPublish).toBe(true);
+  });
+
+  it('M4 regression: fails prepareNpmPackage and blocks planNpmPublish on TypeScript diagnostics', () => {
+    const dir = makeTempDir('dss-npm-m4-tsdiag-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, dir);
+
+    // Inject a broken TypeScript file with semantic type error
+    writeFileSync(
+      path.join(dir, 'components', 'BrokenComponent.tsx'),
+      'export const brokenValue: number = "not-a-number";\n',
+      'utf8',
+    );
+
+    const prepared = prepareNpmPackage(dir);
+    expect(prepared.compiled).toBe(false);
+    expect(prepared.diagnostics.length).toBeGreaterThan(0);
+    expect(prepared.diagnostics.some((d) => /BrokenComponent\.tsx/.test(d))).toBe(true);
+
+    const plan = planNpmPublish(dir);
+    expect(plan.readyToPublish).toBe(false);
+    expect(plan.blockers.some((b) => /TypeScript compile diagnostic/i.test(b))).toBe(true);
+  });
+
+  it('M5 regression: omits prepublishOnly and passes offline npm publish --dry-run without local tsc', () => {
+    const dir = makeTempDir('dss-npm-m5-dryrun-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, dir);
+    const prepared = prepareNpmPackage(dir);
+    expect(prepared.compiled).toBe(true);
+
+    const pkgPath = path.join(dir, 'package.json');
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+      private?: boolean;
+      scripts?: Record<string, string>;
+    };
+    expect(pkg.scripts?.['prepublishOnly']).toBeUndefined();
+    expect(pkg.scripts?.['build']).toBe('tsc -p tsconfig.build.json');
+    expect(existsSync(path.join(dir, 'node_modules', '.bin', 'tsc'))).toBe(false);
+
+    // Unlock private temporarily to test local npm publish --dry-run (strictly offline, no network publish)
+    pkg.private = false;
+    writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
+
+    const dryRunRes = spawnSync(
+      'npm',
+      ['publish', '--dry-run', '--offline', '--access', 'public'],
+      {
+        cwd: dir,
+        encoding: 'utf8',
+        timeout: 20_000,
+        env: {
+          ...process.env,
+          npm_config_update_notifier: 'false',
+        },
+      },
+    );
+    expect(dryRunRes.status).toBe(0);
+  });
+
+  it('L2 regression: tightens library-level isNonHumanApproverId while permitting human names like Claude Martin', () => {
+    for (const nonHuman of [
+      'gpt-5-worker',
+      'gpt-oss',
+      'gpt-turbo',
+      'dependabot[bot]',
+      'github-actions[bot]',
+      'opus-4',
+      'grok-3',
+      'gemini-2.5-pro',
+      'sonnet-4',
+      'claude',
+      'ai',
+      'bot',
+      'agent',
+      'codex',
+      'antigravity',
+      'copilot',
+      'cursor',
+    ]) {
+      expect(isNonHumanApproverId(nonHuman)).toBe(true);
+    }
+
+    for (const human of ['Claude Martin', 'Aiko Tanaka', 'Alice Kim', 'release-operator']) {
+      expect(isNonHumanApproverId(human)).toBe(false);
     }
   });
 });
