@@ -270,6 +270,41 @@ describe('Q13 real reference ingester', () => {
     await expect(ingestReference('./escape-link.css', { baseDir })).rejects.toThrow(
       ReferencePathTraversalError,
     );
+
+    // Carbon R4 regression: uncanonicalized absolute path inside a symlinked baseDir (e.g. macOS /tmp -> /private/tmp)
+    // must canonicalize candidate before checking containment against resolvedBase
+    const linkParent = makeTempDir('dss-sym-parent-');
+    const symlinkedBaseDir = path.join(linkParent, 'alias-base');
+    symlinkSync(baseDir, symlinkedBaseDir);
+    const validCssPath = path.join(symlinkedBaseDir, 'a.css');
+    writeFileSync(path.join(baseDir, 'a.css'), ':root { --brand: #0B5D4E; }\n', 'utf8');
+
+    const ingestedThroughSymlink = await ingestReference(validCssPath, {
+      baseDir: symlinkedBaseDir,
+    });
+    expect(ingestedThroughSymlink.status).toBe('ingested');
+    expect(ingestedThroughSymlink.extractedSignals.colors).toContain('#0B5D4E');
+
+    // Non-existent path inside symlinked baseDir canonicalizes its deepest existing ancestor (returns not-found error, not traversal)
+    const missingInsideSymlink = await ingestReference(
+      path.join(symlinkedBaseDir, 'nested', 'missing.css'),
+      { baseDir: symlinkedBaseDir },
+    );
+    expect(missingInsideSymlink.status).toBe('error');
+    expect(missingInsideSymlink.error).toMatch(/not found/i);
+
+    // Symlinked directory escaping baseDir MUST still throw ReferencePathTraversalError even for missing child paths
+    symlinkSync(outerDir, path.join(baseDir, 'escape-dir'));
+    await expect(
+      ingestReference(path.join(symlinkedBaseDir, 'escape-dir', 'future.css'), {
+        baseDir: symlinkedBaseDir,
+      }),
+    ).rejects.toThrow(ReferencePathTraversalError);
+    await expect(
+      ingestReference(path.join(symlinkedBaseDir, 'escape-link.css'), {
+        baseDir: symlinkedBaseDir,
+      }),
+    ).rejects.toThrow(ReferencePathTraversalError);
   });
 
   it('fetches real HTTP HTML references and respects offline: true', async () => {
