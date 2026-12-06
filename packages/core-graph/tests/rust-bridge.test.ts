@@ -1,0 +1,233 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  batchAuditTokenViolations,
+  batchHashDirectory,
+  batchScanDirectoryLeaks,
+  isRustDisabled,
+  resolveRustBinaryPath,
+} from '@dss/core-graph';
+
+const tempDirs: string[] = [];
+
+function createTempDir(prefix: string): string {
+  const dir = mkdtempSync(path.join(os.tmpdir(), `dss-rust-bridge-${prefix}-`));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
+  it('respects DSS_RUST_DISABLE toggle and resolves compiled release binary', () => {
+    expect(isRustDisabled({})).toBe(false);
+    expect(isRustDisabled({ DSS_RUST_DISABLE: '0' })).toBe(false);
+    expect(isRustDisabled({ DSS_RUST_DISABLE: '1' })).toBe(true);
+    expect(isRustDisabled({ DSS_RUST_DISABLE: 'true' })).toBe(true);
+
+    const resolved = resolveRustBinaryPath();
+    expect(resolved).not.toBeNull();
+    expect(resolved?.endsWith('dss-fast') || resolved?.endsWith('dss-fast.exe')).toBe(true);
+    expect(resolveRustBinaryPath({ binaryPath: '/nonexistent/path/to/dss-fast' })).toBeNull();
+  });
+
+  it('falls back transparently to pure JS when disabled or binary is absent', () => {
+    const dir = createTempDir('fallback');
+    writeFileSync(path.join(dir, 'sample.ts'), 'export const color = "#112233";\n', 'utf8');
+
+    const disabledHash = batchHashDirectory(dir, { env: { DSS_RUST_DISABLE: '1' } });
+    expect(disabledHash.engine).toBe('js-fallback');
+    expect(disabledHash.fileCount).toBe(1);
+
+    const missingBinHash = batchHashDirectory(dir, {
+      binaryPath: path.join(dir, 'missing-dss-fast'),
+      env: {},
+    });
+    expect(missingBinHash.engine).toBe('js-fallback');
+    expect(missingBinHash.files).toEqual(disabledHash.files);
+
+    expect(() =>
+      batchHashDirectory(dir, {
+        forceEngine: 'rust',
+        binaryPath: path.join(dir, 'missing-dss-fast'),
+      }),
+    ).toThrow(/could not be found/i);
+  });
+
+  it('matches Rust and pure-JS 100% on empty directories', () => {
+    const dir = createTempDir('empty');
+
+    const rustHash = batchHashDirectory(dir, { forceEngine: 'rust' });
+    const jsHash = batchHashDirectory(dir, { forceEngine: 'js' });
+    expect(rustHash.engine).toBe('rust');
+    expect(jsHash.engine).toBe('js-fallback');
+    expect({ files: rustHash.files, fileCount: rustHash.fileCount }).toEqual({
+      files: jsHash.files,
+      fileCount: jsHash.fileCount,
+    });
+
+    const rustLeaks = batchScanDirectoryLeaks(dir, { forceEngine: 'rust' });
+    const jsLeaks = batchScanDirectoryLeaks(dir, { forceEngine: 'js' });
+    expect({ findings: rustLeaks.findings, filesScanned: rustLeaks.filesScanned }).toEqual({
+      findings: jsLeaks.findings,
+      filesScanned: jsLeaks.filesScanned,
+    });
+
+    const rustAudit = batchAuditTokenViolations(dir, { forceEngine: 'rust' });
+    const jsAudit = batchAuditTokenViolations(dir, { forceEngine: 'js' });
+    expect({ findings: rustAudit.findings, filesScanned: rustAudit.filesScanned }).toEqual({
+      findings: jsAudit.findings,
+      filesScanned: jsAudit.filesScanned,
+    });
+  });
+
+  it('matches Rust and pure-JS 100% on nested Unicode corpus, binaries, leaks, secrets, and token audits', () => {
+    const dir = createTempDir('parity');
+    mkdirSync(path.join(dir, 'src/컴포넌트/중첩'), { recursive: true });
+    mkdirSync(path.join(dir, 'styles'), { recursive: true });
+    mkdirSync(path.join(dir, 'node_modules/ignored-pkg'), { recursive: true });
+    mkdirSync(path.join(dir, 'dist'), { recursive: true });
+
+    // Non-ASCII Korean filename + TSX violations + Unix path leak
+    writeFileSync(
+      path.join(dir, 'src/컴포넌트/중첩/버튼.tsx'),
+      [
+        'export const 버튼 = () => (',
+        '  <button style={{ padding: "12px", color: "#ff0055" }} data-ok="#ffffff">',
+        '    <span style={{ color: "var(--dss-color-ink)" }}>#abcdef</span>',
+        '    <span style={{ borderRadius: "10px" }}>확인</span>',
+        '    <span style={{ borderRadius: "var(--dss-radius-md)" }}>안전</span>',
+        '  </button>',
+        ');',
+        '// leaked path: /Users/alice/workspace and /private/tmp/cache',
+      ].join('\n'),
+      'utf8',
+    );
+
+    // Non-ASCII Japanese filename + CSS rules + Windows raw/escaped/slash leaks
+    writeFileSync(
+      path.join(dir, '設定.css'),
+      [
+        '/* 日本語スタイル */',
+        '.card { color: #abc; background: #1234; border-radius: 8px; }',
+        '.token-ok { color: var(--dss-ink, #ff0055); border-radius: var(--dss-radius-sm); }',
+        '/* C:\\Users\\dev\\file and "C:\\\\Users\\\\dev\\\\json" and c:/users/dev/url */',
+      ].join('\n'),
+      'utf8',
+    );
+
+    // HTML inline style + secrets + non-secret false-positive guards
+    writeFileSync(
+      path.join(dir, 'index.html'),
+      [
+        '<!doctype html>',
+        '<div style="margin: 16px; color: #000000">Hi</div>',
+        '<div style="color: var(--dss-color-ink)">Clean</div>',
+        '<!-- /home/dev/repo /private/var/log /Volumes/Drive/x /root/.ssh -->',
+        '<!-- task-1234567890abcdef123456 is safe -->',
+        '<!-- sk-proj-1234567890abcdef123456 -->',
+        '<!-- ghp_1234567890abcdef1234567890abcd -->',
+        '<!-- -----BEGIN PRIVATE KEY----- -->',
+      ].join('\r\n'),
+      'utf8',
+    );
+
+    // .env file with real-shaped secret and safe placeholder
+    writeFileSync(
+      path.join(dir, 'sample.env'),
+      [
+        '# comment',
+        'OPENAI_API_KEY=your_placeholder_key_here',
+        'export GITHUB_TOKEN="live_9876543210abcdef"',
+      ].join('\n'),
+      'utf8',
+    );
+
+    // Generated tokens.css (should be skipped by audit-tokens rules, still hashed and leak-scanned)
+    writeFileSync(
+      path.join(dir, 'styles/tokens.css'),
+      ':root { --brand: #ff0055; border-radius: 6px; }\n',
+      'utf8',
+    );
+
+    // Binary file with NUL bytes (hashed, but skipped by text scanners)
+    writeFileSync(
+      path.join(dir, 'asset.bin'),
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x2f, 0x55, 0x73, 0x65, 0x72, 0x73, 0x2f]),
+    );
+
+    // Excluded files
+    writeFileSync(
+      path.join(dir, 'node_modules/ignored-pkg/index.ts'),
+      'const leak = "/Users/ignored"; const hex = "#ff00ff";\n',
+      'utf8',
+    );
+    writeFileSync(path.join(dir, 'dist/out.js'), 'const leak = "/home/ignored";\n', 'utf8');
+
+    // 1. hash-tree parity
+    const rustHash = batchHashDirectory(dir, { forceEngine: 'rust' });
+    const jsHash = batchHashDirectory(dir, { forceEngine: 'js' });
+    expect(rustHash.fileCount).toBe(6);
+    expect(Object.keys(rustHash.files)).toEqual(Object.keys(jsHash.files));
+    expect(rustHash.files).toEqual(jsHash.files);
+
+    // Custom empty exclude includes node_modules and dist
+    const rustHashAll = batchHashDirectory(dir, { forceEngine: 'rust', exclude: [] });
+    const jsHashAll = batchHashDirectory(dir, { forceEngine: 'js', exclude: [] });
+    expect(rustHashAll.fileCount).toBe(8);
+    expect(rustHashAll.files).toEqual(jsHashAll.files);
+
+    // 2. scan-leaks parity
+    const rustLeaks = batchScanDirectoryLeaks(dir, { forceEngine: 'rust' });
+    const jsLeaks = batchScanDirectoryLeaks(dir, { forceEngine: 'js' });
+    expect(rustLeaks.filesScanned).toBe(5); // asset.bin skipped
+    expect(rustLeaks.filesScanned).toBe(jsLeaks.filesScanned);
+    expect(rustLeaks.findings).toEqual(jsLeaks.findings);
+    const leakRules = new Set(rustLeaks.findings.map((f) => f.rule));
+    expect(leakRules).toEqual(
+      new Set([
+        'unix-users-path',
+        'unix-home-path',
+        'unix-private-var-path',
+        'unix-private-tmp-path',
+        'unix-volumes-path',
+        'unix-root-path',
+        'windows-raw-users-path',
+        'windows-escaped-users-path',
+        'windows-slash-users-path',
+        'secret-sk-token',
+        'secret-ghp-token',
+        'secret-private-key',
+        'secret-env-token',
+      ]),
+    );
+
+    // 3. audit-tokens parity (with allowedHex)
+    const allowedHex = ['#ffffff', '000000'];
+    const rustAudit = batchAuditTokenViolations(dir, { forceEngine: 'rust', allowedHex });
+    const jsAudit = batchAuditTokenViolations(dir, { forceEngine: 'js', allowedHex });
+    expect(rustAudit.filesScanned).toBe(4); // 버튼.tsx, 設定.css, index.html, tokens.css
+    expect(rustAudit.filesScanned).toBe(jsAudit.filesScanned);
+    expect(rustAudit.findings).toEqual(jsAudit.findings);
+    expect(rustAudit.findings.some((f) => f.found.toLowerCase() === '#ffffff')).toBe(false);
+    expect(rustAudit.findings.some((f) => f.found.toLowerCase() === '#000000')).toBe(false);
+    expect(rustAudit.findings.some((f) => f.rule === 'raw-color-literal')).toBe(true);
+    expect(rustAudit.findings.some((f) => f.rule === 'hardcoded-radius')).toBe(true);
+    expect(rustAudit.findings.some((f) => f.rule === 'inline-untokenized-style')).toBe(true);
+  });
+
+  it('throws on nonexistent root identically on both engines', () => {
+    const missing = path.join(os.tmpdir(), 'dss-definitely-does-not-exist-987654');
+    expect(() => batchHashDirectory(missing, { forceEngine: 'rust' })).toThrow();
+    expect(() => batchHashDirectory(missing, { forceEngine: 'js' })).toThrow();
+  });
+});
