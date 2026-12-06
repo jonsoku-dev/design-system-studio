@@ -10,8 +10,8 @@
 
 | 대상 호스트 | 아카이브 파일 | 크기 (bytes) | 포함 파일 수 | SHA-256 |
 | --- | --- | ---: | ---: | --- |
-| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 1,042,338 | 22 | `f3526d3c36608164636ae23ff2b46f86773ec069b01280883e55265e76dfafc8` |
-| Codex | `design-system-studio-codex-v1.0.0.zip` | 1,046,396 | 22 | `0b90afe0fa0c12b58733fa44fca70ed67d088a8d3ffad0e9ef68acc5e2d17555` |
+| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 1,055,212 | 22 | `027856f968fa7e601999150637508480b9f0418e230711e0a32c042f1a5ac5b7` |
+| Codex | `design-system-studio-codex-v1.0.0.zip` | 1,059,256 | 22 | `eb65897d81bfd24c8943619e41a3b0dccbe69713ac2aec231e0fce2a0cd61cf8` |
 
 압축 해제 전 체크섬을 검증하세요:
 
@@ -79,12 +79,14 @@ Codex가 플러그인 루트에서 `.mcp.json`을 실행할 때 `DSS_WORKSPACE`�
 
 Claude와 Codex 모두 동일한 공용 MCP 서버(`runtime/mcp-server.mjs`), CLI(`runtime/cli.mjs`), 로컬 Studio(`runtime/studio-server.mjs`)를 사용합니다.
 
-### 로컬 Studio 실행
-- **대화형 MCP 도구**: 에이전트에게 "로컬 Studio 워크벤치를 열어줘"라고 요청하면 `dss_studio_start`가 `http://127.0.0.1:<port>`를 반환합니다.
-- **CLI 직접 실행**:
+### 로컬 Studio 실행 및 운영자 시크릿 (`DSS_STUDIO_OPERATOR_SECRET`)
+- **대화형 MCP 도구**: 에이전트에게 "로컬 Studio 워크벤치를 열어줘"라고 요청하면 `dss_studio_start`가 `http://127.0.0.1:<port>`를 반환합니다 (보안상 `operatorSecret` 값은 MCP 응답·HTML·`/api/state`에 절대 노출되지 않습니다).
+- **CLI 직접 실행 (고권한 승인·배포 게이트용 Out-of-Band 시크릿 지정)**:
 ```bash
+DSS_STUDIO_OPERATOR_SECRET="replace-with-your-local-secret" \
 node ./design-system-studio-codex/runtime/cli.mjs studio --port 4173 --workspace .
 ```
+- 승인 토큰 발급(`/api/approvals/issue-token`), npm 배포 토큰 발급·실행(`/api/npm/issue-publish-token`, `/api/npm/publish`), Scope B 외부 Opt-In(`/api/self-improvement/external-opt-in`) 호출 시 `DSS_STUDIO_OPERATOR_SECRET` 값을 `X-DSS-Operator-Secret` 헤더로 전달해야 합니다.
 
 ### 주요 CLI 명령 예시
 ```bash
