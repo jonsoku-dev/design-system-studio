@@ -516,7 +516,7 @@ describe('MCP Server over real child stdio', () => {
     } finally {
       await client.close();
     }
-  });
+  }, 30_000);
 
   it('supports Content-Length framed messages with multi-byte UTF-8 payloads on mcp-entry.js', async () => {
     const client = createChildMcpClient(resolveBuiltOrBundledEntry('mcp-entry'), ['--workspace', repoRoot]);

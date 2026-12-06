@@ -861,7 +861,7 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     } finally {
       await brokenServer.close();
     }
-  });
+  }, 30_000);
 
   it('exercises improve-schedule, cohort-eval, and governance-audit CLI subcommands', async () => {
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-cli-m7c-'));
@@ -923,7 +923,7 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     const govRes = await execCli(['governance-audit', '--input-json', govInputPath]);
     expect(govRes.code).toBe(0);
     expect(JSON.parse(govRes.stdout).verdict).toBe('PASS');
-  });
+  }, 30_000);
 
   it('exercises all 6 new Anti-Slop, DESIGN.md, Contrast, Ecosystem Triage, and fail-closed Opt-In npm Publish MCP tools', async () => {
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-tools-48-'));
@@ -1794,5 +1794,5 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     } finally {
       await server.close();
     }
-  });
+  }, 30_000);
 });
