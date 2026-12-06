@@ -408,7 +408,8 @@ function buildCrossLocaleMatrix(
   });
 }
 
-const HARDENED_GIT_CONFIG_ARGS = [
+const HARDENED_GIT_DISCOVERY_ARGS = [
+  '--no-pager',
   '-c',
   'core.fsmonitor=false',
   '-c',
@@ -420,6 +421,8 @@ const HARDENED_GIT_CONFIG_ARGS = [
   '-c',
   'core.pager=cat',
   '-c',
+  'core.askPass=false',
+  '-c',
   'credential.helper=',
   '-c',
   'diff.external=',
@@ -427,194 +430,196 @@ const HARDENED_GIT_CONFIG_ARGS = [
   'protocol.ext.allow=never',
 ] as const;
 
-function unescapeGitConfigSubsection(raw: string): string {
-  return raw.replace(/\\(.)/g, '$1');
+const BASELINE_HARDENED_GIT_CONFIG_ENTRIES: ReadonlyArray<readonly [string, string]> = [
+  ['core.fsmonitor', 'false'],
+  ['core.hooksPath', '/dev/null'],
+  ['core.sshCommand', 'false'],
+  ['core.editor', 'false'],
+  ['core.pager', 'cat'],
+  ['core.askPass', 'false'],
+  ['credential.helper', ''],
+  ['diff.external', ''],
+  ['protocol.ext.allow', 'never'],
+];
+
+const CORE_SAFE_OVERRIDE_VALUES: Readonly<Record<string, readonly [string, string]>> = {
+  fsmonitor: ['core.fsmonitor', 'false'],
+  hookspath: ['core.hooksPath', '/dev/null'],
+  sshcommand: ['core.sshCommand', 'false'],
+  editor: ['core.editor', 'false'],
+  pager: ['core.pager', 'cat'],
+  askpass: ['core.askPass', 'false'],
+};
+
+function buildHardenedGitEnv(
+  configOverrides: ReadonlyArray<readonly [string, string]> = [],
+): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  delete env['GIT_CONFIG'];
+  delete env['GIT_CONFIG_COUNT'];
+  for (const key of Object.keys(env)) {
+    if (/^GIT_CONFIG_(?:KEY|VALUE)_\d+$/.test(key)) {
+      delete env[key];
+    }
+  }
+  env['GIT_CONFIG_NOSYSTEM'] = '1';
+  env['GIT_CONFIG_GLOBAL'] = '/dev/null';
+  env['GIT_TERMINAL_PROMPT'] = '0';
+  env['GIT_EXTERNAL_DIFF'] = '';
+  env['GIT_CONFIG_PARAMETERS'] = '';
+
+  if (configOverrides.length > 0) {
+    env['GIT_CONFIG_COUNT'] = String(configOverrides.length);
+    for (let i = 0; i < configOverrides.length; i += 1) {
+      const [key, value] = configOverrides[i]!;
+      env[`GIT_CONFIG_KEY_${i}`] = key;
+      env[`GIT_CONFIG_VALUE_${i}`] = value;
+    }
+  }
+
+  return env;
 }
 
-function discoverRepoGitConfigFiles(startDir: string): string[] {
-  const found: string[] = [];
-  let current = path.resolve(startDir);
-  let dotGitPath: string | null = null;
+function collectRepoGitConfigNeutralizationEntries(
+  startDirs: readonly string[],
+): Array<[string, string]> {
+  const overrides = new Map<string, string>(BASELINE_HARDENED_GIT_CONFIG_ENTRIES);
+  const visitedDirs = new Set<string>();
+  const discoveryEnv = buildHardenedGitEnv();
 
-  for (let depth = 0; depth < 64; depth += 1) {
-    const candidate = path.join(current, '.git');
-    if (existsSync(candidate)) {
-      dotGitPath = candidate;
-      break;
-    }
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    current = parent;
-  }
+  const inspectConfigList = (rawOutput: string): void => {
+    for (const entry of rawOutput.split('\0')) {
+      if (!entry) continue;
+      const newlineIdx = entry.indexOf('\n');
+      const rawKey = newlineIdx === -1 ? entry : entry.slice(0, newlineIdx);
+      if (!rawKey) continue;
 
-  if (!dotGitPath) return found;
-
-  let gitDir: string | null = null;
-  try {
-    const stat = lstatSync(dotGitPath);
-    if (stat.isDirectory()) {
-      gitDir = dotGitPath;
-    } else if (stat.isFile()) {
-      const content = readFileSync(dotGitPath, 'utf8');
-      const match = /^\s*gitdir:\s*(.+?)\s*$/im.exec(content);
-      if (match?.[1]) {
-        gitDir = path.resolve(path.dirname(dotGitPath), match[1].trim());
+      const filterMatch = /^filter\.(.+)\.(smudge|clean|process)$/i.exec(rawKey);
+      if (filterMatch?.[1]) {
+        const name = filterMatch[1];
+        overrides.set(`filter.${name}.smudge`, '');
+        overrides.set(`filter.${name}.clean`, '');
+        overrides.set(`filter.${name}.process`, '');
+        overrides.set(`filter.${name}.required`, 'false');
+        continue;
       }
-    }
-  } catch {
-    return found;
-  }
 
-  if (!gitDir) return found;
-
-  const candidateDirs = [gitDir];
-  const commonDirFile = path.join(gitDir, 'commondir');
-  if (existsSync(commonDirFile)) {
-    try {
-      const commonRel = readFileSync(commonDirFile, 'utf8').trim();
-      if (commonRel) {
-        candidateDirs.push(path.resolve(gitDir, commonRel));
+      const diffMatch = /^diff\.(.+)\.(textconv|command)$/i.exec(rawKey);
+      if (diffMatch?.[1]) {
+        const name = diffMatch[1];
+        overrides.set(`diff.${name}.textconv`, '');
+        overrides.set(`diff.${name}.command`, '');
+        continue;
       }
-    } catch {
-      // Ignore unreadable commondir
-    }
-  }
 
-  const seen = new Set<string>();
-  for (const dir of candidateDirs) {
-    for (const fileName of ['config', 'config.worktree']) {
-      const cfgPath = path.join(dir, fileName);
-      if (existsSync(cfgPath)) {
-        const resolved = path.resolve(cfgPath);
-        if (!seen.has(resolved)) {
-          seen.add(resolved);
-          found.push(resolved);
-        }
+      const mergeMatch = /^merge\.(.+)\.driver$/i.exec(rawKey);
+      if (mergeMatch?.[1]) {
+        const name = mergeMatch[1];
+        overrides.set(`merge.${name}.driver`, '');
+        continue;
       }
-    }
-  }
-  return found;
-}
 
-function collectRepoGitConfigNeutralizationArgs(startDirs: readonly string[]): string[] {
-  const filterNames = new Set<string>();
-  const diffNames = new Set<string>();
-  const visitedFiles = new Set<string>();
-
-  const scanConfigFile = (filePath: string, depth: number): void => {
-    if (depth > 5) return;
-    const resolved = path.resolve(filePath);
-    if (visitedFiles.has(resolved) || !existsSync(resolved)) return;
-    visitedFiles.add(resolved);
-
-    let content = '';
-    try {
-      content = readFileSync(resolved, 'utf8');
-    } catch {
-      return;
-    }
-
-    let inIncludeSection = false;
-    for (const rawLine of content.split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (!line || line.startsWith('#') || line.startsWith(';')) continue;
-
-      if (line.startsWith('[')) {
-        inIncludeSection = /^\[\s*include(?:if\b[^\]]*)?\s*\]/i.test(line);
-        const sectionMatch =
-          /^\[\s*(filter|diff)(?:\s+"((?:\\.|[^"\\])*)"|\.([^\s\]]+))\s*\]/i.exec(line);
-        if (sectionMatch) {
-          const kind = sectionMatch[1]!.toLowerCase();
-          const name =
-            sectionMatch[2] !== undefined
-              ? unescapeGitConfigSubsection(sectionMatch[2])
-              : sectionMatch[3]!;
-          if (name) {
-            if (kind === 'filter') filterNames.add(name);
-            else if (kind === 'diff') diffNames.add(name);
-          }
+      const coreMatch = /^core\.(fsmonitor|hookspath|sshcommand|editor|pager|askpass)$/i.exec(
+        rawKey,
+      );
+      if (coreMatch?.[1]) {
+        const safe = CORE_SAFE_OVERRIDE_VALUES[coreMatch[1].toLowerCase()];
+        if (safe) {
+          overrides.set(safe[0], safe[1]);
         }
         continue;
       }
 
-      if (inIncludeSection) {
-        const incMatch = /^path\s*=\s*(.+?)\s*(?:[#;].*)?$/i.exec(line);
-        if (incMatch?.[1]) {
-          let incPath = incMatch[1].trim();
-          if (
-            (incPath.startsWith('"') && incPath.endsWith('"')) ||
-            (incPath.startsWith("'") && incPath.endsWith("'"))
-          ) {
-            incPath = incPath.slice(1, -1);
-          }
-          if (incPath && !incPath.startsWith('~')) {
-            scanConfigFile(path.resolve(path.dirname(resolved), incPath), depth + 1);
-          }
-        }
+      if (/^credential\.(?:.+\.)?helper$/i.test(rawKey)) {
+        overrides.set(rawKey, '');
       }
     }
   };
 
-  for (const dir of startDirs) {
-    if (!dir) continue;
-    for (const cfgFile of discoverRepoGitConfigFiles(dir)) {
-      scanConfigFile(cfgFile, 0);
+  for (const rawDir of startDirs) {
+    if (!rawDir) continue;
+    const resolvedDir = path.resolve(rawDir);
+    if (visitedDirs.has(resolvedDir) || !existsSync(resolvedDir)) continue;
+    visitedDirs.add(resolvedDir);
+
+    // M14 H1: Delegate config & arbitrary-depth include parsing to git itself
+    // (handles [core][filter "x"], [include]path=..., >5 nested includes, and '=' in subsection names).
+    const listed = execFileSync(
+      'git',
+      [...HARDENED_GIT_DISCOVERY_ARGS, 'config', '--list', '--includes', '--null'],
+      {
+        cwd: resolvedDir,
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: discoveryEnv,
+      },
+    );
+    if (typeof listed === 'string' && listed.length > 0) {
+      inspectConfigList(listed);
+    }
+
+    // Also inspect common gitdir config explicitly if this directory is a linked worktree
+    // whose common gitdir differs from its local gitdir.
+    try {
+      const commonDirRaw = execFileSync(
+        'git',
+        [...HARDENED_GIT_DISCOVERY_ARGS, 'rev-parse', '--git-common-dir'],
+        {
+          cwd: resolvedDir,
+          encoding: 'utf8',
+          stdio: 'pipe',
+          env: discoveryEnv,
+        },
+      ).trim();
+      if (commonDirRaw) {
+        const commonConfigPath = path.resolve(resolvedDir, commonDirRaw, 'config');
+        if (existsSync(commonConfigPath)) {
+          const commonListed = execFileSync(
+            'git',
+            [
+              ...HARDENED_GIT_DISCOVERY_ARGS,
+              'config',
+              '--file',
+              commonConfigPath,
+              '--list',
+              '--includes',
+              '--null',
+            ],
+            {
+              cwd: resolvedDir,
+              encoding: 'utf8',
+              stdio: 'pipe',
+              env: discoveryEnv,
+            },
+          );
+          if (typeof commonListed === 'string' && commonListed.length > 0) {
+            inspectConfigList(commonListed);
+          }
+        }
+      }
+    } catch {
+      // Not a git worktree with a separate common config; primary --list already succeeded.
     }
   }
 
-  const dynamicArgs: string[] = [];
-  for (const name of [...filterNames].sort((a, b) => a.localeCompare(b))) {
-    dynamicArgs.push(
-      '-c',
-      `filter.${name}.smudge=`,
-      '-c',
-      `filter.${name}.clean=`,
-      '-c',
-      `filter.${name}.process=`,
-      '-c',
-      `filter.${name}.required=false`,
-    );
-  }
-  for (const name of [...diffNames].sort((a, b) => a.localeCompare(b))) {
-    dynamicArgs.push(
-      '-c',
-      `diff.${name}.textconv=`,
-      '-c',
-      `diff.${name}.command=`,
-    );
-  }
-  return dynamicArgs;
-}
-
-function buildHardenedGitEnv(): NodeJS.ProcessEnv {
-  return {
-    ...process.env,
-    GIT_CONFIG_NOSYSTEM: '1',
-    GIT_CONFIG_GLOBAL: '/dev/null',
-    GIT_TERMINAL_PROMPT: '0',
-    GIT_EXTERNAL_DIFF: '',
-  };
+  return [...overrides.entries()].sort(([a], [b]) => a.localeCompare(b));
 }
 
 function runHardenedGit(
   args: readonly string[],
   options: { cwd: string; repoRoot?: string; stdio?: 'pipe' | 'ignore' },
 ): string {
-  const neutralizationArgs = collectRepoGitConfigNeutralizationArgs(
+  const neutralizationEntries = collectRepoGitConfigNeutralizationEntries(
     options.repoRoot && options.repoRoot !== options.cwd
       ? [options.repoRoot, options.cwd]
       : [options.cwd],
   );
-  const res = execFileSync(
-    'git',
-    [...HARDENED_GIT_CONFIG_ARGS, ...neutralizationArgs, ...args],
-    {
-      cwd: options.cwd,
-      encoding: 'utf8',
-      stdio: options.stdio ?? 'pipe',
-      env: buildHardenedGitEnv(),
-    },
-  );
+  const res = execFileSync('git', ['--no-pager', ...args], {
+    cwd: options.cwd,
+    encoding: 'utf8',
+    stdio: options.stdio ?? 'pipe',
+    env: buildHardenedGitEnv(neutralizationEntries),
+  });
   return typeof res === 'string' ? res : '';
 }
 

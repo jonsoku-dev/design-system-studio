@@ -46,6 +46,7 @@ claude plugin validate --strict ./path/to/design-system-studio-claude
 - `DSS_WORKSPACE`: 작업 프로젝트 루트 경로 (미지정 시 현재 작업 디렉터리 기준 탐색)
 - `DSS_KNOWLEDGE_DIR`: 버전별 벤치마크 지식 디렉터리 (미지정 시 번들 내 `./knowledge/v1.0.0` 자동 사용)
 - `DSS_STATE_DIR`: 로컬 상태·이력·자가개선 데이터 저장 경로 (기본값: `<workspace>/.dss`)
+- `DSS_STUDIO_OPERATOR_SECRET`: 로컬 Studio의 권한 승인·npm 배포 토큰 발급·외부 Opt-In 엔드포인트 보호용 Out-of-Band 운영자 시크릿 (미지정 시 프로세스마다 무작위 시크릿을 생성하며, MCP 응답·HTML·`/api/state`에는 절대 노출되지 않습니다)
 
 ### 제공되는 48개 MCP 도구 요약
 
@@ -78,8 +79,11 @@ claude plugin validate --strict ./path/to/design-system-studio-claude
 
 ### CLI로 직접 실행
 ```bash
+DSS_STUDIO_OPERATOR_SECRET="replace-with-your-local-secret" \
 node ./path/to/design-system-studio-claude/runtime/cli.mjs studio --port 4173 --workspace .
 ```
+
+> **운영자 시크릿 (`DSS_STUDIO_OPERATOR_SECRET`)**: 승인 토큰 발급(`/api/approvals/issue-token`), npm 배포 토큰 발급·실행(`/api/npm/issue-publish-token`, `/api/npm/publish`), Scope B 외부 프로젝트 Opt-In(`/api/self-improvement/external-opt-in`) 등 고권한 엔드포인트는 세션 쿠키·논스와 함께 `X-DSS-Operator-Secret` 헤더를 필수로 검증합니다. MCP 대화(`dss_studio_start`)로 Studio를 실행할 때도 시크릿 값은 반환되지 않으므로, 고권한 UI/API를 직접 호출하려면 실행 전 환경 변수 `DSS_STUDIO_OPERATOR_SECRET`을 Out-of-Band로 설정하세요.
 
 Studio에서 컬러·Radius·Spacing·모션 등을 직접 수정하면 Claude 대화와 동일한 SSOT에 반영되며, `dss_history_rollback`으로 언제든 이전 리비전으로 되돌릴 수 있습니다.
 

@@ -4,6 +4,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -28,6 +29,7 @@ import {
 import {
   planNpmPublish,
   PreferenceStore,
+  ReferencePathTraversalError,
   type DirectionCandidate,
   type InterviewSession,
   type NpmPublishCommandRunner,
@@ -255,18 +257,138 @@ function normalizePersistedApprovalTokenRecord(
   };
 }
 
-function canonicalizeTokenPath(targetPath: string): string {
-  const resolved = path.resolve(targetPath);
-  const tail: string[] = [];
-  let current = resolved;
-  while (!existsSync(current)) {
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    tail.unshift(path.basename(current));
-    current = parent;
+const PROTECTED_TOKEN_SYMLINK_TARGET_PATTERN =
+  /(^|\/)(?:\.git|\.dss|\.dss-studio|\.env(?:rc|[._-][^/]*)?|\.npmrc)(\/|$)/i;
+
+function isWithinOrEqualTokenPath(candidate: string, root: string): boolean {
+  const rel = path.relative(root, candidate);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+function canonicalizeTokenPath(
+  targetPath: string,
+  options: {
+    allowedCanonicalRoots?: readonly string[];
+    baseRoot?: string;
+    rejectProtectedSymlinkTargets?: boolean;
+  } = {},
+): string {
+  const abs = path.resolve(targetPath);
+  const parsedRoot = path.parse(abs).root;
+  const segments = abs.slice(parsedRoot.length).split(path.sep).filter(Boolean);
+  const baseRoot = options.baseRoot ?? parsedRoot;
+  const checkProtected = options.rejectProtectedSymlinkTargets !== false;
+
+  let current = parsedRoot;
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i]!;
+    const probe = path.join(current, seg);
+    let stat: ReturnType<typeof lstatSync>;
+    try {
+      stat = lstatSync(probe);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | undefined)?.code;
+      if (code === 'ENOENT') {
+        return path.join(current, ...segments.slice(i));
+      }
+      const traversalErr = new ReferencePathTraversalError(targetPath, baseRoot);
+      traversalErr.message = `Path rejected ("${targetPath}"): unable to inspect segment "${seg}" (${code ?? 'stat error'}).`;
+      throw traversalErr;
+    }
+
+    if (stat.isSymbolicLink()) {
+      let resolvedLink: string;
+      try {
+        resolvedLink = realpathSync(probe);
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException | undefined)?.code;
+        const traversalErr = new ReferencePathTraversalError(targetPath, baseRoot);
+        traversalErr.message = `Symlink rejected ("${targetPath}"): dangling or broken symlink at segment "${seg}" (${code ?? 'realpath failed'}).`;
+        throw traversalErr;
+      }
+
+      const posixResolved = resolvedLink.replace(/\\/g, '/');
+      if (checkProtected && PROTECTED_TOKEN_SYMLINK_TARGET_PATTERN.test(posixResolved)) {
+        const traversalErr = new ReferencePathTraversalError(targetPath, baseRoot);
+        traversalErr.message = `Symlink rejected ("${targetPath}"): symlink at segment "${seg}" resolves to protected path "${resolvedLink}".`;
+        throw traversalErr;
+      }
+
+      if (options.allowedCanonicalRoots && options.allowedCanonicalRoots.length > 0) {
+        const isAncestorOfAllowed = options.allowedCanonicalRoots.some((root) =>
+          isWithinOrEqualTokenPath(root, resolvedLink),
+        );
+        const isInsideAllowed = options.allowedCanonicalRoots.some((root) =>
+          isWithinOrEqualTokenPath(resolvedLink, root),
+        );
+        if (!isAncestorOfAllowed && !isInsideAllowed) {
+          const traversalErr = new ReferencePathTraversalError(targetPath, baseRoot);
+          traversalErr.message = `Symlink rejected ("${targetPath}"): symlink at segment "${seg}" escapes allowed roots.`;
+          throw traversalErr;
+        }
+      }
+
+      current = resolvedLink;
+    } else {
+      current = probe;
+    }
   }
-  const base = existsSync(current) ? realpathSync(current) : current;
-  return tail.length > 0 ? path.join(base, ...tail) : base;
+
+  return current;
+}
+
+function collectBundleDiskEntries(canonicalBundleDir: string): {
+  entries: Map<string, string>;
+  npmrcPaths: string[];
+} {
+  const entries = new Map<string, string>();
+  const npmrcPaths: string[] = [];
+
+  if (!existsSync(canonicalBundleDir)) {
+    return { entries, npmrcPaths };
+  }
+
+  const walk = (dir: string): void => {
+    let dirEntries;
+    try {
+      dirEntries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    dirEntries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of dirEntries) {
+      const fullPath = path.join(dir, entry.name);
+      const rel = path.relative(canonicalBundleDir, fullPath).replace(/\\/g, '/');
+      if (entry.name.toLowerCase() === '.npmrc') {
+        npmrcPaths.push(rel);
+      }
+      if (entry.isSymbolicLink()) {
+        entries.set(rel, 'non-file:symlink');
+        continue;
+      }
+      if (entry.isDirectory()) {
+        if (entry.name === 'node_modules') {
+          continue;
+        }
+        walk(fullPath);
+        continue;
+      }
+      if (entry.isFile()) {
+        try {
+          const bytes = readFileSync(fullPath);
+          entries.set(rel, createHash('sha256').update(bytes).digest('hex'));
+        } catch {
+          entries.set(rel, 'unreadable');
+        }
+        continue;
+      }
+      entries.set(rel, 'non-file:other');
+    }
+  };
+
+  walk(canonicalBundleDir);
+  npmrcPaths.sort((a, b) => a.localeCompare(b));
+  return { entries, npmrcPaths };
 }
 
 interface DiskPublishBinding {
@@ -277,13 +399,14 @@ interface DiskPublishBinding {
   diskPackageName?: string;
   diskVersion?: string;
   diskRegistry?: string;
+  npmrcPaths: string[];
   bundleDigest: string;
 }
 
 /**
  * Pure-Node cryptographic binding of an on-disk npm publish bundle:
- * reads package.json + computes SHA-256 over package.json and sorted tarball files
- * alongside disk packageName, version, access, and effective/disk registry (M13 H2).
+ * reads package.json + computes SHA-256 over package.json and ALL non-node_modules files/dotfiles
+ * (plus any .npmrc paths) alongside disk packageName, version, access, and effective/disk registry (M13 H2 / M14 H2).
  */
 export function computeOnDiskPublishBinding(
   canonicalBundleDir: string,
@@ -342,30 +465,16 @@ export function computeOnDiskPublishBinding(
   const access = plan.access;
   const registry = normalizePublishRegistry(plan.registry);
 
-  const fileSet = new Set<string>(plan.tarballFiles);
-  if (existsSync(pkgPath)) {
-    fileSet.add('package.json');
-  }
-  const sortedFiles = [...fileSet].sort((a, b) => a.localeCompare(b));
-  const fileHashes: Array<[string, string]> = [];
-  for (const rel of sortedFiles) {
-    const fullPath = path.join(canonicalBundleDir, rel);
-    if (!existsSync(fullPath)) {
-      fileHashes.push([rel, 'missing']);
-      continue;
-    }
-    try {
-      const stat = lstatSync(fullPath);
-      if (!stat.isFile()) {
-        fileHashes.push([rel, `non-file:${stat.isSymbolicLink() ? 'symlink' : 'other'}`]);
-        continue;
-      }
-      const bytes = readFileSync(fullPath);
-      fileHashes.push([rel, createHash('sha256').update(bytes).digest('hex')]);
-    } catch {
-      fileHashes.push([rel, 'unreadable']);
+  const { entries: allDiskEntries, npmrcPaths } = collectBundleDiskEntries(canonicalBundleDir);
+  for (const rel of plan.tarballFiles) {
+    const normalizedRel = rel.replace(/\\/g, '/');
+    if (!allDiskEntries.has(normalizedRel)) {
+      allDiskEntries.set(normalizedRel, 'missing');
     }
   }
+  const fileHashes: Array<[string, string]> = [...allDiskEntries.entries()].sort(([a], [b]) =>
+    a.localeCompare(b),
+  );
 
   const bundleDigest = createHash('sha256')
     .update(
@@ -376,6 +485,7 @@ export function computeOnDiskPublishBinding(
         registry,
         diskRegistry: diskRegistry ?? '',
         packageJsonSha256: pkgJsonSha256,
+        npmrcPaths,
         files: fileHashes,
       }),
       'utf8',
@@ -390,6 +500,7 @@ export function computeOnDiskPublishBinding(
     diskPackageName,
     diskVersion,
     diskRegistry,
+    npmrcPaths,
     bundleDigest,
   };
 }
@@ -553,7 +664,15 @@ export function issueHumanPublishToken(
   }
   const ttlMs = clampHumanTokenTtlMs(input.ttlMs);
   const now = Date.now();
-  const canonicalBundleDir = canonicalizeTokenPath(rawBundleDir);
+  const allowedRoots = [
+    canonicalizeTokenPath(state.paths.workspaceRoot, { rejectProtectedSymlinkTargets: false }),
+    canonicalizeTokenPath(state.paths.stateDir, { rejectProtectedSymlinkTargets: false }),
+  ];
+  const canonicalBundleDir = canonicalizeTokenPath(rawBundleDir, {
+    allowedCanonicalRoots: allowedRoots,
+    baseRoot: state.paths.workspaceRoot,
+    rejectProtectedSymlinkTargets: true,
+  });
   const binding = computeOnDiskPublishBinding(canonicalBundleDir, {
     packageName: input.packageName,
     access: input.access,
@@ -567,6 +686,11 @@ export function issueHumanPublishToken(
     err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
     throw err;
   };
+  if (binding.npmrcPaths.length > 0) {
+    failMismatch(
+      `Cannot issue publish token: forbidden .npmrc file(s) detected inside bundleDir (${binding.npmrcPaths.join(', ')}). Remove all .npmrc files before issuing a publish token.`,
+    );
+  }
   if (input.packageName?.trim() && binding.diskPackageName && input.packageName.trim() !== binding.diskPackageName) {
     failMismatch(
       `Cannot issue publish token: requested packageName "${input.packageName.trim()}" does not match on-disk package.json name "${binding.diskPackageName}".`,
@@ -631,14 +755,22 @@ export function consumeHumanPublishToken(
   if (record.used || record.usedAt !== null) return false;
   if (Date.now() > record.expiresAt) return false;
   if (!record.bundleDigest) return false;
-  const canonicalBundleDir = canonicalizeTokenPath(input.bundleDir);
+  const allowedRoots = [
+    canonicalizeTokenPath(state.paths.workspaceRoot, { rejectProtectedSymlinkTargets: false }),
+    canonicalizeTokenPath(state.paths.stateDir, { rejectProtectedSymlinkTargets: false }),
+  ];
+  const canonicalBundleDir = canonicalizeTokenPath(input.bundleDir, {
+    allowedCanonicalRoots: allowedRoots,
+    baseRoot: state.paths.workspaceRoot,
+    rejectProtectedSymlinkTargets: true,
+  });
   if (record.bundleDir !== canonicalBundleDir) return false;
   if (normalizeActorId(record.issuedTo) !== normalizeActorId(input.approvedBy)) {
     return false;
   }
 
-  // M13 H2: Always re-read package.json + compute plan & SHA-256 bundleDigest directly from disk.
-  // NEVER trust caller-supplied version/packageName/registry over on-disk files!
+  // M13 H2 / M14 H2: Always re-read package.json + compute plan & SHA-256 bundleDigest directly from disk
+  // across ALL non-node_modules files/dotfiles, and refuse if ANY .npmrc exists anywhere inside bundleDir.
   const current = computeOnDiskPublishBinding(canonicalBundleDir, {
     packageName: input.packageName,
     access: input.access,
@@ -646,6 +778,9 @@ export function consumeHumanPublishToken(
     visibility: input.visibility,
     allowPublicPrivateOverride: input.allowPublicPrivateOverride,
   });
+  if (current.npmrcPaths.length > 0) {
+    return false;
+  }
 
   if (input.packageName?.trim() && input.packageName.trim() !== current.packageName) {
     return false;

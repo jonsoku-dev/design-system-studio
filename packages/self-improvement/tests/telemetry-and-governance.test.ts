@@ -341,6 +341,8 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
     expect(isNonHumanApproverId('Claude Martin')).toBe(false);
     expect(isNonHumanApproverId('claude.martin')).toBe(false);
     expect(isNonHumanApproverId('Aiko Tanaka')).toBe(false);
+    expect(isNonHumanApproverId('Ai Tanaka')).toBe(false);
+    expect(isNonHumanApproverId('Auto Nakamura')).toBe(false);
     expect(isNonHumanApproverId('김철수')).toBe(false);
     expect(isNonHumanApproverId('田中愛子')).toBe(false);
     expect(isNonHumanApproverId('홍길동')).toBe(false);
@@ -426,6 +428,26 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       'agent',
       'ai-agent',
       'ai-reviewer',
+      'ai-1',
+      'auto-1',
+      'auto',
+      'Auto Worker',
+      'AI Studio',
+      'Auto Ops',
+      'AI Script',
+      'Auto GPT',
+      'AI Claude',
+      'Ｃｌａｕｄｅ',
+      'Ｃｌａｕｄｅ　Ｏｐｕｓ',
+      'ClaudeOpus',
+      'ClaudeSonnet',
+      'ClaudeHaiku',
+      'Claude Fable',
+      'Fable 5',
+      'Kimi K2',
+      'kimi',
+      'fable',
+      'o4',
       'ai',
       '',
     ]) {
@@ -441,6 +463,11 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       `Repo cloned under ${'/Volumes' + '/ClientSSD/private-app'}`,
       'Customer RRN 900101 1234567 verified',
       'Customer RRN 900101\u20135234567 verified',
+      // M14 M4: ENCRYPTED PEM private key, AWS ASIA temporary key, and en-dash / non-breaking-hyphen KR phone & RRN
+      '-----BEGIN ENCRYPTED PRIVATE KEY-----',
+      'Temp AWS key ASIA1234567890ABCDEF',
+      'KR phone en-dash 010\u20131234\u20135678 and nb-hyphen 010\u20119876\u20115432',
+      'KR RRN nb-hyphen 900101\u20111234567 verified',
     ];
     for (const sample of l4Samples) {
       expect(() => assertPrivacySafeExport({ summary: sample })).toThrow(PrivacyViolationError);

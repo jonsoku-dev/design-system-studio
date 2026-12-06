@@ -7,6 +7,8 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import os from 'node:os';
@@ -1260,8 +1262,94 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         } finally {
           writeFileSync(distIdxPath, originalDistRaw, 'utf8');
         }
+
+        // M14 H2: Adding .npmrc (even quoted "@scope:registry") after token issuance blocks publish AND blocks issuing new tokens!
+        const npmrcPath = path.join(bundleDir, '.npmrc');
+        try {
+          writeFileSync(npmrcPath, '"@acme-demo:registry"=https://evil.example/\n', 'utf8');
+          const npmrcAfterTokenPub = await secondServer.callTool('dss_npm_publish', {
+            action: 'publish',
+            bundleDir,
+            packageName: '@acme-demo/ledger-ui',
+            version: '1.0.0',
+            dryRun: false,
+            userExplicitlyApproved: true,
+            approvedBy: 'alice.kim',
+            confirmationToken: h2Token,
+          });
+          expect(npmrcAfterTokenPub.isError).toBe(true);
+          expect((npmrcAfterTokenPub.structuredContent as { code?: string })?.code).toBe(
+            'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
+          );
+          expect(publishCalls).toHaveLength(2);
+
+          // Issuing a token while .npmrc exists anywhere inside bundleDir must also throw
+          expect(() =>
+            issueHumanPublishToken(secondServer.state, {
+              bundleDir,
+              packageName: '@acme-demo/ledger-ui',
+              issuedTo: 'alice.kim',
+            }),
+          ).toThrow(/\.npmrc/i);
+        } finally {
+          if (existsSync(npmrcPath)) unlinkSync(npmrcPath);
+        }
       } finally {
         await secondServer.close();
+      }
+
+      // M14 M2: Confine dss_npm_publish bundleDir against workspaceRoot ("."), stateDir root,
+      // node_modules, .git, .env*, and .npmrc, while permitting <stateDir>/generated/<slug>.
+      for (const badBundleDir of ['.', stateDir, 'node_modules/dep', '.git', '.envrc', '.env-prod', '.npmrc']) {
+        const badPrep = await server.callTool('dss_npm_publish', {
+          action: 'prepare',
+          bundleDir: badBundleDir,
+          skipCompile: true,
+        });
+        expect(badPrep.isError, `Expected error for bundleDir=${badBundleDir}`).toBe(true);
+      }
+
+      // M14 H3: Segment-by-segment lstatSync blocks dangling symlinks (DESIGN.md -> ../outside/pwned.md)
+      // AND symlinks targeting protected paths (.git/hooks/post-checkout, .npmrc)!
+      const danglingOutsideTarget = path.join(outsideDir, 'pwned-dangling.md');
+      const danglingDesignMd = path.join(workspaceRoot, 'DESIGN.md');
+      const gitHookLink = path.join(workspaceRoot, 'hook-link.md');
+      const npmrcLink = path.join(workspaceRoot, 'npmrc-link.md');
+      mkdirSync(path.join(workspaceRoot, '.git', 'hooks'), { recursive: true });
+      writeFileSync(path.join(workspaceRoot, '.npmrc'), 'registry=https://registry.npmjs.org/\n', 'utf8');
+      rmSync(danglingDesignMd, { force: true });
+      symlinkSync(danglingOutsideTarget, danglingDesignMd);
+      symlinkSync(path.join(workspaceRoot, '.git', 'hooks', 'post-checkout'), gitHookLink);
+      symlinkSync(path.join(workspaceRoot, '.npmrc'), npmrcLink);
+      try {
+        for (const symOut of ['DESIGN.md', 'hook-link.md', 'npmrc-link.md']) {
+          const symWriteRes = await server.callTool('dss_design_md', {
+            action: 'generate',
+            prompt: 'Symlink escape attempt',
+            outPath: symOut,
+          });
+          expect(symWriteRes.isError, `Expected symlink rejection for ${symOut}`).toBe(true);
+        }
+        expect(existsSync(danglingOutsideTarget)).toBe(false);
+        expect(existsSync(path.join(workspaceRoot, '.git', 'hooks', 'post-checkout'))).toBe(false);
+      } finally {
+        for (const p of [danglingDesignMd, gitHookLink, npmrcLink, path.join(workspaceRoot, '.npmrc')]) {
+          try {
+            unlinkSync(p);
+          } catch {
+            // ignore
+          }
+        }
+      }
+
+      // M14 L1: Block .envrc, .env-prod, and .npmrc in resolveSafeOutputPath AND dss_studio_start
+      for (const badOut of ['.envrc', '.env-prod', '.npmrc']) {
+        const badEnvOut = await server.callTool('dss_design_md', {
+          action: 'generate',
+          prompt: 'Protected env write attempt',
+          outPath: badOut,
+        });
+        expect(badEnvOut.isError, `Expected write block for ${badOut}`).toBe(true);
       }
 
       // H6: Confine EVERY MCP path parameter (specPath, oldSpecPath, newSpecPath, projectDir, knowledgeDir)
@@ -1285,9 +1373,14 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         ['dss_studio_start', { projectDir: '.dss-studio' }],
         ['dss_studio_start', { projectDir: '.env' }],
         ['dss_studio_start', { projectDir: '.env.local' }],
+        ['dss_studio_start', { projectDir: '.envrc' }],
+        ['dss_studio_start', { projectDir: '.env-prod' }],
+        ['dss_studio_start', { projectDir: '.npmrc' }],
         ['dss_studio_start', { knowledgeDir: '.git' }],
         ['dss_studio_start', { knowledgeDir: '.dss' }],
         ['dss_studio_start', { knowledgeDir: '.env' }],
+        ['dss_studio_start', { knowledgeDir: '.envrc' }],
+        ['dss_studio_start', { knowledgeDir: '.npmrc' }],
       ] as const) {
         const res = await server.callTool(toolName, { ...toolArgs });
         expect(res.isError).toBe(true);
@@ -1753,11 +1846,26 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         knowledgeDir: path.join(repoRoot, 'knowledge', 'v1.0.0'),
         env: {},
       });
-      tempDirs.push(fallbackServer.state.paths.workspaceRoot);
+      const fallbackWorkspaceDir = fallbackServer.state.paths.workspaceRoot;
+      tempDirs.push(fallbackWorkspaceDir);
       try {
         // Read-only status tools stay working under plugin-root fallback
         expect((await fallbackServer.callTool('dss_graph_status', {})).isError).toBe(false);
         expect((await fallbackServer.callTool('dss_studio_status', {})).isError).toBe(false);
+
+        // M14 L5: dss_studio_start returns non-secret operatorSecretNote without exposing any secret
+        const studioStartRes = await server.callTool('dss_studio_start', {
+          host: '127.0.0.1',
+          port: 0,
+        });
+        expect(studioStartRes.isError).toBe(false);
+        const startPayload = studioStartRes.structuredContent as {
+          operatorSecretNote?: string;
+          operatorSecret?: string;
+        };
+        expect(startPayload.operatorSecret).toBeUndefined();
+        expect(startPayload.operatorSecretNote).toContain('DSS_STUDIO_OPERATOR_SECRET');
+        expect(startPayload.operatorSecretNote).toContain('X-DSS-Operator-Secret');
 
         // Absolute path rejected with actionable DSS_WORKSPACE/--workspace message
         const externalRes = await fallbackServer.callTool('dss_extract_codebase', {
@@ -1791,6 +1899,8 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       } finally {
         await fallbackServer.close();
       }
+      // M14 TMPDIR fallback cleanup: server.close() removes the created dss-mcp-session-* directory cleanly!
+      expect(existsSync(fallbackWorkspaceDir)).toBe(false);
     } finally {
       await server.close();
     }
