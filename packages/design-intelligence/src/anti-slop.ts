@@ -2429,8 +2429,28 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
     },
     {
       regex:
-        /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?python3?\s+(?:--?[a-z0-9_-]+(?:=[^\s;|&]+)?\s+)*-[a-z]*c\b[^\n]*?(?:\b(?:exec|eval)\s*\(|\b(?:urlopen|urllib|requests\.get)\b)/i,
-      detail: 'Executes dynamic inline Python (-c) using exec/eval or network retrieval (urlopen/urllib/requests.get).',
+        /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?python3?\s+(?:--?[a-z0-9_:-]+(?:=[^\s;|&]+)?\s+)*-[a-z]*c\b[^\n]*?(?:\b(?:exec|eval)\s*\(|\b(?:urlopen|urllib|requests\.get|http\.client)\b|\b(?:httpx|aiohttp)\.)/i,
+      detail: 'Executes dynamic inline Python (-c) using exec/eval or network retrieval (urlopen/urllib/requests.get/httpx/aiohttp/http.client).',
+    },
+    {
+      regex:
+        /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?(?:node|nodejs|bun|deno)\s+(?:--?[a-z0-9_:-]+(?:=[^\s;|&]+)?\s+)*(?:-[a-z]*[ep]|--eval|--print)(?:\s+|=)(?=[^\n]*?(?:\bfetch\s*\(|require\s*\(\s*['"](?:node:)?(?:https?|undici|axios|got)['"]\s*\)|import\s*\(\s*['"](?:https?:\/\/|(?:node:)?(?:https?|undici|axios|got)['"])|\bhttps?\.get\s*\())(?=[^\n]*?(?:\beval\b|\bnew\s+Function\b|\bFunction\s*\(|\bvm\.run|\bexecSync\b|\bspawnSync\b|\bchild_process\b))[^\n]+/i,
+      detail: 'Executes inline JS (node/bun/deno -e/-p) combining network retrieval with dynamic code/process execution.',
+    },
+    {
+      regex:
+        /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?ruby\s+(?:--?[a-z0-9_:-]+(?:=[^\s;|&]+)?\s+)*-[a-z]*e(?:\s+|=)(?=[^\n]*?(?:\bURI\.open\b|\bopen-uri\b|\bOpenURI\b|\bNet::HTTP\b|https?:\/\/))(?=[^\n]*?(?:\b(?:eval|instance_eval|class_eval|exec|system)\b|`))[^\n]+/i,
+      detail: 'Executes inline Ruby (-e) combining network retrieval with dynamic code/process execution.',
+    },
+    {
+      regex:
+        /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?perl\s+(?:--?[a-z0-9_:-]+(?:=[^\s;|&]+)?\s+)*-[a-z]*[eE](?:\s+|=)(?=[^\n]*?(?:\bget\s*\(|\bLWP::Simple\b|\bHTTP::Tiny\b|https?:\/\/))(?=[^\n]*?\b(?:eval|exec|system|qx)\b)[^\n]+/i,
+      detail: 'Executes inline Perl (-e/-E) combining network retrieval with dynamic code/process execution.',
+    },
+    {
+      regex:
+        /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?php\s+(?:--?[a-z0-9_:-]+(?:=[^\s;|&]+)?\s+)*-[a-z]*r(?:\s+|=)(?=[^\n]*?(?:\b(?:file_get_contents|curl_exec|fopen)\b|https?:\/\/))(?=[^\n]*?\b(?:eval|exec|system|passthru|shell_exec)\b)[^\n]+/i,
+      detail: 'Executes inline PHP (-r) combining network retrieval with dynamic code/process execution.',
     },
     {
       regex:

@@ -95,7 +95,7 @@ export interface WorktreeExperimentResult {
   passed: boolean;
   executed: boolean;
   syntaxValidated: boolean;
-  executionMode: 'dry-run-validated' | 'sandboxed-executed';
+  executionMode: 'dry-run-validated' | 'sandboxed-executed' | 'unsandboxed-executed';
   touchedPaths: string[];
   testResult: WorktreeTestExecutionResult;
   gitStatusShort: string;
@@ -280,7 +280,7 @@ function supportsStableNodePermissionModel(): boolean {
 function buildSandboxedTestCommand(
   testCommand: readonly string[],
   realWorktree: string,
-): { cmd: string; args: string[] } {
+): { cmd: string; args: string[]; sandboxed: boolean } {
   const [cmd, ...cmdArgs] = testCommand as [string, ...string[]];
   const isNodeBinary = cmd === process.execPath || cmd === 'node';
   if (
@@ -298,9 +298,10 @@ function buildSandboxedTestCommand(
         '--test-isolation=none',
         ...cmdArgs.slice(1),
       ],
+      sandboxed: true,
     };
   }
-  return { cmd, args: cmdArgs };
+  return { cmd, args: cmdArgs, sandboxed: false };
 }
 
 function validateDryRunSyntax(
@@ -408,28 +409,6 @@ function buildCrossLocaleMatrix(
   });
 }
 
-const HARDENED_GIT_DISCOVERY_ARGS = [
-  '--no-pager',
-  '-c',
-  'core.fsmonitor=false',
-  '-c',
-  'core.hooksPath=/dev/null',
-  '-c',
-  'core.sshCommand=false',
-  '-c',
-  'core.editor=false',
-  '-c',
-  'core.pager=cat',
-  '-c',
-  'core.askPass=false',
-  '-c',
-  'credential.helper=',
-  '-c',
-  'diff.external=',
-  '-c',
-  'protocol.ext.allow=never',
-] as const;
-
 const BASELINE_HARDENED_GIT_CONFIG_ENTRIES: ReadonlyArray<readonly [string, string]> = [
   ['core.fsmonitor', 'false'],
   ['core.hooksPath', '/dev/null'],
@@ -437,9 +416,25 @@ const BASELINE_HARDENED_GIT_CONFIG_ENTRIES: ReadonlyArray<readonly [string, stri
   ['core.editor', 'false'],
   ['core.pager', 'cat'],
   ['core.askPass', 'false'],
+  ['core.gitProxy', 'false'],
+  ['core.alternateRefsCommand', 'false'],
   ['credential.helper', ''],
   ['diff.external', ''],
   ['protocol.ext.allow', 'never'],
+  ['protocol.allow', 'never'],
+  ['protocol.file.allow', 'never'],
+  ['protocol.ssh.allow', 'never'],
+  ['protocol.http.allow', 'never'],
+  ['protocol.https.allow', 'never'],
+  ['submodule.recurse', 'false'],
+  ['gpg.program', 'false'],
+  ['gpg.ssh.program', 'false'],
+  ['gpg.x509.program', 'false'],
+];
+
+const HARDENED_GIT_DISCOVERY_ARGS: readonly string[] = [
+  '--no-pager',
+  ...BASELINE_HARDENED_GIT_CONFIG_ENTRIES.flatMap(([key, value]) => ['-c', `${key}=${value}`]),
 ];
 
 const CORE_SAFE_OVERRIDE_VALUES: Readonly<Record<string, readonly [string, string]>> = {
@@ -449,6 +444,9 @@ const CORE_SAFE_OVERRIDE_VALUES: Readonly<Record<string, readonly [string, strin
   editor: ['core.editor', 'false'],
   pager: ['core.pager', 'cat'],
   askpass: ['core.askPass', 'false'],
+  gitproxy: ['core.gitProxy', 'false'],
+  alternaterefscommand: ['core.alternateRefsCommand', 'false'],
+  attributesfile: ['core.attributesFile', '/dev/null'],
 };
 
 function buildHardenedGitEnv(
@@ -458,14 +456,21 @@ function buildHardenedGitEnv(
   delete env['GIT_CONFIG'];
   delete env['GIT_CONFIG_COUNT'];
   for (const key of Object.keys(env)) {
-    if (/^GIT_CONFIG_(?:KEY|VALUE)_\d+$/.test(key)) {
+    if (/^GIT_CONFIG_(?:KEY|VALUE)_/.test(key)) {
       delete env[key];
     }
   }
   env['GIT_CONFIG_NOSYSTEM'] = '1';
   env['GIT_CONFIG_GLOBAL'] = '/dev/null';
   env['GIT_TERMINAL_PROMPT'] = '0';
+  env['GIT_NO_LAZY_FETCH'] = '1';
+  env['GIT_ALLOW_PROTOCOL'] = '';
+  env['GIT_SSH'] = 'false';
+  env['GIT_SSH_COMMAND'] = 'false';
+  env['GIT_ASKPASS'] = '';
   env['GIT_EXTERNAL_DIFF'] = '';
+  env['GIT_PAGER'] = 'cat';
+  env['GIT_ATTR_NOSYSTEM'] = '1';
   env['GIT_CONFIG_PARAMETERS'] = '';
 
   if (configOverrides.length > 0) {
@@ -494,7 +499,18 @@ function collectRepoGitConfigNeutralizationEntries(
       const rawKey = newlineIdx === -1 ? entry : entry.slice(0, newlineIdx);
       if (!rawKey) continue;
 
-      const filterMatch = /^filter\.(.+)\.(smudge|clean|process)$/i.exec(rawKey);
+      const remoteMatch = /^remote\.(.+)\.(uploadpack|receivepack|proxy|vcs|promisor)$/i.exec(rawKey);
+      if (remoteMatch?.[1]) {
+        const name = remoteMatch[1];
+        overrides.set(`remote.${name}.uploadpack`, '');
+        overrides.set(`remote.${name}.receivepack`, '');
+        overrides.set(`remote.${name}.proxy`, '');
+        overrides.set(`remote.${name}.vcs`, '');
+        overrides.set(`remote.${name}.promisor`, 'false');
+        continue;
+      }
+
+      const filterMatch = /^filter\.(.+)\.(smudge|clean|process|required)$/i.exec(rawKey);
       if (filterMatch?.[1]) {
         const name = filterMatch[1];
         overrides.set(`filter.${name}.smudge`, '');
@@ -504,11 +520,12 @@ function collectRepoGitConfigNeutralizationEntries(
         continue;
       }
 
-      const diffMatch = /^diff\.(.+)\.(textconv|command)$/i.exec(rawKey);
+      const diffMatch = /^diff\.(.+)\.(textconv|command|external)$/i.exec(rawKey);
       if (diffMatch?.[1]) {
         const name = diffMatch[1];
         overrides.set(`diff.${name}.textconv`, '');
         overrides.set(`diff.${name}.command`, '');
+        overrides.set(`diff.${name}.external`, '');
         continue;
       }
 
@@ -519,14 +536,33 @@ function collectRepoGitConfigNeutralizationEntries(
         continue;
       }
 
-      const coreMatch = /^core\.(fsmonitor|hookspath|sshcommand|editor|pager|askpass)$/i.exec(
-        rawKey,
-      );
+      const coreMatch =
+        /^core\.(fsmonitor|hookspath|sshcommand|editor|pager|askpass|gitproxy|alternaterefscommand|attributesfile)$/i.exec(
+          rawKey,
+        );
       if (coreMatch?.[1]) {
         const safe = CORE_SAFE_OVERRIDE_VALUES[coreMatch[1].toLowerCase()];
         if (safe) {
           overrides.set(safe[0], safe[1]);
         }
+        continue;
+      }
+
+      if (/^gpg\.(?:.+\.)?program$/i.test(rawKey)) {
+        overrides.set(rawKey, 'false');
+        continue;
+      }
+
+      const submoduleMatch = /^submodule\.(.+)\.(update|ignore)$/i.exec(rawKey);
+      if (submoduleMatch?.[1]) {
+        const name = submoduleMatch[1];
+        overrides.set(`submodule.${name}.update`, 'none');
+        overrides.set(`submodule.${name}.ignore`, 'all');
+        continue;
+      }
+
+      if (/^protocol\.(?:.+\.)?allow$/i.test(rawKey)) {
+        overrides.set(rawKey, 'never');
         continue;
       }
 
@@ -783,7 +819,7 @@ function collectObservedWorktreeDirtyPaths(worktreeDir: string, repoRoot?: strin
   };
 
   // git status --porcelain -z -uall reports all modified, deleted, renamed, copied, and untracked files
-  const porcelainZ = runHardenedGit(['status', '--porcelain', '-z', '-uall'], {
+  const porcelainZ = runHardenedGit(['status', '--porcelain', '-z', '-uall', '--ignore-submodules=all'], {
     cwd: worktreeDir,
     repoRoot,
     stdio: 'pipe',
@@ -803,10 +839,10 @@ function collectObservedWorktreeDirtyPaths(worktreeDir: string, repoRoot?: strin
     }
   }
 
-  // Also check git diff --no-ext-diff --no-textconv --name-only (unstaged & staged) as defense in depth
+  // Also check git diff --no-ext-diff --no-textconv --ignore-submodules=all --name-only (unstaged & staged) as defense in depth
   for (const diffArgs of [
-    ['diff', '--no-ext-diff', '--no-textconv', '--name-only'],
-    ['diff', '--no-ext-diff', '--no-textconv', '--cached', '--name-only'],
+    ['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all', '--name-only'],
+    ['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all', '--cached', '--name-only'],
   ]) {
     const diffOut = runHardenedGit(diffArgs, {
       cwd: worktreeDir,
@@ -878,13 +914,19 @@ export function runIsolatedWorktreeExperiment(
   let cleanedUp = false;
 
   try {
-    // H1 + L5: Disable repository git hooks, fsmonitor, sshCommand, editor, ext protocol,
-    // and global/system git configs on every git operation.
-    runHardenedGit(['worktree', 'add', '--detach', tmpWorktree, 'HEAD'], {
+    // H1 + H2 + H3 + L5: Two-step --no-checkout worktree add followed by explicit checkout
+    // so collectRepoGitConfigNeutralizationEntries([repoDir, tmpWorktree]) neutralizes
+    // [includeIf "gitdir:**/worktrees/**"] and config.worktree entries BEFORE checkout touches any files.
+    runHardenedGit(['worktree', 'add', '--detach', '--no-checkout', tmpWorktree, 'HEAD'], {
       cwd: repoDir,
       stdio: 'pipe',
     });
     worktreeAdded = true;
+    runHardenedGit(['checkout', '--force', '--detach', 'HEAD'], {
+      cwd: tmpWorktree,
+      repoRoot: repoDir,
+      stdio: 'pipe',
+    });
 
     writeFileInsideWorktree(tmpWorktree, normalizedReproTest.path, normalizedReproTest.content);
     for (const patch of normalizedPatches) {
@@ -899,10 +941,8 @@ export function runIsolatedWorktreeExperiment(
 
     const sanitizedEnv = buildSanitizedExecutionEnv(options.env);
     const isDryRun = options.dryRun === true;
-    const executionMode: WorktreeExperimentResult['executionMode'] = isDryRun
-      ? 'dry-run-validated'
-      : 'sandboxed-executed';
     const executed = !isDryRun;
+    let executionMode: WorktreeExperimentResult['executionMode'] = 'dry-run-validated';
 
     const startMs = Date.now();
     let exitCode: number | null;
@@ -926,7 +966,8 @@ export function runIsolatedWorktreeExperiment(
         : '';
       stderr = syntaxRes.stderr;
     } else {
-      const { cmd, args } = buildSandboxedTestCommand(options.testCommand, realWorktree);
+      const { cmd, args, sandboxed } = buildSandboxedTestCommand(options.testCommand, realWorktree);
+      executionMode = sandboxed ? 'sandboxed-executed' : 'unsandboxed-executed';
       const spawnRes = spawnSync(cmd, args, {
         cwd: realWorktree,
         encoding: 'utf8',
@@ -985,7 +1026,7 @@ export function runIsolatedWorktreeExperiment(
       durationMs,
     };
 
-    const gitStatusShort = runHardenedGit(['status', '--short'], {
+    const gitStatusShort = runHardenedGit(['status', '--short', '--ignore-submodules=all'], {
       cwd: tmpWorktree,
       repoRoot: repoDir,
       stdio: 'pipe',
@@ -1002,13 +1043,13 @@ export function runIsolatedWorktreeExperiment(
       // Best effort for untracked files
     }
 
-    const gitDiff = runHardenedGit(['diff', '--no-ext-diff', '--no-textconv'], {
+    const gitDiff = runHardenedGit(['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all'], {
       cwd: tmpWorktree,
       repoRoot: repoDir,
       stdio: 'pipe',
     });
 
-    const numstat = runHardenedGit(['diff', '--no-ext-diff', '--no-textconv', '--numstat'], {
+    const numstat = runHardenedGit(['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all', '--numstat'], {
       cwd: tmpWorktree,
       repoRoot: repoDir,
       stdio: 'pipe',
@@ -1032,7 +1073,9 @@ export function runIsolatedWorktreeExperiment(
         : `Isolated worktree experiment ${experimentId}`);
     const commitReadySummary = isDryRun
       ? `${title}: DRY-RUN ONLY — tests NOT executed (syntaxValidated=${syntaxValidated}, ${diffSummary.filesChanged} files, +${diffSummary.insertions}/-${diffSummary.deletions}, cross-locale=skipped)`
-      : `${title}: ${passed ? 'PASS' : 'FAIL'} (${diffSummary.filesChanged} files, +${diffSummary.insertions}/-${diffSummary.deletions}, cross-locale=${crossLocaleSafe ? 'safe' : 'regressed'})`;
+      : executionMode === 'unsandboxed-executed'
+        ? `${title}: ${passed ? 'PASS' : 'FAIL'} [UNSANDBOXED] (${diffSummary.filesChanged} files, +${diffSummary.insertions}/-${diffSummary.deletions}, cross-locale=${crossLocaleSafe ? 'safe' : 'regressed'})`
+        : `${title}: ${passed ? 'PASS' : 'FAIL'} (${diffSummary.filesChanged} files, +${diffSummary.insertions}/-${diffSummary.deletions}, cross-locale=${crossLocaleSafe ? 'safe' : 'regressed'})`;
     const summary = options.summary ?? commitReadySummary;
 
     const impactGraphUrns: GraphUrn[] = finding?.approvalReport.impactGraphUrns ?? [];
@@ -1094,6 +1137,11 @@ export function runIsolatedWorktreeExperiment(
           'Requires human review/approval before merging outside isolated worktree (Q61/Q62).',
         ]
       : [
+          ...(executionMode === 'unsandboxed-executed'
+            ? [
+                'UNSANDBOXED EXECUTION: test command ran directly on host without Node --permission filesystem sandboxing.',
+              ]
+            : []),
           ...(passed ? [] : [`Test command exited with code ${exitCode}.`]),
           ...(crossLocaleSafe ? [] : ['Cross-locale regression check reported failures.']),
           'Requires human review/approval before merging outside isolated worktree (Q61/Q62).',
@@ -1196,6 +1244,7 @@ export function runIsolatedWorktreeExperiment(
       try {
         runHardenedGit(['worktree', 'remove', '--force', tmpWorktree], {
           cwd: repoDir,
+          repoRoot: existsSync(tmpWorktree) ? tmpWorktree : undefined,
           stdio: 'ignore',
         });
       } catch {
