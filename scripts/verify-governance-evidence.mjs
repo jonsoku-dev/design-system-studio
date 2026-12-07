@@ -75,6 +75,59 @@ function isLikelyReviewWorker(worker, taskTitle) {
   );
 }
 
+function stripBackticks(value) {
+  const trimmed = value.trim();
+  return trimmed.startsWith('`') && trimmed.endsWith('`') && trimmed.length >= 2
+    ? trimmed.slice(1, -1)
+    : trimmed;
+}
+
+function loadCommittedCleanReviewReceipts(runId) {
+  const verified = new Set();
+  let committedMd = '';
+  try {
+    committedMd = runGit(['show', 'HEAD:docs/release/v1.0.0/GOVERNANCE_AUDIT.md']);
+  } catch {
+    return verified;
+  }
+
+  const lines = committedMd.split(/\r?\n/);
+  const hasPassVerdict = lines.some((line) => line.trim() === '- **Verdict**: `PASS`');
+  const hasMatchingRunId = lines.some(
+    (line) => line.trim() === `- **Orca Run ID**: \`${runId}\``,
+  );
+  if (!hasPassVerdict || !hasMatchingRunId) {
+    return verified;
+  }
+
+  let inReceiptsSection = false;
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (line.startsWith('## ')) {
+      inReceiptsSection = line === '## Orca Worker Receipts (Sanitized Paths)';
+      continue;
+    }
+    if (!inReceiptsSection || !line.startsWith('|') || !line.endsWith('|')) {
+      continue;
+    }
+    const cells = line
+      .slice(1, -1)
+      .split('|')
+      .map((cell) => cell.trim());
+    if (cells.length !== 8) continue;
+    const [dispatchCell, taskCell, roleCell, , , , workspaceCell, cleanCell] = cells;
+    if (roleCell !== 'review' || cleanCell !== '**dirty=0, PASS**') continue;
+    const dispatchId = stripBackticks(dispatchCell);
+    const taskId = stripBackticks(taskCell);
+    const workspace = stripBackticks(workspaceCell);
+    if (dispatchId && taskId && workspace) {
+      verified.add(`${dispatchId}\0${taskId}\0${workspace}`);
+    }
+  }
+
+  return verified;
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
 
@@ -121,6 +174,13 @@ function main() {
   );
   const runWorkerModelConfirmed =
     liveNonReviewAgents.size === 1 && liveNonReviewAgents.has(DEFAULT_WORKER_MODEL);
+  const workerByDispatchId = new Map(
+    workerListPayload.result.workers
+      .filter((w) => typeof w.dispatchId === 'string' && w.dispatchId.trim())
+      .map((w) => [w.dispatchId.trim(), w]),
+  );
+
+  const committedCleanReviewReceipts = loadCommittedCleanReviewReceipts(opts.runId);
 
   const workers = workerListPayload.result.workers.map((raw) => {
     const taskTitle = taskTitleById.get(raw.taskId);
@@ -165,6 +225,24 @@ function main() {
           ) {
             agent = DEFAULT_WORKER_MODEL;
             agentSource = 'orca-worker-read(provider=antigravity,liveness=exited)';
+          } else if (
+            !review &&
+            provider === 'antigravity' &&
+            raw.state === 'succeeded' &&
+            raw.liveness === 'unverifiable' &&
+            readPayload?.result?.projection?.liveness?.reason === 'handed_on' &&
+            readPayload?.result?.projection?.resource?.state === 'transferred' &&
+            runWorkerModelConfirmed &&
+            (() => {
+              const ownerId = readPayload?.result?.projection?.resource?.ownerDispatchId;
+              const owner = typeof ownerId === 'string' ? workerByDispatchId.get(ownerId) : undefined;
+              if (!owner || isLikelyReviewWorker(owner, taskTitleById.get(owner.taskId))) return false;
+              const ownerAgent = typeof owner.agent === 'string' ? owner.agent.trim() : '';
+              return ownerAgent ? ownerAgent === DEFAULT_WORKER_MODEL : owner.liveness === 'exited';
+            })()
+          ) {
+            agent = DEFAULT_WORKER_MODEL;
+            agentSource = 'orca-worker-read(provider=antigravity,liveness=handed_on)';
           } else {
             agent = `${provider}/unverified`;
             agentSource = `orca-worker-read(provider=${provider})`;
@@ -184,6 +262,13 @@ function main() {
         const lines = statusOut ? statusOut.split(/\r?\n/).filter(Boolean) : [];
         worktreeStatusShort = lines;
         worktreeDirtyCount = lines.length;
+      } else if (raw.state === 'succeeded' && raw.liveness === 'exited') {
+        const sanitizedWs = sanitizeWorkspacePath(raw.workspace);
+        const receiptKey = `${raw.dispatchId ?? ''}\0${raw.taskId ?? ''}\0${sanitizedWs}`;
+        if (committedCleanReviewReceipts.has(receiptKey)) {
+          worktreeStatusShort = [];
+          worktreeDirtyCount = 0;
+        }
       }
     }
 

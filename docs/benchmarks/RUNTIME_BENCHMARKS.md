@@ -1,6 +1,6 @@
 # OSS Pattern Runtime Benchmarks (Two-Track Evidence, Headless Chrome CDP)
 
-> Generated: `2026-12-06T23:52:02.019Z` · Viewports: `1440x900` (desktop) & `390x844` (mobile) · Track 1 Upstream Executed: `7/7` · Track 2 Clean-Room Control: `7/7` · Restricted Unexecuted: `2`
+> Generated: `2026-12-07T00:35:29.387Z` · Viewports: `1440x900` (desktop) & `390x844` (mobile) · Track 1 Upstream Executed: `7/7` · Track 2 Clean-Room Control: `7/7` · Restricted Unexecuted: `2`
 
 This report strictly separates **real upstream OSS source component execution** (compiled in an isolated temporary sandbox from cloned MIT/Apache-2.0 repositories and executed in headless Chrome CDP) from **clean-room reconstructed behavioral specimens** (Studio-authored control HTML models) and **restricted proprietary references** (metadata-only, never downloaded or executed). Zero upstream OSS source code or local workspace paths are shipped inside release `.zip` archives.
 
@@ -35,27 +35,27 @@ Live headless Google Chrome CDP runtime evaluation across 7 Studio-authored clea
 
 - **Non-Upstream Control Boundary**: Every row below is a Studio-authored clean-room HTML behavioral specimen (`evidenceType: clean-room-reconstructed-specimen`) simulating common interaction patterns across all 7 libraries. These rows are a controlled baseline and MUST NOT be conflated with real upstream source execution in Section 1.
 - **Overall Control Status**: PASS (7/7 clean-room control specimens passed)
-- **Aggregate Summary**: avg DOM nodes `43`, avg rAF frame `16.66ms`, min computed contrast `5.18:1`, keyboard pass `7/7`, reduced-motion pass `7/7`, zero-overflow `7/7`.
+- **Aggregate Summary**: avg DOM nodes `43`, avg rAF frame `16.67ms`, min computed contrast `5.18:1`, keyboard pass `7/7`, reduced-motion pass `7/7`, zero-overflow `7/7`.
 
 | Library | Category | Evidence Type | DOM Nodes | Interactive | ARIA Roles | Keyboard (Tab/Enter/Esc/Arrows) | Min Contrast | Overflow (D/M) | Min Tap | Avg Frame | Reduced Motion | Status |
 | :--- | :--- | :--- | ---: | ---: | ---: | :---: | ---: | :---: | ---: | ---: | :---: | :---: |
-| Radix UI Primitives (`radix-primitives`) | headless | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 7.58:1 | 0px / 0px | 44px | 16.66ms | PASS (0.01ms) | PASS |
-| Headless UI (`headlessui`) | headless | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 6.70:1 | 0px / 0px | 44px | 16.66ms | PASS (0.01ms) | PASS |
+| Radix UI Primitives (`radix-primitives`) | headless | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 7.58:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
+| Headless UI (`headlessui`) | headless | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 6.70:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
 | shadcn/ui (`shadcn-ui`) | source-distribution | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 7.73:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
-| MUI Material UI (`material-ui`) | component | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 5.75:1 | 0px / 0px | 44px | 16.66ms | PASS (0.01ms) | PASS |
-| Magic UI (`magicui`) | creative | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 5.47:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
+| MUI Material UI (`material-ui`) | component | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 5.75:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
+| Magic UI (`magicui`) | creative | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 5.47:1 | 0px / 0px | 44px | 16.66ms | PASS (0.01ms) | PASS |
 | SEED Design (Karrot / Daangn) (`seed-design`) | product | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 5.18:1 | 0px / 0px | 48px | 16.67ms | PASS (0.01ms) | PASS |
-| Astryx (`astryx`) | component | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 7.56:1 | 0px / 0px | 44px | 16.66ms | PASS (0.01ms) | PASS |
+| Astryx (`astryx`) | component | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 7.56:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
 
 ### Clean-Room Control Notes
 
-- **Radix UI Primitives** (`radix-primitives`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
+- **Radix UI Primitives** (`radix-primitives`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.70ms.
 - **Headless UI** (`headlessui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
 - **shadcn/ui** (`shadcn-ui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
 - **MUI Material UI** (`material-ui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
-- **Magic UI** (`magicui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.70ms.
-- **SEED Design (Karrot / Daangn)** (`seed-design`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
-- **Astryx** (`astryx`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.70ms.
+- **Magic UI** (`magicui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
+- **SEED Design (Karrot / Daangn)** (`seed-design`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.70ms.
+- **Astryx** (`astryx`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
 
 ## 3. Restricted Proprietary References (Unexecuted / Metadata-Only, Q44)
 
