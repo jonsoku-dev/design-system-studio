@@ -11,6 +11,7 @@ import {
   DEFAULT_RESTRICTED_REFERENCES,
   inspectRepoLicense,
   inspectRestrictedReference,
+  publishKnowledgeBundle,
   Q41_DIMENSIONS,
   Q42_COMPARISON_AXES,
   scanKnowledgeForLeaks,
@@ -324,5 +325,84 @@ export function Dialog({ open, defaultOpen, onOpenChange, modal }: { open?: bool
     expect(selectCell?.axes.accessibility).toContain('Custom Menu/Popover listbox');
     expect(selectCell?.axes.accessibility).toContain('native');
     expect(selectCell?.axes.accessibility).not.toContain('Relies on native semantic HTML');
+  });
+
+  it('M15 regression: sanitizes dimension evidenceFiles for non-redistributable OSS targets so publishKnowledgeBundle succeeds cleanly', () => {
+    const repoDir = createTempDir();
+    const outRepoRoot = createTempDir();
+    mkdirSync(path.join(repoDir, 'packages', 'ui', 'src', 'Button'), { recursive: true });
+    writeFileSync(
+      path.join(repoDir, 'LICENSE'),
+      `MIT License
+
+Copyright (c) 2026 Mixed UI
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`,
+      'utf8',
+    );
+    writeFileSync(
+      path.join(repoDir, 'package.json'),
+      JSON.stringify({ name: 'mixed-ui', version: '1.0.0', license: 'MIT AND BUSL-1.1' }),
+      'utf8',
+    );
+    writeFileSync(
+      path.join(repoDir, 'packages', 'ui', 'src', 'Button', 'Button.tsx'),
+      'export function Button(props: { size?: "sm" | "md" }) { return <button aria-label="go" />; }\n',
+      'utf8',
+    );
+
+    const target: OssRepoBenchmarkTarget = {
+      sourceType: 'oss-git-repo',
+      id: 'mixed-busl-ui',
+      slug: 'mixed-busl-ui',
+      name: 'Mixed BUSL UI',
+      kind: 'ui-library',
+      category: 'component',
+      repoUrl: 'https://github.com/example/mixed-busl-ui.git',
+      summary: 'Mixed MIT + BUSL fixture',
+      visibility: 'public',
+    };
+
+    const license = inspectRepoLicense(target, repoDir);
+    expect(license.redistributionAllowed).toBe(false);
+
+    const analysis = analyzeOssRepository(target, repoDir, 'deadbeef12345678', license);
+    expect(analysis.redistributable).toBe(false);
+    expect(analysis.components).toEqual([]);
+    expect(Object.values(analysis.dimensions).every((d) => d.evidenceFiles.length === 0)).toBe(
+      true,
+    );
+
+    const comparisons = buildCrossComparisonReport([analysis], { version: '1.0.0' });
+    const published = publishKnowledgeBundle({
+      repoRoot: outRepoRoot,
+      version: '1.0.0',
+      analyses: [analysis],
+      comparisons,
+      licenses: [license],
+    });
+
+    expect(published.leakScan.clean).toBe(true);
+    expect(published.licenses).toHaveLength(1);
+    expect(published.licenses[0]?.redistributionAllowed).toBe(false);
+    expect(published.catalog.sources).toHaveLength(1);
+    expect(published.catalog.sources[0]?.redistributable).toBe(false);
+    expect(published.catalog.sources[0]?.componentsAnalyzed).toEqual([]);
   });
 });

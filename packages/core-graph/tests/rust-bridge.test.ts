@@ -439,5 +439,41 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
     expect(autoAudit.filesScanned).toBe(2);
     expect(autoAudit.findings).toEqual(jsAudit.findings);
     expect(rustAudit.findings).toEqual(jsAudit.findings);
+    if (hasRustBinary) {
+      expect(rustHash.engine).toBe('rust');
+      expect(rustLeaks.engine).toBe('rust');
+      expect(rustAudit.engine).toBe('rust');
+    }
   });
+
+  it(
+    'M15 regression: forceEngine="rust" natively executes dss-fast with comma-containing exclude entries and matches JS fallback',
+    () => {
+      const tmpDir = createTempDir('m15-comma-exclude-native');
+      mkdirSync(path.join(tmpDir, 'dir,with,comma'), { recursive: true });
+      mkdirSync(path.join(tmpDir, 'dir'), { recursive: true });
+      mkdirSync(path.join(tmpDir, 'with'), { recursive: true });
+      mkdirSync(path.join(tmpDir, 'comma'), { recursive: true });
+
+      writeFileSync(path.join(tmpDir, 'dir,with,comma', 'excluded.ts'), 'export const skip = 1;\n', 'utf8');
+      writeFileSync(path.join(tmpDir, 'dir', 'a.ts'), 'export const a = 1;\n', 'utf8');
+      writeFileSync(path.join(tmpDir, 'with', 'b.ts'), 'export const b = 2;\n', 'utf8');
+      writeFileSync(path.join(tmpDir, 'comma', 'c.ts'), 'export const c = 3;\n', 'utf8');
+
+      const rustRes = batchHashDirectory(tmpDir, {
+        exclude: ['dir,with,comma'],
+        forceEngine: 'rust',
+      });
+      const jsRes = batchHashDirectory(tmpDir, {
+        exclude: ['dir,with,comma'],
+        forceEngine: 'js',
+      });
+
+      expect(rustRes.engine).toBe('rust');
+      expect(jsRes.engine).toBe('js-fallback');
+      expect(rustRes.fileCount).toBe(3);
+      expect(Object.keys(rustRes.files)).toEqual(['comma/c.ts', 'dir/a.ts', 'with/b.ts']);
+      expect(rustRes.files).toEqual(jsRes.files);
+    },
+  );
 });

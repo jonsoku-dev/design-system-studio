@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -864,5 +864,87 @@ SOFTWARE.`;
     expect(buslRes.licenseFilesFound).toContain('LICENSE-BUSL');
     expect(buslRes.licenseFilesFound).toContain('LICENSE-MIT');
     expect(buslRes.redistributionAllowed).toBe(false);
+  });
+
+  it('M15 regression: fails closed on symlinked, dangling, LICENSES/, and nested non-permissive license files while allowing nested canonical MIT', () => {
+    const root = createTempDir();
+    const canonicalMit = `MIT License
+
+Copyright (c) 2026 Example Org
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
+    const buslText =
+      'Business Source License 1.1\nAdditional Use Grant: Production use requires a commercial license.\n';
+
+    // 1. Root canonical MIT LICENSE + symlinked LICENSE-BUSL -> redistributionAllowed: false
+    const symlinkBuslDir = path.join(root, 'symlink-busl');
+    mkdirSync(path.join(symlinkBuslDir, 'legal'), { recursive: true });
+    writeFileSync(path.join(symlinkBuslDir, 'LICENSE'), canonicalMit, 'utf8');
+    writeFileSync(path.join(symlinkBuslDir, 'legal', 'busl.txt'), buslText, 'utf8');
+    symlinkSync(
+      path.join(symlinkBuslDir, 'legal', 'busl.txt'),
+      path.join(symlinkBuslDir, 'LICENSE-BUSL'),
+    );
+    const symlinkBuslRes = inspectRepoLicense(SAMPLE_TARGET, symlinkBuslDir);
+    expect(symlinkBuslRes.licenseFilesFound).toContain('LICENSE');
+    expect(symlinkBuslRes.licenseFilesFound).toContain('LICENSE-BUSL');
+    expect(symlinkBuslRes.redistributionAllowed).toBe(false);
+
+    // 2. Root canonical MIT LICENSE + dangling symlink LICENSE-EXTRA -> redistributionAllowed: false
+    const danglingDir = path.join(root, 'dangling-symlink');
+    mkdirSync(danglingDir, { recursive: true });
+    writeFileSync(path.join(danglingDir, 'LICENSE'), canonicalMit, 'utf8');
+    symlinkSync(
+      path.join(danglingDir, 'does-not-exist.txt'),
+      path.join(danglingDir, 'LICENSE-EXTRA'),
+    );
+    const danglingRes = inspectRepoLicense(SAMPLE_TARGET, danglingDir);
+    expect(danglingRes.licenseFilesFound).toContain('LICENSE-EXTRA');
+    expect(danglingRes.redistributionAllowed).toBe(false);
+    expect(danglingRes.spdxId).toBe('CUSTOM-UNVERIFIED');
+
+    // 3. Root canonical MIT LICENSE + LICENSES/BUSL-1.1.txt -> redistributionAllowed: false
+    const licensesDirRepo = path.join(root, 'licenses-dir-busl');
+    mkdirSync(path.join(licensesDirRepo, 'LICENSES'), { recursive: true });
+    writeFileSync(path.join(licensesDirRepo, 'LICENSE'), canonicalMit, 'utf8');
+    writeFileSync(path.join(licensesDirRepo, 'LICENSES', 'BUSL-1.1.txt'), buslText, 'utf8');
+    const licensesDirRes = inspectRepoLicense(SAMPLE_TARGET, licensesDirRepo);
+    expect(licensesDirRes.licenseFilesFound).toContain('LICENSES/BUSL-1.1.txt');
+    expect(licensesDirRes.redistributionAllowed).toBe(false);
+
+    // 4. Root canonical MIT LICENSE + packages/ee/LICENSE with BUSL-1.1 -> redistributionAllowed: false
+    const nestedBuslDir = path.join(root, 'nested-ee-busl');
+    mkdirSync(path.join(nestedBuslDir, 'packages', 'ee'), { recursive: true });
+    writeFileSync(path.join(nestedBuslDir, 'LICENSE'), canonicalMit, 'utf8');
+    writeFileSync(path.join(nestedBuslDir, 'packages', 'ee', 'LICENSE'), buslText, 'utf8');
+    const nestedBuslRes = inspectRepoLicense(SAMPLE_TARGET, nestedBuslDir);
+    expect(nestedBuslRes.licenseFilesFound).toContain('packages/ee/LICENSE');
+    expect(nestedBuslRes.redistributionAllowed).toBe(false);
+
+    // 5. Root canonical MIT LICENSE + packages/ui/LICENSE with canonical MIT -> redistributionAllowed: true
+    const nestedMitDir = path.join(root, 'nested-ui-mit');
+    mkdirSync(path.join(nestedMitDir, 'packages', 'ui'), { recursive: true });
+    writeFileSync(path.join(nestedMitDir, 'LICENSE'), canonicalMit, 'utf8');
+    writeFileSync(path.join(nestedMitDir, 'packages', 'ui', 'LICENSE'), canonicalMit, 'utf8');
+    const nestedMitRes = inspectRepoLicense(SAMPLE_TARGET, nestedMitDir);
+    expect(nestedMitRes.licenseFilesFound).toContain('LICENSE');
+    expect(nestedMitRes.licenseFilesFound).toContain('packages/ui/LICENSE');
+    expect(nestedMitRes.redistributionAllowed).toBe(true);
   });
 });

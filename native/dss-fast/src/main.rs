@@ -15,17 +15,19 @@ use std::process::ExitCode;
 use crate::audit_tokens::{parse_allowed_hex, run_audit_tokens};
 use crate::hash_tree::run_hash_tree;
 use crate::scan_leaks::run_scan_leaks;
-use crate::walk::parse_excludes;
+use crate::walk::parse_excludes_with_items;
 
 struct ParsedArgs {
     root: PathBuf,
     exclude: Option<String>,
+    exclude_items: Vec<String>,
     allowed_hex: Option<String>,
 }
 
 fn parse_flags(args: &[String]) -> Result<ParsedArgs, String> {
     let mut root: Option<PathBuf> = None;
     let mut exclude: Option<String> = None;
+    let mut exclude_items: Vec<String> = Vec::new();
     let mut allowed_hex: Option<String> = None;
 
     let mut i = 0;
@@ -45,6 +47,13 @@ fn parse_flags(args: &[String]) -> Result<ParsedArgs, String> {
                     .ok_or_else(|| "Missing value for --exclude".to_string())?;
                 exclude = Some(val.clone());
             }
+            "--exclude-item" => {
+                i += 1;
+                let val = args
+                    .get(i)
+                    .ok_or_else(|| "Missing value for --exclude-item".to_string())?;
+                exclude_items.push(val.clone());
+            }
             "--allowed-hex" => {
                 i += 1;
                 let val = args
@@ -63,6 +72,7 @@ fn parse_flags(args: &[String]) -> Result<ParsedArgs, String> {
     Ok(ParsedArgs {
         root,
         exclude,
+        exclude_items,
         allowed_hex,
     })
 }
@@ -70,14 +80,14 @@ fn parse_flags(args: &[String]) -> Result<ParsedArgs, String> {
 fn run_cli(args: &[String]) -> Result<String, String> {
     if args.is_empty() {
         return Err(
-            "Usage: dss-fast <hash-tree|scan-leaks|audit-tokens> --root <dir> [--exclude <csv>] [--allowed-hex <csv>]"
+            "Usage: dss-fast <hash-tree|scan-leaks|audit-tokens> --root <dir> [--exclude <csv>] [--exclude-item <exact>] [--allowed-hex <csv>]"
                 .to_string(),
         );
     }
 
     let subcommand = args[0].as_str();
     let parsed = parse_flags(&args[1..])?;
-    let excludes = parse_excludes(parsed.exclude.as_deref());
+    let excludes = parse_excludes_with_items(parsed.exclude.as_deref(), &parsed.exclude_items);
 
     match subcommand {
         "hash-tree" => {
@@ -192,6 +202,77 @@ mod tests {
         assert!(!audit_json.contains("#ffffff"));
         assert!(audit_json.contains("hardcoded-radius"));
         assert!(audit_json.contains("inline-untokenized-style"));
+
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn cli_supports_repeatable_exclude_item_with_commas_and_empty_exclude_override() {
+        let dir = make_temp_dir("exclude-item");
+        fs::create_dir_all(dir.join("dir,with,comma")).unwrap();
+        fs::create_dir_all(dir.join("dir")).unwrap();
+        fs::create_dir_all(dir.join("with")).unwrap();
+        fs::create_dir_all(dir.join("comma")).unwrap();
+        fs::create_dir_all(dir.join("dist")).unwrap();
+        fs::create_dir_all(dir.join("extra-skip")).unwrap();
+
+        fs::write(dir.join("dir,with,comma/ignored.txt"), "skip me").unwrap();
+        fs::write(dir.join("dir/kept.txt"), "keep dir").unwrap();
+        fs::write(dir.join("with/kept.txt"), "keep with").unwrap();
+        fs::write(dir.join("comma/kept.txt"), "keep comma").unwrap();
+        fs::write(dir.join("dist/bundle.js"), "dist file").unwrap();
+        fs::write(dir.join("extra-skip/hidden.txt"), "extra skip").unwrap();
+
+        let root_str = dir.to_string_lossy().into_owned();
+
+        // Repeatable --exclude-item excludes exact comma entry without splitting and overrides defaults
+        let exact_json = run_cli(&[
+            "hash-tree".to_string(),
+            "--root".to_string(),
+            root_str.clone(),
+            "--exclude-item".to_string(),
+            "dir,with,comma".to_string(),
+            "--exclude-item".to_string(),
+            "extra-skip".to_string(),
+        ])
+        .unwrap();
+        assert!(exact_json.contains("\"fileCount\":4"));
+        assert!(!exact_json.contains("dir,with,comma/ignored.txt"));
+        assert!(!exact_json.contains("extra-skip/hidden.txt"));
+        assert!(exact_json.contains("dir/kept.txt"));
+        assert!(exact_json.contains("with/kept.txt"));
+        assert!(exact_json.contains("comma/kept.txt"));
+        assert!(exact_json.contains("dist/bundle.js"));
+
+        // Explicit --exclude "" with zero --exclude-item flags clears defaults
+        let cleared_json = run_cli(&[
+            "hash-tree".to_string(),
+            "--root".to_string(),
+            root_str.clone(),
+            "--exclude".to_string(),
+            "".to_string(),
+        ])
+        .unwrap();
+        assert!(cleared_json.contains("\"fileCount\":6"));
+        assert!(cleared_json.contains("dir,with,comma/ignored.txt"));
+        assert!(cleared_json.contains("dist/bundle.js"));
+
+        // Combining --exclude <csv> and --exclude-item <exact> applies both
+        let combined_json = run_cli(&[
+            "hash-tree".to_string(),
+            "--root".to_string(),
+            root_str,
+            "--exclude".to_string(),
+            "dist,extra-skip".to_string(),
+            "--exclude-item".to_string(),
+            "dir,with,comma".to_string(),
+        ])
+        .unwrap();
+        assert!(combined_json.contains("\"fileCount\":3"));
+        assert!(!combined_json.contains("dir,with,comma/ignored.txt"));
+        assert!(!combined_json.contains("dist/bundle.js"));
+        assert!(!combined_json.contains("extra-skip/hidden.txt"));
+        assert!(combined_json.contains("dir/kept.txt"));
 
         fs::remove_dir_all(&dir).unwrap();
     }

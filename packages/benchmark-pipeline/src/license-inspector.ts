@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type {
   LicenseClassification,
@@ -12,6 +12,70 @@ import type {
 } from './types.js';
 
 const LICENSE_FILE_BASENAME_REGEX = /^(?:licen[cs]e|copying|unlicense)(?:[._-].*)?$/i;
+const LICENSES_DIR_BASENAME_REGEX = /^licen[cs]es$/i;
+const MAX_LICENSE_SCAN_DEPTH = 4;
+const MAX_LICENSE_SCAN_DIRS = 2000;
+const SKIPPED_LICENSE_SCAN_DIRS = new Set([
+  '.git',
+  'node_modules',
+  'dist',
+  'build',
+  '.next',
+  'out',
+  'coverage',
+  '.turbo',
+  '.cache',
+  'vendor',
+  'third_party',
+  'test',
+  'tests',
+  '__tests__',
+  'fixtures',
+  '__fixtures__',
+  'examples',
+  'docs',
+]);
+
+function isContainedInCanonicalDir(canonicalRoot: string, canonicalTarget: string): boolean {
+  const rel = path.relative(canonicalRoot, canonicalTarget);
+  return (
+    rel === '' ||
+    (rel !== '..' &&
+      !rel.startsWith(`..${path.sep}`) &&
+      !rel.startsWith('../') &&
+      !path.isAbsolute(rel))
+  );
+}
+
+function readContainedRegularFile(
+  fullPath: string,
+  displayPath: string,
+  canonicalRepoDir: string,
+): { ok: true; content: string } | { ok: false; reason: string } {
+  let realTarget: string;
+  try {
+    realTarget = realpathSync(fullPath);
+  } catch {
+    return { ok: false, reason: `is a dangling or unreadable symlink ("${displayPath}")` };
+  }
+  if (!isContainedInCanonicalDir(canonicalRepoDir, realTarget)) {
+    return { ok: false, reason: `escapes repository root via symlink ("${displayPath}")` };
+  }
+  let st;
+  try {
+    st = statSync(realTarget);
+  } catch {
+    return { ok: false, reason: `cannot be verified on disk ("${displayPath}")` };
+  }
+  if (!st.isFile()) {
+    return { ok: false, reason: `does not resolve to a regular file ("${displayPath}")` };
+  }
+  try {
+    return { ok: true, content: readFileSync(realTarget, 'utf8') };
+  } catch {
+    return { ok: false, reason: `could not be read ("${displayPath}")` };
+  }
+}
 
 interface LicenseMatch {
   spdxId: string;
@@ -900,51 +964,269 @@ export function inspectRepoLicense(
 ): LicenseInspectionResult {
   const inspectedAt = (options?.now ?? (() => new Date().toISOString()))();
   const licenseFilesFound: string[] = [];
+  const seenLicenseRelPaths = new Set<string>();
   const textMatches: Array<{ file: string; match: LicenseMatch }> = [];
-  const unrecognizedLicenseFiles: string[] = [];
+  const unrecognizedLicenseFiles: Array<{ file: string; reason: string }> = [];
+  let rootLicenseFilesCount = 0;
   let copyrightNotice: string | undefined;
 
+  let canonicalRepoDir: string | null = null;
   if (existsSync(repoDir)) {
-    const entries = readdirSync(repoDir, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && LICENSE_FILE_BASENAME_REGEX.test(entry.name))
-      .map((entry) => entry.name)
-      .sort((a, b) => a.localeCompare(b));
-    for (const filename of entries) {
-      const fullPath = path.join(repoDir, filename);
-      licenseFilesFound.push(filename);
-      const content = readFileSync(fullPath, 'utf8');
+    try {
+      canonicalRepoDir = realpathSync(repoDir);
+    } catch {
+      canonicalRepoDir = null;
+    }
+  }
+
+  if (canonicalRepoDir !== null) {
+    const repoRootCanonical = canonicalRepoDir;
+    const visitedRealDirs = new Set<string>([repoRootCanonical]);
+    let visitedDirsCount = 0;
+
+    const recordAndInspectLicenseFile = (
+      fullPath: string,
+      relPath: string,
+      isRoot: boolean,
+    ): void => {
+      const normalizedRel = relPath.split(path.sep).join('/');
+      if (seenLicenseRelPaths.has(normalizedRel)) return;
+      seenLicenseRelPaths.add(normalizedRel);
+      licenseFilesFound.push(normalizedRel);
+      if (isRoot) {
+        rootLicenseFilesCount += 1;
+      }
+      const readResult = readContainedRegularFile(fullPath, normalizedRel, repoRootCanonical);
+      if (!readResult.ok) {
+        unrecognizedLicenseFiles.push({ file: normalizedRel, reason: readResult.reason });
+        return;
+      }
+      const content = readResult.content;
       if (!copyrightNotice) {
         copyrightNotice = extractCopyrightNotice(content);
       }
       const detected = content.trim().length > 0 ? detectLicenseFromText(content) : null;
       if (detected) {
-        textMatches.push({ file: filename, match: detected });
+        textMatches.push({ file: normalizedRel, match: detected });
       } else {
-        unrecognizedLicenseFiles.push(filename);
+        unrecognizedLicenseFiles.push({
+          file: normalizedRel,
+          reason: 'is empty or contains unrecognized/custom license text',
+        });
       }
-    }
+    };
+
+    const walkLicensesDirectory = (
+      dirPath: string,
+      relPrefix: string,
+      isSymlink: boolean,
+    ): void => {
+      const normalizedRel = relPrefix.split(path.sep).join('/');
+      let realDir: string;
+      try {
+        realDir = realpathSync(dirPath);
+      } catch {
+        if (isSymlink && !seenLicenseRelPaths.has(normalizedRel)) {
+          seenLicenseRelPaths.add(normalizedRel);
+          licenseFilesFound.push(normalizedRel);
+          unrecognizedLicenseFiles.push({
+            file: normalizedRel,
+            reason: `is a dangling or unreadable LICENSES directory symlink ("${normalizedRel}")`,
+          });
+        }
+        return;
+      }
+      if (!isContainedInCanonicalDir(repoRootCanonical, realDir)) {
+        if (!seenLicenseRelPaths.has(normalizedRel)) {
+          seenLicenseRelPaths.add(normalizedRel);
+          licenseFilesFound.push(normalizedRel);
+          unrecognizedLicenseFiles.push({
+            file: normalizedRel,
+            reason: `escapes repository root via LICENSES directory symlink ("${normalizedRel}")`,
+          });
+        }
+        return;
+      }
+      let dirStat;
+      try {
+        dirStat = statSync(realDir);
+      } catch {
+        return;
+      }
+      if (!dirStat.isDirectory()) {
+        if (isSymlink && !seenLicenseRelPaths.has(normalizedRel)) {
+          seenLicenseRelPaths.add(normalizedRel);
+          licenseFilesFound.push(normalizedRel);
+          unrecognizedLicenseFiles.push({
+            file: normalizedRel,
+            reason: `does not resolve to a directory ("${normalizedRel}")`,
+          });
+        }
+        return;
+      }
+      if (visitedRealDirs.has(realDir) || visitedDirsCount >= MAX_LICENSE_SCAN_DIRS) {
+        return;
+      }
+      visitedRealDirs.add(realDir);
+      visitedDirsCount += 1;
+
+      let entries;
+      try {
+        entries = readdirSync(realDir, { withFileTypes: true }).sort((a, b) =>
+          a.name.localeCompare(b.name),
+        );
+      } catch {
+        return;
+      }
+
+      for (const entry of entries) {
+        const childFull = path.join(realDir, entry.name);
+        const childRel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) {
+          walkLicensesDirectory(childFull, childRel, false);
+        } else if (entry.isFile()) {
+          recordAndInspectLicenseFile(childFull, childRel, false);
+        } else if (entry.isSymbolicLink()) {
+          let realChild: string;
+          try {
+            realChild = realpathSync(childFull);
+          } catch {
+            recordAndInspectLicenseFile(childFull, childRel, false);
+            continue;
+          }
+          if (!isContainedInCanonicalDir(repoRootCanonical, realChild)) {
+            recordAndInspectLicenseFile(childFull, childRel, false);
+            continue;
+          }
+          let childStat;
+          try {
+            childStat = statSync(realChild);
+          } catch {
+            recordAndInspectLicenseFile(childFull, childRel, false);
+            continue;
+          }
+          if (childStat.isDirectory()) {
+            walkLicensesDirectory(childFull, childRel, true);
+          } else {
+            recordAndInspectLicenseFile(childFull, childRel, false);
+          }
+        }
+      }
+    };
+
+    const walkWorkspaceDir = (dirPath: string, relPrefix: string, depth: number): void => {
+      if (depth > MAX_LICENSE_SCAN_DEPTH || visitedDirsCount >= MAX_LICENSE_SCAN_DIRS) return;
+      let realDir: string;
+      try {
+        realDir = realpathSync(dirPath);
+      } catch {
+        return;
+      }
+      if (!isContainedInCanonicalDir(repoRootCanonical, realDir)) return;
+      if (depth > 0) {
+        if (visitedRealDirs.has(realDir)) return;
+        visitedRealDirs.add(realDir);
+        visitedDirsCount += 1;
+      }
+
+      let entries;
+      try {
+        entries = readdirSync(dirPath, { withFileTypes: true }).sort((a, b) =>
+          a.name.localeCompare(b.name),
+        );
+      } catch {
+        return;
+      }
+
+      for (const entry of entries) {
+        if (
+          (entry.isFile() || entry.isSymbolicLink()) &&
+          LICENSE_FILE_BASENAME_REGEX.test(entry.name)
+        ) {
+          const childFull = path.join(dirPath, entry.name);
+          const childRel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+          recordAndInspectLicenseFile(childFull, childRel, depth === 0);
+        }
+      }
+
+      for (const entry of entries) {
+        if (
+          (entry.isDirectory() || entry.isSymbolicLink()) &&
+          LICENSES_DIR_BASENAME_REGEX.test(entry.name)
+        ) {
+          const childFull = path.join(dirPath, entry.name);
+          const childRel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+          walkLicensesDirectory(childFull, childRel, entry.isSymbolicLink());
+        }
+      }
+
+      if (depth < MAX_LICENSE_SCAN_DEPTH) {
+        for (const entry of entries) {
+          if (
+            !entry.isDirectory() ||
+            LICENSES_DIR_BASENAME_REGEX.test(entry.name) ||
+            SKIPPED_LICENSE_SCAN_DIRS.has(entry.name)
+          ) {
+            continue;
+          }
+          if (visitedDirsCount >= MAX_LICENSE_SCAN_DIRS) break;
+          const childFull = path.join(dirPath, entry.name);
+          const childRel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+          walkWorkspaceDir(childFull, childRel, depth + 1);
+        }
+      }
+    };
+
+    walkWorkspaceDir(repoDir, '', 0);
+
     if (!copyrightNotice) {
       const noticePath = path.join(repoDir, 'NOTICE');
       if (existsSync(noticePath)) {
-        copyrightNotice = extractCopyrightNotice(readFileSync(noticePath, 'utf8'));
+        const noticeRes = readContainedRegularFile(noticePath, 'NOTICE', repoRootCanonical);
+        if (noticeRes.ok) {
+          copyrightNotice = extractCopyrightNotice(noticeRes.content);
+        }
       }
     }
   }
 
-  const { rootLicenseField, rootMatch, subPackageEntries } = existsSync(repoDir)
-    ? collectPackageManifestLicenses(repoDir)
-    : { rootLicenseField: undefined, rootMatch: null, subPackageEntries: [] };
+  const { rootLicenseField, rootMatch, subPackageEntries } =
+    canonicalRepoDir !== null
+      ? collectPackageManifestLicenses(repoDir)
+      : { rootLicenseField: undefined, rootMatch: null, subPackageEntries: [] };
 
   const nonPermissiveNotes: string[] = [];
   let firstNonPermissive: LicenseMatch | null = null;
 
-  if (existsSync(repoDir)) {
+  if (canonicalRepoDir !== null) {
     const readmeCandidates = readdirSync(repoDir, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && /^readme(?:\.(?:md|txt|rst))?$/i.test(entry.name))
+      .filter(
+        (entry) =>
+          (entry.isFile() || entry.isSymbolicLink()) &&
+          /^readme(?:\.(?:md|txt|rst))?$/i.test(entry.name),
+      )
       .map((entry) => entry.name)
       .sort((a, b) => a.localeCompare(b));
     for (const readmeFile of readmeCandidates) {
-      const readmeContent = readFileSync(path.join(repoDir, readmeFile), 'utf8');
+      const readmeRes = readContainedRegularFile(
+        path.join(repoDir, readmeFile),
+        readmeFile,
+        canonicalRepoDir,
+      );
+      if (!readmeRes.ok) {
+        const match: LicenseMatch = {
+          spdxId: 'CUSTOM-UNVERIFIED',
+          licenseName: 'Unrecognized / Custom License Text',
+          permissive: false,
+          classificationOverride: 'unknown-restricted',
+        };
+        if (!firstNonPermissive) firstNonPermissive = match;
+        nonPermissiveNotes.push(
+          `Root README file "${readmeFile}" ${readmeRes.reason}; failing closed.`,
+        );
+        continue;
+      }
+      const readmeContent = readmeRes.content;
       if (COMMONS_CLAUSE_REGEX.test(readmeContent)) {
         const match: LicenseMatch = {
           spdxId: 'MIT-Commons-Clause',
@@ -973,7 +1255,7 @@ export function inspectRepoLicense(
     if (!tm.match.permissive) {
       if (!firstNonPermissive) firstNonPermissive = tm.match;
       nonPermissiveNotes.push(
-        `Non-permissive license detected in root file ${tm.file}: ${tm.match.spdxId}.`,
+        `Non-permissive license detected in license file ${tm.file}: ${tm.match.spdxId}.`,
       );
     }
   }
@@ -994,7 +1276,7 @@ export function inspectRepoLicense(
     }
   }
 
-  for (const unrecognizedFile of unrecognizedLicenseFiles) {
+  for (const unrecognized of unrecognizedLicenseFiles) {
     const match: LicenseMatch = {
       spdxId: 'CUSTOM-UNVERIFIED',
       licenseName: 'Unrecognized / Custom License Text',
@@ -1003,11 +1285,11 @@ export function inspectRepoLicense(
     };
     if (!firstNonPermissive) firstNonPermissive = match;
     nonPermissiveNotes.push(
-      `Root license file "${unrecognizedFile}" is empty or contains unrecognized/custom license text; failing closed so manifest metadata cannot override it.`,
+      `License file "${unrecognized.file}" ${unrecognized.reason}; failing closed so manifest metadata cannot override it.`,
     );
   }
 
-  if (licenseFilesFound.length === 0 && !firstNonPermissive) {
+  if (rootLicenseFilesCount === 0 && !firstNonPermissive) {
     nonPermissiveNotes.push(
       'No root LICENSE/COPYING/UNLICENSE file found; failing closed rather than trusting package.json license metadata alone.',
     );
@@ -1019,7 +1301,7 @@ export function inspectRepoLicense(
     subPackageEntries[0]?.licenseField;
 
   const firstPermissive =
-    licenseFilesFound.length > 0
+    rootLicenseFilesCount > 0
       ? (textMatches.find((t) => t.match.permissive)?.match ?? null)
       : null;
 

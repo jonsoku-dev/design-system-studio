@@ -227,9 +227,33 @@ const STATIC_SAFE_GIT_CONFIG_ARGS: readonly string[] = [
   '-c',
   'core.askpass=',
   '-c',
+  'core.gitProxy=false',
+  '-c',
+  'core.alternateRefsCommand=false',
+  '-c',
   'credential.helper=',
   '-c',
+  'diff.external=',
+  '-c',
   'protocol.ext.allow=never',
+  '-c',
+  'protocol.allow=never',
+  '-c',
+  'protocol.file.allow=never',
+  '-c',
+  'protocol.ssh.allow=never',
+  '-c',
+  'protocol.http.allow=never',
+  '-c',
+  'protocol.https.allow=never',
+  '-c',
+  'submodule.recurse=false',
+  '-c',
+  'gpg.program=false',
+  '-c',
+  'gpg.ssh.program=false',
+  '-c',
+  'gpg.x509.program=false',
 ];
 
 function buildBaseHardenedGitEnv(): NodeJS.ProcessEnv {
@@ -249,6 +273,14 @@ function buildBaseHardenedGitEnv(): NodeJS.ProcessEnv {
   env['GIT_CONFIG_GLOBAL'] = '/dev/null';
   env['GIT_TERMINAL_PROMPT'] = '0';
   env['GIT_CONFIG_PARAMETERS'] = '';
+  env['GIT_NO_LAZY_FETCH'] = '1';
+  env['GIT_ALLOW_PROTOCOL'] = '';
+  env['GIT_SSH'] = 'false';
+  env['GIT_SSH_COMMAND'] = 'false';
+  env['GIT_ASKPASS'] = '';
+  env['GIT_EXTERNAL_DIFF'] = '';
+  env['GIT_PAGER'] = 'cat';
+  env['GIT_ATTR_NOSYSTEM'] = '1';
   return env;
 }
 
@@ -302,18 +334,56 @@ function collectDynamicGitConfigOverrides(rootDir: string): Map<string, string> 
       continue;
     }
 
-    const coreMatch = /^core\.(fsmonitor|hookspath|sshcommand|editor|pager|askpass)$/i.exec(key);
+    const remoteMatch = /^remote\.(.+)\.(uploadpack|receivepack|proxy|vcs|promisor)$/i.exec(key);
+    if (remoteMatch) {
+      const name = remoteMatch[1]!;
+      const sub = remoteMatch[2]!.toLowerCase();
+      overrides.set(`remote.${name}.promisor`, 'false');
+      overrides.set(key, sub === 'promisor' ? 'false' : '');
+      continue;
+    }
+
+    const coreMatch =
+      /^core\.(fsmonitor|hookspath|sshcommand|editor|pager|askpass|gitproxy|alternaterefscommand|attributesfile)$/i.exec(
+        key,
+      );
     if (coreMatch) {
       const sub = coreMatch[1]!.toLowerCase();
-      if (sub === 'fsmonitor' || sub === 'sshcommand' || sub === 'editor') {
+      if (
+        sub === 'fsmonitor' ||
+        sub === 'sshcommand' ||
+        sub === 'editor' ||
+        sub === 'gitproxy' ||
+        sub === 'alternaterefscommand'
+      ) {
         overrides.set(key, 'false');
-      } else if (sub === 'hookspath') {
+      } else if (sub === 'hookspath' || sub === 'attributesfile') {
         overrides.set(key, '/dev/null');
       } else if (sub === 'pager') {
         overrides.set(key, 'cat');
       } else {
         overrides.set(key, '');
       }
+      continue;
+    }
+
+    if (/^gpg\.(?:.+\.)?program$/i.test(key)) {
+      overrides.set(key, 'false');
+      continue;
+    }
+
+    const submoduleMatch = /^submodule\.(.+)\.(update|ignore)$/i.exec(key);
+    if (submoduleMatch) {
+      const name = submoduleMatch[1]!;
+      const sub = submoduleMatch[2]!.toLowerCase();
+      overrides.set(`submodule.${name}.update`, 'none');
+      overrides.set(`submodule.${name}.ignore`, 'all');
+      overrides.set(key, sub === 'update' ? 'none' : 'all');
+      continue;
+    }
+
+    if (/^protocol\.(?:.+\.)?allow$/i.test(key)) {
+      overrides.set(key, 'never');
       continue;
     }
 
@@ -494,7 +564,7 @@ export class LiveChangeWatcher {
     try {
       const output = execFileSync(
         'git',
-        buildHardenedGitExecArgs(['status', '--porcelain', '-z', '-uall']),
+        buildHardenedGitExecArgs(['status', '--porcelain', '-z', '-uall', '--ignore-submodules=all']),
         {
           cwd: this.rootDir,
           env: safeEnv,
@@ -507,7 +577,14 @@ export class LiveChangeWatcher {
       try {
         const output = execFileSync(
           'git',
-          buildHardenedGitExecArgs(['diff', '--no-textconv', '--name-only', '-z']),
+          buildHardenedGitExecArgs([
+            'diff',
+            '--no-textconv',
+            '--no-ext-diff',
+            '--ignore-submodules=all',
+            '--name-only',
+            '-z',
+          ]),
           {
             cwd: this.rootDir,
             env: safeEnv,
