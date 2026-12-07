@@ -34,17 +34,33 @@ export interface CloneBenchmarkOutcome {
   repoDir: string;
 }
 
+export const HARDENED_DOWNLOADER_GIT_ARGS: readonly string[] = [
+  '--no-pager',
+  '-c',
+  'core.hooksPath=/dev/null',
+  '-c',
+  'core.fsmonitor=false',
+  '-c',
+  'core.sshCommand=false',
+  '-c',
+  'protocol.ext.allow=never',
+  '-c',
+  'submodule.recurse=false',
+];
+
 export function defaultGitRunner(
   args: string[],
   options?: { cwd?: string; timeoutMs?: number },
 ): GitCommandResult {
-  const stdout = execFileSync('git', args, {
+  const stdout = execFileSync('git', [...HARDENED_DOWNLOADER_GIT_ARGS, ...args], {
     cwd: options?.cwd,
     encoding: 'utf8',
     timeout: options?.timeoutMs ?? 180_000,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_TERMINAL_PROMPT: '0',
     },
   });

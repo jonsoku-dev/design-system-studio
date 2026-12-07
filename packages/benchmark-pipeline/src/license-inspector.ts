@@ -883,7 +883,20 @@ function collectPackageManifestLicenses(repoDir: string): {
   const rootMatch = rootLicenseField ? detectLicenseFromSpdxField(rootLicenseField) : null;
 
   const subPackageEntries: ManifestLicenseEntry[] = [];
-  const packagesDir = path.join(repoDir, 'packages');
+  const subPackageRoots = ['packages', 'apps', 'registry'] as const;
+
+  const inspectManifestPath = (subPkgPath: string): void => {
+    if (!existsSync(subPkgPath)) return;
+    const field = extractLicenseFieldFromPkgJson(subPkgPath);
+    if (!field) return;
+    const match = detectLicenseFromSpdxField(field);
+    if (!match) return;
+    subPackageEntries.push({
+      relPath: path.relative(repoDir, subPkgPath).split(path.sep).join('/'),
+      licenseField: field,
+      match,
+    });
+  };
 
   const scanPackagesDir = (dir: string, depth: number): void => {
     if (depth > 2 || !existsSync(dir)) return;
@@ -898,28 +911,19 @@ function collectPackageManifestLicenses(repoDir: string): {
     for (const entry of entries) {
       if (!entry.isDirectory() || SKIPPED_PACKAGE_DIRS.has(entry.name)) continue;
       const subDir = path.join(dir, entry.name);
-      const subPkgPath = path.join(subDir, 'package.json');
-      if (existsSync(subPkgPath)) {
-        const field = extractLicenseFieldFromPkgJson(subPkgPath);
-        if (field) {
-          const match = detectLicenseFromSpdxField(field);
-          if (match) {
-            subPackageEntries.push({
-              relPath: path.relative(repoDir, subPkgPath).split(path.sep).join('/'),
-              licenseField: field,
-              match,
-            });
-          }
-        }
-      }
+      inspectManifestPath(path.join(subDir, 'package.json'));
       if (depth < 2) {
         scanPackagesDir(subDir, depth + 1);
       }
     }
   };
 
-  if (existsSync(packagesDir)) {
-    scanPackagesDir(packagesDir, 1);
+  for (const rootSubdir of subPackageRoots) {
+    const rootSubdirPath = path.join(repoDir, rootSubdir);
+    if (existsSync(rootSubdirPath)) {
+      inspectManifestPath(path.join(rootSubdirPath, 'package.json'));
+      scanPackagesDir(rootSubdirPath, 1);
+    }
   }
 
   return { rootLicenseField, rootMatch, subPackageEntries };

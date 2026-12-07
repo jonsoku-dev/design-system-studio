@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,8 +7,10 @@ import {
   cloneBenchmarkRepo,
   DEFAULT_OSS_BENCHMARKS,
   DEFAULT_RESTRICTED_REFERENCES,
+  defaultGitRunner,
   detectLicenseFromText,
   evaluateSpdxExpression,
+  HARDENED_DOWNLOADER_GIT_ARGS,
   inspectRepoLicense,
   inspectRestrictedReference,
   readWorkspaceManifest,
@@ -156,6 +159,61 @@ describe('downloader path containment & git strategies', () => {
     expect(failedOutcome.entry.status).toBe('failed');
     expect(failedOutcome.entry.commitSha).toBeNull();
     expect(failedOutcome.entry.error).toContain('fatal: repository not found');
+  });
+
+  it('M15b regression: defaultGitRunner prepends hardened non-transport git config flags without blocking HTTPS', () => {
+    expect(HARDENED_DOWNLOADER_GIT_ARGS).toEqual([
+      '--no-pager',
+      '-c',
+      'core.hooksPath=/dev/null',
+      '-c',
+      'core.fsmonitor=false',
+      '-c',
+      'core.sshCommand=false',
+      '-c',
+      'protocol.ext.allow=never',
+      '-c',
+      'submodule.recurse=false',
+    ]);
+    expect(HARDENED_DOWNLOADER_GIT_ARGS).not.toContain('protocol.allow=never');
+
+    const root = createTempDir();
+    const repoDir = resolveSafeWorkspaceDir(root, 'sample-ui');
+    mkdirSync(repoDir, { recursive: true });
+    execFileSync('git', ['init', '-b', 'main'], { cwd: repoDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: repoDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: repoDir, stdio: 'ignore' });
+    writeFileSync(path.join(repoDir, 'README.md'), '# Sample\n', 'utf8');
+    execFileSync('git', ['add', '.'], { cwd: repoDir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'init'], { cwd: repoDir, stdio: 'ignore' });
+
+    const markerFile = path.join(repoDir, '.pwned-downloader');
+    execFileSync('git', ['config', 'core.fsmonitor', `sh -c 'touch "${markerFile}"'`], {
+      cwd: repoDir,
+      stdio: 'ignore',
+    });
+
+    expect(defaultGitRunner(['config', '--get', 'core.hooksPath'], { cwd: repoDir }).stdout).toBe(
+      '/dev/null',
+    );
+    expect(defaultGitRunner(['config', '--get', 'core.fsmonitor'], { cwd: repoDir }).stdout).toBe(
+      'false',
+    );
+    expect(defaultGitRunner(['config', '--get', 'core.sshCommand'], { cwd: repoDir }).stdout).toBe(
+      'false',
+    );
+    expect(
+      defaultGitRunner(['config', '--get', 'protocol.ext.allow'], { cwd: repoDir }).stdout,
+    ).toBe('never');
+    expect(
+      defaultGitRunner(['config', '--get', 'submodule.recurse'], { cwd: repoDir }).stdout,
+    ).toBe('false');
+
+    // Run cloneBenchmarkRepo against the existing repo using the real defaultGitRunner
+    const outcome = cloneBenchmarkRepo(SAMPLE_TARGET, { workspaceRoot: root });
+    expect(outcome.entry.status).toBe('cloned');
+    expect(outcome.entry.cloneStrategy).toBe('existing');
+    expect(existsSync(markerFile)).toBe(false);
   });
 });
 
@@ -946,5 +1004,63 @@ SOFTWARE.`;
     expect(nestedMitRes.licenseFilesFound).toContain('LICENSE');
     expect(nestedMitRes.licenseFilesFound).toContain('packages/ui/LICENSE');
     expect(nestedMitRes.redistributionAllowed).toBe(true);
+  });
+
+  it('M15b regression: scans apps/ and registry/ subpackage manifests and fails closed on non-permissive license', () => {
+    const root = createTempDir();
+    const canonicalMit = `MIT License
+
+Copyright (c) 2026 Example Org
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
+
+    const appsBuslRepo = path.join(root, 'apps-v4-busl');
+    mkdirSync(path.join(appsBuslRepo, 'apps', 'v4'), { recursive: true });
+    writeFileSync(path.join(appsBuslRepo, 'LICENSE'), canonicalMit, 'utf8');
+    writeFileSync(
+      path.join(appsBuslRepo, 'package.json'),
+      JSON.stringify({ name: 'root-monorepo', private: true, license: 'MIT' }),
+      'utf8',
+    );
+    writeFileSync(
+      path.join(appsBuslRepo, 'apps', 'v4', 'package.json'),
+      JSON.stringify({ name: '@repo/v4', license: 'BUSL-1.1' }),
+      'utf8',
+    );
+
+    const appsBuslRes = inspectRepoLicense(SAMPLE_TARGET, appsBuslRepo);
+    expect(appsBuslRes.redistributionAllowed).toBe(false);
+    expect(appsBuslRes.guardRules.notes.some((n) => n.includes('apps/v4/package.json'))).toBe(true);
+
+    const registryBuslRepo = path.join(root, 'registry-busl');
+    mkdirSync(path.join(registryBuslRepo, 'registry', 'pro'), { recursive: true });
+    writeFileSync(path.join(registryBuslRepo, 'LICENSE'), canonicalMit, 'utf8');
+    writeFileSync(
+      path.join(registryBuslRepo, 'registry', 'pro', 'package.json'),
+      JSON.stringify({ name: '@repo/registry-pro', license: 'BUSL-1.1' }),
+      'utf8',
+    );
+
+    const registryBuslRes = inspectRepoLicense(SAMPLE_TARGET, registryBuslRepo);
+    expect(registryBuslRes.redistributionAllowed).toBe(false);
+    expect(
+      registryBuslRes.guardRules.notes.some((n) => n.includes('registry/pro/package.json')),
+    ).toBe(true);
   });
 });
