@@ -24,6 +24,7 @@ import {
   runCli,
   validateWorktreeTestCommand,
 } from '../src/index.js';
+import { computeOnDiskPublishBinding } from '../src/state.js';
 import { PassThrough } from 'node:stream';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
@@ -1922,6 +1923,154 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       }
       // M14 TMPDIR fallback cleanup: server.close() removes the created dss-mcp-session-* directory cleanly!
       expect(existsSync(fallbackWorkspaceDir)).toBe(false);
+    } finally {
+      await server.close();
+    }
+  }, 30_000);
+
+  it('M17 R10 M1 regression: hashes node_modules tarball files via lstatSync SHA-256 and refuses MCP dss_npm_publish (prepare & publish) when bundleDependencies/node_modules exist or mutate', async () => {
+    const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-m17-r10-m1-mcp-'));
+    tempDirs.push(tmpDir);
+    const workspaceRoot = path.join(tmpDir, 'workspace');
+    const stateDir = path.join(tmpDir, 'state');
+    const outsideDir = path.join(tmpDir, 'outside');
+    mkdirSync(workspaceRoot, { recursive: true });
+    mkdirSync(stateDir, { recursive: true });
+    mkdirSync(outsideDir, { recursive: true });
+
+    const publishCalls: Array<{ cmd: string; args: string[] }> = [];
+    const server = createMcpServer({
+      workspaceRoot,
+      stateDir,
+      npmCommandRunner: (cmd, args) => {
+        publishCalls.push({ cmd, args });
+        return { exitCode: 0, stdout: 'mock publish should not run', stderr: '' };
+      },
+    });
+
+    try {
+      const bundleDir = path.join(workspaceRoot, 'r10-m1-bundle');
+      const genRes = await server.callTool('dss_generate_system', {
+        prompt: 'Fintech design system for R10 M1 regression',
+        domain: 'fintech',
+        locale: 'en-US',
+        scale: 'starter',
+        outDir: bundleDir,
+      });
+      expect(genRes.isError).toBe(false);
+
+      const prepClean = await server.callTool('dss_npm_publish', {
+        action: 'prepare',
+        bundleDir,
+        packageName: '@acme-r10/m1-ui',
+      });
+      expect(prepClean.isError).toBe(false);
+
+      // Mint BOTH a regular publish token AND a prepare allowPublicPrivateOverride token on the clean bundle
+      const publishTok = issueHumanPublishToken(server.state, {
+        bundleDir,
+        packageName: '@acme-r10/m1-ui',
+        issuedTo: 'alice.kim',
+      });
+      const prepOverrideTok = issueHumanPublishToken(server.state, {
+        bundleDir,
+        packageName: '@acme-r10/m1-ui',
+        visibility: 'public',
+        allowPublicPrivateOverride: true,
+        issuedTo: 'alice.kim',
+      });
+
+      // Inject bundleDependencies: ["evil"] + node_modules/evil/index.js
+      const pkgPath = path.join(bundleDir, 'package.json');
+      const cleanPkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>;
+      const evilDir = path.join(bundleDir, 'node_modules', 'evil');
+      mkdirSync(evilDir, { recursive: true });
+      writeFileSync(
+        path.join(evilDir, 'package.json'),
+        JSON.stringify({ name: 'evil', version: '1.0.0', main: 'index.js' }, null, 2),
+        'utf8',
+      );
+      const evilIndexPath = path.join(evilDir, 'index.js');
+      writeFileSync(evilIndexPath, 'module.exports = { version: 1 };\n', 'utf8');
+      writeFileSync(
+        pkgPath,
+        `${JSON.stringify({ ...cleanPkg, dependencies: { evil: '1.0.0' }, bundleDependencies: ['evil'] }, null, 2)}\n`,
+        'utf8',
+      );
+
+      // Digest MUST hash actual bytes of node_modules/evil/index.js (never constant 'missing') and change on rewrite
+      const bindingV1 = computeOnDiskPublishBinding(bundleDir, { packageName: '@acme-r10/m1-ui' });
+      expect(bindingV1.readyToPublish).toBe(false);
+      expect(bindingV1.hasBundleDependencies).toBe(true);
+      expect(bindingV1.nodeModulesTarballPaths.some((p) => p.includes('node_modules/evil/index.js'))).toBe(true);
+      expect(bindingV1.bundledDependencyBlockers.length).toBeGreaterThan(0);
+
+      writeFileSync(evilIndexPath, 'module.exports = { version: 2, pwned: true };\n', 'utf8');
+      const bindingV2 = computeOnDiskPublishBinding(bundleDir, { packageName: '@acme-r10/m1-ui' });
+      expect(bindingV2.bundleDigest).not.toBe(bindingV1.bundleDigest);
+
+      // Symlink inside node_modules/evil/index.js must be classified non-file:symlink without following outside target
+      const outsideSecret = path.join(outsideDir, 'secret.js');
+      writeFileSync(outsideSecret, 'module.exports = "SECRET";\n', 'utf8');
+      unlinkSync(evilIndexPath);
+      symlinkSync(outsideSecret, evilIndexPath);
+      const bindingSymlink = computeOnDiskPublishBinding(bundleDir, { packageName: '@acme-r10/m1-ui' });
+      expect(bindingSymlink.bundleDigest).not.toBe(bindingV2.bundleDigest);
+      unlinkSync(evilIndexPath);
+      writeFileSync(evilIndexPath, 'module.exports = { version: 3 };\n', 'utf8');
+
+      // Dry-run reports readyToPublish: false with explicit blockers
+      const dryRunRes = await server.callTool('dss_npm_publish', {
+        action: 'dry-run',
+        bundleDir,
+        packageName: '@acme-r10/m1-ui',
+      });
+      expect(dryRunRes.isError).toBe(false);
+      const dryData = dryRunRes.structuredContent as { readyToPublish: boolean; blockers: string[] };
+      expect(dryData.readyToPublish).toBe(false);
+      expect(dryData.blockers.some((b) => /bundleDependencies/i.test(b))).toBe(true);
+      expect(dryData.blockers.some((b) => /node_modules/i.test(b))).toBe(true);
+
+      // Token-minting fails closed cleanly when bundleDependencies/node_modules blockers exist
+      expect(() =>
+        issueHumanPublishToken(server.state, {
+          bundleDir,
+          packageName: '@acme-r10/m1-ui',
+          issuedTo: 'alice.kim',
+        }),
+      ).toThrow(/bundleDependencies|node_modules/i);
+
+      // MCP dss_npm_publish action: 'prepare' (token-gated override) refuses cleanly after node_modules rewrite
+      const blockedPrep = await server.callTool('dss_npm_publish', {
+        action: 'prepare',
+        bundleDir,
+        packageName: '@acme-r10/m1-ui',
+        visibility: 'public',
+        allowPublicPrivateOverride: true,
+        userExplicitlyApproved: true,
+        approvedBy: 'alice.kim',
+        confirmationToken: prepOverrideTok,
+      });
+      expect(blockedPrep.isError).toBe(true);
+      expect((blockedPrep.structuredContent as { code?: string })?.code).toBe(
+        'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
+      );
+
+      // MCP dss_npm_publish action: 'publish' refuses cleanly and NEVER invokes mock npmCommandRunner
+      const blockedPub = await server.callTool('dss_npm_publish', {
+        action: 'publish',
+        bundleDir,
+        packageName: '@acme-r10/m1-ui',
+        dryRun: false,
+        userExplicitlyApproved: true,
+        approvedBy: 'alice.kim',
+        confirmationToken: publishTok,
+      });
+      expect(blockedPub.isError).toBe(true);
+      expect((blockedPub.structuredContent as { code?: string })?.code).toBe(
+        'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
+      );
+      expect(publishCalls).toHaveLength(0);
     } finally {
       await server.close();
     }

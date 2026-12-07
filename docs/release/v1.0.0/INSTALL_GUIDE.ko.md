@@ -10,8 +10,8 @@
 
 | 대상 호스트 | 아카이브 파일 | 크기 (bytes) | 포함 파일 수 | SHA-256 |
 | --- | --- | ---: | ---: | --- |
-| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 1,070,151 | 22 | `858526e53ff9d92674467ef9555da83aba1aacddd6e52de867371ca192c30075` |
-| Codex | `design-system-studio-codex-v1.0.0.zip` | 1,074,195 | 22 | `710f1fe6e5f37b7e593396e0ceb4d68c727989abe087928f451e5c0c93fa52ca` |
+| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 1,074,193 | 22 | `9e63dd9d9433d5ee139d018f564ee473f719460bbfc7c3c89398f5f2caa64e53` |
+| Codex | `design-system-studio-codex-v1.0.0.zip` | 1,078,237 | 22 | `a8534bea2477c56d6ea2675b385ab0c13d8413b908488bca49b1db1ce0d6d532` |
 
 압축 해제 전 체크섬을 검증하세요:
 

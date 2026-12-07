@@ -717,6 +717,8 @@ const RISKY_NPM_LIFECYCLE_SCRIPTS = [
   'postversion',
   'dependencies',
 ] as const;
+const BUNDLED_DEPENDENCY_FIELDS = ['bundleDependencies', 'bundledDependencies'] as const;
+const NODE_MODULES_SEGMENT_REGEX = /(^|\/)node_modules(\/|$)/i;
 
 function isRestrictedSecretTarballFile(relPath: string): boolean {
   const base = path.posix.basename(relPath.replace(/\\/g, '/'));
@@ -1519,17 +1521,25 @@ export function prepareNpmPackage(
       (typeof existingPkg?.['name'] === 'string' ? existingPkg['name'] : undefined),
   });
 
-  // Always preserve fail-safe private: true lock and any configured publishConfig.registry when preparing a package
+  // Always preserve fail-safe private: true lock and any configured publishConfig.registry when preparing a package,
+  // but NEVER preserve bundleDependencies/bundledDependencies from an existing package.json (R10 M1).
   const mergedPublishConfig: Record<string, unknown> = {
     ...(existingPublishConfig ?? {}),
     ...(baseManifest['publishConfig'] as Record<string, unknown>),
   };
+  const sanitizedExistingPkg: Record<string, unknown> = existingPkg ? { ...existingPkg } : {};
+  for (const bundledField of BUNDLED_DEPENDENCY_FIELDS) {
+    delete sanitizedExistingPkg[bundledField];
+  }
   const finalManifest: Record<string, unknown> = {
-    ...existingPkg,
+    ...sanitizedExistingPkg,
     ...baseManifest,
     publishConfig: mergedPublishConfig,
     private: true,
   };
+  for (const bundledField of BUNDLED_DEPENDENCY_FIELDS) {
+    delete finalManifest[bundledField];
+  }
   writeFileSync(
     assertSafeRegularWriteTarget(absDir, pkgPath),
     `${JSON.stringify(finalManifest, null, 2)}\n`,
@@ -1737,6 +1747,19 @@ export function planNpmPublish(
     (typeof pkg?.['version'] === 'string' ? pkg['version'] : undefined) ?? spec?.version ?? '1.0.0';
 
   const specVisibility = spec?.metadata?.['visibility'] as 'public' | 'personal' | 'private' | undefined;
+  let hasBundleDependencies = false;
+  let hasBundledDependencies = false;
+  if (pkg) {
+    for (const bundledField of BUNDLED_DEPENDENCY_FIELDS) {
+      if (Object.prototype.hasOwnProperty.call(pkg, bundledField)) {
+        if (bundledField === 'bundleDependencies') hasBundleDependencies = true;
+        if (bundledField === 'bundledDependencies') hasBundledDependencies = true;
+        blockers.push(
+          `package.json defines forbidden "${bundledField}"; remove "${bundledField}" unconditionally before publishing so bundled dependency files cannot bypass explicit file approval.`,
+        );
+      }
+    }
+  }
   const rawPublishConfig = pkg?.['publishConfig'];
   if (
     rawPublishConfig !== undefined &&
@@ -2080,6 +2103,11 @@ export function planNpmPublish(
   const tarballFiles = collectTarballFiles(absDir, filesField);
 
   for (const rel of tarballFiles) {
+    if (NODE_MODULES_SEGMENT_REGEX.test(rel)) {
+      blockers.push(
+        `Publishable tarball includes forbidden node_modules path "${rel}"; remove node_modules/ inclusions and bundleDependencies/bundledDependencies before publishing.`,
+      );
+    }
     if (isRestrictedSecretTarballFile(rel)) {
       blockers.push(
         `Restricted secret/config dotfile or keyfile "${rel}" must not be included in publishable tarball.`,
@@ -2142,6 +2170,8 @@ export function planNpmPublish(
         access,
         registry,
         pkgJsonSha256,
+        hasBundleDependencies,
+        hasBundledDependencies,
         tarballFileHashes,
         bundleDotfileHashes,
       }),
@@ -2262,6 +2292,36 @@ export function executeNpmPublish(
   const pkgPath = assertSafeRegularWriteTarget(absDir, path.join(absDir, 'package.json'));
   const originalPkgRaw = readFileSync(pkgPath, 'utf8');
   const pkgObj = JSON.parse(originalPkgRaw) as Record<string, unknown>;
+  const liveBundledBlockers: string[] = [];
+  for (const bundledField of BUNDLED_DEPENDENCY_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(pkgObj, bundledField)) {
+      liveBundledBlockers.push(
+        `Publish refused: package.json defines forbidden "${bundledField}"; remove it before publishing.`,
+      );
+    }
+  }
+  for (const rel of plan.tarballFiles) {
+    if (NODE_MODULES_SEGMENT_REGEX.test(rel)) {
+      liveBundledBlockers.push(
+        `Publish refused: tarball includes forbidden node_modules path "${rel}".`,
+      );
+    }
+  }
+  if (liveBundledBlockers.length > 0) {
+    return {
+      published: false,
+      dryRun: false,
+      packageName: plan.packageName,
+      version: plan.version,
+      access: plan.access,
+      registry: plan.registry,
+      exitCode: 1,
+      auditNote: `Publish refused: forbidden bundleDependencies/bundledDependencies or node_modules/ inclusion detected (${liveBundledBlockers.length} blocker(s)).`,
+      blockers: liveBundledBlockers,
+      warnings: plan.warnings,
+      manualCommand: plan.manualCommand,
+    };
+  }
   const wasPrivate = pkgObj['private'] === true;
 
   const runner = options.commandRunner ?? defaultNpmCommandRunner;

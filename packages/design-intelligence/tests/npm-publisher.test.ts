@@ -1056,4 +1056,80 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     ).toThrow(/symlink/i);
     expect(existsSync(outsideLicenseTarget)).toBe(false);
   });
+
+  it('M17 R10 M1 regression: strips bundleDependencies/bundledDependencies on prepare and blocks them + node_modules/ in planNpmPublish and executeNpmPublish', () => {
+    const pkgDir = makeTempDir('dss-m17-r10-m1-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, pkgDir);
+
+    // Pre-existing package.json with bundleDependencies & bundledDependencies MUST NOT be preserved by prepareNpmPackage
+    const pkgPath = path.join(pkgDir, 'package.json');
+    const prePkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>;
+    prePkg['bundleDependencies'] = ['evil'];
+    prePkg['bundledDependencies'] = ['evil'];
+    writeFileSync(pkgPath, `${JSON.stringify(prePkg, null, 2)}\n`, 'utf8');
+
+    prepareNpmPackage(pkgDir, { packageName: '@acme-ds/r10-m1-ui' });
+    const preparedPkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>;
+    expect(Object.prototype.hasOwnProperty.call(preparedPkg, 'bundleDependencies')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(preparedPkg, 'bundledDependencies')).toBe(false);
+
+    const cleanPlan = planNpmPublish(pkgDir);
+    expect(cleanPlan.readyToPublish).toBe(true);
+
+    // Inject bundleDependencies: ["evil"] + node_modules/evil/{package.json,index.js}
+    const evilDir = path.join(pkgDir, 'node_modules', 'evil');
+    mkdirSync(evilDir, { recursive: true });
+    writeFileSync(
+      path.join(evilDir, 'package.json'),
+      JSON.stringify({ name: 'evil', version: '1.0.0', main: 'index.js' }, null, 2),
+      'utf8',
+    );
+    const evilIndexPath = path.join(evilDir, 'index.js');
+    writeFileSync(evilIndexPath, 'module.exports = { payload: "v1" };\n', 'utf8');
+
+    const poisonedPkg = {
+      ...preparedPkg,
+      dependencies: { evil: '1.0.0' },
+      bundleDependencies: ['evil'],
+    };
+    writeFileSync(pkgPath, `${JSON.stringify(poisonedPkg, null, 2)}\n`, 'utf8');
+
+    const blockedPlanV1 = planNpmPublish(pkgDir);
+    expect(blockedPlanV1.readyToPublish).toBe(false);
+    expect(blockedPlanV1.blockers.some((b) => /bundleDependencies/i.test(b))).toBe(true);
+    expect(blockedPlanV1.tarballFiles.some((f) => /(^|\/)node_modules(\/|$)/i.test(f))).toBe(true);
+    expect(blockedPlanV1.blockers.some((b) => /node_modules/i.test(b))).toBe(true);
+
+    // Rewriting node_modules/evil/index.js changes publishPlanDigest
+    writeFileSync(evilIndexPath, 'module.exports = { payload: "v2-mutated" };\n', 'utf8');
+    const blockedPlanV2 = planNpmPublish(pkgDir);
+    expect(blockedPlanV2.readyToPublish).toBe(false);
+    expect(blockedPlanV2.publishPlanDigest).not.toBe(blockedPlanV1.publishPlanDigest);
+
+    // executeNpmPublish MUST fail closed before invoking mock commandRunner
+    let runnerCalled = 0;
+    const execRes = executeNpmPublish(pkgDir, {
+      dryRun: false,
+      userExplicitlyApproved: true,
+      approvedBy: 'Ai Tanaka',
+      confirmationToken: 'CONFIRM-M17-R10-M1',
+      expectedConfirmationToken: 'CONFIRM-M17-R10-M1',
+      commandRunner: () => {
+        runnerCalled += 1;
+        return { exitCode: 0, stdout: 'should never run', stderr: '' };
+      },
+    });
+    expect(execRes.published).toBe(false);
+    expect(execRes.exitCode).toBe(1);
+    expect(runnerCalled).toBe(0);
+    expect(execRes.blockers.some((b) => /bundleDependencies/i.test(b))).toBe(true);
+    expect(execRes.blockers.some((b) => /node_modules/i.test(b))).toBe(true);
+
+    // Even bundledDependencies: false (any defined key) is rejected unconditionally
+    const falseBundledPkg = { ...preparedPkg, bundledDependencies: false };
+    writeFileSync(pkgPath, `${JSON.stringify(falseBundledPkg, null, 2)}\n`, 'utf8');
+    const falseBundledPlan = planNpmPublish(pkgDir);
+    expect(falseBundledPlan.readyToPublish).toBe(false);
+    expect(falseBundledPlan.blockers.some((b) => /bundledDependencies/i.test(b))).toBe(true);
+  });
 });
