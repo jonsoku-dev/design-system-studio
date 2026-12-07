@@ -743,6 +743,31 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       }),
     ).toThrow(SeparationOfPowersError);
 
+    // M16 Carbon D3 regression: invisible format chars and homoglyphs in actor IDs MUST NOT bypass separation-of-powers role collision checks
+    expect(() =>
+      assertSeparationOfPowers({
+        action: 'major_feature_addition',
+        actors: {
+          ...validIsolatedActors,
+          implementerId: 'Alice',
+          approverId: 'Al\u200Bice',
+        },
+        isHumanApprover: true,
+      }),
+    ).toThrow(SeparationOfPowersError);
+
+    expect(() =>
+      assertSeparationOfPowers({
+        action: 'major_feature_addition',
+        actors: {
+          ...validIsolatedActors,
+          implementerId: 'Alice',
+          approverId: 'Al\u0456ce',
+        },
+        isHumanApprover: true,
+      }),
+    ).toThrow(SeparationOfPowersError);
+
     // Valid separated human approval with explicit isolation flags passes
     expect(() =>
       assertSeparationOfPowers({

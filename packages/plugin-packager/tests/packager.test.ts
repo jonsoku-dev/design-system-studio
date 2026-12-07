@@ -494,5 +494,7 @@ describe('@dss/plugin-packager', () => {
     expect(releaseGuideMd).toContain('"DSS_WORKSPACE": "/abs/path/to/your-project"');
     expect(releaseGuideMd).toContain('DSS_STUDIO_OPERATOR_SECRET');
     expect(releaseGuideMd).toContain('X-DSS-Operator-Secret');
+    expect(releaseGuideMd).toContain('typescript');
+    expect(releaseGuideMd).toContain('tsc');
   }, 60_000);
 });

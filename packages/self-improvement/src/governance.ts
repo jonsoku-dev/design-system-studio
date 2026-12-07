@@ -276,8 +276,80 @@ export class GovernanceTamperError extends Error {
   }
 }
 
+const INVISIBLE_APPROVER_FORMAT_CHARS_REGEX =
+  /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF\uFFA0\p{Cf}]/gu;
+
+const CONFUSABLE_APPROVER_HOMOGLYPH_MAP: Readonly<Record<string, string>> = {
+  // Cyrillic lowercase confusables
+  '\u0430': 'a',
+  '\u0435': 'e',
+  '\u043E': 'o',
+  '\u0440': 'p',
+  '\u0441': 'c',
+  '\u0443': 'y',
+  '\u0445': 'x',
+  '\u0456': 'i',
+  '\u0458': 'j',
+  '\u0455': 's',
+  '\u04CF': 'l',
+  // Cyrillic uppercase confusables
+  '\u0410': 'A',
+  '\u0412': 'B',
+  '\u0415': 'E',
+  '\u041A': 'K',
+  '\u041C': 'M',
+  '\u041D': 'H',
+  '\u041E': 'O',
+  '\u0420': 'P',
+  '\u0421': 'C',
+  '\u0422': 'T',
+  '\u0425': 'X',
+  '\u0406': 'I',
+  '\u0408': 'J',
+  '\u0405': 'S',
+  '\u04C0': 'I',
+  // Greek lowercase confusables
+  '\u03B1': 'a',
+  '\u03B5': 'e',
+  '\u03B9': 'i',
+  '\u03BA': 'k',
+  '\u03BD': 'v',
+  '\u03BF': 'o',
+  '\u03C1': 'p',
+  '\u03C4': 't',
+  '\u03C5': 'u',
+  '\u03C7': 'x',
+  // Greek uppercase confusables
+  '\u0391': 'A',
+  '\u0392': 'B',
+  '\u0395': 'E',
+  '\u0396': 'Z',
+  '\u0397': 'H',
+  '\u0399': 'I',
+  '\u039A': 'K',
+  '\u039C': 'M',
+  '\u039D': 'N',
+  '\u039F': 'O',
+  '\u03A1': 'P',
+  '\u03A4': 'T',
+  '\u03A7': 'X',
+};
+
+function foldConfusableApproverHomoglyphs(input: string): string {
+  let out = '';
+  for (const ch of input) {
+    out += CONFUSABLE_APPROVER_HOMOGLYPH_MAP[ch] ?? ch;
+  }
+  return out;
+}
+
 export function normalizeActorId(id: string | undefined): string {
-  return typeof id === 'string' ? id.normalize('NFKC').trim().toLowerCase() : '';
+  if (typeof id !== 'string') return '';
+  const stripped = id
+    .normalize('NFKC')
+    .replace(INVISIBLE_APPROVER_FORMAT_CHARS_REGEX, '')
+    .trim();
+  return foldConfusableApproverHomoglyphs(stripped).toLowerCase();
 }
 
 export const NON_HUMAN_APPROVER_PATTERN =
@@ -593,73 +665,6 @@ function checkTokenSequenceNonHuman(tokens: readonly string[], normalizedRaw: st
   }
 
   return false;
-}
-
-const INVISIBLE_APPROVER_FORMAT_CHARS_REGEX =
-  /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF\uFFA0\p{Cf}]/gu;
-
-const CONFUSABLE_APPROVER_HOMOGLYPH_MAP: Readonly<Record<string, string>> = {
-  // Cyrillic lowercase confusables
-  '\u0430': 'a',
-  '\u0435': 'e',
-  '\u043E': 'o',
-  '\u0440': 'p',
-  '\u0441': 'c',
-  '\u0443': 'y',
-  '\u0445': 'x',
-  '\u0456': 'i',
-  '\u0458': 'j',
-  '\u0455': 's',
-  '\u04CF': 'l',
-  // Cyrillic uppercase confusables
-  '\u0410': 'A',
-  '\u0412': 'B',
-  '\u0415': 'E',
-  '\u041A': 'K',
-  '\u041C': 'M',
-  '\u041D': 'H',
-  '\u041E': 'O',
-  '\u0420': 'P',
-  '\u0421': 'C',
-  '\u0422': 'T',
-  '\u0425': 'X',
-  '\u0406': 'I',
-  '\u0408': 'J',
-  '\u0405': 'S',
-  '\u04C0': 'I',
-  // Greek lowercase confusables
-  '\u03B1': 'a',
-  '\u03B5': 'e',
-  '\u03B9': 'i',
-  '\u03BA': 'k',
-  '\u03BD': 'v',
-  '\u03BF': 'o',
-  '\u03C1': 'p',
-  '\u03C4': 't',
-  '\u03C5': 'u',
-  '\u03C7': 'x',
-  // Greek uppercase confusables
-  '\u0391': 'A',
-  '\u0392': 'B',
-  '\u0395': 'E',
-  '\u0396': 'Z',
-  '\u0397': 'H',
-  '\u0399': 'I',
-  '\u039A': 'K',
-  '\u039C': 'M',
-  '\u039D': 'N',
-  '\u039F': 'O',
-  '\u03A1': 'P',
-  '\u03A4': 'T',
-  '\u03A7': 'X',
-};
-
-function foldConfusableApproverHomoglyphs(input: string): string {
-  let out = '';
-  for (const ch of input) {
-    out += CONFUSABLE_APPROVER_HOMOGLYPH_MAP[ch] ?? ch;
-  }
-  return out;
 }
 
 function isNonHumanApproverCandidate(normalized: string): boolean {

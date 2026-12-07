@@ -420,33 +420,34 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
 
     const autoHash = batchHashDirectory(dir, { exclude });
     const jsHash = batchHashDirectory(dir, { exclude, forceEngine: 'js' });
-    const rustHash = batchHashDirectory(dir, { exclude, forceEngine: 'rust' });
     expect(autoHash.fileCount).toBe(2);
     expect(Object.keys(autoHash.files)).toEqual(['comma/kept.tsx', 'dir/kept.tsx']);
     expect(autoHash.files).toEqual(jsHash.files);
-    expect(rustHash.files).toEqual(jsHash.files);
 
     const autoLeaks = batchScanDirectoryLeaks(dir, { exclude });
     const jsLeaks = batchScanDirectoryLeaks(dir, { exclude, forceEngine: 'js' });
-    const rustLeaks = batchScanDirectoryLeaks(dir, { exclude, forceEngine: 'rust' });
     expect(autoLeaks.filesScanned).toBe(2);
     expect(autoLeaks.findings).toEqual(jsLeaks.findings);
-    expect(rustLeaks.findings).toEqual(jsLeaks.findings);
 
     const autoAudit = batchAuditTokenViolations(dir, { exclude });
     const jsAudit = batchAuditTokenViolations(dir, { exclude, forceEngine: 'js' });
-    const rustAudit = batchAuditTokenViolations(dir, { exclude, forceEngine: 'rust' });
     expect(autoAudit.filesScanned).toBe(2);
     expect(autoAudit.findings).toEqual(jsAudit.findings);
-    expect(rustAudit.findings).toEqual(jsAudit.findings);
+
     if (hasRustBinary) {
+      const rustHash = batchHashDirectory(dir, { exclude, forceEngine: 'rust' });
+      const rustLeaks = batchScanDirectoryLeaks(dir, { exclude, forceEngine: 'rust' });
+      const rustAudit = batchAuditTokenViolations(dir, { exclude, forceEngine: 'rust' });
+      expect(rustHash.files).toEqual(jsHash.files);
+      expect(rustLeaks.findings).toEqual(jsLeaks.findings);
+      expect(rustAudit.findings).toEqual(jsAudit.findings);
       expect(rustHash.engine).toBe('rust');
       expect(rustLeaks.engine).toBe('rust');
       expect(rustAudit.engine).toBe('rust');
     }
   });
 
-  it(
+  it.runIf(hasRustBinary)(
     'M15 regression: forceEngine="rust" natively executes dss-fast with comma-containing exclude entries and matches JS fallback',
     () => {
       const tmpDir = createTempDir('m15-comma-exclude-native');

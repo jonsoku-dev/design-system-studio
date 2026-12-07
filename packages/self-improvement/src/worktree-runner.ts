@@ -176,7 +176,8 @@ function normalizeAndValidateRelPath(rawPath: string): string {
     normalized === '.' ||
     normalized.startsWith('..') ||
     normalized === '.git' ||
-    normalized.startsWith('.git/')
+    normalized.startsWith('.git/') ||
+    normalized.split('/').some((seg) => seg.startsWith('-'))
   ) {
     throw new Error(`Unsafe worktree experiment file path rejected: "${rawPath}".`);
   }
@@ -322,8 +323,9 @@ function validateDryRunSyntax(
     }
     if (ext === '.js' || ext === '.mjs' || ext === '.cjs') {
       const targetPath = path.resolve(realWorktree, file.path);
-      assertCanonicalPathInsideWorktree(realWorktree, realpathSync(targetPath), file.path);
-      const check = spawnSync(process.execPath, ['--check', file.path], {
+      const canonicalTargetPath = realpathSync(targetPath);
+      assertCanonicalPathInsideWorktree(realWorktree, canonicalTargetPath, file.path);
+      const check = spawnSync(process.execPath, ['--check', '--', canonicalTargetPath], {
         cwd: realWorktree,
         encoding: 'utf8',
         timeout: 10_000,

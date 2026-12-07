@@ -2428,4 +2428,24 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(existsSync(danglingTarget)).toBe(false);
     expect(existsSync(path.join(gitHooksDir, 'post-checkout'))).toBe(false);
   }, 30_000);
+
+  it('M16 L1 regression: brackets IPv6 ::1 host in server.url and serves GET / with 200', async () => {
+    const projectDir = createTempProjectDir('dss-studio-ipv6-');
+    let server: StudioServerHandle;
+    try {
+      server = await startTrackedServer(projectDir, { host: '::1', port: 0 });
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      if (code === 'EADDRNOTAVAIL' || code === 'EACCES') {
+        return;
+      }
+      throw err;
+    }
+    expect(server.url).toBe(`http://[::1]:${server.port}`);
+
+    const res = await fetch(`${server.url}/`);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('Design System Studio');
+  });
 });
