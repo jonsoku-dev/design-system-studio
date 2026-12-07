@@ -14,18 +14,18 @@
 | --- | --- | ---: | ---: | --- |
 | Native Rust Accelerator Tests | `cargo test --manifest-path native/dss-fast/Cargo.toml` | `0` | 0.03s | PASS |
 | Native Rust Accelerator Release Build | `cargo build --release --manifest-path native/dss-fast/Cargo.toml` | `0` | 0.02s | PASS |
-| Workspace Build | `pnpm run build` | `0` | 3.49s | PASS |
-| Workspace Typecheck | `pnpm run typecheck` | `0` | 3.45s | PASS |
-| Vitest Suite | `pnpm test` | `0` | 77.81s | PASS |
-| Graph SSOT Check | `pnpm run graph:check` | `0` | 0.27s | PASS |
-| Chrome Studio E2E & Visual Captures | `node scripts/verify-studio-browser.mjs --report-json <tmp>/studio-e2e.json` | `0` | 12.56s | PASS |
-| Consumer React Build & Chrome Keyboard E2E | `node scripts/verify-consumer-project.mjs --report-json <tmp>/consumer-e2e.json` | `0` | 12.93s | PASS |
-| Chrome Render, Two-Track Runtime Benchmarks & Blind Eval | `node scripts/verify-render-eval.mjs --report-json <tmp>/render-eval.json` | `0` | 100.64s | PASS |
-| Reproducible Release Build & Leak Scan | `pnpm run release:build` | `0` | 0.99s | PASS |
-| Extracted-Host Claude & Codex Verification | `node scripts/verify-extracted-hosts.mjs --report-json <tmp>/extracted-hosts.json` | `0` | 4.78s | PASS |
-| Runtime Governance & Model-Policy Audit | `node scripts/verify-governance-evidence.mjs --report-json <tmp>/governance-audit.json` | `0` | 19.98s | PASS |
+| Workspace Build | `pnpm run build` | `0` | 3.26s | PASS |
+| Workspace Typecheck | `pnpm run typecheck` | `0` | 3.26s | PASS |
+| Vitest Suite | `pnpm test` | `0` | 58.19s | PASS |
+| Graph SSOT Check | `pnpm run graph:check` | `0` | 0.21s | PASS |
+| Chrome Studio E2E & Visual Captures | `node scripts/verify-studio-browser.mjs --report-json <tmp>/studio-e2e.json` | `0` | 12.70s | PASS |
+| Consumer React Build & Chrome Keyboard E2E | `node scripts/verify-consumer-project.mjs --report-json <tmp>/consumer-e2e.json` | `0` | 12.80s | PASS |
+| Chrome Render, Two-Track Runtime Benchmarks & Blind Eval | `node scripts/verify-render-eval.mjs --report-json <tmp>/render-eval.json` | `0` | 102.65s | PASS |
+| Reproducible Release Build & Leak Scan | `pnpm run release:build` | `0` | 0.91s | PASS |
+| Extracted-Host Claude & Codex Verification | `node scripts/verify-extracted-hosts.mjs --report-json <tmp>/extracted-hosts.json` | `0` | 4.63s | PASS |
+| Runtime Governance & Model-Policy Audit | `node scripts/verify-governance-evidence.mjs --report-json <tmp>/governance-audit.json` | `0` | 19.85s | PASS |
 
-- **Vitest Unit & Integration Suite**: **29/29 test files**, **244/244 tests passed** (0 skipped, 0 failed).
+- **Vitest Unit & Integration Suite**: **29/29 test files**, **249/249 tests passed** (0 skipped, 0 failed).
 
 ---
 
@@ -33,8 +33,8 @@
 
 | Host | Archive | Size (bytes) | Files | SHA-256 | Dual-Build Identical | Leak Scan |
 | --- | --- | ---: | ---: | --- | --- | --- |
-| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 1086781 | 22 | `b3743e0a0ae9750d6bcac3138509b4b7a43de67142027f0b6ae6df8a45aed403` | `true` | PASS (0 violations, license boundary verified=`true`) |
-| Codex | `design-system-studio-codex-v1.0.0.zip` | 1090974 | 22 | `17e612956a67014c5389c5e19257d4f03992339cfdc2220bceaf0cbd5a72cb9b` | `true` | PASS (0 violations, license boundary verified=`true`) |
+| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 1097391 | 22 | `5e11fc139e7a4402d430034c7d289d6b2424c82fe40d2c39e084ddc5a00f165f` | `true` | PASS (0 violations, license boundary verified=`true`) |
+| Codex | `design-system-studio-codex-v1.0.0.zip` | 1101584 | 22 | `6e1b78f4ee1d7cb56d894b25d8a927f77765f02127fc66730c733321bf48f3d9` | `true` | PASS (0 violations, license boundary verified=`true`) |
 
 - Deterministic ZIP settings: sorted POSIX paths, fixed timestamp `2026-12-06T00:00:00Z`, normalized Unix permissions (`0644`/`0755`), 0 macOS resource forks, 0 external runtime npm dependencies.
 - Leak scanner inspected raw `.zip` bytes and confirmed zero occurrences of `.benchmark-workspace/<repo>`, raw OSS library clones, `docs/interview/*`, absolute local user-directory paths (macOS/Linux/Windows home prefixes), credentials, `.audit/`, `decisions.tsv`, verification screenshots, or copied restricted Toss TDS / LINE code/assets.
@@ -79,7 +79,7 @@ The following checks directly spawned the extracted Node ESM bundles (`node <ext
   - dss_propose_directions -> dss_remix_directions -> dss_apply_feedback -> dss_generate_system (46 files on disk)
   - dss_design_md + dss_anti_slop_audit (67 checks, 0 fails) + dss_triage_ecosystem + dss_npm_publish (dry-run PASS; bare MCP publish REFUSED)
   - dss_audit_project + dss_graph_query + dss_figma_sync (deny-all + forged-policy refusal) + dss_improve_scan + dss_improve_decide (bare MCP approval & inline report overwrite refused)
-  - dss_studio_start loaded sibling ./studio-server.mjs at http://127.0.0.1:63456 -> GET / (200), GET /api/state (200, 9 knowledge sources), human approval via /api/approvals/issue-token + /api/self-improvement/decide (200)
+  - dss_studio_start loaded sibling ./studio-server.mjs at http://127.0.0.1:59573 -> GET / (200), GET /api/state (200, 9 knowledge sources), human approval via /api/approvals/issue-token + /api/self-improvement/decide (200)
 - **Codex Extracted Runtime (`runtime/cli.mjs` + `runtime/mcp-server.mjs` + sibling `runtime/studio-server.mjs`)**:
   - cli.mjs help -> exit 0
   - cli.mjs directions -> exit 0
@@ -91,7 +91,7 @@ The following checks directly spawned the extracted Node ESM bundles (`node <ext
   - cli.mjs improve scan -> exit 0
   - initialize + tools/list (48 tools)
   - H9 plugin-root cwd guard (with & without DSS_WORKSPACE) -> 0 writes into extracted plugin root
-  - dss_studio_start loaded sibling ./studio-server.mjs at http://127.0.0.1:63460 -> GET / (200), GET /api/state (200)
+  - dss_studio_start loaded sibling ./studio-server.mjs at http://127.0.0.1:59578 -> GET / (200), GET /api/state (200)
 
 ---
 
@@ -106,7 +106,7 @@ The following checks directly spawned the extracted Node ESM bundles (`node <ext
 
 | Tab / Area | Check | Observed Result | Status |
 | --- | --- | --- | --- |
-| `bootstrap` | Initial render | Loaded http://127.0.0.1:62926 with active SSOT and verified out-of-band operatorSecret isolation | PASS |
+| `bootstrap` | Initial render | Loaded http://127.0.0.1:59085 with active SSOT and verified out-of-band operatorSecret isolation | PASS |
 | `tab-generate` | 3-Direction generation | Rendered 3 direction cards for ja-JP beauty commerce | PASS |
 | `tab-generate` | Partial direction remix | Remixed Candidate: 透明感エディトリアル・ルックブック + シェード比較モジュラーストア ControlsReconciliations: H | PASS |
 | `tab-generate` | Emotional feedback interpreter | Rendered 9 variable delta row(s) | PASS |
@@ -166,7 +166,7 @@ The following checks directly spawned the extracted Node ESM bundles (`node <ext
 - **Audit Verdict**: `PASS` (0 violations; full ledger in [GOVERNANCE_AUDIT.md](./GOVERNANCE_AUDIT.md))
 - **Orca Run ID / Coordinator**: `run_0b7f8c9bc71d` / Antigravity Orchestrator (Neon)
 - **Policy Checks**: P04 Orchestration=`true`, P05 Worker Model Policy=`true`, P06/Q47/Q64 Independent Review=`true`
-- **Receipts Audited**: 72 worker receipts (sanitized paths) and 12 orphan review snapshot branch (`0` parents, `0` forbidden files, `0` worktree writes).
+- **Receipts Audited**: 75 worker receipts (sanitized paths) and 13 orphan review snapshot branch (`0` parents, `0` forbidden files, `0` worktree writes).
 
 ### 5.3 Optional Native Rust Batch Accelerator (`native/dss-fast`)
 

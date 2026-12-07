@@ -818,18 +818,33 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             throw new Error('Provide "input" (or existing "sessionId") for dss_classify_and_interview.');
           }
           const mode = asString(args['mode']) as InterviewMode | undefined;
-          session = createInterviewSession(input, mode, locale ? { locale } : undefined);
-        } else if (locale) {
-          session = {
-            ...session,
-            classification: {
-              ...session.classification,
-              signals: {
-                ...session.classification.signals,
-                locale,
+          const sessionOptions =
+            locale || explicitName
+              ? {
+                  ...(locale ? { locale } : {}),
+                  ...(explicitName ? { systemName: explicitName } : {}),
+                }
+              : undefined;
+          session = createInterviewSession(input, mode, sessionOptions);
+        } else {
+          if (locale) {
+            session = {
+              ...session,
+              classification: {
+                ...session.classification,
+                signals: {
+                  ...session.classification.signals,
+                  locale,
+                },
               },
-            },
-          };
+            };
+          }
+          if (explicitName) {
+            session = {
+              ...session,
+              systemName: explicitName,
+            };
+          }
         }
 
         const answersObj = asRecord(args['answers']);
@@ -916,6 +931,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const candidates = generateThreeDirections({ brief });
         const diversity = validateDirectionDiversity(candidates);
         state.directions = candidates;
+        state.activeCandidateSource = 'direction';
+        state.pendingFeedbackTokens.clear();
+        state.pendingFeedbackDecisions = [];
+        state.pendingFeedbackTargetId = null;
 
         const writtenFiles: string[] = [];
         const outDirArg = asString(args['outDir']);
@@ -1003,6 +1022,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         };
         const result = remixDirections(candidates, selection);
         state.directions = [...candidates.filter((c) => c.id !== result.candidate.id), result.candidate];
+        state.activeCandidateSource = 'direction';
+        state.pendingFeedbackTokens.clear();
+        state.pendingFeedbackDecisions = [];
+        state.pendingFeedbackTargetId = null;
         return {
           candidate: {
             id: result.candidate.id,
@@ -1029,7 +1052,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           type: 'object',
           properties: {
             feedback: { type: 'string', description: 'Emotional/subjective feedback in Korean, Japanese, or English.' },
-            directionId: { type: 'string', description: 'Optional cached direction/remix candidate ID when no active spec exists yet.' },
+            directionId: {
+              type: 'string',
+              description:
+                'Optional cached direction/remix candidate ID to target directly (takes precedence over active session spec).',
+            },
             spec: { type: 'object', description: 'Optional DesignSystemSpec; defaults to active session spec.' },
             specPath: { type: 'string' },
           },
@@ -1041,41 +1068,94 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         if (!feedback) {
           throw new Error('Missing required parameter "feedback".');
         }
+        const synthesizeSpecFromDirection = (dir: DirectionCandidate): DesignSystemSpec => ({
+          id: dir.id,
+          name: dir.concept,
+          version: '0.1.0',
+          description: dir.summary,
+          principles: ['Intentional hierarchy', 'Accessible contrast'],
+          tokens: [
+            { id: 'color-brand-primary', name: 'color.brand.primary', category: 'color', tier: 'semantic', value: dir.tokens.colors.primary },
+            { id: 'color-surface-default', name: 'color.surface.default', category: 'color', tier: 'semantic', value: dir.tokens.colors.surface },
+            { id: 'radius-md', name: 'radius.md', category: 'radius', tier: 'semantic', value: `${dir.tokens.shape.radiusMdPx}px` },
+            { id: 'space-card-padding', name: 'space.cardPadding', category: 'spacing', tier: 'semantic', value: `${dir.tokens.spacing.cardPaddingPx}px` },
+            { id: 'typography-line-height-body', name: 'typography.lineHeight.body', category: 'typography', tier: 'semantic', value: String(dir.tokens.typography.lineHeight) },
+          ],
+          components: [],
+          decisions: [],
+        });
+
+        const hasExplicitSpec = Boolean(asRecord(args['spec']) || asString(args['specPath']));
+        const dirId = asString(args['directionId']);
         let spec: DesignSystemSpec;
-        try {
+
+        if (hasExplicitSpec) {
           spec = resolveSpec(args, state);
-        } catch {
-          // If no active spec yet, synthesize a minimal spec from the requested or latest cached direction/remix candidate
-          const dirId = asString(args['directionId']);
-          const dir = dirId
-            ? state.directions.find((d) => d.id === dirId)
-            : state.directions[state.directions.length - 1];
+          if (state.pendingFeedbackTargetId !== spec.id) {
+            state.pendingFeedbackTokens.clear();
+            state.pendingFeedbackDecisions = [];
+          }
+        } else if (dirId) {
+          const dir = state.directions.find((d) => d.id === dirId);
           if (!dir) {
             throw new Error(
-              dirId
-                ? `Cached direction "${dirId}" not found. Call dss_propose_directions / dss_remix_directions first or pass "spec".`
-                : 'No active DesignSystemSpec found. Call dss_generate_system first or pass "spec".',
+              `Cached direction "${dirId}" not found. Call dss_propose_directions / dss_remix_directions first or pass "spec".`,
             );
           }
-          spec = {
-            id: dir.id,
-            name: dir.concept,
-            version: '0.1.0',
-            description: dir.summary,
-            principles: ['Intentional hierarchy', 'Accessible contrast'],
-            tokens: [
-              { id: 'color-brand-primary', name: 'color.brand.primary', category: 'color', tier: 'semantic', value: dir.tokens.colors.primary },
-              { id: 'color-surface-default', name: 'color.surface.default', category: 'color', tier: 'semantic', value: dir.tokens.colors.surface },
-              { id: 'radius-md', name: 'radius.md', category: 'radius', tier: 'semantic', value: `${dir.tokens.shape.radiusMdPx}px` },
-              { id: 'space-card-padding', name: 'space.cardPadding', category: 'spacing', tier: 'semantic', value: `${dir.tokens.spacing.cardPaddingPx}px` },
-              { id: 'typography-line-height-body', name: 'typography.lineHeight.body', category: 'typography', tier: 'semantic', value: String(dir.tokens.typography.lineHeight) },
-            ],
-            components: [],
-            decisions: [],
-          };
+          if (state.pendingFeedbackTargetId !== dir.id) {
+            state.pendingFeedbackTokens.clear();
+            state.pendingFeedbackDecisions = [];
+            spec = synthesizeSpecFromDirection(dir);
+          } else if (state.activeSpec && state.activeSpec.id === dir.id) {
+            spec = state.activeSpec;
+          } else {
+            spec = synthesizeSpecFromDirection(dir);
+          }
+        } else if (state.activeCandidateSource === 'direction' && state.directions.length > 0) {
+          const dir = state.directions[state.directions.length - 1]!;
+          if (state.pendingFeedbackTargetId !== dir.id) {
+            state.pendingFeedbackTokens.clear();
+            state.pendingFeedbackDecisions = [];
+          }
+          spec = synthesizeSpecFromDirection(dir);
+        } else if (state.activeSpec) {
+          spec = state.activeSpec;
+          if (state.pendingFeedbackTargetId && state.pendingFeedbackTargetId !== spec.id) {
+            state.pendingFeedbackTokens.clear();
+            state.pendingFeedbackDecisions = [];
+          }
+        } else if (state.directions.length > 0) {
+          const dir = state.directions[state.directions.length - 1]!;
+          if (state.pendingFeedbackTargetId !== dir.id) {
+            state.pendingFeedbackTokens.clear();
+            state.pendingFeedbackDecisions = [];
+          }
+          spec = synthesizeSpecFromDirection(dir);
+        } else {
+          throw new Error('No active DesignSystemSpec found. Call dss_generate_system first or pass "spec".');
         }
 
+        const prevDecisionCount = spec.decisions.length;
         const result = interpretEmotionalFeedback(feedback, spec);
+        const allDeltas = [
+          ...result.tokenDeltas,
+          ...result.layoutDeltas,
+          ...result.motionDeltas,
+          ...result.typographyDeltas,
+        ];
+        for (const delta of allDeltas) {
+          const updatedToken = result.updatedSpec.tokens.find((t) => t.name === delta.property);
+          if (updatedToken) {
+            state.pendingFeedbackTokens.set(updatedToken.name, structuredClone(updatedToken));
+          }
+        }
+        const newDecisions = result.updatedSpec.decisions.slice(prevDecisionCount);
+        if (newDecisions.length > 0) {
+          state.pendingFeedbackDecisions.push(...structuredClone(newDecisions));
+        }
+        state.pendingFeedbackTargetId = result.updatedSpec.id;
+        state.activeCandidateSource = 'spec';
+
         const rev = state.pushSpecRevision(
           result.updatedSpec,
           'emotional-feedback',
@@ -1134,6 +1214,27 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           ? state.directions.find((d) => d.id === directionId)
           : state.directions[state.directions.length - 1];
 
+        const pendingTargetsAnotherDirection =
+          Boolean(directionId) &&
+          Boolean(state.pendingFeedbackTargetId) &&
+          directionId !== state.pendingFeedbackTargetId &&
+          state.directions.some((d) => d.id === state.pendingFeedbackTargetId);
+
+        const shouldApplyPendingFeedback =
+          state.pendingFeedbackTokens.size > 0 &&
+          !pendingTargetsAnotherDirection &&
+          (!directionId ||
+            directionId === state.pendingFeedbackTargetId ||
+            state.activeSpec?.id === state.pendingFeedbackTargetId);
+
+        const tokenOverrides = shouldApplyPendingFeedback
+          ? [...state.pendingFeedbackTokens.values()].map((t) => structuredClone(t))
+          : undefined;
+        const extraDecisions =
+          shouldApplyPendingFeedback && state.pendingFeedbackDecisions.length > 0
+            ? structuredClone(state.pendingFeedbackDecisions)
+            : undefined;
+
         const outDirArg = asString(args['outDir']);
         const outDir = outDirArg
           ? resolveSafeOutputPath(outDirArg, state)
@@ -1146,9 +1247,20 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             scale,
             chosenDirection,
             knowledgeCatalog: state.catalog,
+            ...(tokenOverrides ? { tokenOverrides } : {}),
+            ...(extraDecisions ? { extraDecisions } : {}),
           },
           outDir,
         );
+
+        state.activeCandidateSource = 'spec';
+        if (pendingTargetsAnotherDirection) {
+          state.pendingFeedbackTokens.clear();
+          state.pendingFeedbackDecisions = [];
+          state.pendingFeedbackTargetId = null;
+        } else if (shouldApplyPendingFeedback) {
+          state.pendingFeedbackTargetId = report.spec.id;
+        }
 
         const rev = state.pushSpecRevision(
           report.spec,
@@ -3979,15 +4091,15 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
   const TOOL_ANNOTATIONS: Record<string, McpToolAnnotations> = {
     dss_classify_and_interview: { title: 'Classify & Interview', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     dss_research: { title: 'Research Domain (Local Catalog)', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_propose_directions: { title: 'Propose 3 Design Directions', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_propose_directions: { title: 'Propose 3 Design Directions', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     dss_remix_directions: { title: 'Remix Design Directions', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     dss_apply_feedback: { title: 'Apply Emotional Feedback', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    dss_generate_system: { title: 'Generate Design System Bundle', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    dss_extract_codebase: { title: 'Extract Codebase to Spec', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_generate_system: { title: 'Generate Design System Bundle', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    dss_extract_codebase: { title: 'Extract Codebase to Spec', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     dss_audit_project: { title: 'Audit Project Against Spec', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     dss_generate_migration: { title: 'Generate Migration Guide', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_edit_ssot: { title: 'Edit SSOT Spec Properties', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    dss_history_rollback: { title: 'Inspect or Rollback SSOT History', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_edit_ssot: { title: 'Edit SSOT Spec Properties', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    dss_history_rollback: { title: 'Inspect or Rollback SSOT History', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     dss_preferences: { title: 'Manage Scoped Preferences', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     dss_evaluate_design: { title: 'Evaluate Design Quality', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     dss_check_cliches: { title: 'Check AI Design Clichés', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -3997,31 +4109,31 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
     dss_record_decision: { title: 'Record Design Decision', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     dss_benchmark_query: { title: 'Query Benchmark Catalog', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     dss_benchmark_compare: { title: 'Compare Benchmarked Component', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_benchmark_register: { title: 'Register Custom Benchmark', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_benchmark_register: { title: 'Register Custom Benchmark', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     dss_graph_status: { title: 'Graph SSOT Status', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     dss_graph_impact: { title: 'Graph Impact Analysis', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     dss_graph_query: { title: 'Query Graph SSOT', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     dss_graph_consistency: { title: 'Check Graph SSOT Consistency', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_figma_sync: { title: 'Figma Flow Sync', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    dss_figma_resolve_conflict: { title: 'Resolve Figma/SSOT Conflict', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_figma_sync: { title: 'Figma Flow Sync', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    dss_figma_resolve_conflict: { title: 'Resolve Figma/SSOT Conflict', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     dss_ai_consume: { title: 'AI Consumer Protocol', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     dss_extensions: { title: 'Third-Party Extensions', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     dss_improve_scan: { title: 'Self-Improvement Scan', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     dss_improve_report: { title: 'Self-Improvement Reports', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_improve_decide: { title: 'Decide Approval Report', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_improve_decide: { title: 'Decide Approval Report', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     dss_metrics_trend: { title: 'Cohort Metrics Trend', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     dss_studio_start: { title: 'Start Local Studio Workbench', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_studio_status: { title: 'Local Studio Status / Stop', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_studio_status: { title: 'Local Studio Status / Stop', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     dss_improve_schedule: { title: 'Self-Improvement Scheduler', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    dss_improve_worktree_experiment: { title: 'Isolated Worktree Experiment', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    dss_cohort_eval: { title: 'Longitudinal Cohort Evaluation', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_improve_worktree_experiment: { title: 'Isolated Worktree Experiment', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    dss_cohort_eval: { title: 'Longitudinal Cohort Evaluation', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     dss_governance_audit: { title: 'Governance Audit', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     dss_ingest_references: { title: 'Ingest Design References', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     dss_research_domain: { title: 'Research Domain (Local + Web)', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     dss_watch_status: { title: 'Live Change Watcher Status', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     dss_anti_slop_audit: { title: 'Anti-Slop 67-Check Audit', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     dss_anti_slop_fix: { title: 'Anti-Slop Mechanical Fix Preview', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_design_md: { title: 'Generate or Validate DESIGN.md', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_design_md: { title: 'Generate or Validate DESIGN.md', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     dss_solve_contrast: { title: 'Solve WCAG Contrast Pair', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     dss_triage_ecosystem: { title: 'Triage License & Skill Risk', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     dss_npm_publish: { title: 'NPM Package Prepare / Plan / Publish', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },

@@ -562,3 +562,22 @@ describe('preferences store & cross-project isolation (Q18)', () => {
     expect(nextEntry.id).toBe('pref_personal_0016');
   });
 });
+
+describe('M19 multi-turn interview systemName preservation', () => {
+  it('preserves systemName and locale across createInterviewSession -> answerInterviewQuestion -> finalizeInterviewToBrief', () => {
+    const session = createInterviewSession('한국 핀테크 디자인 시스템', 'guided', {
+      locale: 'ko-KR',
+      systemName: 'K-Ledger Studio',
+    });
+    expect(session.systemName).toBe('K-Ledger Studio');
+    expect(session.classification.signals.locale).toBe('ko-KR');
+
+    const firstQ = session.questions[0];
+    const answered = firstQ ? answerInterviewQuestion(session, firstQ.id, 'High-Density Precision') : session;
+    expect(answered.systemName).toBe('K-Ledger Studio');
+
+    const brief = finalizeInterviewToBrief(answered);
+    expect(brief.locale).toBe('ko-KR');
+    expect(brief.name).toBe('K-Ledger Studio');
+  });
+});

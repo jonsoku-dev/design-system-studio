@@ -54,7 +54,7 @@ import {
   type StyleModeAxis,
 } from './type-and-style.js';
 import type { ComponentScale, LocaleCode, ProjectBrief } from './types.js';
-import { calculateContrastRatio, escapeHtml, slugify } from './types.js';
+import { calculateContrastRatio, escapeHtml, parseHexColor, slugify } from './types.js';
 
 export interface DesignSystemBundleInput {
   brief: ProjectBrief;
@@ -68,6 +68,7 @@ export interface DesignSystemBundleInput {
   styleMode?: StyleModeAxis;
   npmPackageName?: string;
   extraDecisions?: DecisionRationale[];
+  tokenOverrides?: readonly TokenEntry[];
 }
 
 export interface AiAgentManifest {
@@ -2097,14 +2098,183 @@ function buildServiceExampleHtml(
 </html>`;
 }
 
+function parsePxNumber(val: unknown): number | null {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val !== 'string') return null;
+  const m = val.trim().match(/^(\d+(?:\.\d+)?)px$/i);
+  return m ? Number(m[1]) : null;
+}
+
+function parseMsNumber(val: unknown): number | null {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val !== 'string') return null;
+  const m = val.trim().match(/^(\d+(?:\.\d+)?)ms$/i);
+  return m ? Number(m[1]) : null;
+}
+
+function extractPrimaryFontFamily(fontStack: string): string {
+  const first = fontStack.split(',')[0]?.trim() ?? '';
+  return first.replace(/^["']|["']$/g, '').trim() || fontStack.trim();
+}
+
+function selectAccessibleOnPrimary(primaryHex: string): string {
+  const whiteContrast = calculateContrastRatio('#FFFFFF', primaryHex)?.ratio ?? 0;
+  const darkContrast = calculateContrastRatio('#111827', primaryHex)?.ratio ?? 0;
+  if (whiteContrast >= 4.5) return '#FFFFFF';
+  if (darkContrast >= 4.5) return '#111827';
+  return whiteContrast >= darkContrast ? '#FFFFFF' : '#111827';
+}
+
 export function generateDesignSystemBundle(
   input: DesignSystemBundleInput,
   outputDir: string,
 ): GeneratedBundleReport {
   const version = input.version ?? '1.0.0';
-  const brand = input.brand ?? generateBrandIdentity(input.brief);
+  const baseBrand = input.brand ?? generateBrandIdentity(input.brief);
+  const overrideMap = new Map<string, TokenEntry>();
+  if (input.tokenOverrides && input.tokenOverrides.length > 0) {
+    for (const override of input.tokenOverrides) {
+      overrideMap.set(override.name, override);
+    }
+  }
+
+  const readHexOverride = (names: readonly string[]): string | undefined => {
+    for (const name of names) {
+      const entry = overrideMap.get(name);
+      if (entry && typeof entry.value === 'string' && parseHexColor(entry.value.trim())) {
+        return entry.value.trim();
+      }
+    }
+    return undefined;
+  };
+  const readStringOverride = (name: string): string | undefined => {
+    const entry = overrideMap.get(name);
+    if (entry && typeof entry.value === 'string' && entry.value.trim().length > 0) {
+      return entry.value.trim();
+    }
+    return undefined;
+  };
+
+  const primaryColorOverride = readHexOverride(['color.brand.primary']);
+  const onPrimaryColorOverride = readHexOverride(['color.brand.onPrimary']);
+  const surfaceColorOverride = readHexOverride(['color.surface.default']);
+  const accentColorOverride = readHexOverride(['color.brand.accent', 'color.accent']);
+  const inkColorOverride = readHexOverride(['color.ink.primary']);
+  const inkMutedColorOverride = readHexOverride(['color.ink.muted']);
+
+  const effectiveOnPrimary =
+    onPrimaryColorOverride ??
+    (primaryColorOverride ? selectAccessibleOnPrimary(primaryColorOverride) : undefined);
+
+  const recalibrateSurfaceCompanions = (
+    targetSurface: string,
+    currentInk: string,
+    currentInkMuted: string,
+  ): {
+    ink?: string;
+    inkMuted?: string;
+    surfaceElevated?: string;
+    surfaceSubtle?: string;
+    border?: string;
+  } => {
+    const isLightSurface =
+      (calculateContrastRatio('#111827', targetSurface)?.ratio ?? 0) >=
+      (calculateContrastRatio('#FFFFFF', targetSurface)?.ratio ?? 0);
+    const inkContrast = calculateContrastRatio(currentInk, targetSurface)?.ratio ?? 0;
+    const mutedContrast = calculateContrastRatio(currentInkMuted, targetSurface)?.ratio ?? 0;
+    const flipped = inkContrast < 4.5;
+    return {
+      ...(inkColorOverride
+        ? { ink: inkColorOverride }
+        : flipped
+          ? { ink: selectAccessibleOnPrimary(targetSurface) }
+          : {}),
+      ...(inkMutedColorOverride
+        ? { inkMuted: inkMutedColorOverride }
+        : flipped || mutedContrast < 4.5
+          ? { inkMuted: isLightSurface ? '#475569' : '#CBD5E1' }
+          : {}),
+      ...(flipped
+        ? {
+            surfaceElevated: isLightSurface ? '#FFFFFF' : '#1E293B',
+            surfaceSubtle: isLightSurface ? '#F1F5F9' : '#0F172A',
+            border: isLightSurface ? '#CBD5E1' : '#334155',
+          }
+        : {}),
+    };
+  };
+
+  const brandSurfaceCompanions = surfaceColorOverride
+    ? recalibrateSurfaceCompanions(
+        surfaceColorOverride,
+        baseBrand.palette.ink,
+        baseBrand.palette.inkMuted,
+      )
+    : {};
+
+  const brand: BrandIdentity =
+    primaryColorOverride ||
+    effectiveOnPrimary ||
+    surfaceColorOverride ||
+    accentColorOverride ||
+    inkColorOverride ||
+    inkMutedColorOverride
+      ? {
+          ...baseBrand,
+          palette: {
+            ...baseBrand.palette,
+            ...(primaryColorOverride ? { primary: primaryColorOverride } : {}),
+            ...(effectiveOnPrimary ? { onPrimary: effectiveOnPrimary } : {}),
+            ...(surfaceColorOverride ? { surface: surfaceColorOverride } : {}),
+            ...(accentColorOverride ? { accent: accentColorOverride } : {}),
+            ...brandSurfaceCompanions,
+          },
+        }
+      : baseBrand;
+
   const culture = buildCultureProfile(input.brief.locale, input.brief.domain);
-  const typography = buildTypographySystem(brand, culture);
+  const baseTypography = buildTypographySystem(brand, culture);
+
+  const displayFontOverride = readStringOverride('typography.font.display');
+  const bodyFontOverride = readStringOverride('typography.font.body');
+  const monoFontOverride = readStringOverride('typography.font.mono');
+  const lineHeightOverride = readStringOverride('typography.lineHeight.body');
+
+  const typography: TypographySystem =
+    displayFontOverride || bodyFontOverride || monoFontOverride || lineHeightOverride
+      ? {
+          ...baseTypography,
+          primaryDisplayFont: displayFontOverride
+            ? {
+                ...baseTypography.primaryDisplayFont,
+                family: extractPrimaryFontFamily(displayFontOverride),
+                fallbackStack: displayFontOverride,
+              }
+            : baseTypography.primaryDisplayFont,
+          primaryBodyFont: bodyFontOverride
+            ? {
+                ...baseTypography.primaryBodyFont,
+                family: extractPrimaryFontFamily(bodyFontOverride),
+                fallbackStack: bodyFontOverride,
+              }
+            : baseTypography.primaryBodyFont,
+          monoFont: monoFontOverride
+            ? {
+                ...baseTypography.monoFont,
+                family: extractPrimaryFontFamily(monoFontOverride),
+                fallbackStack: monoFontOverride,
+              }
+            : baseTypography.monoFont,
+          cssVariables: {
+            ...baseTypography.cssVariables,
+            ...(displayFontOverride ? { '--dss-font-display': displayFontOverride } : {}),
+            ...(bodyFontOverride ? { '--dss-font-body': bodyFontOverride } : {}),
+            ...(monoFontOverride ? { '--dss-font-mono': monoFontOverride } : {}),
+            ...(lineHeightOverride ? { '--dss-body-line-height': lineHeightOverride } : {}),
+          },
+        }
+      : baseTypography;
+
   const graphics = buildGraphicAssetSystem(brand);
   const composedType =
     input.brief.typePresetIds && input.brief.typePresetIds.length > 0
@@ -2114,12 +2284,123 @@ export function generateDesignSystemBundle(
     input.distribution ?? input.brief.dimensions?.distribution ?? composedType.matrix.distribution;
   const styleMode: StyleModeAxis =
     input.styleMode ?? input.brief.dimensions?.style ?? composedType.matrix.style;
-  const motion = buildMotionSystem(brand, composedType.matrix.expression);
+  const baseMotion = buildMotionSystem(brand, composedType.matrix.expression);
+
+  const motionFastMs = parseMsNumber(overrideMap.get('motion.duration.fast')?.value);
+  const motionNormalMs = parseMsNumber(overrideMap.get('motion.duration.normal')?.value);
+  const motionEaseStd = readStringOverride('motion.easing.standard');
+  const motionEaseEmph = readStringOverride('motion.easing.emphasized');
+  const motion: MotionSystem =
+    motionFastMs !== null || motionNormalMs !== null || motionEaseStd || motionEaseEmph
+      ? {
+          ...baseMotion,
+          durationsMs: {
+            ...baseMotion.durationsMs,
+            ...(motionFastMs !== null ? { fast: motionFastMs } : {}),
+            ...(motionNormalMs !== null ? { normal: motionNormalMs } : {}),
+          },
+          easings: {
+            ...baseMotion.easings,
+            ...(motionEaseStd ? { standard: motionEaseStd } : {}),
+            ...(motionEaseEmph ? { emphasized: motionEaseEmph } : {}),
+          },
+          cssVariables: {
+            ...baseMotion.cssVariables,
+            ...(motionFastMs !== null ? { '--dss-motion-fast': `${motionFastMs}ms` } : {}),
+            ...(motionNormalMs !== null ? { '--dss-motion-normal': `${motionNormalMs}ms` } : {}),
+            ...(motionEaseStd ? { '--dss-ease-standard': motionEaseStd } : {}),
+            ...(motionEaseEmph ? { '--dss-ease-emphasized': motionEaseEmph } : {}),
+          },
+        }
+      : baseMotion;
+
   const uxWriting = buildUxWritingGuide(brand, culture);
   const architecture =
     input.architecture ?? planComponentArchitecture(input.brief, input.scale ?? 'adaptive');
 
-  const tokens = buildTokenEntries(brand, typography, motion, input.chosenDirection);
+  const radiusSmOverride = parsePxNumber(overrideMap.get('radius.sm')?.value);
+  const radiusMdOverride = parsePxNumber(overrideMap.get('radius.md')?.value);
+  const radiusLgOverride = parsePxNumber(overrideMap.get('radius.lg')?.value);
+  const cardPadOverride = parsePxNumber(overrideMap.get('space.cardPadding')?.value);
+  const sectionGapOverride = parsePxNumber(overrideMap.get('space.sectionGap')?.value);
+  const parsedLineHeight = lineHeightOverride ? Number(lineHeightOverride) : NaN;
+
+  const directionSurfaceCompanions =
+    input.chosenDirection && surfaceColorOverride
+      ? recalibrateSurfaceCompanions(
+          surfaceColorOverride,
+          input.chosenDirection.tokens.colors.ink,
+          input.chosenDirection.tokens.colors.inkMuted,
+        )
+      : {};
+
+  const effectiveDirection: DirectionCandidate | undefined =
+    input.chosenDirection && overrideMap.size > 0
+      ? {
+          ...input.chosenDirection,
+          tokens: {
+            ...input.chosenDirection.tokens,
+            colors: {
+              ...input.chosenDirection.tokens.colors,
+              ...(primaryColorOverride ? { primary: primaryColorOverride } : {}),
+              ...(effectiveOnPrimary ? { onPrimary: effectiveOnPrimary } : {}),
+              ...(surfaceColorOverride ? { surface: surfaceColorOverride } : {}),
+              ...(accentColorOverride ? { accent: accentColorOverride } : {}),
+              ...directionSurfaceCompanions,
+            },
+            typography: {
+              ...input.chosenDirection.tokens.typography,
+              ...(displayFontOverride ? { displayFont: displayFontOverride } : {}),
+              ...(bodyFontOverride ? { bodyFont: bodyFontOverride } : {}),
+              ...(monoFontOverride ? { monoFont: monoFontOverride } : {}),
+              ...(Number.isFinite(parsedLineHeight) ? { lineHeight: parsedLineHeight } : {}),
+            },
+            shape: {
+              ...input.chosenDirection.tokens.shape,
+              ...(radiusSmOverride !== null ? { radiusSmPx: radiusSmOverride } : {}),
+              ...(radiusMdOverride !== null ? { radiusMdPx: radiusMdOverride } : {}),
+              ...(radiusLgOverride !== null ? { radiusLgPx: radiusLgOverride } : {}),
+            },
+            spacing: {
+              ...input.chosenDirection.tokens.spacing,
+              ...(cardPadOverride !== null ? { cardPaddingPx: cardPadOverride } : {}),
+              ...(sectionGapOverride !== null ? { sectionGapPx: sectionGapOverride } : {}),
+            },
+          },
+        }
+      : input.chosenDirection;
+
+  const tokens = buildTokenEntries(brand, typography, motion, effectiveDirection);
+  if (input.tokenOverrides && input.tokenOverrides.length > 0) {
+    const existingIds = new Set(tokens.map((t) => t.id));
+    for (const override of input.tokenOverrides) {
+      const existing = tokens.find((t) => t.name === override.name);
+      if (existing) {
+        existing.value = override.value;
+        if (existing.modes) {
+          existing.modes = { ...existing.modes, light: override.value };
+        }
+        if (override.description && !existing.description) {
+          existing.description = override.description;
+        }
+      } else {
+        let candidateId = override.id || override.name.replace(/\./g, '-');
+        if (existingIds.has(candidateId)) {
+          let suffix = 2;
+          while (existingIds.has(`${candidateId}-${suffix}`)) {
+            suffix += 1;
+          }
+          candidateId = `${candidateId}-${suffix}`;
+        }
+        existingIds.add(candidateId);
+        tokens.push({
+          ...override,
+          id: candidateId,
+          ...(override.modes ? { modes: { ...override.modes } } : {}),
+        });
+      }
+    }
+  }
   const components = architecture.toComponentSpecs();
   const systemId = slugify(brand.name);
 
@@ -2213,15 +2494,15 @@ export function generateDesignSystemBundle(
   };
 
   const chosenArchetype: DesignArchetypeId =
-    input.chosenDirection?.archetype ?? selectArchetypesForDomain(input.brief.domain)[0];
+    effectiveDirection?.archetype ?? selectArchetypesForDomain(input.brief.domain)[0];
   const designMd = generateDesignMd({
     spec,
     brand,
     brief: input.brief,
     archetype: chosenArchetype,
-    direction: input.chosenDirection,
+    direction: effectiveDirection,
   });
-  const tailwindV4Css = generateTailwindV4ThemeCss(spec, input.chosenDirection, chosenArchetype);
+  const tailwindV4Css = generateTailwindV4ThemeCss(spec, effectiveDirection, chosenArchetype);
   const shadcnComponentsJson = generateShadcnComponentsJson(spec, chosenArchetype);
   const shadcnRegistryManifest = generateShadcnRegistryManifest(spec, chosenArchetype);
 
@@ -2232,7 +2513,7 @@ export function generateDesignSystemBundle(
     css: `${tokensCss}\n${tailwindV4Css}`,
     designMd,
     spec,
-    direction: input.chosenDirection,
+    direction: effectiveDirection,
     archetype: chosenArchetype,
     mode: 'after',
   });
