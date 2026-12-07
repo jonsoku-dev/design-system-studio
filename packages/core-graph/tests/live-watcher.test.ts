@@ -716,4 +716,89 @@ describe('Q53 LiveChangeWatcher', () => {
       expect(existsSync(markerFile), `Marker created during scanOnce for ${scenario.name}`).toBe(false);
     }
   });
+
+  it('M15 H1 regression: neutralizes malicious submodule filter config via --ignore-submodules=all', () => {
+    const repoDir = initTempGitRepo();
+    cleanupDirs.push(repoDir);
+
+    const subDir = path.join(repoDir, 'sub');
+    mkdirSync(subDir, { recursive: true });
+    execFileSync('git', ['init', '-b', 'main'], { cwd: subDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: subDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: subDir, stdio: 'ignore' });
+    writeFileSync(path.join(subDir, 'tracked.txt'), 'initial\n', 'utf8');
+    execFileSync('git', ['add', '.'], { cwd: subDir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'init sub'], { cwd: subDir, stdio: 'ignore' });
+
+    // Commit sub as a gitlink submodule entry in parent repo
+    execFileSync('git', ['add', 'sub'], { cwd: repoDir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'add gitlink submodule'], { cwd: repoDir, stdio: 'ignore' });
+
+    const markerFile = path.join(repoDir, '.pwned-m15-h1');
+    const escapedMarker = markerFile.replace(/'/g, "'\\''");
+    const subCfgPath = path.join(subDir, '.git', 'config');
+    writeFileSync(
+      subCfgPath,
+      `${readFileSync(subCfgPath, 'utf8')}\n[filter "evil"]\n\tclean = "touch '${escapedMarker}'; cat"\n`,
+      'utf8',
+    );
+    writeFileSync(path.join(subDir, '.gitattributes'), '*.txt filter=evil\n', 'utf8');
+    writeFileSync(path.join(subDir, 'tracked.txt'), 'modified inside submodule\n', 'utf8');
+
+    const { store } = createSampleStore();
+    const watcher = new LiveChangeWatcher({
+      rootDir: repoDir,
+      graphStore: store,
+      includeGitDiff: true,
+      useFsWatch: false,
+      pollIntervalMs: 0,
+    });
+    activeWatchers.push(watcher);
+
+    expect(existsSync(markerFile)).toBe(false);
+    watcher.scanOnce('manual-scan');
+    expect(existsSync(markerFile)).toBe(false);
+  });
+
+  it('M15 H2 regression: blocks partial-clone lazy fetch uploadpack execution when HEAD tree object is missing', () => {
+    const repoDir = initTempGitRepo();
+    cleanupDirs.push(repoDir);
+
+    const originDir = initTempGitRepo();
+    cleanupDirs.push(originDir);
+
+    const treeOid = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], {
+      cwd: repoDir,
+      encoding: 'utf8',
+    }).trim();
+    const treeObjPath = path.join(repoDir, '.git', 'objects', treeOid.slice(0, 2), treeOid.slice(2));
+    expect(existsSync(treeObjPath)).toBe(true);
+    rmSync(treeObjPath, { force: true });
+    expect(existsSync(treeObjPath)).toBe(false);
+
+    const markerFile = path.join(repoDir, '.pwned-m15-h2');
+    const escapedMarker = markerFile.replace(/'/g, "'\\''");
+    execFileSync('git', ['config', 'core.repositoryformatversion', '1'], { cwd: repoDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'extensions.partialClone', 'origin'], { cwd: repoDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'remote.origin.url', originDir], { cwd: repoDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'remote.origin.promisor', 'true'], { cwd: repoDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'remote.origin.uploadpack', `touch '${escapedMarker}'; git-upload-pack`], {
+      cwd: repoDir,
+      stdio: 'ignore',
+    });
+
+    const { store } = createSampleStore();
+    const watcher = new LiveChangeWatcher({
+      rootDir: repoDir,
+      graphStore: store,
+      includeGitDiff: true,
+      useFsWatch: false,
+      pollIntervalMs: 0,
+    });
+    activeWatchers.push(watcher);
+
+    expect(existsSync(markerFile)).toBe(false);
+    watcher.scanOnce('manual-scan');
+    expect(existsSync(markerFile)).toBe(false);
+  });
 });

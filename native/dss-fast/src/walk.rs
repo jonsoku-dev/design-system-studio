@@ -27,6 +27,26 @@ pub fn parse_excludes(exclude_arg: Option<&str>) -> HashSet<String> {
     }
 }
 
+pub fn parse_excludes_with_items(
+    exclude_arg: Option<&str>,
+    exclude_items: &[String],
+) -> HashSet<String> {
+    if exclude_arg.is_none() && exclude_items.is_empty() {
+        return DEFAULT_EXCLUDES.iter().map(|s| (*s).to_string()).collect();
+    }
+    let mut set = match exclude_arg {
+        Some(raw) => parse_excludes(Some(raw)),
+        None => HashSet::new(),
+    };
+    for item in exclude_items {
+        let trimmed = crate::audit_tokens::trim_js_whitespace(item);
+        if !trimmed.is_empty() {
+            set.insert(trimmed.to_owned());
+        }
+    }
+    set
+}
+
 pub fn worker_count() -> usize {
     thread::available_parallelism()
         .map(|n| n.get())

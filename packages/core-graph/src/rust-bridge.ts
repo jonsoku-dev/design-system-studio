@@ -649,12 +649,6 @@ function invokeRustJson<T>(
   if (mode === 'js') return null;
   if (mode === 'auto' && isRustDisabled(options?.env)) return null;
 
-  // Rust CLI splits `--exclude` on commas; bypass Rust CLI when any exclude entry
-  // contains a literal comma so directory/file names with commas preserve exact JS parity (R6 L3).
-  if (options?.exclude?.some((entry) => entry.includes(','))) {
-    return null;
-  }
-
   const binPath = resolveRustBinaryPath({
     binaryPath: options?.binaryPath,
     repoRoot: options?.repoRoot,
@@ -672,7 +666,16 @@ function invokeRustJson<T>(
 
   const args: string[] = [subcommand, '--root', rootDir];
   if (options?.exclude !== undefined) {
-    args.push('--exclude', options.exclude.join(','));
+    const trimmedEntries = options.exclude
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0);
+    if (trimmedEntries.length === 0) {
+      args.push('--exclude', '');
+    } else {
+      for (const entry of trimmedEntries) {
+        args.push('--exclude-item', entry);
+      }
+    }
   }
   if (subcommand === 'audit-tokens' && options?.allowedHex && options.allowedHex.length > 0) {
     args.push('--allowed-hex', options.allowedHex.join(','));

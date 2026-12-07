@@ -636,12 +636,42 @@ function compareSemverDesc(a: string, b: string): number {
 
 function readGitTagVersion(repoDir: string): string | null {
   try {
-    const out = execFileSync('git', ['describe', '--tags', '--abbrev=0'], {
-      cwd: repoDir,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: 5000,
-    }).trim();
+    const out = execFileSync(
+      'git',
+      [
+        '--no-pager',
+        '-c',
+        'core.fsmonitor=false',
+        '-c',
+        'core.hooksPath=/dev/null',
+        '-c',
+        'core.sshCommand=false',
+        '-c',
+        'protocol.allow=never',
+        '-c',
+        'protocol.ext.allow=never',
+        '-c',
+        'submodule.recurse=false',
+        'describe',
+        '--tags',
+        '--abbrev=0',
+      ],
+      {
+        cwd: repoDir,
+        env: {
+          ...process.env,
+          GIT_NO_LAZY_FETCH: '1',
+          GIT_ALLOW_PROTOCOL: '',
+          GIT_CONFIG_NOSYSTEM: '1',
+          GIT_CONFIG_GLOBAL: '/dev/null',
+          GIT_TERMINAL_PROMPT: '0',
+          GIT_SSH_COMMAND: 'false',
+        },
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: 5000,
+      },
+    ).trim();
     const cleaned = out.replace(/^.*@/, '').replace(/^v/i, '');
     return parseSemverTuple(cleaned) ? cleaned : null;
   } catch {
@@ -1315,7 +1345,7 @@ export function analyzeOssRepository(
     hasAnimationPrimitives,
   };
 
-  const dimensions = buildTwelveDimensions(
+  const rawDimensions = buildTwelveDimensions(
     target,
     walked,
     components,
@@ -1323,6 +1353,22 @@ export function analyzeOssRepository(
     stats,
     commitSha,
   );
+  const dimensions: Record<Q41DimensionKey, DimensionEvidence> = license.redistributionAllowed
+    ? rawDimensions
+    : {
+        api: { ...rawDimensions.api, evidenceFiles: [] },
+        architecture: { ...rawDimensions.architecture, evidenceFiles: [] },
+        state: { ...rawDimensions.state, evidenceFiles: [] },
+        accessibility: { ...rawDimensions.accessibility, evidenceFiles: [] },
+        interaction: { ...rawDimensions.interaction, evidenceFiles: [] },
+        styling: { ...rawDimensions.styling, evidenceFiles: [] },
+        edgeCases: { ...rawDimensions.edgeCases, evidenceFiles: [] },
+        testing: { ...rawDimensions.testing, evidenceFiles: [] },
+        performance: { ...rawDimensions.performance, evidenceFiles: [] },
+        documentation: { ...rawDimensions.documentation, evidenceFiles: [] },
+        evolution: { ...rawDimensions.evolution, evidenceFiles: [] },
+        tradeoffs: { ...rawDimensions.tradeoffs, evidenceFiles: [] },
+      };
 
   const { patterns, antiPatterns, decisions } = license.redistributionAllowed
     ? synthesizePatternsAndDecisions(target, commitSha, components, dimensions, analyzedAt)
