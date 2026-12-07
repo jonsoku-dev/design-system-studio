@@ -1626,7 +1626,8 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       expect(botTokRes.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
     }
 
-    // Carbon R5 #3: POST /api/npm/prepare with allowPublicPrivateOverride=true requires X-DSS-Operator-Secret!
+    // Carbon R5 #3 + M19 #5: POST /api/npm/prepare with allowPublicPrivateOverride=true requires
+    // BOTH X-DSS-Operator-Secret AND a valid single-use human confirmationToken bound to bundleDir!
     const unauthPrepOverride = await requestJson<{ error?: string }>(
       server.url,
       '/api/npm/prepare',
@@ -1637,7 +1638,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       },
     );
     expect(unauthPrepOverride.status).toBe(403);
-    const authPrepOverride = await requestJson<{ privateLocked: boolean }>(
+    const noTokenPrepOverride = await requestJson<{ code?: string; error?: string }>(
       server.url,
       '/api/npm/prepare',
       {
@@ -1646,7 +1647,62 @@ describe('@dss/studio-app local web Studio server & UI', () => {
         body: { bundleDir, allowPublicPrivateOverride: true, skipCompile: true },
       },
     );
+    expect(noTokenPrepOverride.status).toBe(403);
+    expect(noTokenPrepOverride.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+
+    const prepOverrideTokRes = await requestJson<{ token: string }>(
+      server.url,
+      '/api/npm/issue-publish-token',
+      {
+        method: 'POST',
+        headers: npmSession.headers,
+        body: {
+          bundleDir,
+          allowPublicPrivateOverride: true,
+          issuedTo: 'design-director',
+        },
+      },
+    );
+    expect(prepOverrideTokRes.status).toBe(200);
+    expect(prepOverrideTokRes.data.token).toMatch(/^hpt_/);
+
+    const authPrepOverride = await requestJson<{ privateLocked: boolean }>(
+      server.url,
+      '/api/npm/prepare',
+      {
+        method: 'POST',
+        headers: npmSession.headers,
+        body: {
+          bundleDir,
+          allowPublicPrivateOverride: true,
+          userExplicitlyApproved: true,
+          approvedBy: 'design-director',
+          confirmationToken: prepOverrideTokRes.data.token,
+          skipCompile: true,
+        },
+      },
+    );
     expect(authPrepOverride.status).toBe(200);
+
+    // Replaying the consumed single-use token MUST fail closed with 403
+    const replayPrepOverride = await requestJson<{ code?: string }>(
+      server.url,
+      '/api/npm/prepare',
+      {
+        method: 'POST',
+        headers: npmSession.headers,
+        body: {
+          bundleDir,
+          allowPublicPrivateOverride: true,
+          userExplicitlyApproved: true,
+          approvedBy: 'design-director',
+          confirmationToken: prepOverrideTokRes.data.token,
+          skipCompile: true,
+        },
+      },
+    );
+    expect(replayPrepOverride.status).toBe(403);
+    expect(replayPrepOverride.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
 
     // L8 + M12: Spoofing Origin or session-only headers (without X-DSS-Operator-Secret) MUST fail with 403
     const spoofedNpmTok = await requestJson<{ error?: string }>(
@@ -2670,5 +2726,122 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(blockedPub.status).toBe(403);
     expect(blockedPub.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
     expect(mockPublishCalls).toHaveLength(0);
+  }, 30_000);
+
+  it('M19 regressions: Studio POST /api/npm/prepare enforces single-use hpt_* token on allowPublicPrivateOverride=true and rejects symlinked components/tokens fail-closed', async () => {
+    const projectDir = createTempProjectDir('dss-studio-m19-');
+    const outsideDir = createTempProjectDir('dss-studio-m19-outside-');
+    const server = await startTrackedServer(projectDir);
+
+    const session = await fetchStudioSessionHeaders(server.url, server.operatorSecret);
+    const genRes = await requestJson<{ outputDir: string }>(server.url, '/api/generate/system', {
+      method: 'POST',
+      headers: session.headers,
+      body: {
+        prompt: '한국 B2B 정산 핀테크 디자인 시스템',
+        domain: 'fintech',
+        locale: 'ko-KR',
+        scale: 'starter',
+      },
+    });
+    expect(genRes.status).toBe(200);
+    const bundleDir = genRes.data.outputDir;
+
+    // 1. allowPublicPrivateOverride: true without confirmationToken -> 403 NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED
+    const missingTokPrep = await requestJson<{ code?: string }>(server.url, '/api/npm/prepare', {
+      method: 'POST',
+      headers: session.headers,
+      body: {
+        bundleDir,
+        allowPublicPrivateOverride: true,
+        skipCompile: true,
+      },
+    });
+    expect(missingTokPrep.status).toBe(403);
+    expect(missingTokPrep.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+
+    // 2. Issue single-use token bound to allowPublicPrivateOverride: true -> 200 once, then 403 on replay
+    const issued = await requestJson<{ token: string }>(
+      server.url,
+      '/api/npm/issue-publish-token',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: {
+          bundleDir,
+          allowPublicPrivateOverride: true,
+          issuedTo: 'design-director',
+        },
+      },
+    );
+    expect(issued.status).toBe(200);
+
+    const validPrep = await requestJson<{ privateLocked: boolean }>(server.url, '/api/npm/prepare', {
+      method: 'POST',
+      headers: session.headers,
+      body: {
+        bundleDir,
+        allowPublicPrivateOverride: true,
+        userExplicitlyApproved: true,
+        approvedBy: 'design-director',
+        confirmationToken: issued.data.token,
+        skipCompile: true,
+      },
+    });
+    expect(validPrep.status).toBe(200);
+    expect(validPrep.data.privateLocked).toBe(true);
+
+    const replayPrep = await requestJson<{ code?: string }>(server.url, '/api/npm/prepare', {
+      method: 'POST',
+      headers: session.headers,
+      body: {
+        bundleDir,
+        allowPublicPrivateOverride: true,
+        userExplicitlyApproved: true,
+        approvedBy: 'design-director',
+        confirmationToken: issued.data.token,
+        skipCompile: true,
+      },
+    });
+    expect(replayPrep.status).toBe(403);
+    expect(replayPrep.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+
+    // 3. Symlinked components/SecretLeak.tsx rejected fail-closed with clean dist/
+    const outsideTsx = path.join(outsideDir, 'SecretLeak.tsx');
+    writeFileSync(outsideTsx, 'export const STUDIO_LEAK = "top-secret";\n', 'utf8');
+    symlinkSync(outsideTsx, path.join(bundleDir, 'components', 'SecretLeak.tsx'));
+
+    const symCompPrep = await requestJson<{ code?: string; error?: string }>(
+      server.url,
+      '/api/npm/prepare',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: { bundleDir },
+      },
+    );
+    expect(symCompPrep.status).toBe(403);
+    expect(symCompPrep.data.code).toBe('NPM_BUNDLE_SYMLINK_REJECTED');
+    expect(existsSync(path.join(bundleDir, 'dist', 'SecretLeak.js'))).toBe(false);
+
+    // 4. Symlinked tokens/tokens.css also rejected fail-closed
+    unlinkSync(path.join(bundleDir, 'components', 'SecretLeak.tsx'));
+    const outsideCss = path.join(outsideDir, 'leak.css');
+    writeFileSync(outsideCss, ':root { --leak: 1; }\n', 'utf8');
+    unlinkSync(path.join(bundleDir, 'tokens', 'tokens.css'));
+    symlinkSync(outsideCss, path.join(bundleDir, 'tokens', 'tokens.css'));
+
+    const symCssPrep = await requestJson<{ code?: string; error?: string }>(
+      server.url,
+      '/api/npm/prepare',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: { bundleDir },
+      },
+    );
+    expect(symCssPrep.status).toBe(403);
+    expect(symCssPrep.data.code).toBe('NPM_BUNDLE_SYMLINK_REJECTED');
+    expect(existsSync(path.join(bundleDir, 'dist', 'SecretLeak.js'))).toBe(false);
   }, 30_000);
 });

@@ -223,6 +223,16 @@ function sendMappedError(res: ServerResponse, err: unknown): void {
     });
     return;
   }
+  if (
+    err instanceof Error &&
+    (err as Error & { code?: string }).code === 'NPM_BUNDLE_SYMLINK_REJECTED'
+  ) {
+    sendJson(res, 403, {
+      error: err.message,
+      code: 'NPM_BUNDLE_SYMLINK_REJECTED',
+    });
+    return;
+  }
 
   const message = err instanceof Error ? err.message : String(err);
   const status = /not found/i.test(message) ? 404 : 400;

@@ -3709,14 +3709,111 @@ export class StudioStateStore {
   }
 
   prepareNpmPackageForStudio(
-    input: PrepareNpmPackageOptions & { bundleDir?: string },
+    input: PrepareNpmPackageOptions & {
+      bundleDir?: string;
+      access?: 'public' | 'restricted';
+      registry?: string;
+      userExplicitlyApproved?: boolean;
+      approvedBy?: string;
+      confirmationToken?: string;
+    },
   ): PrepareNpmPackageResult {
     const safeBundleDir = this.resolveConfinedBundleDir(input.bundleDir);
+    let authorizedOverride = false;
+
+    if (input.allowPublicPrivateOverride === true) {
+      this.syncSharedGovernanceStateFromDisk();
+      const failGate = (message: string): never => {
+        const err = new Error(message) as Error & { code?: string };
+        err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
+        throw err;
+      };
+
+      const approvedBy = (input.approvedBy ?? '').trim();
+      const confirmationToken = (input.confirmationToken ?? '').trim();
+      if (input.userExplicitlyApproved !== true) {
+        failGate(
+          'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: allowPublicPrivateOverride=true on /api/npm/prepare requires userExplicitlyApproved: true, a real human approvedBy, and a valid human publish confirmationToken.',
+        );
+      }
+      if (!approvedBy || isDisallowedPublishActor(approvedBy)) {
+        failGate(
+          `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: allowPublicPrivateOverride=true on /api/npm/prepare requires a real human operator in approvedBy; rejected "${approvedBy}".`,
+        );
+      }
+
+      const current = computeStudioOnDiskPublishBinding(safeBundleDir, {
+        packageName: input.packageName,
+        access: input.access,
+        registry: input.registry,
+        visibility: input.visibility,
+        allowPublicPrivateOverride: true,
+      });
+      if (current.npmrcPaths.length > 0) {
+        failGate(
+          `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: forbidden .npmrc file(s) detected inside bundleDir (${current.npmrcPaths.join(', ')}). Remove all .npmrc files and re-confirm.`,
+        );
+      }
+      if (current.symlinkPaths.length > 0) {
+        failGate(
+          `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: symbolic link(s) detected inside bundleDir (${current.symlinkPaths.join(', ')}). Remove all symbolic links and re-confirm.`,
+        );
+      }
+      if (!current.readyToPublish && current.bundledDependencyBlockers.length > 0) {
+        failGate(
+          `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: ${current.bundledDependencyBlockers.join('; ')}. Remove bundleDependencies/bundledDependencies and node_modules/ inclusions before preparing with public override.`,
+        );
+      }
+
+      const record = confirmationToken
+        ? this.humanPublishTokens.get(sha256(confirmationToken))
+        : undefined;
+      const callerVersionMismatch =
+        Boolean(input.version?.trim()) && input.version!.trim() !== current.version;
+      const callerPkgMismatch =
+        Boolean(input.packageName?.trim()) && input.packageName!.trim() !== current.packageName;
+      const callerRegMismatch =
+        Boolean(input.registry?.trim()) &&
+        normalizePublishRegistry(input.registry) !== current.registry;
+      const diskRegConflict =
+        Boolean(current.diskRegistry) && current.diskRegistry !== current.registry;
+
+      if (
+        !record ||
+        record.used ||
+        record.usedAt !== null ||
+        Date.now() > record.expiresAt ||
+        !record.bundleDigest ||
+        record.bundleDir !== safeBundleDir ||
+        normalizeActorId(record.issuedTo) !== normalizeActorId(approvedBy) ||
+        callerVersionMismatch ||
+        callerPkgMismatch ||
+        callerRegMismatch ||
+        diskRegConflict ||
+        record.packageName !== current.packageName ||
+        record.version !== current.version ||
+        record.access !== current.access ||
+        normalizePublishRegistry(record.registry) !== current.registry ||
+        (record.visibility ?? '') !== (input.visibility ?? '') ||
+        record.allowPublicPrivateOverride !== true ||
+        record.bundleDigest !== current.bundleDigest
+      ) {
+        throw failGate(
+          'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: allowPublicPrivateOverride=true on /api/npm/prepare requires a valid, unused, unexpired human publish confirmationToken bound to bundleDir, allowPublicPrivateOverride=true, on-disk digest, and human approvedBy.',
+        );
+      }
+
+      record.used = true;
+      record.usedAt = Date.now();
+      this.persistSharedGovernanceState();
+      authorizedOverride = true;
+    }
+
     return prepareNpmPackage(safeBundleDir, {
       packageName: input.packageName,
       version: input.version,
       visibility: input.visibility,
-      allowPublicPrivateOverride: input.allowPublicPrivateOverride === true,
+      allowPublicPrivateOverride: authorizedOverride,
       skipCompile: input.skipCompile,
     });
   }

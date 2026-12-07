@@ -1418,4 +1418,90 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       ],
     );
   });
+
+  it('M19 regression: generateDesignSystemBundle applies tokenOverrides from emotional feedback across spec, tokens.css, DTCG, and DESIGN.md', () => {
+    const outDir = makeTempDir('dss-m19-feedback-bundle-');
+    const fintechBrief: ProjectBrief = {
+      projectId: 'k-ledger-m19',
+      name: 'K-Ledger Studio',
+      prompt: '한국 B2B 정산 핀테크 디자인 시스템',
+      domain: 'fintech',
+      locale: 'ko-KR',
+    };
+    const dirs = generateThreeDirections({ brief: fintechBrief });
+    const remixed = remixDirections(dirs, {
+      atmosphereFrom: dirs[1]!.id,
+      typographyFrom: dirs[0]!.id,
+      layoutFrom: dirs[2]!.id,
+    });
+    const baseSpec: DesignSystemSpec = {
+      id: remixed.candidate.id,
+      name: remixed.candidate.concept,
+      version: '0.1.0',
+      description: remixed.candidate.summary,
+      principles: ['Intentional hierarchy'],
+      tokens: [
+        { id: 'color-brand-primary', name: 'color.brand.primary', category: 'color', tier: 'semantic', value: remixed.candidate.tokens.colors.primary },
+        { id: 'color-surface-default', name: 'color.surface.default', category: 'color', tier: 'semantic', value: remixed.candidate.tokens.colors.surface },
+        { id: 'radius-md', name: 'radius.md', category: 'radius', tier: 'semantic', value: `${remixed.candidate.tokens.shape.radiusMdPx}px` },
+      ],
+      components: [],
+      decisions: [],
+    };
+
+    const fb = interpretEmotionalFeedback(
+      '숫자 가독성과 표 밀도를 높이고 신뢰감을 주며 AI스러운 그라데이션 빼줘',
+      baseSpec,
+    );
+    const deltaProps = new Set(
+      [...fb.tokenDeltas, ...fb.layoutDeltas, ...fb.motionDeltas, ...fb.typographyDeltas].map(
+        (d) => d.property,
+      ),
+    );
+    const tokenOverrides = fb.updatedSpec.tokens.filter((t) => deltaProps.has(t.name));
+    expect(tokenOverrides.length).toBe(12);
+
+    const bundle = generateDesignSystemBundle(
+      {
+        brief: fintechBrief,
+        chosenDirection: remixed.candidate,
+        tokenOverrides,
+        extraDecisions: fb.updatedSpec.decisions,
+      },
+      outDir,
+    );
+
+    const specJson = JSON.parse(
+      readFileSync(path.join(outDir, 'spec', 'design-system.spec.json'), 'utf8'),
+    ) as DesignSystemSpec;
+    const tokensCss = readFileSync(path.join(outDir, 'tokens', 'tokens.css'), 'utf8');
+    const designMd = readFileSync(path.join(outDir, 'DESIGN.md'), 'utf8');
+
+    const expectedTokens: ReadonlyArray<[string, string]> = [
+      ['color.brand.primary', '#0F3D5E'],
+      ['color.surface.default', '#F8FAFC'],
+      ['color.surface.gradient', 'none'],
+      ['radius.md', '6px'],
+      ['layout.cardUsage', 'hairline-sections-first'],
+      ['typography.font.display', '"Fraunces", "Noto Serif KR", Georgia, serif'],
+      ['typography.fontVariantNumeric', 'tabular-nums'],
+      ['space.tableCellPadding', '8px 12px'],
+      ['layout.density', 'high-density-tabular'],
+      ['typography.font.mono', '"JetBrains Mono", "Pretendard Variable", monospace'],
+      ['border.default', '1px solid rgba(15, 23, 42, 0.12)'],
+      ['motion.duration.normal', '180ms'],
+    ];
+
+    for (const [tokenName, expectedValue] of expectedTokens) {
+      const found = specJson.tokens.find((t) => t.name === tokenName);
+      expect(found?.value, `missing or mismatched spec token ${tokenName}`).toBe(expectedValue);
+      const cssVar = `--dss-${tokenName.replace(/\./g, '-')}: ${expectedValue};`;
+      expect(tokensCss, `missing CSS variable ${cssVar}`).toContain(cssVar);
+    }
+
+    expect(designMd).toContain('#0F3D5E');
+    expect(designMd).toContain('#F8FAFC');
+    expect(designMd).toContain('Fraunces');
+    expect(bundle.antiSlopAudit.verdict).not.toBe('FAIL');
+  });
 });

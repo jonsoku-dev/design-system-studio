@@ -15,11 +15,13 @@ import {
   ChangeDetector,
   FailureStore,
   TripleGraphStore,
+  type DecisionRationale,
   type DesignSystemSpec,
   type GraphEdge,
   type GraphNode,
   type KnowledgeCatalog,
   type SsotMergeResult,
+  type TokenEntry,
 } from '@dss/core-graph';
 import {
   CustomBenchmarkRegistry,
@@ -130,6 +132,10 @@ export interface StudioRuntimeState {
   interviews: Map<string, InterviewSession>;
   directions: DirectionCandidate[];
   activeSpec: DesignSystemSpec | null;
+  pendingFeedbackTokens: Map<string, TokenEntry>;
+  pendingFeedbackDecisions: DecisionRationale[];
+  pendingFeedbackTargetId: string | null;
+  activeCandidateSource: 'direction' | 'spec';
   specHistory: SpecRevisionEntry[];
   pendingMerges: Map<string, { mergeResult: SsotMergeResult; spec: DesignSystemSpec }>;
   approvalReports: Map<string, ApprovalReport>;
@@ -1194,6 +1200,10 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
     interviews: new Map(),
     directions: [],
     activeSpec: null,
+    pendingFeedbackTokens: new Map(),
+    pendingFeedbackDecisions: [],
+    pendingFeedbackTargetId: null,
+    activeCandidateSource: 'spec',
     specHistory,
     pendingMerges: new Map(),
     approvalReports: new Map(),

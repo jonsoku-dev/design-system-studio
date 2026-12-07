@@ -2258,4 +2258,253 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       await server.close();
     }
   }, 30_000);
+
+  it('M19 regressions: feedback->generate propagation across all 3 flows, feedback target precedence, truthful destructiveHint, symlink prepare rejection, and multi-turn interview systemName', async () => {
+    const tmpRoot = mkdtempSync(path.join(os.tmpdir(), 'dss-m19-mcp-'));
+    tempDirs.push(tmpRoot);
+    const tmp = path.join(tmpRoot, 'workspace');
+    const stateDir = path.join(tmpRoot, 'state');
+    const outsideDir = path.join(tmpRoot, 'outside');
+    mkdirSync(tmp, { recursive: true });
+    mkdirSync(stateDir, { recursive: true });
+    mkdirSync(outsideDir, { recursive: true });
+    const server = createMcpServer({
+      workspaceRoot: tmp,
+      stateDir,
+      npmCommandRunner: () => ({ exitCode: 0, stdout: 'mock-never-called', stderr: '' }),
+    });
+
+    const EXPECTED_12_FEEDBACK_TOKENS: ReadonlyArray<[string, string]> = [
+      ['color.brand.primary', '#0F3D5E'],
+      ['color.surface.default', '#F8FAFC'],
+      ['color.surface.gradient', 'none'],
+      ['radius.md', '6px'],
+      ['layout.cardUsage', 'hairline-sections-first'],
+      ['typography.font.display', '"Fraunces", "Noto Serif KR", Georgia, serif'],
+      ['typography.fontVariantNumeric', 'tabular-nums'],
+      ['space.tableCellPadding', '8px 12px'],
+      ['layout.density', 'high-density-tabular'],
+      ['typography.font.mono', '"JetBrains Mono", "Pretendard Variable", monospace'],
+      ['border.default', '1px solid rgba(15, 23, 42, 0.12)'],
+      ['motion.duration.normal', '180ms'],
+    ];
+
+    const assertAll12FeedbackTokensInBundle = (bundleDir: string, label: string): void => {
+      const specJson = JSON.parse(
+        readFileSync(path.join(bundleDir, 'spec', 'design-system.spec.json'), 'utf8'),
+      ) as { tokens: Array<{ name: string; value: unknown }> };
+      const tokensCss = readFileSync(path.join(bundleDir, 'tokens', 'tokens.css'), 'utf8');
+      for (const [tokenName, expectedValue] of EXPECTED_12_FEEDBACK_TOKENS) {
+        const found = specJson.tokens.find((t) => t.name === tokenName);
+        expect(found?.value, `[${label}] spec token ${tokenName}`).toBe(expectedValue);
+        expect(
+          tokensCss,
+          `[${label}] tokens.css var for ${tokenName}`,
+        ).toContain(`--dss-${tokenName.replace(/\./g, '-')}: ${expectedValue};`);
+      }
+    };
+
+    try {
+      // Fix 3: Truthful destructiveHint on file-overwriting / destructive tools vs pure read-only tools
+      const allTools = server.listTools();
+      const destructiveTools = [
+        'dss_generate_system',
+        'dss_design_md',
+        'dss_extract_codebase',
+        'dss_propose_directions',
+        'dss_edit_ssot',
+        'dss_history_rollback',
+        'dss_preferences',
+        'dss_figma_resolve_conflict',
+        'dss_improve_decide',
+        'dss_improve_worktree_experiment',
+        'dss_npm_publish',
+      ];
+      for (const name of destructiveTools) {
+        const tool = allTools.find((t) => t.name === name);
+        expect(tool?.annotations?.destructiveHint, `expected destructiveHint=true on ${name}`).toBe(true);
+        expect(tool?.annotations?.readOnlyHint, `expected readOnlyHint=false on ${name}`).toBe(false);
+      }
+      for (const roName of ['dss_research', 'dss_audit_project', 'dss_evaluate_design', 'dss_solve_contrast']) {
+        const tool = allTools.find((t) => t.name === roName);
+        expect(tool?.annotations).toMatchObject({
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+        });
+      }
+
+      // Fix 6: Multi-turn dss_classify_and_interview preserves both locale and systemName
+      const turn1 = await server.callTool('dss_classify_and_interview', {
+        input: '한국 핀테크 디자인 시스템',
+        mode: 'guided',
+        locale: 'ko-KR',
+        systemName: 'K-Ledger Studio',
+      });
+      expect(turn1.isError).toBe(false);
+      const turn1Data = turn1.structuredContent as { session: { id: string; systemName?: string } };
+      expect(turn1Data.session.systemName).toBe('K-Ledger Studio');
+
+      const turn2 = await server.callTool('dss_classify_and_interview', {
+        sessionId: turn1Data.session.id,
+        finalize: true,
+      });
+      expect(turn2.isError).toBe(false);
+      const turn2Data = turn2.structuredContent as { brief?: { locale?: string; name?: string } };
+      expect(turn2Data.brief?.locale).toBe('ko-KR');
+      expect(turn2Data.brief?.name).toBe('K-Ledger Studio');
+
+      // Fix 1 (Sequence 1): propose -> remix -> feedback -> generate (implicit direction)
+      const prop1 = await server.callTool('dss_propose_directions', {
+        prompt: '한국 B2B 정산 핀테크 디자인 시스템',
+        locale: 'ko-KR',
+        systemName: 'K-Ledger Studio',
+      });
+      expect(prop1.isError).toBe(false);
+      const dirs1 = (prop1.structuredContent as { directions: Array<{ id: string }> }).directions;
+
+      const remix1 = await server.callTool('dss_remix_directions', {
+        atmosphereFrom: dirs1[1]!.id,
+        typographyFrom: dirs1[0]!.id,
+        layoutFrom: dirs1[2]!.id,
+      });
+      expect(remix1.isError).toBe(false);
+      const remix1Id = (remix1.structuredContent as { candidate: { id: string } }).candidate.id;
+
+      const feedbackText = '숫자 가독성과 표 밀도를 높이고 신뢰감을 주며 AI스러운 그라데이션 빼줘';
+      const fb1 = await server.callTool('dss_apply_feedback', { feedback: feedbackText });
+      expect(fb1.isError).toBe(false);
+      expect((fb1.structuredContent as { specId: string }).specId).toBe(remix1Id);
+
+      const seq1Dir = path.join(tmp, 'seq1-bundle');
+      const gen1 = await server.callTool('dss_generate_system', {
+        prompt: '한국 B2B 정산 핀테크 디자인 시스템',
+        locale: 'ko-KR',
+        systemName: 'K-Ledger Studio',
+        outDir: seq1Dir,
+      });
+      expect(gen1.isError).toBe(false);
+      assertAll12FeedbackTokensInBundle(seq1Dir, 'seq1: propose->remix->feedback->generate');
+
+      // Fix 1 (Sequence 2): propose -> remix -> feedback -> generate({ directionId: remixId })
+      const prop2 = await server.callTool('dss_propose_directions', {
+        prompt: '한국 B2B 정산 핀테크 디자인 시스템',
+        locale: 'ko-KR',
+        systemName: 'K-Ledger Studio',
+      });
+      const dirs2 = (prop2.structuredContent as { directions: Array<{ id: string }> }).directions;
+      const remix2 = await server.callTool('dss_remix_directions', {
+        atmosphereFrom: dirs2[2]!.id,
+        typographyFrom: dirs2[0]!.id,
+        colorsFrom: dirs2[1]!.id,
+      });
+      const remix2Id = (remix2.structuredContent as { candidate: { id: string } }).candidate.id;
+      const fb2 = await server.callTool('dss_apply_feedback', { feedback: feedbackText });
+      expect(fb2.isError).toBe(false);
+
+      const seq2Dir = path.join(tmp, 'seq2-bundle');
+      const gen2 = await server.callTool('dss_generate_system', {
+        prompt: '한국 B2B 정산 핀테크 디자인 시스템',
+        locale: 'ko-KR',
+        systemName: 'K-Ledger Studio',
+        directionId: remix2Id,
+        outDir: seq2Dir,
+      });
+      expect(gen2.isError).toBe(false);
+      assertAll12FeedbackTokensInBundle(seq2Dir, 'seq2: propose->remix->feedback->generate(directionId)');
+
+      // Fix 1 (Sequence 3): generate -> feedback -> regenerate
+      const prop3 = await server.callTool('dss_propose_directions', {
+        prompt: '한국 B2B 정산 핀테크 디자인 시스템',
+        locale: 'ko-KR',
+        systemName: 'K-Ledger Studio',
+      });
+      expect(prop3.isError).toBe(false);
+      const seq3Dir = path.join(tmp, 'seq3-bundle');
+      const gen3Init = await server.callTool('dss_generate_system', {
+        prompt: '한국 B2B 정산 핀테크 디자인 시스템',
+        locale: 'ko-KR',
+        systemName: 'K-Ledger Studio',
+        outDir: seq3Dir,
+      });
+      expect(gen3Init.isError).toBe(false);
+      const fb3 = await server.callTool('dss_apply_feedback', { feedback: feedbackText });
+      expect(fb3.isError).toBe(false);
+      const gen3Regen = await server.callTool('dss_generate_system', {
+        prompt: '한국 B2B 정산 핀테크 디자인 시스템',
+        locale: 'ko-KR',
+        systemName: 'K-Ledger Studio',
+        outDir: seq3Dir,
+      });
+      expect(gen3Regen.isError).toBe(false);
+      assertAll12FeedbackTokensInBundle(seq3Dir, 'seq3: generate->feedback->regenerate');
+
+      // Fix 2: dss_apply_feedback target resolution precedence
+      // 2a. generate -> new remix -> apply_feedback (no spec, no directionId) targets the NEW remix (not old k-ledger-studio spec)
+      const remixAfterGen = await server.callTool('dss_remix_directions', {
+        atmosphereFrom: 'direction-b',
+        typographyFrom: 'direction-a',
+      });
+      expect(remixAfterGen.isError).toBe(false);
+      const newRemixId = (remixAfterGen.structuredContent as { candidate: { id: string } }).candidate.id;
+      const fbAfterNewRemix = await server.callTool('dss_apply_feedback', {
+        feedback: '신뢰감 있게 정리해줘',
+      });
+      expect(fbAfterNewRemix.isError).toBe(false);
+      expect((fbAfterNewRemix.structuredContent as { specId: string }).specId).toBe(newRemixId);
+
+      // 2b. generate -> apply_feedback({ directionId: 'direction-b' }) targets 'direction-b' explicitly
+      const fbExplicitDir = await server.callTool('dss_apply_feedback', {
+        feedback: '표 밀도를 높여줘',
+        directionId: 'direction-b',
+      });
+      expect(fbExplicitDir.isError).toBe(false);
+      expect((fbExplicitDir.structuredContent as { specId: string }).specId).toBe('direction-b');
+
+      // 2c. invalid directionId MUST error (never fall back silently to activeSpec)
+      const fbMissingDir = await server.callTool('dss_apply_feedback', {
+        feedback: '신뢰감',
+        directionId: 'missing-dir',
+      });
+      expect(fbMissingDir.isError).toBe(true);
+
+      // Fix 4: MCP dss_npm_publish({ action: 'prepare' }) rejects symlinked components/SecretLeak.tsx and tokens/tokens.css fail-closed
+      const outsideTsx = path.join(outsideDir, 'SecretLeak.tsx');
+      writeFileSync(outsideTsx, 'export const LEAK = "mcp-secret";\n', 'utf8');
+      const symCompDir = path.join(tmp, 'mcp-sym-comp');
+      const genSym = await server.callTool('dss_generate_system', {
+        prompt: '한국 B2B 정산 핀테크 디자인 시스템',
+        locale: 'ko-KR',
+        systemName: 'K-Ledger Studio',
+        outDir: symCompDir,
+      });
+      expect(genSym.isError).toBe(false);
+      symlinkSync(outsideTsx, path.join(symCompDir, 'components', 'SecretLeak.tsx'));
+
+      const prepCompSym = await server.callTool('dss_npm_publish', {
+        action: 'prepare',
+        bundleDir: symCompDir,
+        packageName: '@k-ledger/mcp-sym-comp',
+      });
+      expect(prepCompSym.isError).toBe(true);
+      expect(existsSync(path.join(symCompDir, 'dist', 'SecretLeak.js'))).toBe(false);
+
+      // Remove component symlink and test symlinked tokens/tokens.css
+      unlinkSync(path.join(symCompDir, 'components', 'SecretLeak.tsx'));
+      const outsideCss = path.join(outsideDir, 'leak.css');
+      writeFileSync(outsideCss, ':root { --x: 1; }\n', 'utf8');
+      unlinkSync(path.join(symCompDir, 'tokens', 'tokens.css'));
+      symlinkSync(outsideCss, path.join(symCompDir, 'tokens', 'tokens.css'));
+
+      const prepCssSym = await server.callTool('dss_npm_publish', {
+        action: 'prepare',
+        bundleDir: symCompDir,
+        packageName: '@k-ledger/mcp-sym-comp',
+      });
+      expect(prepCssSym.isError).toBe(true);
+      expect(existsSync(path.join(symCompDir, 'dist', 'SecretLeak.js'))).toBe(false);
+    } finally {
+      await server.close();
+    }
+  }, 45_000);
 });

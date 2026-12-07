@@ -1029,8 +1029,11 @@ tsconfig.build.json
 }
 
 function readBundleSpec(bundleDir: string): DesignSystemSpec | null {
-  const specPath = path.join(bundleDir, 'spec', 'design-system.spec.json');
-  if (!existsSync(specPath)) return null;
+  const absDir = path.resolve(bundleDir);
+  if (!isConfinedRegularFile(absDir, 'spec/design-system.spec.json')) {
+    return null;
+  }
+  const specPath = path.join(absDir, 'spec', 'design-system.spec.json');
   try {
     return JSON.parse(readFileSync(specPath, 'utf8')) as DesignSystemSpec;
   } catch {
@@ -1359,26 +1362,93 @@ function compileComponentsWithTypeScript(
     };
   }
 
-  const distDir = path.join(bundleDir, 'dist');
+  const absDir = path.resolve(bundleDir);
+  let canonicalAbsDir: string | null = null;
+  try {
+    canonicalAbsDir = realpathSync(absDir);
+  } catch {
+    canonicalAbsDir = null;
+  }
+
+  let tsLibDir: string | null = null;
+  try {
+    const req = createRequire(import.meta.url);
+    const tsEntry = req.resolve('typescript');
+    tsLibDir = realpathSync(path.dirname(tsEntry));
+  } catch {
+    tsLibDir = null;
+  }
+
+  const distDir = path.join(absDir, 'dist');
   if (shouldEmit && !captureInMemory) {
-    const safeDistDir = assertSafeRegularWriteTarget(bundleDir, distDir, { allowDirectory: true });
+    const safeDistDir = assertSafeRegularWriteTarget(absDir, distDir, { allowDirectory: true });
     mkdirSync(safeDistDir, { recursive: true });
   }
 
-  const hasReactTypesInAncestors = (startDir: string): boolean => {
-    let current = path.resolve(startDir);
+  const findTrustedAncestorNodeModules = (startDir: string): string | null => {
+    let current = path.dirname(path.resolve(startDir));
     while (true) {
-      if (existsSync(path.join(current, 'node_modules', '@types', 'react', 'index.d.ts'))) {
-        return true;
+      const candidate = path.join(current, 'node_modules', '@types', 'react', 'index.d.ts');
+      if (existsSync(candidate)) {
+        try {
+          const realNodeModules = realpathSync(path.join(current, 'node_modules'));
+          if (!canonicalAbsDir || !isPathInsideCanonicalRoot(canonicalAbsDir, realNodeModules)) {
+            return realNodeModules;
+          }
+        } catch {
+          return null;
+        }
       }
       const parent = path.dirname(current);
-      if (parent === current) return false;
+      if (parent === current) return null;
       current = parent;
     }
   };
-  const hasLocalReactTypes = hasReactTypesInAncestors(path.join(bundleDir, 'components'));
+  const trustedAncestorNodeModulesDir = findTrustedAncestorNodeModules(absDir);
+  const hasLocalReactTypes = trustedAncestorNodeModulesDir !== null;
 
-  const shimVirtualPath = path.join(bundleDir, 'components', '__dss_ambient_react__.d.ts');
+  const isAllowedCompilerReadPath = (rawFileName: string): boolean => {
+    const resolved = path.resolve(rawFileName);
+    const lexicalInsideAbs = isPathInsideCanonicalRoot(absDir, resolved);
+    const lexicalInsideCanonical =
+      canonicalAbsDir !== null && isPathInsideCanonicalRoot(canonicalAbsDir, resolved);
+
+    if (lexicalInsideAbs || lexicalInsideCanonical) {
+      const rel = lexicalInsideAbs
+        ? path.relative(absDir, resolved)
+        : path.relative(canonicalAbsDir!, resolved);
+      if (!rel || rel === '.') return false;
+      return isConfinedRegularFile(absDir, rel);
+    }
+
+    let realFile: string;
+    try {
+      realFile = realpathSync(resolved);
+    } catch {
+      return false;
+    }
+
+    const base = path.basename(realFile);
+    if (
+      tsLibDir &&
+      isPathInsideCanonicalRoot(tsLibDir, realFile) &&
+      /^lib(?:\.[^/\\]+)*\.d\.ts$/i.test(base)
+    ) {
+      return true;
+    }
+
+    if (
+      trustedAncestorNodeModulesDir &&
+      isPathInsideCanonicalRoot(trustedAncestorNodeModulesDir, realFile) &&
+      (realFile.endsWith('.d.ts') || base === 'package.json')
+    ) {
+      return true;
+    }
+
+    return false;
+  };
+
+  const shimVirtualPath = path.join(absDir, 'components', '__dss_ambient_react__.d.ts');
   const compilerOptions: Record<string, unknown> = {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.NodeNext,
@@ -1390,7 +1460,7 @@ function compileComponentsWithTypeScript(
     skipLibCheck: true,
     esModuleInterop: true,
     outDir: distDir,
-    rootDir: path.join(bundleDir, 'components'),
+    rootDir: path.join(absDir, 'components'),
     lib: ['lib.es2022.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'],
   };
 
@@ -1403,17 +1473,23 @@ function compileComponentsWithTypeScript(
   const written: string[] = [];
   const emittedFiles = new Map<string, string>();
   host['fileExists'] = (fileName: unknown): unknown => {
-    if (!hasLocalReactTypes && String(fileName) === shimVirtualPath) return true;
+    const f = String(fileName);
+    if (!hasLocalReactTypes && f === shimVirtualPath) return true;
+    if (!isAllowedCompilerReadPath(f)) return false;
     return origFileExists ? origFileExists(fileName) : false;
   };
   host['readFile'] = (fileName: unknown): unknown => {
-    if (!hasLocalReactTypes && String(fileName) === shimVirtualPath) return AMBIENT_REACT_SHIM_DTS;
+    const f = String(fileName);
+    if (!hasLocalReactTypes && f === shimVirtualPath) return AMBIENT_REACT_SHIM_DTS;
+    if (!isAllowedCompilerReadPath(f)) return undefined;
     return origReadFile ? origReadFile(fileName) : undefined;
   };
   host['getSourceFile'] = (fileName: unknown, languageVersion: unknown, ...rest: unknown[]): unknown => {
-    if (!hasLocalReactTypes && String(fileName) === shimVirtualPath) {
+    const f = String(fileName);
+    if (!hasLocalReactTypes && f === shimVirtualPath) {
       return ts.createSourceFile(shimVirtualPath, AMBIENT_REACT_SHIM_DTS, languageVersion);
     }
+    if (!isAllowedCompilerReadPath(f)) return undefined;
     return origGetSourceFile ? origGetSourceFile(fileName, languageVersion, ...rest) : undefined;
   };
   host['writeFile'] = (fileName: unknown, data: unknown, ...rest: unknown[]): unknown => {
@@ -1476,6 +1552,20 @@ export function prepareNpmPackage(
   const absDir = path.resolve(bundleDir);
   if (!existsSync(absDir)) {
     throw new Error(`Bundle directory does not exist: "${absDir}".`);
+  }
+  const safetyScan = scanBundleTreeForSafety(absDir);
+  if (safetyScan.absDirIsSymlink || safetyScan.scanFailed || safetyScan.symlinkRelPaths.length > 0) {
+    const details =
+      safetyScan.symlinkRelPaths.length > 0
+        ? `symbolic link(s) detected: ${safetyScan.symlinkRelPaths.join(', ')}`
+        : safetyScan.absDirIsSymlink
+          ? 'bundleDir root is a symbolic link'
+          : 'bundle tree safety scan failed';
+    const err = new Error(
+      `prepareNpmPackage rejected unsafe symlink in bundle directory "${absDir}" (${details}). Remove all symbolic links before preparing an npm package.`,
+    ) as Error & { code?: string };
+    err.code = 'NPM_BUNDLE_SYMLINK_REJECTED';
+    throw err;
   }
 
   const spec = readBundleSpec(absDir);
@@ -1578,12 +1668,31 @@ export function prepareNpmPackage(
   }
 
   const componentsDir = path.join(absDir, 'components');
-  const componentFiles = existsSync(componentsDir)
-    ? readdirSync(componentsDir)
-        .filter((f) => /\.(?:tsx?|mts|cts)$/.test(f) && !f.endsWith('.d.ts'))
-        .sort((a, b) => a.localeCompare(b))
-        .map((f) => path.join(componentsDir, f))
-    : [];
+  const componentFiles: string[] = [];
+  if (existsSync(componentsDir)) {
+    const compDirStat = lstatSync(componentsDir);
+    if (compDirStat.isSymbolicLink() || !compDirStat.isDirectory()) {
+      const err = new Error(
+        `prepareNpmPackage rejected unsafe components directory in "${absDir}": components must be a regular directory.`,
+      ) as Error & { code?: string };
+      err.code = 'NPM_BUNDLE_SYMLINK_REJECTED';
+      throw err;
+    }
+    const rawComponentFiles = readdirSync(componentsDir)
+      .filter((f) => /\.(?:tsx?|mts|cts)$/.test(f) && !f.endsWith('.d.ts'))
+      .sort((a, b) => a.localeCompare(b));
+    for (const file of rawComponentFiles) {
+      const relCompPath = path.posix.join('components', file);
+      if (!isConfinedRegularFile(absDir, relCompPath)) {
+        const err = new Error(
+          `prepareNpmPackage rejected non-regular or symlinked component file "${relCompPath}" in "${absDir}".`,
+        ) as Error & { code?: string };
+        err.code = 'NPM_BUNDLE_SYMLINK_REJECTED';
+        throw err;
+      }
+      componentFiles.push(path.join(componentsDir, file));
+    }
+  }
 
   let compiled = false;
   let compiledFiles: string[] = [];

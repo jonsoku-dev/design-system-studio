@@ -1180,4 +1180,53 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(runnerCalls).toBe(0);
     expect(execRes.blockers.some((b) => /symbolic link/i.test(b))).toBe(true);
   });
+
+  it('M19 regression: prepareNpmPackage fails closed on nested symlinks (tokens, examples, spec, components/SecretLeak.tsx) without emitting dist/', () => {
+    const outsideDir = makeTempDir('dss-m19-sym-outside-');
+    const outsideCss = path.join(outsideDir, 'outside.css');
+    const outsideSpec = path.join(outsideDir, 'outside-spec.json');
+    const outsideNote = path.join(outsideDir, 'outside-note.txt');
+    const outsideTsx = path.join(outsideDir, 'SecretLeak.tsx');
+    writeFileSync(outsideCss, ':root { --secret: 1; }\n', 'utf8');
+    writeFileSync(outsideSpec, JSON.stringify({ id: 'hijacked', name: 'Hijacked', version: '9.9.9', tokens: [], components: [], decisions: [], principles: [] }), 'utf8');
+    writeFileSync(outsideNote, 'secret outside note\n', 'utf8');
+    writeFileSync(outsideTsx, 'export const SECRET_LEAK = "TOP_SECRET_OUTSIDE_VALUE";\n', 'utf8');
+
+    // Case 1: symlinked tokens/tokens.css
+    const dirTokens = makeTempDir('dss-m19-sym-tokens-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, dirTokens);
+    unlinkSync(path.join(dirTokens, 'tokens', 'tokens.css'));
+    symlinkSync(outsideCss, path.join(dirTokens, 'tokens', 'tokens.css'));
+    expect(() => prepareNpmPackage(dirTokens, { packageName: '@acme-ds/m19-sym-tokens' })).toThrow(
+      /symbolic link/i,
+    );
+
+    // Case 2: deeply nested symlink examples/deep/l
+    const dirDeep = makeTempDir('dss-m19-sym-deep-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, dirDeep);
+    mkdirSync(path.join(dirDeep, 'examples', 'deep'), { recursive: true });
+    symlinkSync(outsideNote, path.join(dirDeep, 'examples', 'deep', 'l'));
+    expect(() => prepareNpmPackage(dirDeep, { packageName: '@acme-ds/m19-sym-deep' })).toThrow(
+      /symbolic link/i,
+    );
+
+    // Case 3: symlinked spec/design-system.spec.json
+    const dirSpec = makeTempDir('dss-m19-sym-spec-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, dirSpec);
+    unlinkSync(path.join(dirSpec, 'spec', 'design-system.spec.json'));
+    symlinkSync(outsideSpec, path.join(dirSpec, 'spec', 'design-system.spec.json'));
+    expect(() => prepareNpmPackage(dirSpec, { packageName: '@acme-ds/m19-sym-spec' })).toThrow(
+      /symbolic link/i,
+    );
+
+    // Case 4: symlinked components/SecretLeak.tsx -> outside file MUST NEVER be compiled into dist/
+    const dirComp = makeTempDir('dss-m19-sym-comp-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, dirComp);
+    symlinkSync(outsideTsx, path.join(dirComp, 'components', 'SecretLeak.tsx'));
+    expect(() => prepareNpmPackage(dirComp, { packageName: '@acme-ds/m19-sym-comp' })).toThrow(
+      /symbolic link/i,
+    );
+    expect(existsSync(path.join(dirComp, 'dist', 'SecretLeak.js'))).toBe(false);
+    expect(existsSync(path.join(dirComp, 'dist', 'SecretLeak.d.ts'))).toBe(false);
+  });
 });

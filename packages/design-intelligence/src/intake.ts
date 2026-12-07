@@ -91,6 +91,7 @@ export interface InterviewQuestion {
 export interface InterviewSession {
   id: string;
   input: string;
+  systemName?: string;
   classification: InputSpecificityClassification;
   mode: InterviewMode;
   recommendedMode: InterviewMode;
@@ -668,10 +669,11 @@ export function extractExplicitBrandNameFromPrompt(prompt: string): string | und
 export function createInterviewSession(
   input: string,
   mode?: InterviewMode,
-  options?: { locale?: LocaleCode },
+  options?: { locale?: LocaleCode; systemName?: string },
 ): InterviewSession {
   const classification = classifyInputSpecificity(input);
   const explicitLocale = options?.locale?.trim() ? (options.locale.trim() as LocaleCode) : undefined;
+  const explicitSystemName = options?.systemName?.trim() || undefined;
   if (explicitLocale) {
     classification.signals.locale = explicitLocale;
   }
@@ -687,6 +689,7 @@ export function createInterviewSession(
     return {
       id: `session-${slugify(input.slice(0, 24))}`,
       input,
+      ...(explicitSystemName ? { systemName: explicitSystemName } : {}),
       classification,
       mode: chosenMode === 'autonomous' ? 'autonomous' : 'quick',
       recommendedMode: classification.recommendedMode,
@@ -711,6 +714,7 @@ export function createInterviewSession(
   return {
     id: `session-${slugify(input.slice(0, 24))}`,
     input,
+    ...(explicitSystemName ? { systemName: explicitSystemName } : {}),
     classification,
     mode: chosenMode,
     recommendedMode: classification.recommendedMode,
@@ -757,7 +761,10 @@ export function finalizeInterviewToBrief(
   const overrideLocale = overrides?.locale?.trim() ? (overrides.locale.trim() as LocaleCode) : undefined;
   const locale = overrideLocale ?? signals.locale ?? detectLocale(combined) ?? 'en-US';
   const platforms = signals.platforms.length > 0 ? signals.platforms : ['web', 'mobile'];
-  const name = overrides?.name?.trim() || extractExplicitBrandNameFromPrompt(session.input);
+  const name =
+    overrides?.name?.trim() ||
+    session.systemName?.trim() ||
+    extractExplicitBrandNameFromPrompt(session.input);
 
   return {
     projectId: projectId ?? `proj-${slugify(domain)}-${slugify(locale)}`,
