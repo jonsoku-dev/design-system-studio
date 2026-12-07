@@ -469,14 +469,30 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(forgedInline.isError).toBe(true);
     }
 
-    // H8: Non-human/automation decidedBy is rejected across ALL transitions (including on_hold/rejected)
-    for (const botActor of ['gpt-5-worker', 'claude-agent', 'worker-1', 'system']) {
-      const botHold = await server.callTool('dss_improve_decide', {
+    // H8 + M15b: Non-human/automation and placeholder decidedBy are rejected across ALL transitions
+    // and cannot be issued out-of-band humanApprovalTokens.
+    for (const disallowedActor of [
+      'gpt-5-worker',
+      'claude-agent',
+      'worker-1',
+      'system',
+      'cli-operator',
+      'studio-operator',
+      'operator',
+      'anonymous',
+    ]) {
+      expect(() =>
+        issueHumanApprovalToken(server.state, {
+          reportId: wtExpPayload.approvalReport.id,
+          issuedTo: disallowedActor,
+        }),
+      ).toThrow();
+      const disallowedHold = await server.callTool('dss_improve_decide', {
         reportId: wtExpPayload.approvalReport.id,
         nextStatus: 'on_hold',
-        decidedBy: botActor,
+        decidedBy: disallowedActor,
       });
-      expect(botHold.isError).toBe(true);
+      expect(disallowedHold.isError).toBe(true);
     }
 
     // M13 M5b: Non-terminal transitions ('on_hold', 'discussing') ALSO fail closed without a humanApprovalToken!

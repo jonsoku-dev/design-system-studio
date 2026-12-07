@@ -3,14 +3,23 @@ import path from 'node:path';
 import readline from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import type { FigmaPermissionPolicy } from '@dss/integrations';
-import { isNonHumanApproverId } from '@dss/self-improvement';
 import { createMcpServer, MCP_SERVER_NAME, MCP_SERVER_VERSION, runMcpStdio } from './server.js';
 import type { StudioModuleLoader } from './runtime-paths.js';
 import {
+  isDisallowedHumanApprovalActor,
   isNonHumanPublishActor,
   issueHumanApprovalToken,
   issueHumanPublishToken,
 } from './state.js';
+
+const ALLOWED_Q62_STATUSES: ReadonlySet<string> = new Set([
+  'approved',
+  'rejected',
+  'on_hold',
+  'discussing',
+  'needs_improvement',
+  'pending',
+]);
 
 export interface ParsedCliArgs {
   positionals: string[];
@@ -434,15 +443,16 @@ export async function runCli(
           const reportRaw = getStringFlag(flags, 'report-json');
           const reportId = getStringFlag(flags, 'report-id');
           const nextStatus = getStringFlag(flags, 'status') ?? getStringFlag(flags, 'next-status');
-          const decidedBy = getStringFlag(flags, 'decided-by') ?? 'cli-operator';
+          const decidedBy = getStringFlag(flags, 'decided-by')?.trim() ?? '';
           let humanApprovalToken = getStringFlag(flags, 'human-token');
           const isTty =
             options.isInteractiveTty ?? isInteractiveTtyPair(options.stdin ?? process.stdin, stdout);
           if (
             !humanApprovalToken &&
-            (nextStatus === 'approved' || nextStatus === 'rejected') &&
+            nextStatus &&
+            ALLOWED_Q62_STATUSES.has(nextStatus) &&
             reportId &&
-            !isNonHumanApproverId(decidedBy) &&
+            !isDisallowedHumanApprovalActor(decidedBy) &&
             isTty
           ) {
             const confirmed = await promptInteractiveYes(

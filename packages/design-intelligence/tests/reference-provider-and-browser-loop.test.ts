@@ -699,6 +699,63 @@ describe('Q14 pluggable HTTP web research connector', () => {
     expect(htmlReport.competitors.some((c) => c.name === 'AeroBank')).toBe(true);
     expect(htmlReport.differentiationDirections.some((d) => d.includes('Calm editorial clarity'))).toBe(true);
   });
+
+  it('M15b: scrubs embedded secrets in both JSON and HTML responses from createHttpWebFetcher', async () => {
+    const leakedToken = 'sk-proj-1234567890abcdefghijklmnop';
+    const { url } = await startLocalServer((req, res) => {
+      const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
+      if (reqUrl.pathname === '/json-secret') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            summary: `Benchmark summary with leaked key ${leakedToken}`,
+            findings: [
+              {
+                title: `Finding ${leakedToken}`,
+                url: 'https://example.test/findings',
+                summary: `Details carrying ${leakedToken}`,
+                patterns: [`pattern-${leakedToken}`],
+              },
+            ],
+            competitors: [
+              {
+                name: `Comp ${leakedToken}`,
+                market: 'en-US',
+                designPatterns: [`dp-${leakedToken}`],
+                strengths: [`strength-${leakedToken}`],
+                differentiationOpportunity: `diff-${leakedToken}`,
+              },
+            ],
+            differentiators: [`Differentiator ${leakedToken}`],
+          }),
+        );
+        return;
+      }
+
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html><html><head><title>Feed ${leakedToken}</title></head>
+        <body><h1>Competitor: LeakCorp ${leakedToken}</h1><h2>Differentiator: Clarity ${leakedToken}</h2>
+        <p>Excerpt containing raw key ${leakedToken} in HTML body.</p></body></html>`);
+    });
+
+    const jsonFetcher = createHttpWebFetcher({
+      endpointUrl: `${url}/json-secret`,
+      allowPrivateNetwork: true,
+    });
+    const jsonRes = await jsonFetcher('fintech');
+    const jsonSerialized = JSON.stringify(jsonRes);
+    expect(jsonSerialized).not.toContain(leakedToken);
+    expect(jsonSerialized).toContain('[REDACTED_SECRET]');
+
+    const htmlFetcher = createHttpWebFetcher({
+      endpointUrl: `${url}/html-secret`,
+      allowPrivateNetwork: true,
+    });
+    const htmlRes = await htmlFetcher('fintech');
+    const htmlSerialized = JSON.stringify(htmlRes);
+    expect(htmlSerialized).not.toContain(leakedToken);
+    expect(htmlSerialized).toContain('[REDACTED_SECRET]');
+  });
 });
 
 describe('Q37 raster PNG + HTTP image provider adapters', () => {

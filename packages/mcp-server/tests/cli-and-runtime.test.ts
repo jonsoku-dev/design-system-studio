@@ -6,11 +6,13 @@ import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { formatGraphUrn, TripleGraphStore } from '@dss/core-graph';
+import { buildApprovalReport } from '@dss/self-improvement';
 import {
   createRuntimeState,
   issueHumanPublishToken,
   resolveRuntimePaths,
   runCli,
+  saveApprovalReport,
 } from '../src/index.js';
 import { resolveBuiltOrBundledEntry } from './entry-helper.js';
 
@@ -680,5 +682,162 @@ describe('CLI subcommands & runtime path resolution', () => {
       },
     );
     expect(ttyPrepCode).toBe(0);
+  }, 30_000);
+
+  it('M15b: interactive CLI improve decide supports non-terminal Q62 transitions and rejects omitted or placeholder actors', async () => {
+    const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-cli-decide-'));
+    tempDirs.push(tmpDir);
+    const stateDir = path.join(tmpDir, 'state');
+
+    const seededState = createRuntimeState({ workspaceRoot: repoRoot, stateDir });
+    const seededReport = buildApprovalReport({
+      id: 'apr_m15b_cli_test',
+      title: 'M15b CLI Q62 decision regression report',
+      summary: 'Verify interactive non-terminal transitions and placeholder actor rejection.',
+      problem: 'CLI improve decide previously defaulted --decided-by to cli-operator and skipped non-terminal TTY prompts.',
+      rootCause: 'Hardcoded cli-operator fallback and terminal-only prompt guard.',
+      beforeAfterMetrics: [{ label: 'Non-terminal TTY prompt', before: 'missing', after: 'enabled', improved: true }],
+      remainingRisks: ['Requires explicit human review before merging.'],
+      affectedScreens: ['cli-improve-decide'],
+      codeDiffSummary: {
+        filesChanged: 1,
+        insertions: 10,
+        deletions: 4,
+        highlights: ['packages/mcp-server/src/cli.ts'],
+      },
+      impactGraphUrns: [],
+      evidenceRefs: [
+        {
+          id: 'ev_m15b_1',
+          kind: 'unit_test',
+          summary: 'CLI improve decide regression fixture',
+          verifiedAt: new Date().toISOString(),
+        },
+      ],
+      action: 'isolated_code_edit',
+      actors: {
+        proposerId: 'proposer-a',
+        implementerId: 'impl-b',
+        evaluatorId: 'eval-c',
+        isolatedWorkspace: true,
+        independentReviewContext: true,
+        evaluatorSessionIsolated: true,
+        receivedPriorWorkerReasoning: false,
+      },
+    });
+    saveApprovalReport(seededState, seededReport);
+
+    // (a) Omitted --decided-by is rejected cleanly without minting a token or prompting
+    let omittedPrompted = false;
+    const omittedOut = new PassThrough();
+    const omittedErr = new PassThrough();
+    const omittedCode = await runCli(
+      [
+        'improve',
+        'decide',
+        '--report-id',
+        seededReport.id,
+        '--status',
+        'on_hold',
+        '--workspace',
+        repoRoot,
+        '--state-dir',
+        stateDir,
+      ],
+      {
+        stdout: omittedOut,
+        stderr: omittedErr,
+        isInteractiveTty: true,
+        interactiveConfirm: async () => {
+          omittedPrompted = true;
+          return true;
+        },
+      },
+    );
+    expect(omittedCode).toBe(1);
+    expect(omittedPrompted).toBe(false);
+
+    // (b) Placeholder actors are rejected cleanly even under interactive TTY
+    for (const placeholder of ['cli-operator', 'studio-operator', 'operator', 'anonymous']) {
+      let placeholderPrompted = false;
+      const pOut = new PassThrough();
+      const pErr = new PassThrough();
+      let pErrBuf = '';
+      pErr.on('data', (c: Buffer) => {
+        pErrBuf += c.toString('utf8');
+      });
+      const pCode = await runCli(
+        [
+          'improve',
+          'decide',
+          '--report-id',
+          seededReport.id,
+          '--status',
+          'on_hold',
+          '--decided-by',
+          placeholder,
+          '--workspace',
+          repoRoot,
+          '--state-dir',
+          stateDir,
+        ],
+        {
+          stdout: pOut,
+          stderr: pErr,
+          isInteractiveTty: true,
+          interactiveConfirm: async () => {
+            placeholderPrompted = true;
+            return true;
+          },
+        },
+      );
+      expect(pCode, `Expected placeholder actor "${placeholder}" rejected`).toBe(1);
+      expect(placeholderPrompted, `Expected no interactive prompt for "${placeholder}"`).toBe(false);
+      expect(pErrBuf).toContain('HUMAN_APPROVAL_REQUIRED');
+    }
+
+    // (c) Interactive TTY non-terminal Q62 transition (on_hold) with explicit human actor prompts & succeeds
+    let janePrompted = false;
+    let janePromptText = '';
+    const janeOut = new PassThrough();
+    const janeErr = new PassThrough();
+    let janeOutBuf = '';
+    janeOut.on('data', (c: Buffer) => {
+      janeOutBuf += c.toString('utf8');
+    });
+    const janeCode = await runCli(
+      [
+        'improve',
+        'decide',
+        '--report-id',
+        seededReport.id,
+        '--status',
+        'on_hold',
+        '--decided-by',
+        'Jane Doe',
+        '--note',
+        'Pausing for additional design review',
+        '--workspace',
+        repoRoot,
+        '--state-dir',
+        stateDir,
+      ],
+      {
+        stdout: janeOut,
+        stderr: janeErr,
+        isInteractiveTty: true,
+        interactiveConfirm: async (prompt) => {
+          janePrompted = true;
+          janePromptText = prompt;
+          return true;
+        },
+      },
+    );
+    expect(janeCode).toBe(0);
+    expect(janePrompted).toBe(true);
+    expect(janePromptText).toContain('on_hold');
+    expect(janePromptText).toContain('Jane Doe');
+    const janePayload = JSON.parse(janeOutBuf) as { report: { status: string } };
+    expect(janePayload.report.status).toBe('on_hold');
   }, 30_000);
 });
