@@ -454,6 +454,38 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       expect(isNonHumanApproverId(nonHuman)).toBe(true);
     }
 
+    // M15 L1: Invisible format chars & Cyrillic/Greek homoglyph spoofing parity
+    for (const spoofedNonHuman of [
+      'Cl\u200Baude',
+      'Cl\u00ADaude',
+      'b\uFEFFot',
+      'Cl\u0430ude',
+      'Cl\u0430ude C\u043ede',
+      'G\u0456tHubAct\u0456ons',
+      'b\u043et',
+      'C\u03BFdex',
+      'Cl\u03B1ude',
+    ]) {
+      expect(
+        isNonHumanApproverId(spoofedNonHuman),
+        `Expected spoofed non-human approver blocked: ${spoofedNonHuman}`,
+      ).toBe(true);
+    }
+    for (const legitimateHuman of [
+      '김철수',
+      '田中愛子',
+      'Ai Tanaka',
+      'Auto Nakamura',
+      'Claude Martin',
+      'Иван Петров',
+      'José García',
+    ]) {
+      expect(
+        isNonHumanApproverId(legitimateHuman),
+        `Expected legitimate human approver allowed: ${legitimateHuman}`,
+      ).toBe(false);
+    }
+
     // L4: Expanded privacy & credential detection (DATABASE_URL, DB_PASS, AWS_SESSION_TOKEN, /private/tmp, /Volumes, space/en-dash KR RRNs)
     const l4Samples = [
       'DATABASE_URL=postgres://admin:secret@db.internal:5432/prod',

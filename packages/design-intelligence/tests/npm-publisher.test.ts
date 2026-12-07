@@ -923,6 +923,38 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       expect(isNonHumanApproverId(human), `Expected human approver allowed: ${human}`).toBe(false);
     }
 
+    // M15 L1: Invisible format chars & Cyrillic/Greek homoglyph spoofing parity
+    for (const spoofedNonHuman of [
+      'Cl\u200Baude',
+      'Cl\u00ADaude',
+      'b\uFEFFot',
+      'Cl\u0430ude',
+      'Cl\u0430ude C\u043ede',
+      'G\u0456tHubAct\u0456ons',
+      'b\u043et',
+      'C\u03BFdex',
+      'Cl\u03B1ude',
+    ]) {
+      expect(
+        isNonHumanApproverId(spoofedNonHuman),
+        `Expected spoofed non-human approver blocked: ${spoofedNonHuman}`,
+      ).toBe(true);
+    }
+    for (const legitimateHuman of [
+      '김철수',
+      '田中愛子',
+      'Ai Tanaka',
+      'Auto Nakamura',
+      'Claude Martin',
+      'Иван Петров',
+      'José García',
+    ]) {
+      expect(
+        isNonHumanApproverId(legitimateHuman),
+        `Expected legitimate human approver allowed: ${legitimateHuman}`,
+      ).toBe(false);
+    }
+
     // H2: Unconditional .npmrc refusal & publishPlanDigest sensitivity
     const pkgDir = makeTempDir('dss-m14-h2-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, pkgDir);

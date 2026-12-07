@@ -308,6 +308,11 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     expect((schedHist.structuredContent as { count: number }).count).toBeGreaterThanOrEqual(1);
 
     // 14. dss_improve_worktree_experiment (isolated temp git repo inside stateDir)
+    const wtExpDef = server.listTools().find((t) => t.name === 'dss_improve_worktree_experiment');
+    expect(wtExpDef?.description).toMatch(/dry-run/i);
+    expect(wtExpDef?.description).toContain('dryRun: true');
+    expect(wtExpDef?.description).toContain('DSS_ALLOW_MCP_WORKTREE_EXEC=1');
+    expect(wtExpDef?.description).not.toMatch(/real test execution/i);
     const expRepoDir = path.join(stateDir, 'exp-repo');
     mkdirSync(path.join(expRepoDir, 'src'), { recursive: true });
     execFileSync('git', ['init', '-b', 'main'], { cwd: expRepoDir, stdio: 'ignore' });

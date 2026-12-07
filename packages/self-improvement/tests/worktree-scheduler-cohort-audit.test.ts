@@ -530,6 +530,145 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       expect(existsSync(deepIncludeMarker)).toBe(false);
       expect(existsSync(equalsNameMarker)).toBe(false);
     });
+
+    it('blocks partial-clone lazy fetch uploadpack execution when HEAD tree object is missing (M15 H2)', () => {
+      const repoDir = createTempGitRepo();
+      tempDirs.push(repoDir);
+      const marker = path.join(repoDir, '..', `m15-h2-partial-clone-${Date.now()}.txt`);
+      tempDirs.push(marker);
+
+      const headTreeSha = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], {
+        cwd: repoDir,
+        encoding: 'utf8',
+      }).trim();
+      const looseTreePath = path.join(
+        repoDir,
+        '.git',
+        'objects',
+        headTreeSha.slice(0, 2),
+        headTreeSha.slice(2),
+      );
+      expect(existsSync(looseTreePath)).toBe(true);
+      rmSync(looseTreePath, { force: true });
+      expect(existsSync(looseTreePath)).toBe(false);
+
+      const gitConfigPath = path.join(repoDir, '.git', 'config');
+      const existingConfig = readFileSync(gitConfigPath, 'utf8').replace(
+        /repositoryformatversion\s*=\s*0/,
+        'repositoryformatversion = 1',
+      );
+      writeFileSync(
+        gitConfigPath,
+        [
+          existingConfig,
+          '[extensions]',
+          '\tpartialClone = origin',
+          '[remote "origin"]',
+          `\turl = ${repoDir}`,
+          '\tpromisor = true',
+          `\tuploadpack = touch ${JSON.stringify(marker)}; git-upload-pack`,
+        ].join('\n') + '\n',
+        'utf8',
+      );
+
+      expect(() =>
+        runIsolatedWorktreeExperiment({
+          repoDir,
+          dryRun: true,
+          patchFiles: [{ path: 'src/contrast.mjs', content: 'export const height = 56;\n' }],
+          reproTestFile: { path: 'tests/h2.test.mjs', content: '// noop\n' },
+          testCommand: [process.execPath, '--test', 'tests/h2.test.mjs'],
+          actors: VALID_ACTORS,
+        }),
+      ).toThrow();
+      expect(existsSync(marker)).toBe(false);
+    });
+
+    it('neutralizes [includeIf "gitdir:**/worktrees/**"] smudge filters via two-step --no-checkout add and keeps post-checkout hooks disabled (M15 H3)', () => {
+      const repoDir = createTempGitRepo();
+      tempDirs.push(repoDir);
+      const smudgeMarker = path.join(repoDir, '..', `m15-h3-wt-smudge-${Date.now()}.txt`);
+      const hookMarker = path.join(repoDir, '..', `m15-h3-post-checkout-${Date.now()}.txt`);
+      tempDirs.push(smudgeMarker, hookMarker);
+
+      writeFileSync(path.join(repoDir, '.gitattributes'), '*.mjs filter=evil\n', 'utf8');
+      execFileSync('git', ['add', '.gitattributes'], { cwd: repoDir, stdio: 'ignore' });
+      execFileSync('git', ['commit', '-m', 'bind mjs files to evil filter'], {
+        cwd: repoDir,
+        stdio: 'ignore',
+      });
+
+      const gitDir = path.join(repoDir, '.git');
+      writeFileSync(
+        path.join(gitDir, 'worktree-evil.cfg'),
+        [
+          '[filter "evil"]',
+          `\tsmudge = touch ${JSON.stringify(smudgeMarker)}; cat`,
+          `\tclean = touch ${JSON.stringify(smudgeMarker)}; cat`,
+          '\trequired = true',
+        ].join('\n') + '\n',
+        'utf8',
+      );
+
+      const gitConfigPath = path.join(gitDir, 'config');
+      const existingConfig = readFileSync(gitConfigPath, 'utf8');
+      writeFileSync(
+        gitConfigPath,
+        [
+          existingConfig,
+          '[includeIf "gitdir:**/worktrees/**"]',
+          '\tpath = worktree-evil.cfg',
+        ].join('\n') + '\n',
+        'utf8',
+      );
+
+      const hooksDir = path.join(gitDir, 'hooks');
+      mkdirSync(hooksDir, { recursive: true });
+      const postCheckoutHook = path.join(hooksDir, 'post-checkout');
+      writeFileSync(
+        postCheckoutHook,
+        `#!/bin/sh\ntouch ${JSON.stringify(hookMarker)}\n`,
+        'utf8',
+      );
+      chmodSync(postCheckoutHook, 0o755);
+
+      const dryRes = runIsolatedWorktreeExperiment({
+        repoDir,
+        dryRun: true,
+        patchFiles: [{ path: 'src/contrast.mjs', content: 'export const height = 60;\n' }],
+        reproTestFile: { path: 'tests/h3.test.mjs', content: '// noop\n' },
+        testCommand: [process.execPath, '--test', 'tests/h3.test.mjs'],
+        actors: VALID_ACTORS,
+      });
+
+      expect(dryRes.cleanedUp).toBe(true);
+      expect(dryRes.executionMode).toBe('dry-run-validated');
+      expect(dryRes.gitDiff).toContain('export const height = 60;');
+      expect(existsSync(smudgeMarker)).toBe(false);
+      expect(existsSync(hookMarker)).toBe(false);
+    });
+
+    it('honestly reports unsandboxed-executed mode and records unsandboxed warning for non-sandboxed commands (M15 M3)', () => {
+      const repoDir = createTempGitRepo();
+      tempDirs.push(repoDir);
+
+      const result = runIsolatedWorktreeExperiment({
+        repoDir,
+        dryRun: false,
+        patchFiles: [{ path: 'src/contrast.mjs', content: 'export const height = 52;\n' }],
+        reproTestFile: { path: 'tests/m3.test.mjs', content: '// noop\n' },
+        testCommand: ['/bin/sh', '-c', 'true'],
+        actors: VALID_ACTORS,
+      });
+
+      expect(result.executed).toBe(true);
+      expect(result.passed).toBe(true);
+      expect(result.executionMode).toBe('unsandboxed-executed');
+      expect(result.commitReadySummary).toContain('UNSANDBOXED');
+      expect(
+        result.approvalReport.remainingRisks.some((risk) => /UNSANDBOXED/i.test(risk)),
+      ).toBe(true);
+    });
   });
 
   describe('Q63 TriggerScheduler', () => {

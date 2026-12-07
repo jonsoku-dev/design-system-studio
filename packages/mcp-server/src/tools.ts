@@ -3052,7 +3052,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       definition: {
         name: 'dss_improve_worktree_experiment',
         description:
-          'Execute a Q59 isolated git worktree self-improvement experiment with pre-flight governance tamper & separation-of-powers guards, real test execution, cross-locale safety checks, Q62 ApprovalReport creation, and guaranteed worktree cleanup.',
+          'Run a Q59 isolated git worktree self-improvement experiment with pre-flight governance tamper & separation-of-powers guards, Q62 ApprovalReport staging, and guaranteed worktree cleanup. Fail-closed default runs isolated worktree dry-run diff & syntax validation only (dryRun: true; host test execution is skipped unless DSS_ALLOW_MCP_WORKTREE_EXEC=1 is explicitly enabled in the environment).',
         inputSchema: {
           type: 'object',
           properties: {
