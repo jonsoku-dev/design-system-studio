@@ -32,6 +32,7 @@ export {
   createRuntimeState,
   getGovernanceStatePath,
   GOVERNANCE_STATE_FILENAME,
+  isDisallowedHumanApprovalActor,
   isNonHumanPublishActor,
   issueHumanApprovalToken,
   issueHumanPublishToken,

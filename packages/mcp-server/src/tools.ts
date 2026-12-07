@@ -114,7 +114,6 @@ import {
   DEFAULT_COORDINATOR_NAME,
   ExternalProjectNotOptedInError,
   InvalidApprovalTransitionError,
-  isNonHumanApproverId,
   mergeScannedApprovalReports,
   normalizeActorId,
   renderApprovalReportMarkdown,
@@ -144,6 +143,7 @@ import {
 import {
   consumeHumanApprovalToken,
   consumeHumanPublishToken,
+  isDisallowedHumanApprovalActor,
   isNonHumanPublishActor,
   persistGovernanceState,
   saveApprovalReport,
@@ -2674,11 +2674,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           ? { ...existing.actors, approverId: decidedBy }
           : { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy };
 
-        // H8: Reject non-human/automation decidedBy across ALL approval report transitions.
-        if (isNonHumanApproverId(decidedBy)) {
+        // H8 + M15b: Reject non-human/automation or placeholder decidedBy across ALL approval report transitions.
+        if (isDisallowedHumanApprovalActor(decidedBy)) {
           throw new SeparationOfPowersError(
             'HUMAN_APPROVAL_REQUIRED',
-            `Non-human/automation actor "${decidedBy}" cannot transition report "${existing.id}" to "${nextStatus}" over MCP; explicit human operator decision is required (Q61/Q64).`,
+            `Non-human/automation or placeholder actor "${decidedBy}" cannot transition report "${existing.id}" to "${nextStatus}" over MCP; explicit human operator decision is required (Q61/Q64).`,
             fallbackActors,
           );
         }

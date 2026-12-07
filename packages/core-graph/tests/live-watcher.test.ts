@@ -801,4 +801,53 @@ describe('Q53 LiveChangeWatcher', () => {
     watcher.scanOnce('manual-scan');
     expect(existsSync(markerFile)).toBe(false);
   });
+
+  it('M15b regression: detects deletion of pre-existing untracked file and revert of pre-existing dirty tracked file (watchPaths omitted)', () => {
+    const repoDir = initTempGitRepo();
+    cleanupDirs.push(repoDir);
+
+    // Commit an extra tracked file NOT referenced in graphStore so watchPaths-omitted baseline tracks it only via git status
+    writeFileSync(path.join(repoDir, 'docs', 'extra.md'), '# Original Extra\n', 'utf8');
+    execFileSync('git', ['add', 'docs/extra.md'], { cwd: repoDir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'add extra doc'], { cwd: repoDir, stdio: 'ignore' });
+
+    // Create a pre-existing untracked file AND dirty the tracked file BEFORE constructing/starting watcher
+    const untrackedPath = path.join(repoDir, 'docs', 'preexisting-untracked.md');
+    writeFileSync(untrackedPath, '# Pre-existing Untracked\n', 'utf8');
+    writeFileSync(path.join(repoDir, 'docs', 'extra.md'), '# Dirty Before Start\n', 'utf8');
+
+    const { store } = createSampleStore();
+    const watcher = new LiveChangeWatcher({
+      rootDir: repoDir,
+      graphStore: store,
+      includeGitDiff: true,
+      useFsWatch: false,
+      pollIntervalMs: 0,
+    });
+    activeWatchers.push(watcher);
+    watcher.start();
+
+    // Baseline scan should emit nothing
+    expect(watcher.scanOnce('manual-scan')).toBeNull();
+
+    // (a) Delete pre-existing untracked file -> must emit 'deleted' cleanly without re-reporting
+    rmSync(untrackedPath, { force: true });
+    const delScan = watcher.scanOnce('manual-scan');
+    expect(delScan).not.toBeNull();
+    expect(
+      delScan!.events.some(
+        (e) => e.sourcePath === 'docs/preexisting-untracked.md' && e.kind === 'deleted',
+      ),
+    ).toBe(true);
+    expect(watcher.scanOnce('manual-scan')).toBeNull();
+
+    // (b) Revert pre-existing dirty tracked file via git checkout -- <file> -> must emit 'modified' cleanly without re-reporting
+    execFileSync('git', ['checkout', '--', 'docs/extra.md'], { cwd: repoDir, stdio: 'ignore' });
+    const revertScan = watcher.scanOnce('manual-scan');
+    expect(revertScan).not.toBeNull();
+    expect(
+      revertScan!.events.some((e) => e.sourcePath === 'docs/extra.md' && e.kind === 'modified'),
+    ).toBe(true);
+    expect(watcher.scanOnce('manual-scan')).toBeNull();
+  });
 });

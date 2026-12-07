@@ -465,6 +465,12 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       'b\u043et',
       'C\u03BFdex',
       'Cl\u03B1ude',
+      // M15b: Full AI/Auto automation companion token parity with npm-publisher.ts
+      'Auto Approver',
+      'AI Approval',
+      'Auto Merge',
+      'Auto Workflow',
+      'AI Release',
     ]) {
       expect(
         isNonHumanApproverId(spoofedNonHuman),
