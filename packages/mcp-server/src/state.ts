@@ -107,6 +107,13 @@ export interface PersistedGovernanceState {
   humanPublishTokens: Record<string, HumanPublishTokenRecord>;
 }
 
+export interface PendingFeedbackBriefScope {
+  projectId?: string;
+  domain?: string;
+  locale?: string;
+  systemSlug?: string;
+}
+
 export interface StudioRuntimeState {
   paths: ResolvedRuntimePaths;
   catalog: KnowledgeCatalog;
@@ -135,6 +142,8 @@ export interface StudioRuntimeState {
   pendingFeedbackTokens: Map<string, TokenEntry>;
   pendingFeedbackDecisions: DecisionRationale[];
   pendingFeedbackTargetId: string | null;
+  lastDirectionsBriefScope: PendingFeedbackBriefScope | null;
+  pendingFeedbackBriefScope: PendingFeedbackBriefScope | null;
   activeCandidateSource: 'direction' | 'spec';
   specHistory: SpecRevisionEntry[];
   pendingMerges: Map<string, { mergeResult: SsotMergeResult; spec: DesignSystemSpec }>;
@@ -1203,6 +1212,8 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
     pendingFeedbackTokens: new Map(),
     pendingFeedbackDecisions: [],
     pendingFeedbackTargetId: null,
+    lastDirectionsBriefScope: null,
+    pendingFeedbackBriefScope: null,
     activeCandidateSource: 'spec',
     specHistory,
     pendingMerges: new Map(),
@@ -1223,6 +1234,13 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
       };
       state.specHistory.push(entry);
       state.activeSpec = cloned;
+      state.activeCandidateSource = 'spec';
+      if (actor !== 'emotional-feedback' && actor !== 'dss_generate_system') {
+        state.pendingFeedbackTokens.clear();
+        state.pendingFeedbackDecisions = [];
+        state.pendingFeedbackTargetId = null;
+        state.pendingFeedbackBriefScope = null;
+      }
 
       // Keep CommonSpecDiscoveryIndex updated so dss_ai_consume can find the latest system
       try {

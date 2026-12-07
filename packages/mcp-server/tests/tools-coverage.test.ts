@@ -2507,4 +2507,305 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       await server.close();
     }
   }, 45_000);
+
+  it('M20 regressions: cross-project feedback isolation, pushSpecRevision candidate precedence, destructiveHint completeness, unknown directionId rejection, and top-level distribution forwarding', async () => {
+    const tmpRoot = mkdtempSync(path.join(os.tmpdir(), 'dss-m20-mcp-'));
+    tempDirs.push(tmpRoot);
+    const tmp = path.join(tmpRoot, 'workspace');
+    const stateDir = path.join(tmpRoot, 'state');
+    const cleanStateDir = path.join(tmpRoot, 'clean-state');
+    mkdirSync(tmp, { recursive: true });
+    mkdirSync(stateDir, { recursive: true });
+    mkdirSync(cleanStateDir, { recursive: true });
+
+    const server = createMcpServer({ workspaceRoot: tmp, stateDir });
+    const cleanServer = createMcpServer({ workspaceRoot: tmp, stateDir: cleanStateDir });
+
+    type GenSpecShape = {
+      spec: {
+        id: string;
+        dimensions?: { distribution?: string };
+        tokens: Array<{ name: string; value: unknown }>;
+        decisions: Array<{ id: string; title: string }>;
+      };
+    };
+
+    const getTokenVal = (spec: GenSpecShape['spec'], name: string): unknown =>
+      spec.tokens.find((t) => t.name === name)?.value;
+
+    try {
+      // 1. Cross-Project Feedback Isolation (M1)
+      // Fresh clean baseline for Project B (domain: game, locale: ja-JP, systemName: Unrelated B)
+      const cleanBDir = path.join(tmp, 'clean-b');
+      const cleanBRes = await cleanServer.callTool('dss_generate_system', {
+        prompt: '日本のアクションRPGゲームUIデザインシステム',
+        domain: 'game',
+        locale: 'ja-JP',
+        systemName: 'Unrelated B',
+        outDir: cleanBDir,
+      });
+      expect(cleanBRes.isError).toBe(false);
+      const cleanBSpec = (cleanBRes.structuredContent as GenSpecShape).spec;
+
+      // Flow 1a: generate(A) -> feedback("너무 AI 같아, 답답해") -> generate(A) -> generate(B)
+      const genA1Dir = path.join(tmp, 'proj-a-1');
+      const genA1 = await server.callTool('dss_generate_system', {
+        prompt: '한국 B2B 정산 핀테크 디자인 시스템',
+        domain: 'fintech',
+        locale: 'ko-KR',
+        systemName: 'Project A',
+        outDir: genA1Dir,
+      });
+      expect(genA1.isError).toBe(false);
+
+      const fbA1 = await server.callTool('dss_apply_feedback', {
+        feedback: '너무 AI 같아, 답답해',
+      });
+      expect(fbA1.isError).toBe(false);
+      const fbA1Data = fbA1.structuredContent as {
+        tokenDeltas: Array<{ property: string; after: unknown }>;
+        layoutDeltas: Array<{ property: string; after: unknown }>;
+      };
+      expect(fbA1Data.tokenDeltas.length + fbA1Data.layoutDeltas.length).toBeGreaterThan(0);
+
+      // Regenerating A MUST still receive all feedback tokens cleanly
+      const genA2Dir = path.join(tmp, 'proj-a-2');
+      const genA2 = await server.callTool('dss_generate_system', {
+        prompt: '한국 B2B 정산 핀테크 디자인 시스템',
+        domain: 'fintech',
+        locale: 'ko-KR',
+        systemName: 'Project A',
+        outDir: genA2Dir,
+      });
+      expect(genA2.isError).toBe(false);
+      const genA2Spec = (genA2.structuredContent as GenSpecShape).spec;
+      for (const delta of [...fbA1Data.tokenDeltas, ...fbA1Data.layoutDeltas]) {
+        expect(getTokenVal(genA2Spec, delta.property), `A regen token ${delta.property}`).toBe(delta.after);
+      }
+      expect(genA2Spec.decisions.length).toBeGreaterThan(1);
+
+      // Subsequent generate(B) MUST NOT receive any leaked feedback from A
+      const genBAfterRegenDir = path.join(tmp, 'proj-b-after-regen');
+      const genBAfterRegen = await server.callTool('dss_generate_system', {
+        prompt: '日本のアクションRPGゲームUIデザインシステム',
+        domain: 'game',
+        locale: 'ja-JP',
+        systemName: 'Unrelated B',
+        outDir: genBAfterRegenDir,
+      });
+      expect(genBAfterRegen.isError).toBe(false);
+      const bAfterRegenSpec = (genBAfterRegen.structuredContent as GenSpecShape).spec;
+      expect(getTokenVal(bAfterRegenSpec, 'color.brand.primary')).toBe(
+        getTokenVal(cleanBSpec, 'color.brand.primary'),
+      );
+      expect(getTokenVal(bAfterRegenSpec, 'typography.font.display')).toBe(
+        getTokenVal(cleanBSpec, 'typography.font.display'),
+      );
+      expect(getTokenVal(bAfterRegenSpec, 'typography.font.body')).toBe(
+        getTokenVal(cleanBSpec, 'typography.font.body'),
+      );
+      expect(bAfterRegenSpec.decisions.length).toBe(cleanBSpec.decisions.length);
+
+      // Flow 1b: generate(A) -> feedback("너무 AI 같아, 답답해") -> generate(B) directly (without regenerating A)
+      const genA3Dir = path.join(tmp, 'proj-a-3');
+      const genA3 = await server.callTool('dss_generate_system', {
+        prompt: '한국 B2B 정산 핀테크 디자인 시스템',
+        domain: 'fintech',
+        locale: 'ko-KR',
+        systemName: 'Project A',
+        outDir: genA3Dir,
+      });
+      expect(genA3.isError).toBe(false);
+      const fbA2 = await server.callTool('dss_apply_feedback', {
+        feedback: '너무 AI 같아, 답답해',
+      });
+      expect(fbA2.isError).toBe(false);
+
+      const genBDirectDir = path.join(tmp, 'proj-b-direct');
+      const genBDirect = await server.callTool('dss_generate_system', {
+        prompt: '日本のアクションRPGゲームUIデザインシステム',
+        domain: 'game',
+        locale: 'ja-JP',
+        systemName: 'Unrelated B',
+        outDir: genBDirectDir,
+      });
+      expect(genBDirect.isError).toBe(false);
+      const bDirectSpec = (genBDirect.structuredContent as GenSpecShape).spec;
+      expect(getTokenVal(bDirectSpec, 'color.brand.primary')).toBe(
+        getTokenVal(cleanBSpec, 'color.brand.primary'),
+      );
+      expect(getTokenVal(bDirectSpec, 'typography.font.display')).toBe(
+        getTokenVal(cleanBSpec, 'typography.font.display'),
+      );
+      expect(getTokenVal(bDirectSpec, 'typography.font.body')).toBe(
+        getTokenVal(cleanBSpec, 'typography.font.body'),
+      );
+      expect(bDirectSpec.decisions.length).toBe(cleanBSpec.decisions.length);
+
+      // 2. Active Candidate Precedence After extract_codebase & history_rollback (M2)
+      const extractServer = createMcpServer({
+        workspaceRoot: tmp,
+        stateDir: path.join(tmpRoot, 'extract-state'),
+      });
+      try {
+        const sampleProjectDir = path.join(tmp, 'sample-codebase');
+        mkdirSync(sampleProjectDir, { recursive: true });
+        writeFileSync(
+          path.join(sampleProjectDir, 'styles.css'),
+          ':root { --brand: #1A56DB; --radius-md: 8px; }\n.btn { color: #1A56DB; border-radius: 8px; }\n',
+          'utf8',
+        );
+
+        // 2a. propose -> extract_codebase -> apply_feedback targets extracted spec (NOT stale direction-c)
+        const propForExtract = await extractServer.callTool('dss_propose_directions', {
+          prompt: '핀테크 웹 디자인 시스템',
+          locale: 'ko-KR',
+        });
+        expect(propForExtract.isError).toBe(false);
+
+        const extracted = await extractServer.callTool('dss_extract_codebase', {
+          projectDir: sampleProjectDir,
+        });
+        expect(extracted.isError).toBe(false);
+        const extractedSpecId = (extracted.structuredContent as { draftSpec: { id: string } }).draftSpec.id;
+        expect(extractedSpecId).not.toBe('direction-c');
+
+        const fbAfterExtract = await extractServer.callTool('dss_apply_feedback', {
+          feedback: '답답해',
+        });
+        expect(fbAfterExtract.isError).toBe(false);
+        expect((fbAfterExtract.structuredContent as { specId: string }).specId).toBe(extractedSpecId);
+
+        // 2b. generate -> propose -> history_rollback(targetRevision: 1) -> apply_feedback targets rolled-back spec
+        const rollbackServer = createMcpServer({
+          workspaceRoot: tmp,
+          stateDir: path.join(tmpRoot, 'rollback-state'),
+        });
+        try {
+          const genRev1 = await rollbackServer.callTool('dss_generate_system', {
+            prompt: '한국 핀테크 디자인 시스템',
+            locale: 'ko-KR',
+            systemName: 'Rollback Target',
+            outDir: path.join(tmp, 'rollback-rev1'),
+          });
+          expect(genRev1.isError).toBe(false);
+          const rev1SpecId = (genRev1.structuredContent as { systemId: string }).systemId;
+
+          const propBeforeRollback = await rollbackServer.callTool('dss_propose_directions', {
+            prompt: '한국 핀테크 디자인 시스템',
+            locale: 'ko-KR',
+            systemName: 'Rollback Target',
+          });
+          expect(propBeforeRollback.isError).toBe(false);
+
+          const rolledBack = await rollbackServer.callTool('dss_history_rollback', {
+            action: 'rollback',
+            targetRevision: 1,
+          });
+          expect(rolledBack.isError).toBe(false);
+          expect((rolledBack.structuredContent as { specId: string }).specId).toBe(rev1SpecId);
+
+          const fbAfterRollback = await rollbackServer.callTool('dss_apply_feedback', {
+            feedback: '신뢰감 있게 정리해줘',
+          });
+          expect(fbAfterRollback.isError).toBe(false);
+          expect((fbAfterRollback.structuredContent as { specId: string }).specId).toBe(rev1SpecId);
+        } finally {
+          await rollbackServer.close();
+        }
+      } finally {
+        await extractServer.close();
+      }
+
+      // 3. MCP destructiveHint Completeness (M3)
+      const allTools = server.listTools();
+      const expectedDestructiveTools = [
+        'dss_remix_directions',
+        'dss_apply_feedback',
+        'dss_auto_improve_design',
+        'dss_record_decision',
+        'dss_generate_system',
+        'dss_design_md',
+        'dss_extract_codebase',
+        'dss_propose_directions',
+        'dss_npm_publish',
+        'dss_edit_ssot',
+        'dss_history_rollback',
+        'dss_preferences',
+        'dss_classify_and_interview',
+        'dss_graph_impact',
+        'dss_ai_consume',
+        'dss_improve_scan',
+        'dss_metrics_trend',
+        'dss_improve_schedule',
+        'dss_watch_status',
+      ];
+      for (const name of expectedDestructiveTools) {
+        const tool = allTools.find((t) => t.name === name);
+        expect(tool?.annotations?.destructiveHint, `expected destructiveHint=true on ${name}`).toBe(true);
+        expect(tool?.annotations?.readOnlyHint, `expected readOnlyHint=false on ${name}`).toBe(false);
+      }
+      // Every remaining non-read-only tool with destructiveHint=false must be purely additive (dss_studio_start)
+      const nonReadOnlyNonDestructive = allTools
+        .filter((t) => t.annotations?.readOnlyHint === false && t.annotations?.destructiveHint === false)
+        .map((t) => t.name);
+      expect(nonReadOnlyNonDestructive).toEqual(['dss_studio_start']);
+
+      for (const roName of [
+        'dss_research',
+        'dss_audit_project',
+        'dss_generate_migration',
+        'dss_evaluate_design',
+        'dss_check_cliches',
+        'dss_check_similarity',
+        'dss_blind_compare',
+        'dss_benchmark_query',
+        'dss_benchmark_compare',
+        'dss_graph_status',
+        'dss_graph_query',
+        'dss_graph_consistency',
+        'dss_extensions',
+        'dss_improve_report',
+        'dss_governance_audit',
+        'dss_anti_slop_audit',
+        'dss_anti_slop_fix',
+        'dss_solve_contrast',
+        'dss_triage_ecosystem',
+      ]) {
+        const tool = allTools.find((t) => t.name === roName);
+        expect(tool?.annotations, `expected pure read-only annotations on ${roName}`).toMatchObject({
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+        });
+      }
+
+      // 4. Unknown directionId Rejection (L1)
+      const unknownDirRes = await server.callTool('dss_generate_system', {
+        prompt: 'Test',
+        directionId: 'non-existent-direction',
+      });
+      expect(unknownDirRes.isError).toBe(true);
+
+      // 5. Top-Level distribution Forwarding (Carbon L1)
+      const distDir = path.join(tmp, 'dist-source-copy');
+      const distRes = await server.callTool('dss_generate_system', {
+        prompt: 'Test',
+        distribution: 'source-copy',
+        outDir: distDir,
+      });
+      expect(distRes.isError).toBe(false);
+      const distSpec = (distRes.structuredContent as GenSpecShape).spec;
+      expect(distSpec.dimensions?.distribution).toBe('source-copy');
+
+      const invalidDistRes = await server.callTool('dss_generate_system', {
+        prompt: 'Test',
+        distribution: 'invalid-dist',
+      });
+      expect(invalidDistRes.isError).toBe(true);
+    } finally {
+      await server.close();
+      await cleanServer.close();
+    }
+  }, 45_000);
 });
