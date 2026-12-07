@@ -815,6 +815,85 @@ export class LiveChangeWatcher {
       events.push(gitEvent);
     }
 
+    for (const [relPath, prevHash] of Object.entries(this.previousGitFileHashes)) {
+      if (Object.prototype.hasOwnProperty.call(nextGitFileHashes, relPath)) {
+        continue;
+      }
+      if (fileEventPaths.has(relPath)) {
+        continue;
+      }
+
+      const fullPath = path.resolve(this.rootDir, relPath);
+      const relToRoot = path.relative(this.rootDir, fullPath);
+      if (
+        !relToRoot ||
+        relToRoot === '..' ||
+        relToRoot.startsWith(`..${path.sep}`) ||
+        relToRoot.startsWith('../') ||
+        path.isAbsolute(relToRoot)
+      ) {
+        continue;
+      }
+
+      const containedRealPath = resolveContainedRealPath(realRoot, fullPath);
+      if (!containedRealPath) {
+        let existsOnDisk = false;
+        try {
+          lstatSync(fullPath);
+          existsOnDisk = true;
+        } catch {
+          existsOnDisk = false;
+        }
+        if (!existsOnDisk && prevHash !== null) {
+          const delEvent = this.changeDetector.recordEvent(
+            {
+              channel: 'git-diff',
+              kind: 'deleted',
+              actor: 'git-watcher',
+              timestamp: nowIso,
+              sourcePath: relPath,
+              summary: `Git deleted ${relPath}`,
+              metadata: { statusCode: 'D', vanishedFromGitStatus: true },
+            },
+            this.graphStore,
+          );
+          events.push(delEvent);
+        }
+        continue;
+      }
+
+      let isRegularFile = false;
+      try {
+        isRegularFile = statSync(containedRealPath).isFile();
+      } catch {
+        isRegularFile = false;
+      }
+      if (!isRegularFile) {
+        continue;
+      }
+
+      const currentHash = hashFile(containedRealPath);
+      if (currentHash === null || currentHash === prevHash) {
+        continue;
+      }
+
+      const revertEvent = this.changeDetector.recordEvent(
+        {
+          channel: 'git-diff',
+          kind: 'modified',
+          actor: 'git-watcher',
+          timestamp: nowIso,
+          sourcePath: relPath,
+          summary: `Git modified ${relPath}`,
+          metadata: { statusCode: 'M', revertedToHead: true },
+        },
+        this.graphStore,
+      );
+      this.trackedPaths.add(relPath);
+      this.previousFileHashes[relPath] = currentHash;
+      events.push(revertEvent);
+    }
+
     this.previousGitFileHashes = nextGitFileHashes;
 
     if (events.length === 0) {
