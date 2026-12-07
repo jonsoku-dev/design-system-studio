@@ -3967,7 +3967,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/state.ts",
-        "sha256": "e840ef594e9c235bab87faab346e7ef48b46eb5ebd9daca82af74218b708a6db",
+        "sha256": "fa32bc0f1ba48bdb456937f8da075368aa29e25e58a252a54990cebedddfcec5",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4003,7 +4003,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/tools.ts",
-        "sha256": "c955a5db6e37af1c3ec965894ea8ef34bd7377fd20168d2fd3e4af5f4460a992",
+        "sha256": "d86837ee7a10c154f52e9a7d63d26197b5c0ed79fe994a7b579f3a4daded5b43",
         "tags": [
           "mcp-server",
           "source-module"
@@ -5336,7 +5336,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/tools-coverage.test.ts",
-        "sha256": "cc0a7b69e00a19f45f26904824209bd5521dd66dcac1d1898701e857be3023cb",
+        "sha256": "65223ef9c7a1f91c613961e7c13bf9d38597b0c1441b39e5d400deebc0bac153",
         "tags": [
           "mcp-server",
           "vitest"
