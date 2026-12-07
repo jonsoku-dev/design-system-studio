@@ -284,10 +284,13 @@ function buildSandboxedTestCommand(
 ): { cmd: string; args: string[]; sandboxed: boolean } {
   const [cmd, ...cmdArgs] = testCommand as [string, ...string[]];
   const isNodeBinary = cmd === process.execPath || cmd === 'node';
+  const testArgs = cmdArgs.slice(1);
   if (
     isNodeBinary &&
     cmdArgs[0] === '--test' &&
-    supportsStableNodePermissionModel()
+    supportsStableNodePermissionModel() &&
+    testArgs.length > 0 &&
+    testArgs.every((arg) => typeof arg === 'string' && arg.length > 0 && !arg.startsWith('-'))
   ) {
     return {
       cmd: process.execPath,
@@ -297,7 +300,8 @@ function buildSandboxedTestCommand(
         `--allow-fs-write=${realWorktree}`,
         '--test',
         '--test-isolation=none',
-        ...cmdArgs.slice(1),
+        '--',
+        ...testArgs,
       ],
       sandboxed: true,
     };

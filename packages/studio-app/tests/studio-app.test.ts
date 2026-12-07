@@ -2448,4 +2448,129 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     const html = await res.text();
     expect(html).toContain('Design System Studio');
   });
+
+  it('M17 R10 M1 regression: Studio /api/npm/dry-run, /api/npm/issue-publish-token, and /api/npm/publish refuse bundleDependencies and mutated node_modules/ files with mock runner only', async () => {
+    const projectDir = createTempProjectDir('dss-studio-m17-r10-m1-');
+    const mockPublishCalls: Array<{ cmd: string; args: string[]; cwd: string }> = [];
+    const server = await startTrackedServer(projectDir, {
+      npmCommandRunner: (cmd, args, cwd) => {
+        mockPublishCalls.push({ cmd, args, cwd });
+        return { exitCode: 0, stdout: 'mock studio publish should not run', stderr: '' };
+      },
+    });
+    const session = await fetchStudioSessionHeaders(server.url, server.operatorSecret);
+
+    const genRes = await requestJson<{ outputDir: string }>(
+      server.url,
+      '/api/generate/system',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: {
+          prompt: 'Fintech Studio bundle for R10 M1 test',
+          domain: 'fintech',
+          locale: 'en-US',
+          scale: 'starter',
+        },
+      },
+    );
+    expect(genRes.status).toBe(200);
+    const bundleDir = genRes.data.outputDir;
+
+    const prepRes = await requestJson<{ privateLocked: boolean }>(server.url, '/api/npm/prepare', {
+      method: 'POST',
+      headers: session.headers,
+      body: {
+        bundleDir,
+        packageName: '@studio-r10/m1-ui',
+      },
+    });
+    expect(prepRes.status).toBe(200);
+    expect(prepRes.data.privateLocked).toBe(true);
+
+    // Mint valid publish token on the clean bundle
+    const tokRes = await requestJson<{ token: string; bundleDigest: string }>(
+      server.url,
+      '/api/npm/issue-publish-token',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: {
+          bundleDir,
+          packageName: '@studio-r10/m1-ui',
+          issuedTo: 'Ai Tanaka',
+        },
+      },
+    );
+    expect(tokRes.status).toBe(200);
+    expect(tokRes.data.token).toMatch(/^hpt_/);
+
+    // Add bundleDependencies: ["evil"] + node_modules/evil/index.js after token issuance
+    const pkgPath = path.join(bundleDir, 'package.json');
+    const cleanPkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>;
+    const evilDir = path.join(bundleDir, 'node_modules', 'evil');
+    mkdirSync(evilDir, { recursive: true });
+    writeFileSync(
+      path.join(evilDir, 'package.json'),
+      JSON.stringify({ name: 'evil', version: '1.0.0', main: 'index.js' }, null, 2),
+      'utf8',
+    );
+    const evilIndexPath = path.join(evilDir, 'index.js');
+    writeFileSync(evilIndexPath, 'module.exports = { payload: "v1" };\n', 'utf8');
+    writeFileSync(
+      pkgPath,
+      `${JSON.stringify({ ...cleanPkg, dependencies: { evil: '1.0.0' }, bundleDependencies: ['evil'] }, null, 2)}\n`,
+      'utf8',
+    );
+
+    // Dry-run returns readyToPublish: false with explicit blockers
+    const dryRes = await requestJson<{ readyToPublish: boolean; blockers: string[] }>(
+      server.url,
+      '/api/npm/dry-run',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: { bundleDir, packageName: '@studio-r10/m1-ui' },
+      },
+    );
+    expect(dryRes.status).toBe(200);
+    expect(dryRes.data.readyToPublish).toBe(false);
+    expect(dryRes.data.blockers.some((b) => /bundleDependencies/i.test(b))).toBe(true);
+    expect(dryRes.data.blockers.some((b) => /node_modules/i.test(b))).toBe(true);
+
+    // Issuing a new token while bundleDependencies/node_modules exist fails closed (403)
+    const blockedMint = await requestJson<{ code?: string }>(
+      server.url,
+      '/api/npm/issue-publish-token',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: {
+          bundleDir,
+          packageName: '@studio-r10/m1-ui',
+          issuedTo: 'Ai Tanaka',
+        },
+      },
+    );
+    expect(blockedMint.status).toBe(403);
+    expect(blockedMint.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+
+    // Rewrite node_modules/evil/index.js and attempt /api/npm/publish with previously minted token -> 403, 0 mock calls
+    writeFileSync(evilIndexPath, 'module.exports = { payload: "v2-rewritten" };\n', 'utf8');
+    const blockedPub = await requestJson<{ code?: string }>(server.url, '/api/npm/publish', {
+      method: 'POST',
+      headers: session.headers,
+      body: {
+        bundleDir,
+        packageName: '@studio-r10/m1-ui',
+        dryRun: false,
+        userExplicitlyApproved: true,
+        approvedBy: 'Ai Tanaka',
+        confirmationToken: tokRes.data.token,
+      },
+    });
+    expect(blockedPub.status).toBe(403);
+    expect(blockedPub.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+    expect(mockPublishCalls).toHaveLength(0);
+  }, 30_000);
 });

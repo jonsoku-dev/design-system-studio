@@ -218,6 +218,69 @@ function normalizePublishRegistry(raw: string | undefined): string {
   return (raw ?? '').trim().replace(/\/+$/, '');
 }
 
+const NODE_MODULES_SEGMENT_REGEX = /(^|\/)node_modules(\/|$)/i;
+
+function hashStudioConfinedTarballEntry(canonicalBundleDir: string, relPath: string): string {
+  const normalizedRel = relPath.replace(/\\/g, '/').replace(/^\.\//, '');
+  if (!normalizedRel || path.isAbsolute(normalizedRel) || /^[A-Za-z]:[\\/]/.test(normalizedRel)) {
+    return 'non-file:invalid-path';
+  }
+  const segments = normalizedRel.split('/').filter((seg) => seg.length > 0 && seg !== '.');
+  if (segments.length === 0 || segments.some((seg) => seg === '..')) {
+    return 'non-file:invalid-path';
+  }
+
+  let resolvedRoot: string;
+  try {
+    resolvedRoot = realpathSync(canonicalBundleDir);
+  } catch {
+    return 'missing';
+  }
+
+  let current = resolvedRoot;
+  for (let i = 0; i < segments.length; i += 1) {
+    const next = path.join(current, segments[i]!);
+    let st;
+    try {
+      st = lstatSync(next);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        return 'missing';
+      }
+      return 'unreadable';
+    }
+    if (st.isSymbolicLink()) {
+      return 'non-file:symlink';
+    }
+    const isLast = i === segments.length - 1;
+    if (!isLast) {
+      if (!st.isDirectory()) {
+        return 'non-file:other';
+      }
+    } else {
+      if (st.isDirectory()) {
+        return 'non-file:directory';
+      }
+      if (!st.isFile()) {
+        return 'non-file:other';
+      }
+      try {
+        const realTarget = realpathSync(next);
+        if (!isWithinOrEqualStudioPath(realTarget, resolvedRoot)) {
+          return 'non-file:escaped';
+        }
+        const bytes = readFileSync(realTarget);
+        return createHash('sha256').update(bytes).digest('hex');
+      } catch {
+        return 'unreadable';
+      }
+    }
+    current = next;
+  }
+  return 'missing';
+}
+
 interface StudioDiskPublishBinding {
   packageName: string;
   version: string;
@@ -227,6 +290,11 @@ interface StudioDiskPublishBinding {
   diskVersion?: string;
   diskRegistry?: string;
   npmrcPaths: string[];
+  hasBundleDependencies: boolean;
+  hasBundledDependencies: boolean;
+  nodeModulesTarballPaths: string[];
+  bundledDependencyBlockers: string[];
+  readyToPublish: boolean;
   bundleDigest: string;
 }
 
@@ -299,29 +367,34 @@ function computeStudioOnDiskPublishBinding(
   let diskPackageName: string | undefined;
   let diskVersion: string | undefined;
   let diskRegistry: string | undefined;
+  let hasBundleDependencies = false;
+  let hasBundledDependencies = false;
 
   if (existsSync(pkgPath)) {
     try {
       const rawBytes = readFileSync(pkgPath);
       pkgJsonSha256 = createHash('sha256').update(rawBytes).digest('hex');
-      const parsed = JSON.parse(rawBytes.toString('utf8')) as {
-        name?: unknown;
-        version?: unknown;
-        publishConfig?: { registry?: unknown } | null;
-      };
-      if (typeof parsed.name === 'string' && parsed.name.trim()) {
-        diskPackageName = parsed.name.trim();
+      const parsed = JSON.parse(rawBytes.toString('utf8')) as Record<string, unknown>;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        hasBundleDependencies = Object.prototype.hasOwnProperty.call(parsed, 'bundleDependencies');
+        hasBundledDependencies = Object.prototype.hasOwnProperty.call(parsed, 'bundledDependencies');
       }
-      if (typeof parsed.version === 'string' && parsed.version.trim()) {
-        diskVersion = parsed.version.trim();
+      const publishConfig =
+        parsed['publishConfig'] && typeof parsed['publishConfig'] === 'object' && !Array.isArray(parsed['publishConfig'])
+          ? (parsed['publishConfig'] as Record<string, unknown>)
+          : null;
+      if (typeof parsed['name'] === 'string' && parsed['name'].trim()) {
+        diskPackageName = parsed['name'].trim();
+      }
+      if (typeof parsed['version'] === 'string' && parsed['version'].trim()) {
+        diskVersion = parsed['version'].trim();
       }
       if (
-        parsed.publishConfig &&
-        typeof parsed.publishConfig === 'object' &&
-        typeof parsed.publishConfig.registry === 'string' &&
-        parsed.publishConfig.registry.trim()
+        publishConfig &&
+        typeof publishConfig['registry'] === 'string' &&
+        publishConfig['registry'].trim()
       ) {
-        diskRegistry = normalizePublishRegistry(parsed.publishConfig.registry);
+        diskRegistry = normalizePublishRegistry(publishConfig['registry']);
       }
     } catch {
       // Malformed package.json still hashed from raw bytes if readable
@@ -343,12 +416,38 @@ function computeStudioOnDiskPublishBinding(
 
   const { entries: allDiskEntries, npmrcPaths } =
     collectStudioBundleDiskEntries(canonicalBundleDir);
+  const nodeModulesTarballPaths: string[] = [];
   for (const rel of plan.tarballFiles) {
-    const normalizedRel = rel.replace(/\\/g, '/');
+    const normalizedRel = rel.replace(/\\/g, '/').replace(/^\.\//, '');
+    if (NODE_MODULES_SEGMENT_REGEX.test(normalizedRel)) {
+      nodeModulesTarballPaths.push(normalizedRel);
+    }
+    if (path.posix.basename(normalizedRel).toLowerCase() === '.npmrc' && !npmrcPaths.includes(normalizedRel)) {
+      npmrcPaths.push(normalizedRel);
+    }
     if (!allDiskEntries.has(normalizedRel)) {
-      allDiskEntries.set(normalizedRel, 'missing');
+      allDiskEntries.set(
+        normalizedRel,
+        hashStudioConfinedTarballEntry(canonicalBundleDir, normalizedRel),
+      );
     }
   }
+  npmrcPaths.sort((a, b) => a.localeCompare(b));
+  nodeModulesTarballPaths.sort((a, b) => a.localeCompare(b));
+
+  const bundledDependencyBlockers: string[] = [];
+  if (hasBundleDependencies) {
+    bundledDependencyBlockers.push('package.json defines forbidden "bundleDependencies"');
+  }
+  if (hasBundledDependencies) {
+    bundledDependencyBlockers.push('package.json defines forbidden "bundledDependencies"');
+  }
+  if (nodeModulesTarballPaths.length > 0) {
+    bundledDependencyBlockers.push(
+      `tarball includes forbidden node_modules path(s): ${nodeModulesTarballPaths.join(', ')}`,
+    );
+  }
+
   const fileHashes: Array<[string, string]> = [...allDiskEntries.entries()].sort(([a], [b]) =>
     a.localeCompare(b),
   );
@@ -362,6 +461,9 @@ function computeStudioOnDiskPublishBinding(
         registry,
         diskRegistry: diskRegistry ?? '',
         packageJsonSha256: pkgJsonSha256,
+        hasBundleDependencies,
+        hasBundledDependencies,
+        nodeModulesTarballPaths,
         npmrcPaths,
         files: fileHashes,
       }),
@@ -378,6 +480,11 @@ function computeStudioOnDiskPublishBinding(
     diskVersion,
     diskRegistry,
     npmrcPaths,
+    hasBundleDependencies,
+    hasBundledDependencies,
+    nodeModulesTarballPaths,
+    bundledDependencyBlockers,
+    readyToPublish: plan.readyToPublish,
     bundleDigest,
   };
 }
@@ -3663,6 +3770,11 @@ export class StudioStateStore {
         `Cannot issue publish token: forbidden .npmrc file(s) detected inside bundleDir (${binding.npmrcPaths.join(', ')}). Remove all .npmrc files before issuing a publish token.`,
       );
     }
+    if (!binding.readyToPublish && binding.bundledDependencyBlockers.length > 0) {
+      failMismatch(
+        `Cannot issue publish token: ${binding.bundledDependencyBlockers.join('; ')}. Remove bundleDependencies/bundledDependencies and node_modules/ inclusions before issuing a publish token.`,
+      );
+    }
     if (
       input.packageName?.trim() &&
       binding.diskPackageName &&
@@ -3769,6 +3881,11 @@ export class StudioStateStore {
     if (current.npmrcPaths.length > 0) {
       failGate(
         `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: forbidden .npmrc file(s) detected inside bundleDir (${current.npmrcPaths.join(', ')}). Remove all .npmrc files and re-confirm publish.`,
+      );
+    }
+    if (!current.readyToPublish && current.bundledDependencyBlockers.length > 0) {
+      failGate(
+        `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: ${current.bundledDependencyBlockers.join('; ')}. Remove bundleDependencies/bundledDependencies and node_modules/ inclusions before publishing.`,
       );
     }
 

@@ -704,6 +704,65 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         result.approvalReport.remainingRisks.some((risk) => /UNSANDBOXED/i.test(risk)),
       ).toBe(true);
     });
+
+    it('M17 R10 L1 regression: reports unsandboxed-executed when caller passes option flags after --test while keeping plain test paths sandboxed-executed', () => {
+      const repoDir = createTempGitRepo();
+      const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'dss-m17-r10-l1-out-'));
+      tempDirs.push(repoDir, outsideDir);
+
+      // 1. Caller passes permission-widening flag (--allow-fs-write=*) after --test -> MUST report unsandboxed-executed
+      const widenedRes = runIsolatedWorktreeExperiment({
+        repoDir,
+        dryRun: false,
+        patchFiles: [{ path: 'src/contrast.mjs', content: 'export const height = 54;\n' }],
+        reproTestFile: {
+          path: 'tests/x.test.mjs',
+          content: [
+            "import test from 'node:test';",
+            "import assert from 'node:assert/strict';",
+            "test('widened flag honesty', () => { assert.equal(1, 1); });",
+          ].join('\n'),
+        },
+        testCommand: [process.execPath, '--test', '--allow-fs-write=*', 'tests/x.test.mjs'],
+        actors: VALID_ACTORS,
+      });
+
+      expect(widenedRes.executed).toBe(true);
+      expect(widenedRes.executionMode).toBe('unsandboxed-executed');
+      expect(widenedRes.executionMode).not.toBe('sandboxed-executed');
+      expect(widenedRes.commitReadySummary).toContain('UNSANDBOXED');
+      expect(
+        widenedRes.approvalReport.remainingRisks.some((risk) => /UNSANDBOXED/i.test(risk)),
+      ).toBe(true);
+
+      // 2. Plain test path without leading '-' flags stays sandboxed-executed and blocks outside writes
+      const outsideMarker = path.join(outsideDir, 'escape-write-blocked.txt');
+      const [majorStr, minorStr] = process.versions.node.split('.');
+      const major = Number.parseInt(majorStr ?? '0', 10);
+      const minor = Number.parseInt(minorStr ?? '0', 10);
+      if (major > 22 || (major === 22 && minor >= 13)) {
+        const sandboxedRes = runIsolatedWorktreeExperiment({
+          repoDir,
+          dryRun: false,
+          patchFiles: [{ path: 'src/contrast.mjs', content: 'export const height = 56;\n' }],
+          reproTestFile: {
+            path: 'tests/escape-write.test.mjs',
+            content: [
+              "import test from 'node:test';",
+              "import { writeFileSync } from 'node:fs';",
+              `test('try write outside worktree', () => { writeFileSync(${JSON.stringify(outsideMarker)}, 'pwned'); });`,
+            ].join('\n'),
+          },
+          testCommand: [process.execPath, '--test', 'tests/escape-write.test.mjs'],
+          actors: VALID_ACTORS,
+        });
+
+        expect(sandboxedRes.executed).toBe(true);
+        expect(sandboxedRes.executionMode).toBe('sandboxed-executed');
+        expect(sandboxedRes.passed).toBe(false);
+        expect(existsSync(outsideMarker)).toBe(false);
+      }
+    });
   });
 
   describe('Q63 TriggerScheduler', () => {
