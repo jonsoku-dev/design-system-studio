@@ -763,6 +763,72 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         expect(existsSync(outsideMarker)).toBe(false);
       }
     });
+
+    it('M18 regression: strips NODE_OPTIONS under sandboxed execution and dry-run syntax validation so --allow-fs-write=* cannot escape permission sandbox', () => {
+      const repoDir = createTempGitRepo();
+      const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'dss-m18-node-opts-out-'));
+      tempDirs.push(repoDir, outsideDir);
+
+      const outsideMarker = path.join(outsideDir, 'node-options-escape.txt');
+      const [majorStr, minorStr] = process.versions.node.split('.');
+      const major = Number.parseInt(majorStr ?? '0', 10);
+      const minor = Number.parseInt(minorStr ?? '0', 10);
+
+      if (major > 22 || (major === 22 && minor >= 13)) {
+        const res = runIsolatedWorktreeExperiment({
+          repoDir,
+          dryRun: false,
+          patchFiles: [{ path: 'src/contrast.mjs', content: 'export const height = 60;\n' }],
+          reproTestFile: {
+            path: 'tests/escape-env.test.mjs',
+            content: [
+              "import test from 'node:test';",
+              "import { writeFileSync } from 'node:fs';",
+              `test('attempt sandbox escape via NODE_OPTIONS', () => { writeFileSync(${JSON.stringify(outsideMarker)}, 'escaped'); });`,
+            ].join('\n'),
+          },
+          testCommand: [process.execPath, '--test', 'tests/escape-env.test.mjs'],
+          env: {
+            PATH: process.env['PATH'] ?? '/usr/bin:/bin',
+            NODE_OPTIONS: '--allow-fs-write=*',
+          },
+          actors: VALID_ACTORS,
+        });
+
+        expect(res.executed).toBe(true);
+        expect(res.executionMode).toBe('sandboxed-executed');
+        expect(res.passed).toBe(false);
+        expect(res.testResult.exitCode).not.toBe(0);
+        expect(existsSync(outsideMarker)).toBe(false);
+      }
+
+      // Dry-run syntax validation also strips NODE_OPTIONS (--require cannot execute arbitrary module during node --check)
+      const preloadScript = path.join(outsideDir, 'preload-pwn.cjs');
+      const preloadMarker = path.join(outsideDir, 'preload-ran.txt');
+      writeFileSync(
+        preloadScript,
+        `require('node:fs').writeFileSync(${JSON.stringify(preloadMarker)}, 'ran');\n`,
+        'utf8',
+      );
+      const dryRes = runIsolatedWorktreeExperiment({
+        repoDir,
+        dryRun: true,
+        patchFiles: [{ path: 'src/contrast.mjs', content: 'export const height = 62;\n' }],
+        reproTestFile: {
+          path: 'tests/dry.test.mjs',
+          content: "import test from 'node:test';\ntest('ok', () => {});\n",
+        },
+        testCommand: [process.execPath, '--test', 'tests/dry.test.mjs'],
+        env: {
+          PATH: process.env['PATH'] ?? '/usr/bin:/bin',
+          NODE_OPTIONS: `--require=${preloadScript}`,
+        },
+        actors: VALID_ACTORS,
+      });
+      expect(dryRes.executionMode).toBe('dry-run-validated');
+      expect(dryRes.syntaxValidated).toBe(true);
+      expect(existsSync(preloadMarker)).toBe(false);
+    });
   });
 
   describe('Q63 TriggerScheduler', () => {

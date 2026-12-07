@@ -29,12 +29,13 @@ Follow this progressive, anti-slop workflow to turn any natural-language request
 2. Translate subjective cues ("너무 AI 같아", "좀 더 일본 서비스스럽게", "쫀득한 인터랙션", "답답해") via `dss_apply_feedback`, showing concrete token/layout/motion deltas and CSS diff.
 
 ## Step 5: Generate Full Bundle (`DESIGN.md` + Tailwind v4 + shadcn/ui) & Proof-Gate Audit
-1. Call `dss_generate_system` with the chosen `directionId`, `scale` (`adaptive` default), `distribution` (`source-copy`, `package`, or `registry`), and `outDir`.
+1. Call `dss_generate_system` with the chosen `directionId`, `scale` (`adaptive` default), `distribution` (`source-copy`, `package`, or `registry`), `outDir`, and `systemName` whenever the user specifies a brand or system name.
 2. Confirm the bundle emits:
    - `DESIGN.md` (mandatory direction protocol — missing `DESIGN.md` = `Draft (no DESIGN.md)`)
    - `tokens/tokens.css` + `tokens/tailwind-v4.css` (`@theme` + shadcn CSS custom properties from the same `--dss-*` SSOT)
    - `components.json` + `registry/shadcn-registry.json` (name-based composable units)
    - `spec/anti-slop-audit.json` (6-Contract, 67-Check ledger: `D12/S12/W10/A12/M10/E11`, `25` automated + `42` evidence)
+   - `docs-site/index.html` (branded documentation site and interactive playground)
    - Domain-native `examples/desktop.html` and `examples/mobile.html` (zero raw primitive card dumps like `FocusRing` / `Portal`).
 3. Run quality verification respecting workflow modes (`during`, `after`, `ask`):
    - `dss_evaluate_design` (`includeRoleCritique: true`), `dss_check_cliches`, `dss_auto_improve_design`

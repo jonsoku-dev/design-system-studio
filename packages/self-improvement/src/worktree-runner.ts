@@ -259,6 +259,17 @@ function writeFileInsideWorktree(worktreeDir: string, relPath: string, content: 
   assertCanonicalPathInsideWorktree(realWorktree, realWritten, relPath);
 }
 
+const SANDBOX_UNSAFE_NODE_ENV_REGEX = /^(?:NODE_OPTIONS|NODE_REPL_EXTERNAL_MODULE)$/i;
+
+function stripSandboxUnsafeNodeEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const cleaned: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (SANDBOX_UNSAFE_NODE_ENV_REGEX.test(key)) continue;
+    cleaned[key] = value;
+  }
+  return cleaned;
+}
+
 function buildSanitizedExecutionEnv(overrideEnv?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   if (overrideEnv) {
     return overrideEnv;
@@ -314,6 +325,7 @@ function validateDryRunSyntax(
   files: ReadonlyArray<{ path: string; content: string }>,
   sanitizedEnv: NodeJS.ProcessEnv,
 ): { passed: boolean; stderr: string } {
+  const dryRunEnv = stripSandboxUnsafeNodeEnv(sanitizedEnv);
   const errors: string[] = [];
   for (const file of files) {
     const ext = path.extname(file.path).toLowerCase();
@@ -333,7 +345,7 @@ function validateDryRunSyntax(
         cwd: realWorktree,
         encoding: 'utf8',
         timeout: 10_000,
-        env: sanitizedEnv,
+        env: dryRunEnv,
       });
       if (check.status !== 0 || check.error) {
         errors.push(
@@ -974,11 +986,12 @@ export function runIsolatedWorktreeExperiment(
     } else {
       const { cmd, args, sandboxed } = buildSandboxedTestCommand(options.testCommand, realWorktree);
       executionMode = sandboxed ? 'sandboxed-executed' : 'unsandboxed-executed';
+      const execEnv = sandboxed ? stripSandboxUnsafeNodeEnv(sanitizedEnv) : sanitizedEnv;
       const spawnRes = spawnSync(cmd, args, {
         cwd: realWorktree,
         encoding: 'utf8',
         timeout: options.timeoutMs ?? 30_000,
-        env: sanitizedEnv,
+        env: execEnv,
       });
       exitCode =
         typeof spawnRes.status === 'number' ? spawnRes.status : spawnRes.error ? 1 : 1;

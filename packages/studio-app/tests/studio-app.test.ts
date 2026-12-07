@@ -8,6 +8,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import http from 'node:http';
@@ -2567,6 +2568,103 @@ describe('@dss/studio-app local web Studio server & UI', () => {
         userExplicitlyApproved: true,
         approvedBy: 'Ai Tanaka',
         confirmationToken: tokRes.data.token,
+      },
+    });
+    expect(blockedPub.status).toBe(403);
+    expect(blockedPub.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+    expect(mockPublishCalls).toHaveLength(0);
+  }, 30_000);
+
+  it('M18 regression: Studio /api/npm/issue-publish-token and /api/npm/publish refuse bundles containing symlinks fail-closed with 0 mock runner calls', async () => {
+    const projectDir = createTempProjectDir('dss-studio-m18-symlink-');
+    const outsideDir = createTempProjectDir('dss-studio-m18-symlink-outside-');
+    const mockPublishCalls: Array<{ cmd: string; args: string[]; cwd: string }> = [];
+    const server = await startTrackedServer(projectDir, {
+      npmCommandRunner: (cmd, args, cwd) => {
+        mockPublishCalls.push({ cmd, args, cwd });
+        return { exitCode: 0, stdout: 'mock studio publish should not run', stderr: '' };
+      },
+    });
+    const session = await fetchStudioSessionHeaders(server.url, server.operatorSecret);
+
+    const genRes = await requestJson<{ outputDir: string }>(
+      server.url,
+      '/api/generate/system',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: {
+          prompt: 'Fintech Studio bundle for M18 symlink test',
+          domain: 'fintech',
+          locale: 'en-US',
+          scale: 'starter',
+        },
+      },
+    );
+    expect(genRes.status).toBe(200);
+    const bundleDir = genRes.data.outputDir;
+
+    const prepRes = await requestJson<{ privateLocked: boolean }>(server.url, '/api/npm/prepare', {
+      method: 'POST',
+      headers: session.headers,
+      body: {
+        bundleDir,
+        packageName: '@studio-m18/symlink-ui',
+      },
+    });
+    expect(prepRes.status).toBe(200);
+    expect(prepRes.data.privateLocked).toBe(true);
+
+    // Mint a clean token first so we also verify consumption refusal when symlink is injected later
+    const cleanTokRes = await requestJson<{ token: string }>(
+      server.url,
+      '/api/npm/issue-publish-token',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: {
+          bundleDir,
+          packageName: '@studio-m18/symlink-ui',
+          issuedTo: 'Ai Tanaka',
+        },
+      },
+    );
+    expect(cleanTokRes.status).toBe(200);
+
+    // Replace tokens/tokens.css with a symlink BEFORE issuing a new token
+    const outsideCss = path.join(outsideDir, 'leaked.css');
+    writeFileSync(outsideCss, ':root { --leaked: 1; }\n', 'utf8');
+    const tokensCssPath = path.join(bundleDir, 'tokens', 'tokens.css');
+    unlinkSync(tokensCssPath);
+    symlinkSync(outsideCss, tokensCssPath);
+
+    const blockedMint = await requestJson<{ code?: string; error?: string }>(
+      server.url,
+      '/api/npm/issue-publish-token',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: {
+          bundleDir,
+          packageName: '@studio-m18/symlink-ui',
+          issuedTo: 'Ai Tanaka',
+        },
+      },
+    );
+    expect(blockedMint.status).toBe(403);
+    expect(blockedMint.data.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+    expect(blockedMint.data.error ?? '').toMatch(/symbolic link/i);
+
+    const blockedPub = await requestJson<{ code?: string }>(server.url, '/api/npm/publish', {
+      method: 'POST',
+      headers: session.headers,
+      body: {
+        bundleDir,
+        packageName: '@studio-m18/symlink-ui',
+        dryRun: false,
+        userExplicitlyApproved: true,
+        approvedBy: 'Ai Tanaka',
+        confirmationToken: cleanTokRes.data.token,
       },
     });
     expect(blockedPub.status).toBe(403);

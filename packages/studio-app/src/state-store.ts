@@ -290,6 +290,7 @@ interface StudioDiskPublishBinding {
   diskVersion?: string;
   diskRegistry?: string;
   npmrcPaths: string[];
+  symlinkPaths: string[];
   hasBundleDependencies: boolean;
   hasBundledDependencies: boolean;
   nodeModulesTarballPaths: string[];
@@ -301,12 +302,14 @@ interface StudioDiskPublishBinding {
 function collectStudioBundleDiskEntries(canonicalBundleDir: string): {
   entries: Map<string, string>;
   npmrcPaths: string[];
+  symlinkPaths: string[];
 } {
   const entries = new Map<string, string>();
   const npmrcPaths: string[] = [];
+  const symlinkPaths: string[] = [];
 
   if (!existsSync(canonicalBundleDir)) {
-    return { entries, npmrcPaths };
+    return { entries, npmrcPaths, symlinkPaths };
   }
 
   const walk = (dir: string): void => {
@@ -325,6 +328,7 @@ function collectStudioBundleDiskEntries(canonicalBundleDir: string): {
       }
       if (entry.isSymbolicLink()) {
         entries.set(rel, 'non-file:symlink');
+        symlinkPaths.push(rel);
         continue;
       }
       if (entry.isDirectory()) {
@@ -349,7 +353,8 @@ function collectStudioBundleDiskEntries(canonicalBundleDir: string): {
 
   walk(canonicalBundleDir);
   npmrcPaths.sort((a, b) => a.localeCompare(b));
-  return { entries, npmrcPaths };
+  symlinkPaths.sort((a, b) => a.localeCompare(b));
+  return { entries, npmrcPaths, symlinkPaths };
 }
 
 function computeStudioOnDiskPublishBinding(
@@ -414,7 +419,7 @@ function computeStudioOnDiskPublishBinding(
   const access = plan.access;
   const registry = normalizePublishRegistry(plan.registry);
 
-  const { entries: allDiskEntries, npmrcPaths } =
+  const { entries: allDiskEntries, npmrcPaths, symlinkPaths } =
     collectStudioBundleDiskEntries(canonicalBundleDir);
   const nodeModulesTarballPaths: string[] = [];
   for (const rel of plan.tarballFiles) {
@@ -426,13 +431,20 @@ function computeStudioOnDiskPublishBinding(
       npmrcPaths.push(normalizedRel);
     }
     if (!allDiskEntries.has(normalizedRel)) {
-      allDiskEntries.set(
-        normalizedRel,
-        hashStudioConfinedTarballEntry(canonicalBundleDir, normalizedRel),
-      );
+      const entryHash = hashStudioConfinedTarballEntry(canonicalBundleDir, normalizedRel);
+      allDiskEntries.set(normalizedRel, entryHash);
+      if (entryHash === 'non-file:symlink' && !symlinkPaths.includes(normalizedRel)) {
+        symlinkPaths.push(normalizedRel);
+      }
+    } else if (
+      allDiskEntries.get(normalizedRel) === 'non-file:symlink' &&
+      !symlinkPaths.includes(normalizedRel)
+    ) {
+      symlinkPaths.push(normalizedRel);
     }
   }
   npmrcPaths.sort((a, b) => a.localeCompare(b));
+  symlinkPaths.sort((a, b) => a.localeCompare(b));
   nodeModulesTarballPaths.sort((a, b) => a.localeCompare(b));
 
   const bundledDependencyBlockers: string[] = [];
@@ -465,6 +477,7 @@ function computeStudioOnDiskPublishBinding(
         hasBundledDependencies,
         nodeModulesTarballPaths,
         npmrcPaths,
+        symlinkPaths,
         files: fileHashes,
       }),
       'utf8',
@@ -480,6 +493,7 @@ function computeStudioOnDiskPublishBinding(
     diskVersion,
     diskRegistry,
     npmrcPaths,
+    symlinkPaths,
     hasBundleDependencies,
     hasBundledDependencies,
     nodeModulesTarballPaths,
@@ -3770,6 +3784,11 @@ export class StudioStateStore {
         `Cannot issue publish token: forbidden .npmrc file(s) detected inside bundleDir (${binding.npmrcPaths.join(', ')}). Remove all .npmrc files before issuing a publish token.`,
       );
     }
+    if (binding.symlinkPaths.length > 0) {
+      failMismatch(
+        `Cannot issue publish token: symbolic link(s) detected inside bundleDir (${binding.symlinkPaths.join(', ')}). Remove all symbolic links before issuing a publish token.`,
+      );
+    }
     if (!binding.readyToPublish && binding.bundledDependencyBlockers.length > 0) {
       failMismatch(
         `Cannot issue publish token: ${binding.bundledDependencyBlockers.join('; ')}. Remove bundleDependencies/bundledDependencies and node_modules/ inclusions before issuing a publish token.`,
@@ -3881,6 +3900,11 @@ export class StudioStateStore {
     if (current.npmrcPaths.length > 0) {
       failGate(
         `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: forbidden .npmrc file(s) detected inside bundleDir (${current.npmrcPaths.join(', ')}). Remove all .npmrc files and re-confirm publish.`,
+      );
+    }
+    if (current.symlinkPaths.length > 0) {
+      failGate(
+        `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: symbolic link(s) detected inside bundleDir (${current.symlinkPaths.join(', ')}). Remove all symbolic links and re-confirm publish.`,
       );
     }
     if (!current.readyToPublish && current.bundledDependencyBlockers.length > 0) {

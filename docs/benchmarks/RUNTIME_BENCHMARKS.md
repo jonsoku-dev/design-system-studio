@@ -1,6 +1,6 @@
 # OSS Pattern Runtime Benchmarks (Two-Track Evidence, Headless Chrome CDP)
 
-> Generated: `2026-12-07T02:07:07.348Z` · Viewports: `1440x900` (desktop) & `390x844` (mobile) · Track 1 Upstream Executed: `7/7` · Track 2 Clean-Room Control: `7/7` · Restricted Unexecuted: `2`
+> Generated: `2026-12-07T03:23:56.608Z` · Viewports: `1440x900` (desktop) & `390x844` (mobile) · Track 1 Upstream Executed: `7/7` · Track 2 Clean-Room Control: `7/7` · Restricted Unexecuted: `2`
 
 This report strictly separates **real upstream OSS source component execution** (compiled in an isolated temporary sandbox from cloned MIT/Apache-2.0 repositories and executed in headless Chrome CDP) from **clean-room reconstructed behavioral specimens** (Studio-authored control HTML models) and **restricted proprietary references** (metadata-only, never downloaded or executed). Zero upstream OSS source code or local workspace paths are shipped inside release `.zip` archives.
 
@@ -44,17 +44,17 @@ Live headless Google Chrome CDP runtime evaluation across 7 Studio-authored clea
 | shadcn/ui (`shadcn-ui`) | source-distribution | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 7.73:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
 | MUI Material UI (`material-ui`) | component | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 5.75:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
 | Magic UI (`magicui`) | creative | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 5.47:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
-| SEED Design (Karrot / Daangn) (`seed-design`) | product | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 5.18:1 | 0px / 0px | 48px | 16.67ms | PASS (0.01ms) | PASS |
+| SEED Design (Karrot / Daangn) (`seed-design`) | product | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 5.18:1 | 0px / 0px | 48px | 16.66ms | PASS (0.01ms) | PASS |
 | Astryx (`astryx`) | component | `clean-room-reconstructed-specimen` | 43 | 7 | 5 | PASS | 7.56:1 | 0px / 0px | 44px | 16.67ms | PASS (0.01ms) | PASS |
 
 ### Clean-Room Control Notes
 
 - **Radix UI Primitives** (`radix-primitives`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.70ms.
 - **Headless UI** (`headlessui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.70ms.
-- **shadcn/ui** (`shadcn-ui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
+- **shadcn/ui** (`shadcn-ui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.70ms.
 - **MUI Material UI** (`material-ui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.70ms.
 - **Magic UI** (`magicui`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
-- **SEED Design (Karrot / Daangn)** (`seed-design`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.80ms.
+- **SEED Design (Karrot / Daangn)** (`seed-design`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.70ms.
 - **Astryx** (`astryx`, `clean-room-reconstructed-specimen`): ARIA roles verified (banner, tablist, tab, tabpanel, dialog); compositor-only motion=true; max frame delta=16.70ms.
 
 ## 3. Restricted Proprietary References (Unexecuted / Metadata-Only, Q44)

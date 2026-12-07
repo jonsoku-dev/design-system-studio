@@ -26,8 +26,8 @@ Execute these stages sequentially so the user compares real, anti-slop interacti
 - Translate subjective cues ("너무 AI 같아", "좀 더 일본 서비스스럽게", "쫀득한 인터랙션", "답답해") via `dss_apply_feedback` and show concrete token/layout/motion deltas and CSS diff.
 
 ## 5. Full Generation (`DESIGN.md` + Tailwind v4 + shadcn/ui) & Proof-Gate Audit
-- Call `dss_generate_system` (or `node ./runtime/cli.mjs generate --prompt "..." --scale adaptive --out-dir ./design-system`).
-- Confirm emission of `DESIGN.md` (missing `DESIGN.md` = `Draft (no DESIGN.md)`), `tokens/tailwind-v4.css`, `components.json`, `registry/shadcn-registry.json`, `spec/anti-slop-audit.json`, and domain-native `examples/{desktop,mobile}.html`.
+- Call `dss_generate_system` (pass `systemName` whenever a brand or system name is provided; or run `node ./runtime/cli.mjs generate --prompt "..." --scale adaptive --out-dir ./design-system`).
+- Confirm emission of `DESIGN.md` (missing `DESIGN.md` = `Draft (no DESIGN.md)`), `tokens/tailwind-v4.css`, `components.json`, `registry/shadcn-registry.json`, `spec/anti-slop-audit.json`, `docs-site/index.html`, and domain-native `examples/{desktop,mobile}.html`.
 - Validate with `dss_evaluate_design` (`includeRoleCritique: true`), `dss_check_cliches`, and bounded `dss_auto_improve_design` across the 6-Contract 67-Check ledger (`D12/S12/W10/A12/M10/E11`, `25` automated + `42` evidence) and workflow modes (`during`, `after`, `ask`).
 - Report honest verdicts (`PASS`, `PASS WITH WAIVERS`, `FAIL`, `INCOMPLETE`) — never claim `PASS` without 4-width Chrome evidence (`320px`, `768px`, `1440px`, `1920px` with `0px` overflow), computed contrast, and keyboard proof.
 

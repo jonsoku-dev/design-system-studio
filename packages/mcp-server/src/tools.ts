@@ -36,6 +36,7 @@ import {
   detectAiCliches,
   evaluateDesignSystem,
   executeNpmPublish,
+  extractExplicitBrandNameFromPrompt,
   extractFromCodebase,
   finalizeInterviewToBrief,
   fixAntiSlopIssues,
@@ -652,10 +653,19 @@ function getSchedulerForState(
   return scheduler;
 }
 
+export interface McpToolAnnotations {
+  title?: string;
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
+}
+
 export interface McpToolDefinition {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  annotations?: McpToolAnnotations;
 }
 
 export type McpToolHandler = (
@@ -710,11 +720,19 @@ function resolveBrief(args: Record<string, unknown>, fallbackPrompt = 'Modern we
       classified.signals.locale ??
       'ko-KR') as LocaleCode;
 
+  const explicitName =
+    asString(briefArg?.['name']) ??
+    asString(args['systemName']) ??
+    asString(args['brandName']) ??
+    asString(args['name']) ??
+    extractExplicitBrandNameFromPrompt(prompt);
+
   return {
     projectId:
       asString(briefArg?.['projectId']) ??
       asString(args['projectId']) ??
       `proj-${slugify(domain)}-${slugify(locale)}`,
+    ...(explicitName ? { name: explicitName } : {}),
     prompt,
     domain,
     locale,
@@ -753,8 +771,13 @@ function resolveSpec(args: Record<string, unknown>, state: StudioRuntimeState): 
 function resolveRenderedHtml(args: Record<string, unknown>, state: StudioRuntimeState, spec: DesignSystemSpec): string {
   const html = asString(args['renderedHtml']) ?? asString(args['html']);
   if (html) return html;
+  const dirId = asString(args['directionId']);
+  if (dirId) {
+    const matched = state.directions.find((d) => d.id === dirId);
+    if (matched) return matched.prototypeHtml;
+  }
   if (state.directions.length > 0) {
-    return state.directions[0]!.prototypeHtml;
+    return state.directions[state.directions.length - 1]!.prototypeHtml;
   }
   return `<!doctype html><html><body><header role="banner"><nav aria-label="Main"></nav></header><main><h1>${spec.name}</h1><p>${spec.description}</p><button type="button" style="min-height:44px;padding:10px 16px;">Action</button></main></body></html>`;
 }
@@ -772,6 +795,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           properties: {
             input: { type: 'string', description: 'Natural-language request text.' },
             mode: { type: 'string', enum: ['quick', 'guided', 'deep', 'autonomous'] },
+            locale: { type: 'string', description: 'Optional explicit locale override (e.g. ko-KR, ja-JP, en-US).' },
+            projectId: { type: 'string', description: 'Optional explicit projectId for finalized ProjectBrief.' },
+            systemName: { type: 'string', description: 'Optional explicit design system or brand name.' },
+            brandName: { type: 'string', description: 'Optional explicit brand name alias for systemName.' },
             sessionId: { type: 'string', description: 'Existing interview session ID to answer/finalize.' },
             answers: { type: 'object', description: 'Map of questionId -> answer string.' },
             references: { type: 'array', items: { type: 'object' }, description: 'Optional raw references to parse.' },
@@ -781,6 +808,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
       handler: (args, state) => {
         const sessionId = asString(args['sessionId']);
+        const locale = asString(args['locale']) as LocaleCode | undefined;
+        const explicitName = asString(args['systemName']) ?? asString(args['brandName']);
         let session = sessionId ? state.interviews.get(sessionId) : undefined;
 
         if (!session) {
@@ -789,7 +818,18 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             throw new Error('Provide "input" (or existing "sessionId") for dss_classify_and_interview.');
           }
           const mode = asString(args['mode']) as InterviewMode | undefined;
-          session = createInterviewSession(input, mode);
+          session = createInterviewSession(input, mode, locale ? { locale } : undefined);
+        } else if (locale) {
+          session = {
+            ...session,
+            classification: {
+              ...session.classification,
+              signals: {
+                ...session.classification.signals,
+                locale,
+              },
+            },
+          };
         }
 
         const answersObj = asRecord(args['answers']);
@@ -809,7 +849,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const parsedReferences = rawRefs ? parseReferences(rawRefs) : [];
         const brief =
           asBoolean(args['finalize']) || session.readyToGenerate
-            ? finalizeInterviewToBrief(session, asString(args['projectId']))
+            ? finalizeInterviewToBrief(session, asString(args['projectId']), {
+                ...(locale ? { locale } : {}),
+                ...(explicitName ? { name: explicitName } : {}),
+              })
             : undefined;
 
         return {
@@ -860,6 +903,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             prompt: { type: 'string' },
             domain: { type: 'string' },
             locale: { type: 'string' },
+            systemName: { type: 'string', description: 'Optional explicit design system or brand name.' },
+            brandName: { type: 'string', description: 'Optional explicit brand name alias for systemName.' },
             brief: { type: 'object' },
             outDir: { type: 'string', description: 'Optional directory to write interactive HTML prototypes.' },
             includeHtml: { type: 'boolean', description: 'Include full prototypeHtml in JSON response (default false for compactness).' },
@@ -984,6 +1029,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           type: 'object',
           properties: {
             feedback: { type: 'string', description: 'Emotional/subjective feedback in Korean, Japanese, or English.' },
+            directionId: { type: 'string', description: 'Optional cached direction/remix candidate ID when no active spec exists yet.' },
             spec: { type: 'object', description: 'Optional DesignSystemSpec; defaults to active session spec.' },
             specPath: { type: 'string' },
           },
@@ -999,11 +1045,16 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         try {
           spec = resolveSpec(args, state);
         } catch {
-          // If no active spec yet, synthesize a minimal spec from the first cached direction if available
-          const dir = state.directions[0];
+          // If no active spec yet, synthesize a minimal spec from the requested or latest cached direction/remix candidate
+          const dirId = asString(args['directionId']);
+          const dir = dirId
+            ? state.directions.find((d) => d.id === dirId)
+            : state.directions[state.directions.length - 1];
           if (!dir) {
             throw new Error(
-              'No active DesignSystemSpec found. Call dss_generate_system first or pass "spec".',
+              dirId
+                ? `Cached direction "${dirId}" not found. Call dss_propose_directions / dss_remix_directions first or pass "spec".`
+                : 'No active DesignSystemSpec found. Call dss_generate_system first or pass "spec".',
             );
           }
           spec = {
@@ -1064,6 +1115,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             prompt: { type: 'string' },
             domain: { type: 'string' },
             locale: { type: 'string' },
+            systemName: { type: 'string', description: 'Optional explicit design system or brand name.' },
+            brandName: { type: 'string', description: 'Optional explicit brand name alias for systemName.' },
             brief: { type: 'object' },
             scale: { type: 'string', enum: ['starter', 'standard', 'professional', 'enterprise', 'adaptive'] },
             version: { type: 'string' },
@@ -3923,11 +3976,67 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
     },
   ];
 
+  const TOOL_ANNOTATIONS: Record<string, McpToolAnnotations> = {
+    dss_classify_and_interview: { title: 'Classify & Interview', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_research: { title: 'Research Domain (Local Catalog)', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_propose_directions: { title: 'Propose 3 Design Directions', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_remix_directions: { title: 'Remix Design Directions', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_apply_feedback: { title: 'Apply Emotional Feedback', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_generate_system: { title: 'Generate Design System Bundle', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_extract_codebase: { title: 'Extract Codebase to Spec', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_audit_project: { title: 'Audit Project Against Spec', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_generate_migration: { title: 'Generate Migration Guide', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_edit_ssot: { title: 'Edit SSOT Spec Properties', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_history_rollback: { title: 'Inspect or Rollback SSOT History', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_preferences: { title: 'Manage Scoped Preferences', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    dss_evaluate_design: { title: 'Evaluate Design Quality', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_check_cliches: { title: 'Check AI Design Clichés', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_check_similarity: { title: 'Check Structural Similarity', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_auto_improve_design: { title: 'Auto-Improve Design Loop', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_blind_compare: { title: 'Blind Compare Candidates', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_record_decision: { title: 'Record Design Decision', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_benchmark_query: { title: 'Query Benchmark Catalog', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_benchmark_compare: { title: 'Compare Benchmarked Component', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_benchmark_register: { title: 'Register Custom Benchmark', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_graph_status: { title: 'Graph SSOT Status', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_graph_impact: { title: 'Graph Impact Analysis', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_graph_query: { title: 'Query Graph SSOT', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_graph_consistency: { title: 'Check Graph SSOT Consistency', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_figma_sync: { title: 'Figma Flow Sync', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    dss_figma_resolve_conflict: { title: 'Resolve Figma/SSOT Conflict', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_ai_consume: { title: 'AI Consumer Protocol', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_extensions: { title: 'Third-Party Extensions', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_improve_scan: { title: 'Self-Improvement Scan', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_improve_report: { title: 'Self-Improvement Reports', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_improve_decide: { title: 'Decide Approval Report', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_metrics_trend: { title: 'Cohort Metrics Trend', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_studio_start: { title: 'Start Local Studio Workbench', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_studio_status: { title: 'Local Studio Status / Stop', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_improve_schedule: { title: 'Self-Improvement Scheduler', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_improve_worktree_experiment: { title: 'Isolated Worktree Experiment', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_cohort_eval: { title: 'Longitudinal Cohort Evaluation', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_governance_audit: { title: 'Governance Audit', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_ingest_references: { title: 'Ingest Design References', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    dss_research_domain: { title: 'Research Domain (Local + Web)', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    dss_watch_status: { title: 'Live Change Watcher Status', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    dss_anti_slop_audit: { title: 'Anti-Slop 67-Check Audit', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_anti_slop_fix: { title: 'Anti-Slop Mechanical Fix Preview', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_design_md: { title: 'Generate or Validate DESIGN.md', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_solve_contrast: { title: 'Solve WCAG Contrast Pair', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_triage_ecosystem: { title: 'Triage License & Skill Risk', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    dss_npm_publish: { title: 'NPM Package Prepare / Plan / Publish', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+  };
+
   // Keep os imported usage clean if needed for future temp defaults
   void os;
 
   const map = new Map<string, RegisteredMcpTool>();
   for (const tool of tools) {
+    const annotations = TOOL_ANNOTATIONS[tool.definition.name];
+    if (!annotations) {
+      throw new Error(`Missing MCP tool annotations for "${tool.definition.name}".`);
+    }
+    tool.definition.annotations = annotations;
     map.set(tool.definition.name, tool);
   }
   return map;

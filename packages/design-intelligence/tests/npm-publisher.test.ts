@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -1131,5 +1131,53 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     const falseBundledPlan = planNpmPublish(pkgDir);
     expect(falseBundledPlan.readyToPublish).toBe(false);
     expect(falseBundledPlan.blockers.some((b) => /bundledDependencies/i.test(b))).toBe(true);
+  });
+
+  it('M18 regression: blocks symlinks replacing tokens/tokens.css or nested assets in planNpmPublish and executeNpmPublish with 0 mock runner calls', () => {
+    const pkgDir = makeTempDir('dss-m18-symlink-bundle-');
+    const outsideDir = makeTempDir('dss-m18-symlink-outside-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, pkgDir);
+    prepareNpmPackage(pkgDir, { packageName: '@acme-ds/m18-symlink-ui' });
+
+    const cleanPlan = planNpmPublish(pkgDir);
+    expect(cleanPlan.readyToPublish).toBe(true);
+
+    // Replace regular tokens/tokens.css and add a nested symlinked README asset
+    const outsideCss = path.join(outsideDir, 'leaked.css');
+    const outsideNote = path.join(outsideDir, 'leaked-readme.md');
+    writeFileSync(outsideCss, ':root { --leaked: 1; }\n', 'utf8');
+    writeFileSync(outsideNote, '# leaked outside doc\n', 'utf8');
+
+    const tokensCssPath = path.join(pkgDir, 'tokens', 'tokens.css');
+    unlinkSync(tokensCssPath);
+    symlinkSync(outsideCss, tokensCssPath);
+
+    const nestedDir = path.join(pkgDir, 'docs');
+    mkdirSync(nestedDir, { recursive: true });
+    symlinkSync(outsideNote, path.join(nestedDir, 'README.md'));
+
+    const symlinkPlan = planNpmPublish(pkgDir);
+    expect(symlinkPlan.readyToPublish).toBe(false);
+    expect(symlinkPlan.blockers.some((b) => b.includes('tokens/tokens.css') && /symbolic link/i.test(b))).toBe(true);
+    expect(symlinkPlan.blockers.some((b) => b.includes('docs/README.md') && /symbolic link/i.test(b))).toBe(true);
+    expect(symlinkPlan.publishPlanDigest).not.toBe(cleanPlan.publishPlanDigest);
+
+    let runnerCalls = 0;
+    const execRes = executeNpmPublish(pkgDir, {
+      dryRun: false,
+      userExplicitlyApproved: true,
+      approvedBy: 'Ai Tanaka',
+      confirmationToken: 'CONFIRM-M18-SYMLINK',
+      expectedConfirmationToken: 'CONFIRM-M18-SYMLINK',
+      commandRunner: () => {
+        runnerCalls += 1;
+        return { exitCode: 0, stdout: 'should never run', stderr: '' };
+      },
+    });
+    expect(execRes.published).toBe(false);
+    expect(execRes.dryRun).toBe(false);
+    expect(execRes.exitCode).toBe(1);
+    expect(runnerCalls).toBe(0);
+    expect(execRes.blockers.some((b) => /symbolic link/i.test(b))).toBe(true);
   });
 });

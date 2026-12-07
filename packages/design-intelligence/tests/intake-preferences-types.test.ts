@@ -14,6 +14,7 @@ import {
   composeTypes,
   createInterviewSession,
   createTypeAndStyleRegistry,
+  extractExplicitBrandNameFromPrompt,
   finalizeInterviewToBrief,
   parseReferences,
   researchDomain,
@@ -103,6 +104,25 @@ describe('intake (Q5, Q11-Q14)', () => {
     );
     expect(concreteAuto.readyToGenerate).toBe(true);
     expect(concreteAuto.skipInterviewReason).toBeTruthy();
+
+    // M18 regression: explicit locale + explicit brand/system name extraction & propagation
+    expect(
+      extractExplicitBrandNameFromPrompt('브랜드명: "K-Ledger Studio" 한국 B2B 정산 디자인 시스템'),
+    ).toBe('K-Ledger Studio');
+    expect(extractExplicitBrandNameFromPrompt('Build a B2B SaaS design system for "WCAG"')).toBeUndefined();
+    expect(extractExplicitBrandNameFromPrompt('React 기반 B2B SaaS 디자인 시스템 만들어줘')).toBeUndefined();
+
+    const namedSession = createInterviewSession(
+      '브랜드명: "K-Ledger Studio" 한국 B2B 정산 디자인 시스템',
+      'autonomous',
+      { locale: 'ko-KR' },
+    );
+    expect(namedSession.classification.signals.locale).toBe('ko-KR');
+    const namedBrief = finalizeInterviewToBrief(namedSession, 'proj-k-ledger', {
+      locale: 'ko-KR',
+    });
+    expect(namedBrief.locale).toBe('ko-KR');
+    expect(namedBrief.name).toBe('K-Ledger Studio');
   });
 
   it('parses all 12 Q13 reference types with per-reference aspect scoping', () => {
