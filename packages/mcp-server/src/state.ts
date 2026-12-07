@@ -618,17 +618,22 @@ export function saveApprovalReport(state: StudioRuntimeState, report: ApprovalRe
 
 const PLACEHOLDER_PUBLISH_ACTORS: ReadonlySet<string> = new Set([
   'studio-operator',
+  'cli-operator',
   'operator',
   'default-operator',
   'unknown',
   'anonymous',
 ]);
 
-export function isNonHumanPublishActor(actor: string | undefined): boolean {
+export function isDisallowedHumanApprovalActor(actor: string | undefined): boolean {
   const trimmed = (actor ?? '').trim();
   if (!trimmed) return true;
   if (PLACEHOLDER_PUBLISH_ACTORS.has(normalizeActorId(trimmed))) return true;
   return isNonHumanApproverId(trimmed);
+}
+
+export function isNonHumanPublishActor(actor: string | undefined): boolean {
+  return isDisallowedHumanApprovalActor(actor);
 }
 
 /**
@@ -824,10 +829,10 @@ export function issueHumanApprovalToken(
   if (!reportId) {
     throw new Error('issueHumanApprovalToken requires a non-empty reportId.');
   }
-  if (!issuedTo || isNonHumanApproverId(issuedTo)) {
+  if (!issuedTo || isDisallowedHumanApprovalActor(issuedTo)) {
     throw new SeparationOfPowersError(
       'HUMAN_APPROVAL_REQUIRED',
-      `Cannot issue human approval token to non-human/automation actor "${String(input.issuedTo ?? '')}".`,
+      `Cannot issue human approval token to non-human/automation or placeholder actor "${String(input.issuedTo ?? '')}".`,
       { proposerId: '', implementerId: '', evaluatorId: '', approverId: issuedTo ?? '' },
     );
   }

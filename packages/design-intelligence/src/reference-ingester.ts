@@ -143,6 +143,24 @@ function scrubSecretText(value: string): string {
   return scrubbed;
 }
 
+function scrubSecretValueDeep<T>(value: T): T {
+  if (typeof value === 'string') {
+    return scrubSecretText(value) as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => scrubSecretValueDeep(item)) as T;
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      out[k] = scrubSecretValueDeep(v);
+    }
+    return out as T;
+  }
+  return value;
+}
+
 function sanitizeErrorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
   if (err instanceof SyntaxError || /JSON|Unexpected token/i.test(raw)) {
@@ -1886,50 +1904,56 @@ export function createHttpWebFetcher(options: HttpWebFetcherOptions): DomainWebF
     if (contentType.includes('application/json') || /^\s*[{[]/.test(bodyText)) {
       try {
         const parsed = JSON.parse(bodyText) as DomainWebFetcherResult;
-        return parsed;
+        return scrubSecretValueDeep(parsed);
       } catch {
         throw new Error(`Web research endpoint returned malformed JSON for "${finalUrl}".`);
       }
     }
 
-    // Parse HTML response into structured DomainWebFetcherResult
+    // Parse HTML response into structured DomainWebFetcherResult and scrub all secret-bearing text fields
     const htmlData = parseHtmlContent(bodyText);
+    const safeTitle = htmlData.title ? scrubSecretText(htmlData.title) : undefined;
+    const safeTextExcerpts = htmlData.textExcerpts.map((ex) => scrubSecretText(ex));
+    const safeHeadings = htmlData.headings.map((h) => scrubSecretText(h));
+    const safeQuery = scrubSecretText(query);
     const findings: ExternalResearchFinding[] = [];
     const competitors: CompetitorInsight[] = [];
     const differentiators: string[] = [];
 
-    if (htmlData.title || htmlData.textExcerpts.length > 0) {
+    if (safeTitle || safeTextExcerpts.length > 0) {
       findings.push({
-        title: htmlData.title ?? query,
-        url: url.toString(),
-        summary: htmlData.textExcerpts[0] ?? htmlData.headings.join(' · ') ?? query,
-        patterns: htmlData.headings.slice(0, 6),
+        title: safeTitle ?? safeQuery,
+        url: scrubSecretText(url.toString()),
+        summary: safeTextExcerpts[0] ?? safeHeadings.join(' · ') ?? safeQuery,
+        patterns: safeHeadings.slice(0, 6),
       });
     }
 
-    for (const heading of htmlData.headings.slice(0, 5)) {
+    for (const heading of safeHeadings.slice(0, 5)) {
       const compMatch = /^(?:competitor|benchmark|product)\s*:\s*(.+)$/i.exec(heading);
       if (compMatch?.[1]) {
         competitors.push({
-          name: compMatch[1].trim(),
+          name: scrubSecretText(compMatch[1].trim()),
           market: 'en-US',
-          designPatterns: htmlData.headings.slice(0, 3),
-          strengths: [htmlData.textExcerpts[0] ?? 'Observed in live web research HTML'],
-          differentiationOpportunity: `Differentiate from ${compMatch[1].trim()} with domain-tuned UX clarity.`,
+          designPatterns: safeHeadings.slice(0, 3),
+          strengths: [safeTextExcerpts[0] ?? 'Observed in live web research HTML'],
+          differentiationOpportunity: scrubSecretText(
+            `Differentiate from ${compMatch[1].trim()} with domain-tuned UX clarity.`,
+          ),
         });
       } else if (/differentiator|opportunity|gap/i.test(heading)) {
-        differentiators.push(heading);
+        differentiators.push(scrubSecretText(heading));
       }
     }
 
-    return {
-      summary: htmlData.title
-        ? `${htmlData.title}${htmlData.textExcerpts[0] ? ` — ${htmlData.textExcerpts[0]}` : ''}`
-        : htmlData.textExcerpts[0] ?? `HTML research retrieved from ${url.hostname}`,
+    return scrubSecretValueDeep({
+      summary: safeTitle
+        ? `${safeTitle}${safeTextExcerpts[0] ? ` — ${safeTextExcerpts[0]}` : ''}`
+        : safeTextExcerpts[0] ?? `HTML research retrieved from ${url.hostname}`,
       findings,
       competitors,
       differentiators,
-    };
+    });
   };
 }
 
