@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -1020,5 +1020,40 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       'http://127.0.0.1:4873/',
       '--@acme-ds:registry=http://127.0.0.1:4873/',
     ]);
+  });
+
+  it('M16 M1 regression: rejects symlinked package.json pointing outside workspace and dangling LICENSE symlink without creating or overwriting external files', () => {
+    const outsideDir = makeTempDir('dss-m16-outside-');
+
+    // Case 1: symlinked package.json pointing outside workspace during prepareNpmPackage & planNpmPublish
+    const pkgLinkDir = makeTempDir('dss-m16-pkg-symlink-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, pkgLinkDir);
+    const outsidePkg = path.join(outsideDir, 'external-package.json');
+    const sentinelContent = '{"name":"external-sentinel","private":true}\n';
+    writeFileSync(outsidePkg, sentinelContent, 'utf8');
+    rmSync(path.join(pkgLinkDir, 'package.json'), { force: true });
+    symlinkSync(outsidePkg, path.join(pkgLinkDir, 'package.json'));
+
+    expect(() =>
+      prepareNpmPackage(pkgLinkDir, { packageName: '@acme-ds/symlink-blocked', skipCompile: true }),
+    ).toThrow(/symlink/i);
+    expect(readFileSync(outsidePkg, 'utf8')).toBe(sentinelContent);
+
+    const symlinkPlan = planNpmPublish(pkgLinkDir);
+    expect(symlinkPlan.readyToPublish).toBe(false);
+    expect(symlinkPlan.blockers.some((b) => /symlink/i.test(b))).toBe(true);
+    expect(readFileSync(outsidePkg, 'utf8')).toBe(sentinelContent);
+
+    // Case 2: dangling LICENSE symlink during prepareNpmPackage -> fails closed with zero external file creation
+    const licenseLinkDir = makeTempDir('dss-m16-license-dangling-');
+    generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, licenseLinkDir);
+    rmSync(path.join(licenseLinkDir, 'LICENSE'), { force: true });
+    const outsideLicenseTarget = path.join(outsideDir, 'dangling-license-created.txt');
+    symlinkSync(outsideLicenseTarget, path.join(licenseLinkDir, 'LICENSE'));
+
+    expect(() =>
+      prepareNpmPackage(licenseLinkDir, { packageName: '@acme-ds/license-blocked', skipCompile: true }),
+    ).toThrow(/symlink/i);
+    expect(existsSync(outsideLicenseTarget)).toBe(false);
   });
 });

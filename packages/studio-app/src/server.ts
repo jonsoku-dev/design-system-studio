@@ -235,6 +235,10 @@ export async function startStudioServer(
   options: StudioServerOptions & { allowNonLoopback?: boolean },
 ): Promise<StudioServerHandle> {
   const host = options.host ?? '127.0.0.1';
+  const formattedHost =
+    host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+  const listenHost =
+    host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
   const normalizedRequestedHost = host.trim().toLowerCase();
   if (!options.allowNonLoopback && !LOOPBACK_HOSTS.has(normalizedRequestedHost)) {
     throw new Error(
@@ -471,7 +475,7 @@ export async function startStudioServer(
   const server: Server = createServer(async (req, res) => {
     try {
       const method = (req.method ?? 'GET').toUpperCase();
-      const parsedUrl = new URL(req.url ?? '/', `http://${host}`);
+      const parsedUrl = new URL(req.url ?? '/', `http://${formattedHost}`);
       const pathname = parsedUrl.pathname;
 
       const boundary = validateRequestBoundary(req, method, pathname);
@@ -932,7 +936,7 @@ export async function startStudioServer(
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(requestedPort, host, () => {
+    server.listen(requestedPort, listenHost, () => {
       server.off('error', reject);
       const boundAddr = server.address() as AddressInfo;
       registerAllowedLoopbackPort(boundAddr.port);
@@ -942,7 +946,7 @@ export async function startStudioServer(
 
   const addr = server.address() as AddressInfo;
   const boundPort = addr.port;
-  const url = `http://${host}:${boundPort}`;
+  const url = `http://${formattedHost}:${boundPort}`;
   let closed = false;
 
   return {

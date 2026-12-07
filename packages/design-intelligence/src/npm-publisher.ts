@@ -1,11 +1,179 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { DesignSystemSpec } from '@dss/core-graph';
 import { validateDesignMd } from './anti-slop.js';
 import { slugify } from './types.js';
+
+function isPathInsideCanonicalRoot(canonicalRoot: string, candidate: string): boolean {
+  const rel = path.relative(canonicalRoot, candidate);
+  return (
+    rel === '' ||
+    (rel !== '..' &&
+      !rel.startsWith(`..${path.sep}`) &&
+      !rel.startsWith('../') &&
+      !path.isAbsolute(rel))
+  );
+}
+
+export function ensureSafeWriteRootDir(rootDir: string): string {
+  const absRoot = path.resolve(rootDir);
+  try {
+    const st = lstatSync(absRoot);
+    if (st.isSymbolicLink()) {
+      throw new Error(`Refusing to write into symlinked root directory: "${absRoot}".`);
+    }
+    if (!st.isDirectory()) {
+      throw new Error(`Write root path is not a directory: "${absRoot}".`);
+    }
+    return realpathSync(absRoot);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code !== 'ENOENT') {
+      throw err;
+    }
+  }
+
+  const missingSegments: string[] = [];
+  let cursor = absRoot;
+  while (true) {
+    const parent = path.dirname(cursor);
+    if (parent === cursor) break;
+    missingSegments.unshift(path.basename(cursor));
+    cursor = parent;
+    try {
+      const st = lstatSync(cursor);
+      if (st.isSymbolicLink()) {
+        try {
+          realpathSync(cursor);
+        } catch {
+          throw new Error(`Refusing to create directory under dangling symlink: "${cursor}".`);
+        }
+      }
+      break;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code !== 'ENOENT') throw err;
+    }
+  }
+
+  const baseReal = realpathSync(cursor);
+  let buildCursor = baseReal;
+  for (const segment of missingSegments) {
+    buildCursor = path.join(buildCursor, segment);
+    try {
+      const st = lstatSync(buildCursor);
+      if (st.isSymbolicLink()) {
+        throw new Error(
+          `Refusing to traverse symlink while creating root directory: "${buildCursor}".`,
+        );
+      }
+      if (!st.isDirectory()) {
+        throw new Error(
+          `Refusing to create directory over non-directory path: "${buildCursor}".`,
+        );
+      }
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code !== 'ENOENT') throw err;
+      mkdirSync(buildCursor);
+    }
+  }
+  return realpathSync(absRoot);
+}
+
+export function assertSafeRegularWriteTarget(
+  rootDir: string,
+  targetFilePath: string,
+  options?: { allowDirectory?: boolean },
+): string {
+  const absRoot = path.resolve(rootDir);
+  let rootStat;
+  try {
+    rootStat = lstatSync(absRoot);
+  } catch {
+    throw new Error(`Write root directory does not exist: "${absRoot}".`);
+  }
+  if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
+    throw new Error(`Write root must be a real directory (not a symlink): "${absRoot}".`);
+  }
+  const canonicalRoot = realpathSync(absRoot);
+
+  const absTarget = path.resolve(targetFilePath);
+  let lexicalRel: string;
+  if (isPathInsideCanonicalRoot(canonicalRoot, absTarget)) {
+    lexicalRel = path.relative(canonicalRoot, absTarget);
+  } else if (isPathInsideCanonicalRoot(absRoot, absTarget)) {
+    lexicalRel = path.relative(absRoot, absTarget);
+  } else {
+    throw new Error(
+      `Refusing to write outside root boundary: "${targetFilePath}" escapes "${canonicalRoot}".`,
+    );
+  }
+
+  if (!lexicalRel || lexicalRel === '.') {
+    if (options?.allowDirectory) {
+      return canonicalRoot;
+    }
+    throw new Error(`Refusing to overwrite root directory as a file: "${targetFilePath}".`);
+  }
+
+  const segments = lexicalRel.split(path.sep).filter(Boolean);
+  let probe = canonicalRoot;
+  for (let i = 0; i < segments.length; i += 1) {
+    const isLast = i === segments.length - 1;
+    probe = path.join(probe, segments[i]!);
+    let st;
+    try {
+      st = lstatSync(probe);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT') {
+        break;
+      }
+      throw new Error(
+        `Unable to inspect write target segment "${probe}": ${(err as Error).message}`,
+      );
+    }
+    if (st.isSymbolicLink()) {
+      throw new Error(
+        `Refusing to write through symlink (including dangling symlinks) at "${probe}" inside "${canonicalRoot}".`,
+      );
+    }
+    if (!isLast && !st.isDirectory()) {
+      throw new Error(`Refusing to traverse non-directory segment "${probe}".`);
+    }
+    if (isLast) {
+      if (options?.allowDirectory) {
+        if (!st.isDirectory()) {
+          throw new Error(`Expected directory at "${probe}" inside "${canonicalRoot}".`);
+        }
+      } else if (!st.isFile()) {
+        throw new Error(`Refusing to overwrite non-regular file target "${probe}".`);
+      }
+    }
+    const realProbe = realpathSync(probe);
+    if (!isPathInsideCanonicalRoot(canonicalRoot, realProbe)) {
+      throw new Error(
+        `Resolved path "${realProbe}" escapes canonical root "${canonicalRoot}".`,
+      );
+    }
+  }
+
+  const canonicalTarget = path.join(canonicalRoot, ...segments);
+  const parentDir = path.dirname(canonicalTarget);
+  if (existsSync(parentDir)) {
+    const realParent = realpathSync(parentDir);
+    if (!isPathInsideCanonicalRoot(canonicalRoot, realParent)) {
+      throw new Error(
+        `Resolved parent "${realParent}" escapes canonical root "${canonicalRoot}".`,
+      );
+    }
+  }
+  return canonicalTarget;
+}
 
 export interface NpmPublishCommandResult {
   exitCode: number;
@@ -1191,7 +1359,8 @@ function compileComponentsWithTypeScript(
 
   const distDir = path.join(bundleDir, 'dist');
   if (shouldEmit && !captureInMemory) {
-    mkdirSync(distDir, { recursive: true });
+    const safeDistDir = assertSafeRegularWriteTarget(bundleDir, distDir, { allowDirectory: true });
+    mkdirSync(safeDistDir, { recursive: true });
   }
 
   const hasReactTypesInAncestors = (startDir: string): boolean => {
@@ -1252,7 +1421,8 @@ function compileComponentsWithTypeScript(
     written.push(relPath);
     emittedFiles.set(relPath, String(data));
     if (captureInMemory) return undefined;
-    return origWriteFile ? origWriteFile(fileName, data, ...rest) : undefined;
+    const safeOutPath = assertSafeRegularWriteTarget(bundleDir, outPath);
+    return origWriteFile ? origWriteFile(safeOutPath, data, ...rest) : undefined;
   };
 
   const rootFiles = hasLocalReactTypes ? [...sourceFiles] : [...sourceFiles, shimVirtualPath];
@@ -1307,7 +1477,7 @@ export function prepareNpmPackage(
   }
 
   const spec = readBundleSpec(absDir);
-  const pkgPath = path.join(absDir, 'package.json');
+  const pkgPath = assertSafeRegularWriteTarget(absDir, path.join(absDir, 'package.json'));
   const existingPkg = existsSync(pkgPath)
     ? (JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>)
     : null;
@@ -1360,14 +1530,21 @@ export function prepareNpmPackage(
     publishConfig: mergedPublishConfig,
     private: true,
   };
-  writeFileSync(pkgPath, `${JSON.stringify(finalManifest, null, 2)}\n`, 'utf8');
+  writeFileSync(
+    assertSafeRegularWriteTarget(absDir, pkgPath),
+    `${JSON.stringify(finalManifest, null, 2)}\n`,
+    'utf8',
+  );
 
-  const tsconfigPath = path.join(absDir, 'tsconfig.build.json');
+  const tsconfigPath = assertSafeRegularWriteTarget(
+    absDir,
+    path.join(absDir, 'tsconfig.build.json'),
+  );
   if (!existsSync(tsconfigPath)) {
     writeFileSync(tsconfigPath, `${JSON.stringify(buildTsconfigBuildJson(), null, 2)}\n`, 'utf8');
   }
 
-  const readmePath = path.join(absDir, 'README.md');
+  const readmePath = assertSafeRegularWriteTarget(absDir, path.join(absDir, 'README.md'));
   if (!existsSync(readmePath)) {
     writeFileSync(
       readmePath,
@@ -1380,12 +1557,12 @@ export function prepareNpmPackage(
     );
   }
 
-  const licensePath = path.join(absDir, 'LICENSE');
+  const licensePath = assertSafeRegularWriteTarget(absDir, path.join(absDir, 'LICENSE'));
   if (!existsSync(licensePath)) {
     writeFileSync(licensePath, buildMitLicenseText(brandName), 'utf8');
   }
 
-  const npmIgnorePath = path.join(absDir, '.npmignore');
+  const npmIgnorePath = assertSafeRegularWriteTarget(absDir, path.join(absDir, '.npmignore'));
   if (!existsSync(npmIgnorePath)) {
     writeFileSync(npmIgnorePath, buildNpmIgnoreText(), 'utf8');
   }
@@ -1523,14 +1700,25 @@ export function planNpmPublish(
   const spec = readBundleSpec(absDir);
   const pkgPath = path.join(absDir, 'package.json');
   let pkg: Record<string, unknown> | null = null;
-  if (existsSync(pkgPath)) {
-    try {
-      pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>;
-    } catch {
-      blockers.push('package.json is malformed JSON.');
+  let pkgTargetSafe = true;
+  try {
+    assertSafeRegularWriteTarget(absDir, pkgPath);
+  } catch (err) {
+    pkgTargetSafe = false;
+    blockers.push(
+      `package.json failed symlink/containment safety check: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+  if (pkgTargetSafe) {
+    if (existsSync(pkgPath)) {
+      try {
+        pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>;
+      } catch {
+        blockers.push('package.json is malformed JSON.');
+      }
+    } else {
+      blockers.push('package.json is missing; run prepareNpmPackage(bundleDir) first.');
     }
-  } else {
-    blockers.push('package.json is missing; run prepareNpmPackage(bundleDir) first.');
   }
 
   const manifestPackageName =
@@ -2071,7 +2259,7 @@ export function executeNpmPublish(
     };
   }
 
-  const pkgPath = path.join(absDir, 'package.json');
+  const pkgPath = assertSafeRegularWriteTarget(absDir, path.join(absDir, 'package.json'));
   const originalPkgRaw = readFileSync(pkgPath, 'utf8');
   const pkgObj = JSON.parse(originalPkgRaw) as Record<string, unknown>;
   const wasPrivate = pkgObj['private'] === true;
@@ -2095,7 +2283,11 @@ export function executeNpmPublish(
   try {
     if (wasPrivate) {
       const unlocked = { ...pkgObj, private: false };
-      writeFileSync(pkgPath, `${JSON.stringify(unlocked, null, 2)}\n`, 'utf8');
+      writeFileSync(
+        assertSafeRegularWriteTarget(absDir, pkgPath),
+        `${JSON.stringify(unlocked, null, 2)}\n`,
+        'utf8',
+      );
     }
 
     const res = runner('npm', publishArgs, absDir);
@@ -2145,7 +2337,7 @@ export function executeNpmPublish(
     };
   } finally {
     if (wasPrivate && options.keepUnlocked !== true) {
-      writeFileSync(pkgPath, originalPkgRaw, 'utf8');
+      writeFileSync(assertSafeRegularWriteTarget(absDir, pkgPath), originalPkgRaw, 'utf8');
     }
   }
 }

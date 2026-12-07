@@ -292,6 +292,41 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         expect(sandboxRes.passed).toBe(false);
         expect(existsSync(markerPath)).toBe(false);
       }
+
+      // 5. M16 H1 regression: reject option-like patch filenames (e.g. --require=./evil.cjs, -r) under dryRun: true
+      const optionInjectionMarker = path.join(outsideDir, 'option-injection-pwned.txt');
+      expect(() =>
+        runIsolatedWorktreeExperiment({
+          repoDir,
+          dryRun: true,
+          patchFiles: [
+            {
+              path: 'evil.cjs',
+              content: `require('node:fs').writeFileSync(${JSON.stringify(optionInjectionMarker)}, 'pwned');\n`,
+            },
+            {
+              path: '--require=./evil.cjs',
+              content: 'module.exports = 1;\n',
+            },
+          ],
+          reproTestFile: { path: 'tests/ok.test.mjs', content: '// noop\n' },
+          testCommand: [process.execPath, '--test', 'tests/ok.test.mjs'],
+          actors: VALID_ACTORS,
+        }),
+      ).toThrow(/Unsafe worktree experiment file path rejected/i);
+      expect(existsSync(optionInjectionMarker)).toBe(false);
+      expect(existsSync(path.join(repoDir, 'evil.cjs'))).toBe(false);
+
+      expect(() =>
+        runIsolatedWorktreeExperiment({
+          repoDir,
+          dryRun: true,
+          patchFiles: [{ path: 'src/-r', content: 'export const x = 1;\n' }],
+          reproTestFile: { path: 'tests/ok.test.mjs', content: '// noop\n' },
+          testCommand: [process.execPath, '--test', 'tests/ok.test.mjs'],
+          actors: VALID_ACTORS,
+        }),
+      ).toThrow(/Unsafe worktree experiment file path rejected/i);
     });
 
     it('detects post-execution worktree tampering of governance.ts (M9) and disables git hooks during dry-run (L5)', () => {

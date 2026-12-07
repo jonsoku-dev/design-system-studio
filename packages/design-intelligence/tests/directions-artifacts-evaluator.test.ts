@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { transform as esbuildTransform } from 'esbuild';
@@ -511,6 +511,18 @@ export function CustomWidget() {
     expect(migration.tokenChanges.changed.some((c) => c.name === 'color.brand.primary')).toBe(true);
     expect(migration.breakingChanges.some((b) => b.includes('Button'))).toBe(true);
     expect(migration.markdown).toContain('# Migration Guide:');
+  });
+
+  it('M16 M1 regression: blocks dangling DESIGN.md symlink during artifact generation with zero external file creation', () => {
+    const outDir = makeTempDir('dss-m16-design-md-symlink-');
+    const outsideDir = makeTempDir('dss-m16-design-md-outside-');
+    const outsideTarget = path.join(outsideDir, 'escaped-design.md');
+    symlinkSync(outsideTarget, path.join(outDir, 'DESIGN.md'));
+
+    expect(() =>
+      generateDesignSystemBundle({ brief: BEAUTY_JP_BRIEF }, outDir),
+    ).toThrow(/symlink/i);
+    expect(existsSync(outsideTarget)).toBe(false);
   });
 });
 

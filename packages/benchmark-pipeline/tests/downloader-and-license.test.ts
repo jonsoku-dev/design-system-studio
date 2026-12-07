@@ -1063,4 +1063,60 @@ SOFTWARE.`;
       registryBuslRes.guardRules.notes.some((n) => n.includes('registry/pro/package.json')),
     ).toBe(true);
   });
+
+  it('M16 Carbon D2 regression: fails closed when packages/ee/package.json is an escaping or dangling symlink alongside canonical MIT LICENSE', () => {
+    const root = createTempDir();
+    const outsideDir = createTempDir();
+    const canonicalMit = `MIT License
+
+Copyright (c) 2026 Example Org
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
+
+    // 1. Escaping symlink packages/ee/package.json -> outside MIT package.json MUST still fail closed
+    const outsidePkg = path.join(outsideDir, 'outside-package.json');
+    writeFileSync(outsidePkg, JSON.stringify({ name: '@outside/pkg', license: 'MIT' }), 'utf8');
+
+    const escapingRepo = path.join(root, 'escaping-subpkg-manifest');
+    mkdirSync(path.join(escapingRepo, 'packages', 'ee'), { recursive: true });
+    writeFileSync(path.join(escapingRepo, 'LICENSE'), canonicalMit, 'utf8');
+    symlinkSync(outsidePkg, path.join(escapingRepo, 'packages', 'ee', 'package.json'));
+
+    const escapingRes = inspectRepoLicense(SAMPLE_TARGET, escapingRepo);
+    expect(escapingRes.redistributionAllowed).toBe(false);
+    expect(
+      escapingRes.guardRules.notes.some((n) => n.includes('packages/ee/package.json')),
+    ).toBe(true);
+
+    // 2. Dangling symlink packages/ee/package.json -> nonexistent target MUST fail closed
+    const danglingRepo = path.join(root, 'dangling-subpkg-manifest');
+    mkdirSync(path.join(danglingRepo, 'packages', 'ee'), { recursive: true });
+    writeFileSync(path.join(danglingRepo, 'LICENSE'), canonicalMit, 'utf8');
+    symlinkSync(
+      path.join(danglingRepo, 'does-not-exist-package.json'),
+      path.join(danglingRepo, 'packages', 'ee', 'package.json'),
+    );
+
+    const danglingRes = inspectRepoLicense(SAMPLE_TARGET, danglingRepo);
+    expect(danglingRes.redistributionAllowed).toBe(false);
+    expect(
+      danglingRes.guardRules.notes.some((n) => n.includes('packages/ee/package.json')),
+    ).toBe(true);
+  });
 });

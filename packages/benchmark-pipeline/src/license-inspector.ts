@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type {
   LicenseClassification,
@@ -853,9 +853,9 @@ const SKIPPED_PACKAGE_DIRS = new Set([
   '__fixtures__',
 ]);
 
-function extractLicenseFieldFromPkgJson(pkgPath: string): string | undefined {
+function extractLicenseFieldFromPkgJsonContent(content: string): string | undefined {
   try {
-    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { license?: unknown };
+    const pkg = JSON.parse(content) as { license?: unknown };
     if (typeof pkg.license === 'string' && pkg.license.trim().length > 0) {
       return pkg.license.trim();
     }
@@ -871,58 +871,169 @@ function extractLicenseFieldFromPkgJson(pkgPath: string): string | undefined {
   return undefined;
 }
 
-function collectPackageManifestLicenses(repoDir: string): {
+function collectPackageManifestLicenses(
+  repoDir: string,
+  canonicalRepoDir: string,
+  unrecognizedLicenseFiles: Array<{ file: string; reason: string }>,
+): {
   rootLicenseField?: string;
   rootMatch: LicenseMatch | null;
   subPackageEntries: ManifestLicenseEntry[];
 } {
-  const rootPkgPath = path.join(repoDir, 'package.json');
-  const rootLicenseField = existsSync(rootPkgPath)
-    ? extractLicenseFieldFromPkgJson(rootPkgPath)
-    : undefined;
+  const seenUnrecognized = new Set(unrecognizedLicenseFiles.map((u) => u.file));
+  const recordUnrecognized = (relPath: string, reason: string): void => {
+    const normalized = relPath.split(path.sep).join('/');
+    if (seenUnrecognized.has(normalized)) return;
+    seenUnrecognized.add(normalized);
+    unrecognizedLicenseFiles.push({ file: normalized, reason });
+  };
+
+  const readContainedManifestContent = (pkgPath: string, relPath: string): string | null => {
+    try {
+      lstatSync(pkgPath);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        return null;
+      }
+      recordUnrecognized(relPath, `could not be inspected ("${relPath}")`);
+      return null;
+    }
+    const readRes = readContainedRegularFile(pkgPath, relPath, canonicalRepoDir);
+    if (!readRes.ok) {
+      recordUnrecognized(relPath, readRes.reason);
+      return null;
+    }
+    return readRes.content;
+  };
+
+  const resolveContainedSubpackageDir = (
+    dirPath: string,
+    relPath: string,
+  ): string | null => {
+    let st;
+    try {
+      st = lstatSync(dirPath);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        return null;
+      }
+      recordUnrecognized(relPath, `could not be inspected ("${relPath}")`);
+      return null;
+    }
+
+    if (st.isSymbolicLink()) {
+      let realDir: string;
+      try {
+        realDir = realpathSync(dirPath);
+      } catch {
+        recordUnrecognized(
+          relPath,
+          `is a dangling or unreadable subpackage symlink ("${relPath}")`,
+        );
+        return null;
+      }
+      if (!isContainedInCanonicalDir(canonicalRepoDir, realDir)) {
+        recordUnrecognized(
+          relPath,
+          `escapes repository root via subpackage symlink ("${relPath}")`,
+        );
+        return null;
+      }
+      let targetStat;
+      try {
+        targetStat = statSync(realDir);
+      } catch {
+        recordUnrecognized(relPath, `cannot be verified on disk ("${relPath}")`);
+        return null;
+      }
+      return targetStat.isDirectory() ? realDir : null;
+    }
+
+    if (!st.isDirectory()) return null;
+    let realDir: string;
+    try {
+      realDir = realpathSync(dirPath);
+    } catch {
+      recordUnrecognized(relPath, `cannot be resolved on disk ("${relPath}")`);
+      return null;
+    }
+    if (!isContainedInCanonicalDir(canonicalRepoDir, realDir)) {
+      recordUnrecognized(
+        relPath,
+        `escapes repository root via symlink ("${relPath}")`,
+      );
+      return null;
+    }
+    return realDir;
+  };
+
+  const rootPkgContent = readContainedManifestContent(
+    path.join(repoDir, 'package.json'),
+    'package.json',
+  );
+  const rootLicenseField =
+    rootPkgContent !== null
+      ? extractLicenseFieldFromPkgJsonContent(rootPkgContent)
+      : undefined;
   const rootMatch = rootLicenseField ? detectLicenseFromSpdxField(rootLicenseField) : null;
 
   const subPackageEntries: ManifestLicenseEntry[] = [];
   const subPackageRoots = ['packages', 'apps', 'registry'] as const;
+  const visitedRealDirs = new Set<string>();
 
-  const inspectManifestPath = (subPkgPath: string): void => {
-    if (!existsSync(subPkgPath)) return;
-    const field = extractLicenseFieldFromPkgJson(subPkgPath);
+  const inspectManifestPath = (subPkgPath: string, relPath: string): void => {
+    const content = readContainedManifestContent(subPkgPath, relPath);
+    if (content === null) return;
+    const field = extractLicenseFieldFromPkgJsonContent(content);
     if (!field) return;
     const match = detectLicenseFromSpdxField(field);
     if (!match) return;
     subPackageEntries.push({
-      relPath: path.relative(repoDir, subPkgPath).split(path.sep).join('/'),
+      relPath: relPath.split(path.sep).join('/'),
       licenseField: field,
       match,
     });
   };
 
-  const scanPackagesDir = (dir: string, depth: number): void => {
-    if (depth > 2 || !existsSync(dir)) return;
+  const scanPackagesDir = (dir: string, relPrefix: string, depth: number): void => {
+    if (depth > 2) return;
+    const realDir = resolveContainedSubpackageDir(dir, relPrefix);
+    if (!realDir || visitedRealDirs.has(realDir)) return;
+    visitedRealDirs.add(realDir);
+
     let entries;
     try {
-      entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+      entries = readdirSync(realDir, { withFileTypes: true }).sort((a, b) =>
         a.name.localeCompare(b.name),
       );
     } catch {
       return;
     }
     for (const entry of entries) {
-      if (!entry.isDirectory() || SKIPPED_PACKAGE_DIRS.has(entry.name)) continue;
-      const subDir = path.join(dir, entry.name);
-      inspectManifestPath(path.join(subDir, 'package.json'));
+      if (SKIPPED_PACKAGE_DIRS.has(entry.name)) continue;
+      if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
+      const subDir = path.join(realDir, entry.name);
+      const subRel = `${relPrefix}/${entry.name}`;
+      const resolvedSubDir = resolveContainedSubpackageDir(subDir, subRel);
+      if (!resolvedSubDir) continue;
+      inspectManifestPath(path.join(resolvedSubDir, 'package.json'), `${subRel}/package.json`);
       if (depth < 2) {
-        scanPackagesDir(subDir, depth + 1);
+        scanPackagesDir(resolvedSubDir, subRel, depth + 1);
       }
     }
   };
 
   for (const rootSubdir of subPackageRoots) {
     const rootSubdirPath = path.join(repoDir, rootSubdir);
-    if (existsSync(rootSubdirPath)) {
-      inspectManifestPath(path.join(rootSubdirPath, 'package.json'));
-      scanPackagesDir(rootSubdirPath, 1);
+    const resolvedRootSubdir = resolveContainedSubpackageDir(rootSubdirPath, rootSubdir);
+    if (resolvedRootSubdir) {
+      inspectManifestPath(
+        path.join(resolvedRootSubdir, 'package.json'),
+        `${rootSubdir}/package.json`,
+      );
+      scanPackagesDir(resolvedRootSubdir, rootSubdir, 1);
     }
   }
 
@@ -1196,7 +1307,7 @@ export function inspectRepoLicense(
 
   const { rootLicenseField, rootMatch, subPackageEntries } =
     canonicalRepoDir !== null
-      ? collectPackageManifestLicenses(repoDir)
+      ? collectPackageManifestLicenses(repoDir, canonicalRepoDir, unrecognizedLicenseFiles)
       : { rootLicenseField: undefined, rootMatch: null, subPackageEntries: [] };
 
   const nonPermissiveNotes: string[] = [];

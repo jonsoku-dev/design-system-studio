@@ -39,11 +39,13 @@ import {
 } from './culture-type-motion-writing.js';
 import { buildSharedServiceContent, type DirectionCandidate } from './directions.js';
 import {
+  assertSafeRegularWriteTarget,
   buildMitLicenseText,
   buildNpmIgnoreText,
   buildNpmPackageManifest,
   buildNpmPackageReadme,
   buildTsconfigBuildJson,
+  ensureSafeWriteRootDir,
 } from './npm-publisher.js';
 import {
   composeTypes,
@@ -213,9 +215,21 @@ export interface MissingComponentDecision {
   requiresApproval: boolean;
 }
 
-function writeTextFile(filePath: string, content: string, writtenFiles: string[]): void {
-  mkdirSync(path.dirname(filePath), { recursive: true });
-  writeFileSync(filePath, content, 'utf8');
+function writeTextFile(
+  rootDir: string,
+  filePath: string,
+  content: string,
+  writtenFiles: string[],
+): void {
+  const safeTarget = assertSafeRegularWriteTarget(rootDir, filePath);
+  const canonicalRoot = assertSafeRegularWriteTarget(rootDir, rootDir, { allowDirectory: true });
+  const parentDir = path.dirname(safeTarget);
+  if (parentDir !== canonicalRoot) {
+    assertSafeRegularWriteTarget(rootDir, parentDir, { allowDirectory: true });
+    mkdirSync(parentDir, { recursive: true });
+  }
+  const verifiedTarget = assertSafeRegularWriteTarget(rootDir, safeTarget);
+  writeFileSync(verifiedTarget, content, 'utf8');
   writtenFiles.push(filePath);
 }
 
@@ -2234,44 +2248,48 @@ export function generateDesignSystemBundle(
   );
 
   const writtenFiles: string[] = [];
-  mkdirSync(outputDir, { recursive: true });
+  ensureSafeWriteRootDir(outputDir);
+  const canonicalOutputDir = outputDir;
 
   const designMdPath = path.join(outputDir, 'DESIGN.md');
   const tailwindV4CssPath = path.join(outputDir, 'tokens', 'tailwind-v4.css');
 
-  writeTextFile(designMdPath, designMd, writtenFiles);
-  writeTextFile(path.join(outputDir, 'spec', 'design-system.spec.json'), `${JSON.stringify(spec, null, 2)}\n`, writtenFiles);
-  writeTextFile(path.join(outputDir, 'spec', 'ai-manifest.json'), `${JSON.stringify(aiManifest, null, 2)}\n`, writtenFiles);
+  writeTextFile(canonicalOutputDir, designMdPath, designMd, writtenFiles);
+  writeTextFile(canonicalOutputDir, path.join(outputDir, 'spec', 'design-system.spec.json'), `${JSON.stringify(spec, null, 2)}\n`, writtenFiles);
+  writeTextFile(canonicalOutputDir, path.join(outputDir, 'spec', 'ai-manifest.json'), `${JSON.stringify(aiManifest, null, 2)}\n`, writtenFiles);
   writeTextFile(
+    canonicalOutputDir,
     path.join(outputDir, 'spec', 'anti-slop-audit.json'),
     `${JSON.stringify(antiSlopAudit, null, 2)}\n`,
     writtenFiles,
   );
-  writeTextFile(path.join(outputDir, 'tokens', 'tokens.dtcg.json'), `${JSON.stringify(dtcgTokens, null, 2)}\n`, writtenFiles);
-  writeTextFile(path.join(outputDir, 'tokens', 'tokens.css'), tokensCss, writtenFiles);
-  writeTextFile(tailwindV4CssPath, tailwindV4Css, writtenFiles);
+  writeTextFile(canonicalOutputDir, path.join(outputDir, 'tokens', 'tokens.dtcg.json'), `${JSON.stringify(dtcgTokens, null, 2)}\n`, writtenFiles);
+  writeTextFile(canonicalOutputDir, path.join(outputDir, 'tokens', 'tokens.css'), tokensCss, writtenFiles);
+  writeTextFile(canonicalOutputDir, tailwindV4CssPath, tailwindV4Css, writtenFiles);
   writeTextFile(
+    canonicalOutputDir,
     path.join(outputDir, 'components.json'),
     `${JSON.stringify(shadcnComponentsJson, null, 2)}\n`,
     writtenFiles,
   );
   writeTextFile(
+    canonicalOutputDir,
     path.join(outputDir, 'registry', 'shadcn-registry.json'),
     `${JSON.stringify(shadcnRegistryManifest, null, 2)}\n`,
     writtenFiles,
   );
-  writeTextFile(path.join(outputDir, 'figma', 'figma-assets.json'), `${JSON.stringify(figmaAssets, null, 2)}\n`, writtenFiles);
+  writeTextFile(canonicalOutputDir, path.join(outputDir, 'figma', 'figma-assets.json'), `${JSON.stringify(figmaAssets, null, 2)}\n`, writtenFiles);
 
   // Components + barrel index + genuinely distinct distribution-mode deliverables
   const exportLines: string[] = [];
   const emittedComponents = components.slice(0, Math.min(components.length, 24));
   for (const comp of emittedComponents) {
     const tsx = renderReactComponentTsx(comp, styleMode, distribution, input.brief.locale);
-    writeTextFile(path.join(outputDir, 'components', `${comp.name}.tsx`), tsx, writtenFiles);
+    writeTextFile(canonicalOutputDir, path.join(outputDir, 'components', `${comp.name}.tsx`), tsx, writtenFiles);
     exportLines.push(`export { ${comp.name} } from './${comp.name}.js';`);
     exportLines.push(`export type { ${comp.name}Props } from './${comp.name}.js';`);
   }
-  writeTextFile(path.join(outputDir, 'components', 'index.ts'), `${exportLines.join('\n')}\n`, writtenFiles);
+  writeTextFile(canonicalOutputDir, path.join(outputDir, 'components', 'index.ts'), `${exportLines.join('\n')}\n`, writtenFiles);
 
   if (distribution === 'package') {
     const visibility = input.brief.visibility ?? 'public';
@@ -2285,22 +2303,25 @@ export function generateDesignSystemBundle(
     });
     const packageName = String(packageJson['name']);
     writeTextFile(
+      canonicalOutputDir,
       path.join(outputDir, 'package.json'),
       `${JSON.stringify(packageJson, null, 2)}\n`,
       writtenFiles,
     );
     writeTextFile(
+      canonicalOutputDir,
       path.join(outputDir, 'tsconfig.build.json'),
       `${JSON.stringify(buildTsconfigBuildJson(), null, 2)}\n`,
       writtenFiles,
     );
     writeTextFile(
+      canonicalOutputDir,
       path.join(outputDir, 'README.md'),
       buildNpmPackageReadme({ brandName: brand.name, packageName, version }),
       writtenFiles,
     );
-    writeTextFile(path.join(outputDir, 'LICENSE'), buildMitLicenseText(brand.name), writtenFiles);
-    writeTextFile(path.join(outputDir, '.npmignore'), buildNpmIgnoreText(), writtenFiles);
+    writeTextFile(canonicalOutputDir, path.join(outputDir, 'LICENSE'), buildMitLicenseText(brand.name), writtenFiles);
+    writeTextFile(canonicalOutputDir, path.join(outputDir, '.npmignore'), buildNpmIgnoreText(), writtenFiles);
   } else if (distribution === 'source-copy') {
     const utilsTs = `/**
  * Self-contained className merge utility for ${brand.name} copy-paste components.
@@ -2309,8 +2330,8 @@ export function cn(...classes: Array<string | false | null | undefined>): string
   return classes.filter((value): value is string => typeof value === 'string' && value.trim().length > 0).join(' ');
 }
 `;
-    writeTextFile(path.join(outputDir, 'components', 'utils.ts'), utilsTs, writtenFiles);
-    writeTextFile(path.join(outputDir, 'components', 'tokens.local.css'), tokensCss, writtenFiles);
+    writeTextFile(canonicalOutputDir, path.join(outputDir, 'components', 'utils.ts'), utilsTs, writtenFiles);
+    writeTextFile(canonicalOutputDir, path.join(outputDir, 'components', 'tokens.local.css'), tokensCss, writtenFiles);
     const usageMd = `# ${brand.name} — Source-Copy Usage Guide
 
 This bundle is distributed in **source-copy** mode so your team owns 100% of the component source code with zero external design-system runtime lock-in.
@@ -2325,7 +2346,7 @@ This bundle is distributed in **source-copy** mode so your team owns 100% of the
 
 ${emittedComponents.map((c) => `- \`components/${c.name}.tsx\` — ${c.description}`).join('\n')}
 `;
-    writeTextFile(path.join(outputDir, 'SOURCE_COPY_USAGE.md'), usageMd, writtenFiles);
+    writeTextFile(canonicalOutputDir, path.join(outputDir, 'SOURCE_COPY_USAGE.md'), usageMd, writtenFiles);
   } else if (distribution === 'registry') {
     const registryCatalog = {
       $schema: 'https://ui.shadcn.com/schema/registry.json',
@@ -2353,6 +2374,7 @@ ${emittedComponents.map((c) => `- \`components/${c.name}.tsx\` — ${c.descripti
       })),
     };
     writeTextFile(
+      canonicalOutputDir,
       path.join(outputDir, 'registry.json'),
       `${JSON.stringify(registryCatalog, null, 2)}\n`,
       writtenFiles,
@@ -2360,18 +2382,19 @@ ${emittedComponents.map((c) => `- \`components/${c.name}.tsx\` — ${c.descripti
   }
 
   // Docs site + platform adapter
-  writeTextFile(path.join(outputDir, 'docs-site', 'index.html'), docs.html, writtenFiles);
-  writeTextFile(path.join(outputDir, 'docs-site', 'styles.css'), docs.css, writtenFiles);
-  writeTextFile(path.join(outputDir, 'docs-site', 'app.js'), docs.js, writtenFiles);
+  writeTextFile(canonicalOutputDir, path.join(outputDir, 'docs-site', 'index.html'), docs.html, writtenFiles);
+  writeTextFile(canonicalOutputDir, path.join(outputDir, 'docs-site', 'styles.css'), docs.css, writtenFiles);
+  writeTextFile(canonicalOutputDir, path.join(outputDir, 'docs-site', 'app.js'), docs.js, writtenFiles);
   writeTextFile(
+    canonicalOutputDir,
     path.join(outputDir, 'docs-site', 'platform-adapters', 'mdx-docs.json'),
     docs.mdxAdapterJson,
     writtenFiles,
   );
 
   // Service example screens
-  writeTextFile(path.join(outputDir, 'examples', 'desktop.html'), desktopExample, writtenFiles);
-  writeTextFile(path.join(outputDir, 'examples', 'mobile.html'), mobileExample, writtenFiles);
+  writeTextFile(canonicalOutputDir, path.join(outputDir, 'examples', 'desktop.html'), desktopExample, writtenFiles);
+  writeTextFile(canonicalOutputDir, path.join(outputDir, 'examples', 'mobile.html'), mobileExample, writtenFiles);
 
   return {
     outputDir,

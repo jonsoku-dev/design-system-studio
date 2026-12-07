@@ -141,6 +141,7 @@ export function renderReleaseInstallGuideKo(manifest: ReleaseManifest): string {
     '- **Node.js 20 이상** (`node -v`로 확인)',
     '- Claude Code CLI 또는 Codex CLI 최신 버전',
     '- 별도의 `npm install`이나 빌드 단계는 필요하지 않습니다(`runtime/mcp-server.mjs`, `runtime/cli.mjs`, `runtime/studio-server.mjs`, `runtime/knowledge/v1.0.0/*` 포함).',
+    '- **(선택) `npm publish` 실행 시**: Opt-in `npm publish`의 TypeScript 검증(`tsc`)을 사용하려면 호스트/워크스페이스 툴체인에 `typescript`가 설치되어 있어야 합니다(의존성 0 독립 플러그인 아카이브 단독 실행 시 `tsc`를 해석할 수 없으면 fail-closed로 배포가 차단됩니다).',
     '',
     '---',
     '',

@@ -2434,8 +2434,8 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
     },
     {
       regex:
-        /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?(?:node|nodejs|bun|deno)\s+(?:--?[a-z0-9_:-]+(?:=[^\s;|&]+)?\s+)*(?:-[a-z]*[ep]|--eval|--print)(?:\s+|=)(?=[^\n]*?(?:\bfetch\s*\(|require\s*\(\s*['"](?:node:)?(?:https?|undici|axios|got)['"]\s*\)|import\s*\(\s*['"](?:https?:\/\/|(?:node:)?(?:https?|undici|axios|got)['"])|\bhttps?\.get\s*\())(?=[^\n]*?(?:\beval\b|\bnew\s+Function\b|\bFunction\s*\(|\bvm\.run|\bexecSync\b|\bspawnSync\b|\bchild_process\b))[^\n]+/i,
-      detail: 'Executes inline JS (node/bun/deno -e/-p) combining network retrieval with dynamic code/process execution.',
+        /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?(?:(?:node|nodejs|bun|deno)\s+(?:--?[a-z0-9_:-]+(?:=[^\s;|&]+)?\s+)*(?:-[a-z]*[ep]|--eval|--print)(?:\s+|=)|deno\s+(?:[^\n;|&]*?\s+)?eval\b\s+)(?=[^\n]*?(?:\bfetch\s*\(|require\s*\(\s*['"](?:node:)?(?:https?|undici|axios|got)['"]\s*\)|import\s*\(\s*['"](?:https?:\/\/|(?:node:)?(?:https?|undici|axios|got)['"])|\bhttps?\.get\s*\())(?=[^\n]*?(?:\beval\b|\bnew\s+Function\b|\bFunction\s*\(|\bvm\.run|\bexecSync\b|\bspawnSync\b|\bchild_process\b))[^\n]+/i,
+      detail: 'Executes inline JS (node/bun/deno -e/-p or deno eval) combining network retrieval with dynamic code/process execution.',
     },
     {
       regex:

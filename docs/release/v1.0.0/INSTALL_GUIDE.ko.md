@@ -10,8 +10,8 @@
 
 | 대상 호스트 | 아카이브 파일 | 크기 (bytes) | 포함 파일 수 | SHA-256 |
 | --- | --- | ---: | ---: | --- |
-| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 1,065,557 | 22 | `618888856d21d26a1383a9591085b5a51442ff589a54b717fed5593062df7be0` |
-| Codex | `design-system-studio-codex-v1.0.0.zip` | 1,069,601 | 22 | `10fe9bc32e6deb37f225dd816af107afed983080ea1bb6340bc597a144689dd7` |
+| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 1,070,151 | 22 | `858526e53ff9d92674467ef9555da83aba1aacddd6e52de867371ca192c30075` |
+| Codex | `design-system-studio-codex-v1.0.0.zip` | 1,074,195 | 22 | `710f1fe6e5f37b7e593396e0ceb4d68c727989abe087928f451e5c0c93fa52ca` |
 
 압축 해제 전 체크섬을 검증하세요:
 
@@ -23,6 +23,7 @@ shasum -a 256 -c CHECKSUMS.sha256
 - **Node.js 20 이상** (`node -v`로 확인)
 - Claude Code CLI 또는 Codex CLI 최신 버전
 - 별도의 `npm install`이나 빌드 단계는 필요하지 않습니다(`runtime/mcp-server.mjs`, `runtime/cli.mjs`, `runtime/studio-server.mjs`, `runtime/knowledge/v1.0.0/*` 포함).
+- **(선택) `npm publish` 실행 시**: Opt-in `npm publish`의 TypeScript 검증(`tsc`)을 사용하려면 호스트/워크스페이스 툴체인에 `typescript`가 설치되어 있어야 합니다(의존성 0 독립 플러그인 아카이브 단독 실행 시 `tsc`를 해석할 수 없으면 fail-closed로 배포가 차단됩니다).
 
 ---
 
