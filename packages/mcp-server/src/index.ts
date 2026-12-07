@@ -52,6 +52,7 @@ export {
   resolveSafeInputPath,
   resolveSafeOutputPath,
   validateWorktreeTestCommand,
+  type McpToolAnnotations,
   type McpToolDefinition,
   type McpToolHandler,
   type RegisteredMcpTool,

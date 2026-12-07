@@ -2075,4 +2075,187 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       await server.close();
     }
   }, 30_000);
+
+  it('M18 regressions: pre-token symlink blocker, remix->feedback continuity, locale/brand propagation, and honest annotations on all 48 MCP tools', async () => {
+    const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-mcp-m18-'));
+    tempDirs.push(tmpDir);
+    const tmp = path.join(tmpDir, 'workspace');
+    const stateDir = path.join(tmpDir, 'state');
+    const outsideDir = path.join(tmpDir, 'outside');
+    mkdirSync(tmp, { recursive: true });
+    mkdirSync(stateDir, { recursive: true });
+    mkdirSync(outsideDir, { recursive: true });
+
+    const publishCalls: Array<{ cmd: string; args: string[]; cwd: string }> = [];
+    const server = createMcpServer({
+      workspaceRoot: tmp,
+      stateDir,
+      npmCommandRunner: (cmd, args, cwd) => {
+        publishCalls.push({ cmd, args, cwd });
+        return { exitCode: 0, stdout: 'mock runner should not run', stderr: '' };
+      },
+    });
+
+    try {
+      // 1. Honest MCP tool annotations on all 48 tools
+      const allTools = server.listTools();
+      expect(allTools).toHaveLength(48);
+      for (const tool of allTools) {
+        expect(tool.annotations, `missing annotations on ${tool.name}`).toBeDefined();
+        expect(typeof tool.annotations?.readOnlyHint).toBe('boolean');
+        expect(typeof tool.annotations?.destructiveHint).toBe('boolean');
+        expect(typeof tool.annotations?.idempotentHint).toBe('boolean');
+        expect(typeof tool.annotations?.openWorldHint).toBe('boolean');
+      }
+      const npmPubTool = allTools.find((t) => t.name === 'dss_npm_publish');
+      expect(npmPubTool?.annotations).toMatchObject({
+        readOnlyHint: false,
+        destructiveHint: true,
+        openWorldHint: true,
+      });
+      for (const readOnlyToolName of [
+        'dss_graph_consistency',
+        'dss_benchmark_compare',
+        'dss_solve_contrast',
+        'dss_check_cliches',
+        'dss_check_similarity',
+        'dss_evaluate_design',
+        'dss_governance_audit',
+      ]) {
+        const def = allTools.find((t) => t.name === readOnlyToolName);
+        expect(def?.annotations, `unexpected annotations on ${readOnlyToolName}`).toMatchObject({
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        });
+      }
+      const metricsTrendTool = allTools.find((t) => t.name === 'dss_metrics_trend');
+      expect(metricsTrendTool?.annotations?.readOnlyHint).toBe(false);
+
+      // 2. dss_classify_and_interview locale + brand/system name propagation
+      const interviewRes = await server.callTool('dss_classify_and_interview', {
+        input: '브랜드명: "K-Ledger Studio" 한국 B2B 정산 디자인 시스템',
+        locale: 'ko-KR',
+        mode: 'autonomous',
+        finalize: true,
+      });
+      expect(interviewRes.isError).toBe(false);
+      const interviewData = interviewRes.structuredContent as {
+        brief?: { locale?: string; name?: string };
+      };
+      expect(interviewData.brief?.locale).toBe('ko-KR');
+      expect(interviewData.brief?.name).toBe('K-Ledger Studio');
+
+      // 3. dss_propose_directions -> dss_remix_directions -> dss_apply_feedback continuity + Korean fintech cues
+      const propRes = await server.callTool('dss_propose_directions', {
+        prompt: '한국 B2B 정산 핀테크 디자인 시스템',
+        locale: 'ko-KR',
+        systemName: 'K-Ledger Studio',
+      });
+      expect(propRes.isError).toBe(false);
+      const propData = propRes.structuredContent as {
+        directions: Array<{ id: string }>;
+      };
+      expect(propData.directions.length).toBe(3);
+
+      const remixRes = await server.callTool('dss_remix_directions', {
+        atmosphereFrom: propData.directions[1]!.id,
+        typographyFrom: propData.directions[0]!.id,
+        layoutFrom: propData.directions[2]!.id,
+      });
+      expect(remixRes.isError).toBe(false);
+      const remixData = remixRes.structuredContent as { candidate: { id: string } };
+      expect(remixData.candidate.id).not.toBe(propData.directions[0]!.id);
+
+      const fbRes = await server.callTool('dss_apply_feedback', {
+        feedback: '숫자 가독성과 표 밀도를 높이고 신뢰감을 주며 AI스러운 그라데이션 빼줘',
+      });
+      expect(fbRes.isError).toBe(false);
+      const fbData = fbRes.structuredContent as {
+        specId: string;
+        matchedCues: string[];
+        tokenDeltas: unknown[];
+        layoutDeltas: unknown[];
+        typographyDeltas: unknown[];
+      };
+      expect(fbData.specId).toBe(remixData.candidate.id);
+      expect(fbData.specId).not.toBe('direction-a');
+      expect(fbData.matchedCues).toEqual(
+        expect.arrayContaining(['too-ai-like', 'high-density-tabular', 'institutional-trust']),
+      );
+      expect(fbData.matchedCues).not.toContain('general-refinement');
+      expect(fbData.tokenDeltas.length).toBeGreaterThan(0);
+      expect(fbData.layoutDeltas.length).toBeGreaterThan(0);
+      expect(fbData.typographyDeltas.length).toBeGreaterThan(0);
+
+      // 4. dss_generate_system propagates explicit systemName into DESIGN.md, package.json, spec/design-system.spec.json
+      const bundleOutDir = path.join(tmp, 'k-ledger-bundle');
+      const genRes = await server.callTool('dss_generate_system', {
+        prompt: 'B2B 금융 정산 디자인 시스템',
+        systemName: 'K-Ledger Studio',
+        locale: 'ko-KR',
+        outDir: bundleOutDir,
+      });
+      expect(genRes.isError).toBe(false);
+      const genData = genRes.structuredContent as { systemName: string; outputDir: string };
+      expect(genData.systemName).toBe('K-Ledger Studio');
+      expect(readFileSync(path.join(bundleOutDir, 'DESIGN.md'), 'utf8')).toContain('K-Ledger Studio');
+      const emittedPkg = JSON.parse(readFileSync(path.join(bundleOutDir, 'package.json'), 'utf8')) as {
+        name: string;
+        description: string;
+      };
+      expect(emittedPkg.description).toContain('K-Ledger Studio');
+      expect(emittedPkg.name).toContain('k-ledger-studio');
+      const emittedSpec = JSON.parse(
+        readFileSync(path.join(bundleOutDir, 'spec', 'design-system.spec.json'), 'utf8'),
+      ) as { name: string };
+      expect(emittedSpec.name).toBe('K-Ledger Studio');
+
+      // 5. Pre-token symlink blocker: adding a symlink before issueHumanPublishToken rejects fail-closed & publish never calls mock runner
+      const prepRes = await server.callTool('dss_npm_publish', {
+        action: 'prepare',
+        bundleDir: bundleOutDir,
+        packageName: '@k-ledger-studio/design-system',
+      });
+      expect(prepRes.isError).toBe(false);
+
+      const outsideSecret = path.join(outsideDir, 'outside.css');
+      writeFileSync(outsideSecret, ':root { --secret: 1; }\n', 'utf8');
+      const tokensCssPath = path.join(bundleOutDir, 'tokens', 'tokens.css');
+      unlinkSync(tokensCssPath);
+      symlinkSync(outsideSecret, tokensCssPath);
+
+      let mintError: (Error & { code?: string }) | null = null;
+      try {
+        issueHumanPublishToken(server.state, {
+          bundleDir: bundleOutDir,
+          packageName: '@k-ledger-studio/design-system',
+          issuedTo: 'alice.kim',
+        });
+      } catch (err) {
+        mintError = err as Error & { code?: string };
+      }
+      expect(mintError).not.toBeNull();
+      expect(mintError?.code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
+      expect(mintError?.message).toMatch(/symbolic link/i);
+
+      const blockedPublishRes = await server.callTool('dss_npm_publish', {
+        action: 'publish',
+        bundleDir: bundleOutDir,
+        packageName: '@k-ledger-studio/design-system',
+        dryRun: false,
+        userExplicitlyApproved: true,
+        approvedBy: 'alice.kim',
+        confirmationToken: 'hpt_forged_after_symlink_000000',
+      });
+      expect(blockedPublishRes.isError).toBe(true);
+      expect((blockedPublishRes.structuredContent as { code?: string })?.code).toBe(
+        'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
+      );
+      expect(publishCalls).toHaveLength(0);
+    } finally {
+      await server.close();
+    }
+  }, 30_000);
 });

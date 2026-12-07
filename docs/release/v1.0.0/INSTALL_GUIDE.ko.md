@@ -10,8 +10,8 @@
 
 | 대상 호스트 | 아카이브 파일 | 크기 (bytes) | 포함 파일 수 | SHA-256 |
 | --- | --- | ---: | ---: | --- |
-| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 1,074,193 | 22 | `9e63dd9d9433d5ee139d018f564ee473f719460bbfc7c3c89398f5f2caa64e53` |
-| Codex | `design-system-studio-codex-v1.0.0.zip` | 1,078,237 | 22 | `a8534bea2477c56d6ea2675b385ab0c13d8413b908488bca49b1db1ce0d6d532` |
+| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 1,086,781 | 22 | `b3743e0a0ae9750d6bcac3138509b4b7a43de67142027f0b6ae6df8a45aed403` |
+| Codex | `design-system-studio-codex-v1.0.0.zip` | 1,090,974 | 22 | `17e612956a67014c5389c5e19257d4f03992339cfdc2220bceaf0cbd5a72cb9b` |
 
 압축 해제 전 체크섬을 검증하세요:
 
@@ -72,6 +72,12 @@ Codex가 플러그인 루트에서 `.mcp.json`을 실행할 때 `DSS_WORKSPACE`�
     }
   }
 }
+```
+
+### 비대화형 Codex CLI (`codex exec`) 자동화 참고
+비대화형 `codex exec`에서는 대화형 승인 프롬프트가 없으므로 MCP 도구 호출을 허용하려면 `--sandbox workspace-write`를 유지한 채 `--approve-for-me`를 함께 지정하세요(샌드박스는 절대 해제하지 마세요):
+```bash
+codex exec --sandbox workspace-write --approve-for-me "디자인 시스템을 생성해줘"
 ```
 
 ---

@@ -340,12 +340,14 @@ function canonicalizeTokenPath(
 function collectBundleDiskEntries(canonicalBundleDir: string): {
   entries: Map<string, string>;
   npmrcPaths: string[];
+  symlinkPaths: string[];
 } {
   const entries = new Map<string, string>();
   const npmrcPaths: string[] = [];
+  const symlinkPaths: string[] = [];
 
   if (!existsSync(canonicalBundleDir)) {
-    return { entries, npmrcPaths };
+    return { entries, npmrcPaths, symlinkPaths };
   }
 
   const walk = (dir: string): void => {
@@ -364,6 +366,7 @@ function collectBundleDiskEntries(canonicalBundleDir: string): {
       }
       if (entry.isSymbolicLink()) {
         entries.set(rel, 'non-file:symlink');
+        symlinkPaths.push(rel);
         continue;
       }
       if (entry.isDirectory()) {
@@ -388,7 +391,8 @@ function collectBundleDiskEntries(canonicalBundleDir: string): {
 
   walk(canonicalBundleDir);
   npmrcPaths.sort((a, b) => a.localeCompare(b));
-  return { entries, npmrcPaths };
+  symlinkPaths.sort((a, b) => a.localeCompare(b));
+  return { entries, npmrcPaths, symlinkPaths };
 }
 
 const NODE_MODULES_SEGMENT_REGEX = /(^|\/)node_modules(\/|$)/i;
@@ -463,6 +467,7 @@ interface DiskPublishBinding {
   diskVersion?: string;
   diskRegistry?: string;
   npmrcPaths: string[];
+  symlinkPaths: string[];
   hasBundleDependencies: boolean;
   hasBundledDependencies: boolean;
   nodeModulesTarballPaths: string[];
@@ -539,7 +544,7 @@ export function computeOnDiskPublishBinding(
   const access = plan.access;
   const registry = normalizePublishRegistry(plan.registry);
 
-  const { entries: allDiskEntries, npmrcPaths } = collectBundleDiskEntries(canonicalBundleDir);
+  const { entries: allDiskEntries, npmrcPaths, symlinkPaths } = collectBundleDiskEntries(canonicalBundleDir);
   const nodeModulesTarballPaths: string[] = [];
   for (const rel of plan.tarballFiles) {
     const normalizedRel = rel.replace(/\\/g, '/').replace(/^\.\//, '');
@@ -550,13 +555,20 @@ export function computeOnDiskPublishBinding(
       npmrcPaths.push(normalizedRel);
     }
     if (!allDiskEntries.has(normalizedRel)) {
-      allDiskEntries.set(
-        normalizedRel,
-        hashConfinedTarballEntry(canonicalBundleDir, normalizedRel),
-      );
+      const entryHash = hashConfinedTarballEntry(canonicalBundleDir, normalizedRel);
+      allDiskEntries.set(normalizedRel, entryHash);
+      if (entryHash === 'non-file:symlink' && !symlinkPaths.includes(normalizedRel)) {
+        symlinkPaths.push(normalizedRel);
+      }
+    } else if (
+      allDiskEntries.get(normalizedRel) === 'non-file:symlink' &&
+      !symlinkPaths.includes(normalizedRel)
+    ) {
+      symlinkPaths.push(normalizedRel);
     }
   }
   npmrcPaths.sort((a, b) => a.localeCompare(b));
+  symlinkPaths.sort((a, b) => a.localeCompare(b));
   nodeModulesTarballPaths.sort((a, b) => a.localeCompare(b));
 
   const bundledDependencyBlockers: string[] = [];
@@ -589,6 +601,7 @@ export function computeOnDiskPublishBinding(
         hasBundledDependencies,
         nodeModulesTarballPaths,
         npmrcPaths,
+        symlinkPaths,
         files: fileHashes,
       }),
       'utf8',
@@ -604,6 +617,7 @@ export function computeOnDiskPublishBinding(
     diskVersion,
     diskRegistry,
     npmrcPaths,
+    symlinkPaths,
     hasBundleDependencies,
     hasBundledDependencies,
     nodeModulesTarballPaths,
@@ -804,6 +818,11 @@ export function issueHumanPublishToken(
       `Cannot issue publish token: forbidden .npmrc file(s) detected inside bundleDir (${binding.npmrcPaths.join(', ')}). Remove all .npmrc files before issuing a publish token.`,
     );
   }
+  if (binding.symlinkPaths.length > 0) {
+    failMismatch(
+      `Cannot issue publish token: symbolic link(s) detected inside bundleDir (${binding.symlinkPaths.join(', ')}). Remove all symbolic links before issuing a publish token.`,
+    );
+  }
   if (!binding.readyToPublish && binding.bundledDependencyBlockers.length > 0) {
     failMismatch(
       `Cannot issue publish token: ${binding.bundledDependencyBlockers.join('; ')}. Remove bundleDependencies/bundledDependencies and node_modules/ inclusions before issuing a publish token.`,
@@ -897,6 +916,9 @@ export function consumeHumanPublishToken(
     allowPublicPrivateOverride: input.allowPublicPrivateOverride,
   });
   if (current.npmrcPaths.length > 0) {
+    return false;
+  }
+  if (current.symlinkPaths.length > 0) {
     return false;
   }
   if (!current.readyToPublish && current.bundledDependencyBlockers.length > 0) {

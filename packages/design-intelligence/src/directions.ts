@@ -1869,7 +1869,7 @@ function setOrAddToken(
 const EMOTIONAL_CUE_RULES: readonly CueRule[] = [
   {
     id: 'too-ai-like',
-    pattern: /너무\s*ai|ai\s*같|ai가\s*만든|too\s*ai|ai-like|generic\s*ai|aiっぽい|ａｉっぽい|aiみたい|テンプレっぽい|量産型/i,
+    pattern: /너무\s*ai|ai\s*같|ai가\s*만든|ai\s*스러운|그라데이션\s*(?:빼|제거|없애)|no\s*gradient|remove\s*gradient|anti-?slop|too\s*ai|ai-like|generic\s*ai|aiっぽい|ａｉっぽい|aiみたい|テンプレっぽい|量産型/i,
     summary: 'Remove default AI SaaS clichés (purple gradients, excessive glow/blur, pill-card overuse) in favor of grounded ink/paper contrast and deliberate hierarchy.',
     apply: (tokens, deltas) => {
       setOrAddToken(tokens, 'color.brand.primary', 'color', '#1D3557', 'Replace generic violet/indigo default with grounded deep ink blue', deltas.token, 'token');
@@ -1944,6 +1944,28 @@ const EMOTIONAL_CUE_RULES: readonly CueRule[] = [
       setOrAddToken(tokens, 'color.surface.default', 'color', '#FDFBF7', 'Warm ivory backdrop grounds playful accents', deltas.token, 'token');
       setOrAddToken(tokens, 'radius.md', 'radius', '12px', 'Friendly rounded corners without oversized cartoon pills', deltas.token, 'token');
       setOrAddToken(tokens, 'motion.easing.standard', 'motion', 'cubic-bezier(0.25, 1.2, 0.5, 1)', 'Gentle buoyant motion without bouncy chaos', deltas.motion, 'motion');
+    },
+  },
+  {
+    id: 'high-density-tabular',
+    pattern: /숫자\s*가독성|tabular|표\s*밀도|고밀도|데이터\s*밀도|테이블\s*밀도|dense\s*table|high\s*density|ledger\s*density|数字.*見やす|表.*密度/i,
+    summary: 'Optimize operational and financial tables with tabular-nums alignment, compact cell padding, high-density tabular rhythm, and clear monospace numeric rendering.',
+    apply: (tokens, deltas) => {
+      setOrAddToken(tokens, 'typography.fontVariantNumeric', 'typography', 'tabular-nums', 'Align numeric columns vertically for rapid ledger and settlement scanning', deltas.typography, 'typography');
+      setOrAddToken(tokens, 'space.tableCellPadding', 'spacing', '8px 12px', 'Tighten table cell padding for high-density operational scannability', deltas.layout, 'layout');
+      setOrAddToken(tokens, 'layout.density', 'spacing', 'high-density-tabular', 'Adopt high-density tabular layout grammar for dense data workflows', deltas.layout, 'layout');
+      setOrAddToken(tokens, 'typography.font.mono', 'typography', '"JetBrains Mono", "Pretendard Variable", monospace', 'Ensure crisp tabular numeric readability across Latin figures and Korean labels', deltas.typography, 'typography');
+    },
+  },
+  {
+    id: 'institutional-trust',
+    pattern: /신뢰감|차분한\s*신뢰|기관(?:급)?\s*신뢰|금융\s*신뢰|정산\s*신뢰|trustworthy|institutional\s*trust|calm\s*trust|信頼感/i,
+    summary: 'Establish calm institutional trust through composed deep-navy authority, glare-free neutral surfaces, crisp structural hairlines, and measured 180ms motion.',
+    apply: (tokens, deltas) => {
+      setOrAddToken(tokens, 'color.brand.primary', 'color', '#0F3D5E', 'Anchor institutional trust in composed deep slate-navy', deltas.token, 'token');
+      setOrAddToken(tokens, 'color.surface.default', 'color', '#F8FAFC', 'Provide a calm, glare-free cool neutral surface for accountable workflows', deltas.token, 'token');
+      setOrAddToken(tokens, 'border.default', 'border', '1px solid rgba(15, 23, 42, 0.12)', 'Define crisp structural hairlines for financial and operational clarity', deltas.token, 'token');
+      setOrAddToken(tokens, 'motion.duration.normal', 'motion', '180ms', 'Use crisp, restrained motion timing to reinforce reliability', deltas.motion, 'motion');
     },
   },
 ];

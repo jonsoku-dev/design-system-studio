@@ -152,6 +152,25 @@ describe('directions, diversity validation, remix, and emotional feedback (Q15-Q
     expect(jp3.matchedCues).toEqual(
       expect.arrayContaining(['too-startup-generic', 'cute-not-childish']),
     );
+
+    // M18 regression: Korean fintech cues (high-density-tabular, institutional-trust, anti-gradient too-ai-like)
+    const fintechRes = interpretEmotionalFeedback(
+      '숫자 가독성과 표 밀도를 높이고 신뢰감을 주며 AI스러운 그라데이션 빼줘',
+      bundle.spec,
+    );
+    expect(fintechRes.matchedCues).toEqual(
+      expect.arrayContaining(['too-ai-like', 'high-density-tabular', 'institutional-trust']),
+    );
+    expect(fintechRes.matchedCues).not.toContain('general-refinement');
+    expect(fintechRes.tokenDeltas.length).toBeGreaterThan(0);
+    expect(fintechRes.layoutDeltas.length).toBeGreaterThan(0);
+    expect(fintechRes.typographyDeltas.length).toBeGreaterThan(0);
+    expect(fintechRes.motionDeltas.length).toBeGreaterThan(0);
+    expect(
+      fintechRes.typographyDeltas.some(
+        (d) => d.property === 'typography.fontVariantNumeric' && d.after === 'tabular-nums',
+      ),
+    ).toBe(true);
   });
 
   it('derives domain-driven concepts, distinct DOM skeletons, dynamic html lang, and non-gameable diversity', () => {
@@ -604,6 +623,32 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     });
     expect(gameCheck.justifiedCount).toBeGreaterThanOrEqual(3);
     expect(gameCheck.unjustifiedCount).toBeLessThan(fintechCheck.unjustifiedCount);
+  });
+
+  it('M18 regression: allows 1 status badge per <tr> inside <tbody> without triggering cliche-badge-spam while still flagging genuine badge spam', () => {
+    const outDir = makeTempDir('dss-cliche-table-badges-');
+    const bundle = generateDesignSystemBundle({ brief: BEAUTY_JP_BRIEF }, outDir);
+
+    const rows = Array.from({ length: 8 }, (_, idx) => {
+      return `<tr><td>TX-${idx + 1}</td><td>₩1,250,000</td><td><span class="badge">Settled</span></td></tr>`;
+    }).join('\n');
+    const cleanTableHtml = `<main><table><thead><tr><th>ID</th><th>Amount</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></main>`;
+    const cleanReport = detectAiCliches(bundle.spec, cleanTableHtml, { domain: 'fintech' });
+    expect(cleanReport.findings.some((f) => f.id === 'cliche-badge-spam')).toBe(false);
+
+    // 8 decorative badges/pills outside <tbody> still trigger cliche-badge-spam
+    const outsideBadges = Array.from({ length: 8 }, (_, idx) => `<span class="${idx % 2 === 0 ? 'badge' : 'pill'}">Tag ${idx}</span>`).join('');
+    const outsideSpamHtml = `<main><section>${outsideBadges}</section></main>`;
+    const outsideSpamReport = detectAiCliches(bundle.spec, outsideSpamHtml, { domain: 'fintech' });
+    expect(outsideSpamReport.findings.some((f) => f.id === 'cliche-badge-spam')).toBe(true);
+
+    // 8 rows with 2 badges per <tr> (8 excess badges) also trigger cliche-badge-spam
+    const doubleBadgeRows = Array.from({ length: 8 }, (_, idx) => {
+      return `<tr><td>TX-${idx + 1}</td><td><span class="badge">Settled</span><span class="pill">VIP</span></td></tr>`;
+    }).join('\n');
+    const doubleRowSpamHtml = `<main><table><tbody>${doubleBadgeRows}</tbody></table></main>`;
+    const doubleRowSpamReport = detectAiCliches(bundle.spec, doubleRowSpamHtml, { domain: 'fintech' });
+    expect(doubleRowSpamReport.findings.some((f) => f.id === 'cliche-badge-spam')).toBe(true);
   });
 
   it('distinguishes intentional brand family consistency from excessive similarity and respects visibility boundaries', () => {

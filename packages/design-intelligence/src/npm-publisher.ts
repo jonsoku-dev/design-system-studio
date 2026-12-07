@@ -1665,10 +1665,173 @@ function normalizePackageEntrypointTarget(raw: string): string | null {
   return posixNormalized;
 }
 
+function isConfinedRegularFile(absDir: string, relPath: string): boolean {
+  const normalizedRel = relPath.replace(/\\/g, '/').replace(/^\.\//, '');
+  if (!normalizedRel || path.isAbsolute(normalizedRel) || /^[A-Za-z]:[\\/]/.test(normalizedRel)) {
+    return false;
+  }
+  const segments = normalizedRel.split('/');
+  if (segments.some((seg) => !seg || seg === '.' || seg === '..')) {
+    return false;
+  }
+  let rootStat;
+  try {
+    rootStat = lstatSync(absDir);
+  } catch {
+    return false;
+  }
+  if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
+    return false;
+  }
+  let canonicalRoot: string;
+  try {
+    canonicalRoot = realpathSync(absDir);
+  } catch {
+    return false;
+  }
+
+  let probe = canonicalRoot;
+  for (let i = 0; i < segments.length; i += 1) {
+    probe = path.join(probe, segments[i]!);
+    let st;
+    try {
+      st = lstatSync(probe);
+    } catch {
+      return false;
+    }
+    if (st.isSymbolicLink()) {
+      return false;
+    }
+    const isLast = i === segments.length - 1;
+    if (!isLast) {
+      if (!st.isDirectory()) return false;
+    } else if (!st.isFile()) {
+      return false;
+    }
+    try {
+      const realProbe = realpathSync(probe);
+      if (!isPathInsideCanonicalRoot(canonicalRoot, realProbe)) {
+        return false;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
 function isAllowedStyleOrTokenExportTarget(relPath: string, absDir: string): boolean {
   if (!(relPath.startsWith('tokens/') || relPath.startsWith('styles/'))) return false;
   if (!/\.(?:css|json)$/i.test(relPath)) return false;
-  return existsSync(path.join(absDir, relPath));
+  return isConfinedRegularFile(absDir, relPath);
+}
+
+interface BundleTreeSafetyScan {
+  absDirIsSymlink: boolean;
+  symlinkRelPaths: string[];
+  npmrcRelPaths: string[];
+  rootDotfileRelPaths: string[];
+  scanFailed: boolean;
+}
+
+function scanBundleTreeForSafety(absDir: string): BundleTreeSafetyScan {
+  const symlinkRelPaths: string[] = [];
+  const npmrcRelPaths: string[] = [];
+  const rootDotfileRelPaths: string[] = [];
+
+  if (!existsSync(absDir)) {
+    return {
+      absDirIsSymlink: false,
+      symlinkRelPaths,
+      npmrcRelPaths,
+      rootDotfileRelPaths,
+      scanFailed: false,
+    };
+  }
+
+  try {
+    const rootStat = lstatSync(absDir);
+    if (rootStat.isSymbolicLink()) {
+      return {
+        absDirIsSymlink: true,
+        symlinkRelPaths: ['.'],
+        npmrcRelPaths,
+        rootDotfileRelPaths,
+        scanFailed: false,
+      };
+    }
+    if (!rootStat.isDirectory()) {
+      return {
+        absDirIsSymlink: false,
+        symlinkRelPaths,
+        npmrcRelPaths,
+        rootDotfileRelPaths,
+        scanFailed: true,
+      };
+    }
+  } catch {
+    return {
+      absDirIsSymlink: false,
+      symlinkRelPaths,
+      npmrcRelPaths,
+      rootDotfileRelPaths,
+      scanFailed: true,
+    };
+  }
+
+  const walk = (dir: string, isRoot: boolean): void => {
+    const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      const rel = path.relative(absDir, full).split(path.sep).join('/');
+      if (entry.isSymbolicLink()) {
+        symlinkRelPaths.push(rel);
+        if (isRoot && entry.name.startsWith('.')) {
+          rootDotfileRelPaths.push(rel);
+        }
+        if (entry.name.toLowerCase() === '.npmrc') {
+          npmrcRelPaths.push(rel);
+        }
+        continue;
+      }
+      if (entry.isDirectory() && FALLBACK_ALWAYS_IGNORED_DIRS.has(entry.name)) continue;
+      if (entry.isDirectory()) {
+        walk(full, false);
+        continue;
+      }
+      if (isRoot && entry.name.startsWith('.')) {
+        rootDotfileRelPaths.push(rel);
+      }
+      if (entry.name.toLowerCase() === '.npmrc') {
+        npmrcRelPaths.push(rel);
+      }
+    }
+  };
+
+  try {
+    walk(absDir, true);
+  } catch {
+    return {
+      absDirIsSymlink: false,
+      symlinkRelPaths: symlinkRelPaths.sort((a, b) => a.localeCompare(b)),
+      npmrcRelPaths: npmrcRelPaths.sort((a, b) => a.localeCompare(b)),
+      rootDotfileRelPaths: rootDotfileRelPaths.sort((a, b) => a.localeCompare(b)),
+      scanFailed: true,
+    };
+  }
+
+  symlinkRelPaths.sort((a, b) => a.localeCompare(b));
+  npmrcRelPaths.sort((a, b) => a.localeCompare(b));
+  rootDotfileRelPaths.sort((a, b) => a.localeCompare(b));
+  return {
+    absDirIsSymlink: false,
+    symlinkRelPaths,
+    npmrcRelPaths,
+    rootDotfileRelPaths,
+    scanFailed: false,
+  };
 }
 
 function collectExportLeafTargets(
@@ -1922,6 +2085,11 @@ export function planNpmPublish(
   }
 
   // Validate package.json entrypoints (main, module, types, typings, bin, exports)
+  const declaredEntrypointTargets: Array<{
+    fieldLabel: string;
+    rawTarget: string;
+    normalized: string;
+  }> = [];
   if (pkg) {
     const checkCodeOrTypeEntry = (fieldLabel: string, rawTarget: unknown): void => {
       if (rawTarget === undefined) return;
@@ -1936,7 +2104,9 @@ export function planNpmPublish(
         blockers.push(
           `Entrypoint validation failed: package.json "${fieldLabel}" ("${rawTarget}") does not point to an expected TypeScript-emitted file in dist/.`,
         );
+        return;
       }
+      declaredEntrypointTargets.push({ fieldLabel: `"${fieldLabel}"`, rawTarget, normalized: norm });
     };
 
     checkCodeOrTypeEntry('main', pkg['main']);
@@ -1975,9 +2145,30 @@ export function planNpmPublish(
           );
           continue;
         }
-        if (expectedDistArtifacts.has(norm)) continue;
-        if (leaf.exportKey === './package.json' && norm === 'package.json') continue;
-        if (isAllowedStyleOrTokenExportTarget(norm, absDir)) continue;
+        if (expectedDistArtifacts.has(norm)) {
+          declaredEntrypointTargets.push({
+            fieldLabel: leaf.pathLabel,
+            rawTarget: leaf.target,
+            normalized: norm,
+          });
+          continue;
+        }
+        if (leaf.exportKey === './package.json' && norm === 'package.json') {
+          declaredEntrypointTargets.push({
+            fieldLabel: leaf.pathLabel,
+            rawTarget: leaf.target,
+            normalized: norm,
+          });
+          continue;
+        }
+        if (isAllowedStyleOrTokenExportTarget(norm, absDir)) {
+          declaredEntrypointTargets.push({
+            fieldLabel: leaf.pathLabel,
+            rawTarget: leaf.target,
+            normalized: norm,
+          });
+          continue;
+        }
         blockers.push(
           `Entrypoint validation failed: package.json ${leaf.pathLabel} ("${leaf.target}") must point strictly to an expected TypeScript-emitted dist/ file or allowed tokens/styles asset.`,
         );
@@ -2026,35 +2217,22 @@ export function planNpmPublish(
     }
   }
 
-  // (a2) Unconditionally reject ANY .npmrc file anywhere inside bundleDir (root or nested)
-  const npmrcRelPaths: string[] = [];
-  const rootDotfileRelPaths: string[] = [];
-  const walkBundleForNpmrc = (dir: string, isRoot: boolean): void => {
-    const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
-      a.name.localeCompare(b.name),
+  // (a2) Unconditionally reject ANY symbolic link or .npmrc file anywhere inside bundleDir (root or nested)
+  const safetyScan = scanBundleTreeForSafety(absDir);
+  const { symlinkRelPaths, npmrcRelPaths, rootDotfileRelPaths } = safetyScan;
+  if (safetyScan.scanFailed) {
+    blockers.push('Unable to scan bundle directory for symbolic links and .npmrc files safely; verify bundle contents before publishing.');
+  }
+  if (safetyScan.absDirIsSymlink) {
+    blockers.push(
+      `Bundle contains symbolic link "."; remove all symbolic links before publishing.`,
     );
-    for (const entry of entries) {
-      if (entry.isDirectory() && FALLBACK_ALWAYS_IGNORED_DIRS.has(entry.name)) continue;
-      const full = path.join(dir, entry.name);
-      const rel = path.relative(absDir, full).split(path.sep).join('/');
-      if (entry.isDirectory()) {
-        walkBundleForNpmrc(full, false);
-        continue;
-      }
-      if (isRoot && entry.name.startsWith('.')) {
-        rootDotfileRelPaths.push(rel);
-      }
-      if (entry.name.toLowerCase() === '.npmrc') {
-        npmrcRelPaths.push(rel);
-      }
+  } else {
+    for (const relSymlink of symlinkRelPaths) {
+      blockers.push(
+        `Bundle contains symbolic link "${relSymlink}"; remove all symbolic links before publishing.`,
+      );
     }
-  };
-  try {
-    if (existsSync(absDir)) {
-      walkBundleForNpmrc(absDir, true);
-    }
-  } catch {
-    blockers.push('Unable to scan bundle directory for .npmrc files safely; verify bundle contents before publishing.');
   }
 
   for (const relNpmrc of npmrcRelPaths) {
@@ -2062,6 +2240,9 @@ export function planNpmPublish(
       `Bundle contains a .npmrc file (${relNpmrc}); remove all .npmrc files before publishing.`,
     );
     const fullNpmrc = path.join(absDir, relNpmrc);
+    if (!isConfinedRegularFile(absDir, relNpmrc)) {
+      continue;
+    }
     try {
       const npmrcRaw = readFileSync(fullNpmrc, 'utf8');
       for (const rawLine of npmrcRaw.split(/\r?\n/)) {
@@ -2100,7 +2281,20 @@ export function planNpmPublish(
 
   // (b) Scan all publishable files for secrets, restricted dotfiles/keyfiles, or local machine paths
   const filesField = Array.isArray(pkg?.['files']) ? (pkg['files'] as string[]) : undefined;
-  const tarballFiles = collectTarballFiles(absDir, filesField);
+  const tarballFiles = safetyScan.absDirIsSymlink ? [] : collectTarballFiles(absDir, filesField);
+  const tarballFileSet = new Set(tarballFiles);
+
+  for (const declared of declaredEntrypointTargets) {
+    if (!tarballFileSet.has(declared.normalized)) {
+      blockers.push(
+        `Entrypoint validation failed: package.json ${declared.fieldLabel} ("${declared.rawTarget}") is not included in the publishable tarball (check "files" and ".npmignore").`,
+      );
+    } else if (!isConfinedRegularFile(absDir, declared.normalized)) {
+      blockers.push(
+        `Entrypoint validation failed: package.json ${declared.fieldLabel} ("${declared.rawTarget}") is not a confined regular file inside the bundle directory.`,
+      );
+    }
+  }
 
   for (const rel of tarballFiles) {
     if (NODE_MODULES_SEGMENT_REGEX.test(rel)) {
@@ -2113,8 +2307,15 @@ export function planNpmPublish(
         `Restricted secret/config dotfile or keyfile "${rel}" must not be included in publishable tarball.`,
       );
     }
+    if (!isConfinedRegularFile(absDir, rel)) {
+      if (!symlinkRelPaths.includes(rel)) {
+        blockers.push(
+          `Bundle contains symbolic link "${rel}"; remove all symbolic links before publishing.`,
+        );
+      }
+      continue;
+    }
     const full = path.join(absDir, rel);
-    if (!existsSync(full)) continue;
     let content = '';
     try {
       content = readFileSync(full, 'utf8');
@@ -2137,13 +2338,16 @@ export function planNpmPublish(
     );
   }
 
-  const pkgJsonSha256 = existsSync(pkgPath)
+  const pkgJsonSha256 = isConfinedRegularFile(absDir, 'package.json')
     ? createHash('sha256').update(readFileSync(pkgPath)).digest('hex')
     : '';
   const tarballFileHashes: Record<string, string> = {};
   for (const rel of [...tarballFiles].sort((a, b) => a.localeCompare(b))) {
+    if (!isConfinedRegularFile(absDir, rel)) {
+      tarballFileHashes[rel] = 'NON_REGULAR_OR_SYMLINK';
+      continue;
+    }
     const full = path.join(absDir, rel);
-    if (!existsSync(full)) continue;
     try {
       tarballFileHashes[rel] = createHash('sha256').update(readFileSync(full)).digest('hex');
     } catch {
@@ -2155,6 +2359,10 @@ export function planNpmPublish(
     a.localeCompare(b),
   );
   for (const rel of dotfileTargets) {
+    if (!isConfinedRegularFile(absDir, rel)) {
+      bundleDotfileHashes[rel] = 'NON_REGULAR_OR_SYMLINK';
+      continue;
+    }
     const full = path.join(absDir, rel);
     try {
       bundleDotfileHashes[rel] = createHash('sha256').update(readFileSync(full)).digest('hex');
@@ -2172,6 +2380,7 @@ export function planNpmPublish(
         pkgJsonSha256,
         hasBundleDependencies,
         hasBundledDependencies,
+        symlinkRelPaths,
         tarballFileHashes,
         bundleDotfileHashes,
       }),
@@ -2289,10 +2498,34 @@ export function executeNpmPublish(
     };
   }
 
-  const pkgPath = assertSafeRegularWriteTarget(absDir, path.join(absDir, 'package.json'));
-  const originalPkgRaw = readFileSync(pkgPath, 'utf8');
-  const pkgObj = JSON.parse(originalPkgRaw) as Record<string, unknown>;
   const liveBundledBlockers: string[] = [];
+  const liveSafetyScan = scanBundleTreeForSafety(absDir);
+  if (liveSafetyScan.scanFailed) {
+    liveBundledBlockers.push(
+      'Publish refused: unable to scan bundle directory for symbolic links before publishing.',
+    );
+  }
+  for (const relSymlink of liveSafetyScan.symlinkRelPaths) {
+    liveBundledBlockers.push(
+      `Bundle contains symbolic link "${relSymlink}"; remove all symbolic links before publishing.`,
+    );
+  }
+
+  let pkgPath = path.join(absDir, 'package.json');
+  let originalPkgRaw = '';
+  let pkgObj: Record<string, unknown> = {};
+  if (liveBundledBlockers.length === 0) {
+    try {
+      pkgPath = assertSafeRegularWriteTarget(absDir, path.join(absDir, 'package.json'));
+      originalPkgRaw = readFileSync(pkgPath, 'utf8');
+      pkgObj = JSON.parse(originalPkgRaw) as Record<string, unknown>;
+    } catch (err) {
+      liveBundledBlockers.push(
+        `Publish refused: package.json failed regular-file safety check (${err instanceof Error ? err.message : String(err)}).`,
+      );
+    }
+  }
+
   for (const bundledField of BUNDLED_DEPENDENCY_FIELDS) {
     if (Object.prototype.hasOwnProperty.call(pkgObj, bundledField)) {
       liveBundledBlockers.push(
@@ -2306,6 +2539,37 @@ export function executeNpmPublish(
         `Publish refused: tarball includes forbidden node_modules path "${rel}".`,
       );
     }
+    if (!isConfinedRegularFile(absDir, rel)) {
+      liveBundledBlockers.push(
+        `Publish refused: tarball entry "${rel}" is not a confined regular file (symbolic links are forbidden).`,
+      );
+    }
+  }
+  const liveExports = pkgObj['exports'];
+  if (liveExports !== undefined) {
+    const liveLeafTargets: Array<{ pathLabel: string; exportKey?: string; target: unknown }> = [];
+    collectExportLeafTargets(liveExports, 'exports', liveLeafTargets);
+    for (const leaf of liveLeafTargets) {
+      if (typeof leaf.target !== 'string') continue;
+      const norm = normalizePackageEntrypointTarget(leaf.target);
+      if (!norm) {
+        liveBundledBlockers.push(
+          `Publish refused: package.json ${leaf.pathLabel} ("${leaf.target}") is not a valid package-relative path.`,
+        );
+        continue;
+      }
+      if (norm.startsWith('tokens/') || norm.startsWith('styles/')) {
+        if (!isAllowedStyleOrTokenExportTarget(norm, absDir)) {
+          liveBundledBlockers.push(
+            `Publish refused: package.json ${leaf.pathLabel} ("${leaf.target}") failed confined regular-file export safety check.`,
+          );
+        }
+      } else if (!isConfinedRegularFile(absDir, norm)) {
+        liveBundledBlockers.push(
+          `Publish refused: package.json ${leaf.pathLabel} ("${leaf.target}") is not a confined regular file.`,
+        );
+      }
+    }
   }
   if (liveBundledBlockers.length > 0) {
     return {
@@ -2316,7 +2580,7 @@ export function executeNpmPublish(
       access: plan.access,
       registry: plan.registry,
       exitCode: 1,
-      auditNote: `Publish refused: forbidden bundleDependencies/bundledDependencies or node_modules/ inclusion detected (${liveBundledBlockers.length} blocker(s)).`,
+      auditNote: `Publish refused: live pre-publish safety check failed (${liveBundledBlockers.length} blocker(s)).`,
       blockers: liveBundledBlockers,
       warnings: plan.warnings,
       manualCommand: plan.manualCommand,

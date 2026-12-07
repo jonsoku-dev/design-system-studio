@@ -564,11 +564,117 @@ function buildTargetedQuestions(
   return pool.slice(0, 7);
 }
 
+const GENERIC_EXPLICIT_BRAND_BLOCKLIST = new Set([
+  'design system',
+  '디자인 시스템',
+  'ui kit',
+  'b2b',
+  'saas',
+  'b2b saas',
+  'wcag',
+  'wcag aa',
+  'wcag aaa',
+  'react',
+  'vue',
+  'tailwind',
+  'tailwindcss',
+  'tailwind v4',
+  'css',
+  'html',
+  'ai',
+  'api',
+  'dark mode',
+  'light mode',
+  'tokens',
+  'design tokens',
+  'shadcn',
+  'shadcn/ui',
+  'figma',
+  'typescript',
+  'javascript',
+  'mobile',
+  'desktop',
+  'web',
+  'dashboard',
+  'fintech',
+  'commerce',
+  'e-commerce',
+  'button',
+  'dialog',
+  'input',
+  'table',
+  'card',
+  'badge',
+]);
+
+function isValidExplicitBrandCandidate(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (trimmed.length < 2 || trimmed.length > 48) return false;
+  if (!/[A-Za-z가-힣\u3040-\u30FF\u4E00-\u9FFF]/.test(trimmed)) return false;
+  if (/^https?:\/\//i.test(trimmed)) return false;
+  if (/[\\/]/.test(trimmed) || /\.(?:css|scss|json|tsx?|jsx?|html|md|svg|pdf)$/i.test(trimmed)) {
+    return false;
+  }
+  const normalized = trimmed.replace(/\s+/g, ' ').toLowerCase();
+  if (GENERIC_EXPLICIT_BRAND_BLOCKLIST.has(normalized)) return false;
+  if (trimmed.split(/\s+/).length > 5) return false;
+  if (/(?:같아|해줘|빼줘|높이고|스럽게|답답해|만들어|추천해)/.test(trimmed)) return false;
+  return true;
+}
+
+export function extractExplicitBrandNameFromPrompt(prompt: string): string | undefined {
+  const text = prompt.trim();
+  if (!text) return undefined;
+
+  const quotedLabelMatch = text.match(
+    /(?:브랜드명|시스템명|서비스명|brand\s*name|system\s*name|named|called)\s*[:：]?\s*(?:"([^"\n]{2,48})"|'([^'\n]{2,48})'|`([^`\n]{2,48})`|「([^」\n]{2,48})」|『([^』\n]{2,48})』)/i,
+  );
+  if (quotedLabelMatch) {
+    const candidate = (
+      quotedLabelMatch[1] ??
+      quotedLabelMatch[2] ??
+      quotedLabelMatch[3] ??
+      quotedLabelMatch[4] ??
+      quotedLabelMatch[5] ??
+      ''
+    ).trim();
+    if (isValidExplicitBrandCandidate(candidate)) {
+      return candidate;
+    }
+  }
+
+  const unquotedLabelMatch = text.match(
+    /(?:브랜드명|시스템명|서비스명|brand\s*name|system\s*name)\s*[:：]\s*([A-Za-z0-9가-힣\u3040-\u30FF\u4E00-\u9FFF][A-Za-z0-9가-힣\u3040-\u30FF\u4E00-\u9FFF\s._-]{1,40})/i,
+  );
+  if (unquotedLabelMatch?.[1]) {
+    const candidate = unquotedLabelMatch[1].split(/[,;\n]/)[0]?.trim() ?? '';
+    if (isValidExplicitBrandCandidate(candidate)) {
+      return candidate;
+    }
+  }
+
+  const quotedScan = /"([^"\n]{2,48})"|'([^'\n]{2,48})'|`([^`\n]{2,48})`|「([^」\n]{2,48})」|『([^』\n]{2,48})』/g;
+  let match: RegExpExecArray | null;
+  while ((match = quotedScan.exec(text)) !== null) {
+    const candidate = (match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5] ?? '').trim();
+    if (isValidExplicitBrandCandidate(candidate)) {
+      return candidate;
+    }
+  }
+
+  return undefined;
+}
+
 export function createInterviewSession(
   input: string,
   mode?: InterviewMode,
+  options?: { locale?: LocaleCode },
 ): InterviewSession {
   const classification = classifyInputSpecificity(input);
+  const explicitLocale = options?.locale?.trim() ? (options.locale.trim() as LocaleCode) : undefined;
+  if (explicitLocale) {
+    classification.signals.locale = explicitLocale;
+  }
   const chosenMode: InterviewMode = mode ?? 'guided';
   const createdAt = new Date().toISOString();
 
@@ -643,15 +749,19 @@ export function answerInterviewQuestion(
 export function finalizeInterviewToBrief(
   session: InterviewSession,
   projectId?: string,
+  overrides?: { locale?: LocaleCode; name?: string },
 ): ProjectBrief {
   const { signals } = session.classification;
   const combined = `${session.input} ${Object.values(session.answers).join(' ')}`;
   const domain = signals.domain ?? detectDomain(combined) ?? 'universal';
-  const locale = signals.locale ?? detectLocale(combined) ?? 'en-US';
+  const overrideLocale = overrides?.locale?.trim() ? (overrides.locale.trim() as LocaleCode) : undefined;
+  const locale = overrideLocale ?? signals.locale ?? detectLocale(combined) ?? 'en-US';
   const platforms = signals.platforms.length > 0 ? signals.platforms : ['web', 'mobile'];
+  const name = overrides?.name?.trim() || extractExplicitBrandNameFromPrompt(session.input);
 
   return {
     projectId: projectId ?? `proj-${slugify(domain)}-${slugify(locale)}`,
+    ...(name ? { name } : {}),
     prompt: session.input,
     domain,
     locale,

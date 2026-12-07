@@ -64,6 +64,12 @@ codex plugin list
 - `DSS_STATE_DIR` (선택): 로컬 상태·이력·자가개선 저장 경로 (기본값: `<workspace>/.dss`)
 - `DSS_STUDIO_OPERATOR_SECRET` (권장 · 고권한 Studio API 사용 시): 승인 토큰 발급·npm 배포·외부 Opt-In 엔드포인트 보호용 Out-of-Band 운영자 시크릿 (`X-DSS-Operator-Secret` 헤더로 검증되며 MCP 응답·HTML·`/api/state`에는 절대 노출되지 않습니다)
 
+### 비대화형 Codex CLI (`codex exec`) 자동화 참고
+비대화형 `codex exec` 실행에서는 대화형 승인 프롬프트가 없으므로 MCP 도구 호출을 허용하려면 샌드박스(`--sandbox workspace-write`)를 유지한 채 `--approve-for-me`를 함께 지정하세요(샌드박스는 절대 해제하지 마세요):
+```bash
+codex exec --sandbox workspace-write --approve-for-me "디자인 시스템을 생성해줘"
+```
+
 ### 제공되는 48개 MCP 도구
 
 - **입력·조사·참조**: `dss_classify_and_interview`, `dss_research`, `dss_research_domain`, `dss_ingest_references`
