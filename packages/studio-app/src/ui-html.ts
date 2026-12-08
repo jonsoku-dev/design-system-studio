@@ -390,6 +390,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
     }
     .data-table th { font-family: var(--mono); font-size: 11px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 
+    .kv-row code { overflow-wrap: break-word; }
     .kv-row { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(36,42,53,.7); }
     .history-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid rgba(36,42,53,.7); font-size: 12px; }
     .mini-form { display: flex; gap: 6px; margin-top: 8px; }

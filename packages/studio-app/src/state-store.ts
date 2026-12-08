@@ -2180,16 +2180,26 @@ export class StudioStateStore {
         name: input.brandName?.trim() || derivedBrief.name || sameProject?.name,
       };
     };
-    const find = ({ domain, locale, name }: ProjectBrief): StudioProject | undefined =>
-      findContinuedProject({ domain, locale, name }, this.state.projects, (project) => project.brief);
-
+    const resolved = resolveBrief();
+    const stated = { name: resolved.name, domain: input.domain, locale: input.locale };
     const statesBrief = Boolean(input.prompt?.trim() || input.domain || input.locale);
-    let continued = statesBrief ? find(resolveBrief()) : this.state.projects[0];
-    if (input.directionId && !(continued && this.listCandidates(continued).some((d) => d.id === input.directionId))) {
-      continued = this.findDirectionsProject();
+    const briefOf = (project: StudioProject): StudioProjectBrief => project.brief;
+    let continued =
+      statesBrief || stated.name
+        ? findContinuedProject(stated, resolved, this.state.projects, briefOf)
+        : this.state.projects[0];
+    if (input.directionId) {
+      const identified = continued && (stated.name || (stated.domain && stated.locale));
+      if (!identified && !(continued && this.listCandidates(continued).some((d) => d.id === input.directionId))) {
+        continued = this.findDirectionsProject();
+      }
+    } else if (!statesBrief) {
+      // Only a new name was stated, so the current project is renamed.
+      continued ??= this.state.projects[0];
     }
     const brief = resolveBrief(continued?.brief);
-    const project = find(brief) ?? {
+    const { projectId: _workspaceProjectId, ...identity } = brief;
+    const project = findContinuedProject(identity, brief, this.state.projects, briefOf) ?? {
       brief,
       directions: [],
       diversityReport: null,
@@ -2302,9 +2312,15 @@ export class StudioStateStore {
 
   generateSystem(input: GenerateSystemInput): GeneratedBundleReport {
     const { brief, continued, project } = this.resolveProject(input);
-    // A renamed project keeps the directions it continues from.
-    const directionOwner =
-      input.directionId || project.directions.length === 0 ? (continued ?? project) : project;
+    const { directionId } = input;
+    const directionOwner = directionId
+      ? ([project, continued, this.findDirectionsProject()].find(
+          (p) => p && this.listCandidates(p).some((d) => d.id === directionId),
+        ) ?? project)
+      : // A renamed project keeps the directions it continues from.
+        project.directions.length > 0
+        ? project
+        : (continued ?? project);
     const chosenDirection = input.directionId
       ? this.listCandidates(directionOwner).find((d) => d.id === input.directionId)
       : this.findCurrentDirection(directionOwner);

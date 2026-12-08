@@ -7,16 +7,36 @@ import { createMcpServer } from '../src/index.js';
 const root = mkdtempSync(path.join(os.tmpdir(), 'dss-project-isolation-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-const PROJECTS: Array<Record<string, unknown>> = [
-  { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', systemName: '한결 페이' },
-  { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', systemName: '바른 은행' },
-  { prompt: 'Settlement', domain: 'fintech', locale: 'ko-KR', systemName: 'Acme', brief: { projectId: 'p1' } },
-  { prompt: 'Settlement', domain: 'fintech', locale: 'ko-KR', systemName: 'Acme', brief: { projectId: 'p2' } },
-  { prompt: 'Learning', domain: 'education', locale: 'en-US', systemName: 'Acme' },
-  { prompt: '学習サービス', domain: 'education', locale: 'ja-JP' },
+/** `full` introduces a project. `short` is the least a later call has to say to mean the same project. */
+const PROJECTS: Array<{ full: Record<string, unknown>; short: Record<string, unknown> }> = [
+  {
+    full: { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', systemName: '한결 페이', brief: { visibility: 'private' } },
+    short: { systemName: '한결 페이' },
+  },
+  {
+    full: { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', systemName: '바른 은행' },
+    short: { systemName: '바른 은행' },
+  },
+  {
+    full: { prompt: 'Settlement', domain: 'fintech', locale: 'ko-KR', systemName: 'Acme', brief: { projectId: 'p1' } },
+    short: { brief: { projectId: 'p1' } },
+  },
+  {
+    full: { prompt: 'Settlement', domain: 'fintech', locale: 'ko-KR', systemName: 'Acme', brief: { projectId: 'p2' } },
+    short: { brief: { projectId: 'p2' } },
+  },
+  {
+    full: { prompt: 'Learning', domain: 'education', locale: 'en-US', systemName: 'Acme' },
+    short: { systemName: 'Acme', domain: 'education' },
+  },
+  {
+    full: { prompt: '学習サービス', domain: 'education', locale: 'ja-JP' },
+    short: { domain: 'education', locale: 'ja-JP' },
+  },
 ];
-const ACTIONS = ['generate', 'propose', 'generateDirection', 'feedback', 'directionFeedback', 'remix'] as const;
-type Step = { project: number; action: (typeof ACTIONS)[number] };
+const ACTIONS = ['generate', 'propose', 'generateDirection', 'feedback', 'directionFeedback', 'remix', 'pickDirection'] as const;
+const FORMS = ['full', 'short', 'reworded'] as const;
+type Step = { project: number; action: (typeof ACTIONS)[number]; form: (typeof FORMS)[number] };
 
 let sessions = 0;
 
@@ -32,8 +52,17 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
   };
   const results = new Map<number, unknown[]>();
   try {
-    for (const { project, action } of steps) {
-      const brief = PROJECTS[project]!;
+    const introduced = new Set<number>();
+    const proposed = new Set<number>();
+    for (const { project, action, form } of steps) {
+      const { full, short } = PROJECTS[project]!;
+      const brief =
+        form === 'full' || !introduced.has(project)
+          ? full
+          : form === 'short'
+            ? short
+            : { ...short, prompt: 'Make it calmer' };
+      introduced.add(project);
       const generate = async (extra: Record<string, unknown> = {}) => {
         const made = await call('dss_generate_system', { ...brief, scale: 'starter', ...extra });
         results.set(project, [
@@ -42,6 +71,7 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
             name: made['systemName'],
             folder: path.relative(stateDir, made['outputDir']),
             direction: made['appliedDirectionId'],
+            visibility: made['spec'].metadata.visibility,
             tokens: made['spec'].tokens.map((t: { name: string; value: unknown }) => [t.name, t.value]),
             decisions: made['spec'].decisions.map((d: { title: string }) => d.title),
           },
@@ -54,7 +84,9 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
       }
       if (['propose', 'generateDirection', 'directionFeedback', 'remix'].includes(action)) {
         await call('dss_propose_directions', brief);
+        proposed.add(project);
       }
+      if (action === 'pickDirection') await generate(proposed.has(project) ? { directionId: 'direction-b' } : {});
       if (action === 'generateDirection') await generate({ directionId: 'direction-a' });
       if (action === 'directionFeedback') {
         await call('dss_apply_feedback', { directionId: 'direction-b', feedback: '답답해' });
@@ -78,8 +110,9 @@ function randomSteps(seed: number): Step[] {
   const steps = Array.from({ length: 10 }, () => ({
     project: next(PROJECTS.length),
     action: ACTIONS[next(ACTIONS.length)]!,
+    form: FORMS[next(FORMS.length)]!,
   }));
-  return [...steps, ...PROJECTS.map((_, project) => ({ project, action: 'generate' as const }))];
+  return [...steps, ...PROJECTS.map((_, project) => ({ project, action: 'generate' as const, form: 'short' as const }))];
 }
 
 describe('project isolation', () => {

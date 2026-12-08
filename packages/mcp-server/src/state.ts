@@ -110,8 +110,10 @@ export interface PersistedGovernanceState {
 }
 
 export interface PendingFeedback {
-  /** ID of the direction or spec the feedback was given on. */
+  /** ID of the spec that includes this feedback. Further feedback on that spec adds to it. */
   targetId: string;
+  /** The direction whose values the feedback changed. It does not apply to other directions. */
+  directionId: string | null;
   tokens: Map<string, TokenEntry>;
   decisions: DecisionRationale[];
 }
