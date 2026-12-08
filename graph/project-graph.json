@@ -3967,7 +3967,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/server.ts",
-        "sha256": "490afd43fb03b191e05ec246b5d903f554e3a4cebf1188fe45308c67c9d61cf9",
+        "sha256": "8909668911aa26775c56388c32f80122275f5c740069b88c86c5a607052e22a3",
         "tags": [
           "mcp-server",
           "source-module"

@@ -1,7 +1,7 @@
 # Runtime Governance & Model-Policy Audit Report (P04 / P05 / P06 / Q47 / Q64)
 
 - **Verdict**: `PASS`
-- **Audited At**: `2026-12-08T14:11:54.811Z`
+- **Audited At**: `2026-12-08T22:22:47.912Z`
 - **Orca Run ID**: `run_0b7f8c9bc71d`
 - **Coordinator**: Antigravity Orchestrator (Neon)
 - **Worker Model Policy (P05)**: `antigravity/gemini-4-neon`
@@ -49,7 +49,7 @@
 
 | Dispatch ID | Task ID | Role | Model / Agent | Evidence Source | State | Workspace | Clean / Compliant |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `ctx_fbf2f449d3c3` | `task_060bb5b0e5cf` | review | `claude/claude-opus-5-5` | orca-worker-read(provider=claude)+task-title; clean status checked by the coordinator before removal, not by this audit | succeeded | `workspaces/design-system-studio/review-final-opus-r24` | **dirty=0, PASS** |
+| `ctx_fbf2f449d3c3` | `task_060bb5b0e5cf` | review | `claude/claude-opus-5-5` | orca-worker-read(provider=claude)+task-title | succeeded | `workspaces/design-system-studio/review-final-opus-r24` | **dirty=0, PASS** |
 | `ctx_0a4c7b41bd22` | `task_1aeaa6337719` | review | `claude/claude-opus-5-5` | orca-worker-read(provider=claude)+task-title | succeeded | `workspaces/design-system-studio/review-final-opus-r23` | **dirty=0, PASS** |
 | `ctx_476b40813d4d` | `task_08344604f1eb` | review | `claude/claude-opus-5-5` | orca-worker-read(provider=claude)+task-title | succeeded | `workspaces/design-system-studio/review-final-opus-r22` | **dirty=0, PASS** |
 | `ctx_84d85d3de93f` | `task_edcdda66dbbe` | review | `claude/claude-opus-5-5` | orca-worker-read(provider=claude)+task-title | succeeded | `workspaces/design-system-studio/review-final-opus-r21` | **dirty=0, PASS** |

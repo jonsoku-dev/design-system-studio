@@ -2,6 +2,12 @@
 
 커밋 기록에서 자동으로 만듭니다. 규칙은 [CONTRIBUTING.md](./CONTRIBUTING.md)에 있습니다.
 
+## [1.0.2](https://github.com/jonsoku-dev/design-system-studio/compare/v1.0.1...v1.0.2) (2026-12-08)
+
+### 고친 문제
+
+* **self-improvement:** run isolated experiments on Node 22 ([a7ee142](https://github.com/jonsoku-dev/design-system-studio/commit/a7ee142b5dd8f4ed124715297322815f5d991f73))
+
 ## [1.0.1](https://github.com/jonsoku-dev/design-system-studio/compare/v1.0.0...v1.0.1) (2026-12-08)
 
 ### 고친 문제

@@ -1,6 +1,6 @@
 {
   "name": "design-system-studio",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Design System Studio for Codex: create, compare, audit, synchronize, and continuously improve design systems from natural language with Graph SSOT, benchmark knowledge, Figma Flow integration, and a shared local Studio workbench.",
   "author": {
     "name": "Design System Studio Contributors"

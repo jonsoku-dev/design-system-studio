@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "name": "design-system-studio",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "releaseDate": "2026-12-08",
   "knowledgeVersion": "1.0.0",
   "buildConfig": {
@@ -28,11 +28,11 @@
   "archives": {
     "claude": {
       "host": "claude",
-      "fileName": "design-system-studio-claude-v1.0.1.zip",
-      "relativePath": "dist/releases/v1.0.1/design-system-studio-claude-v1.0.1.zip",
-      "sha256FileName": "design-system-studio-claude-v1.0.1.zip.sha256",
-      "sha256": "5fa7f258637c9f84639d665f489266916d048781d29a12d0da93c75b0eed0470",
-      "sizeBytes": 1107412,
+      "fileName": "design-system-studio-claude-v1.0.2.zip",
+      "relativePath": "dist/releases/v1.0.2/design-system-studio-claude-v1.0.2.zip",
+      "sha256FileName": "design-system-studio-claude-v1.0.2.zip.sha256",
+      "sha256": "54412d436ed50ea22776e9977b8b7b7ec2af777e0f13d07a6832c53a244109ae",
+      "sizeBytes": 1112769,
       "fileCount": 22,
       "entries": [
         ".claude-plugin/icon.png",
@@ -60,10 +60,10 @@
       ],
       "leakScan": {
         "passed": true,
-        "archiveLabel": "design-system-studio-claude-v1.0.1.zip",
+        "archiveLabel": "design-system-studio-claude-v1.0.2.zip",
         "scannedEntries": 22,
         "scannedTextEntries": 21,
-        "scannedTextBytes": 4716126,
+        "scannedTextBytes": 4769938,
         "licenseBoundaryVerified": true,
         "violations": []
       },
@@ -71,11 +71,11 @@
     },
     "codex": {
       "host": "codex",
-      "fileName": "design-system-studio-codex-v1.0.1.zip",
-      "relativePath": "dist/releases/v1.0.1/design-system-studio-codex-v1.0.1.zip",
-      "sha256FileName": "design-system-studio-codex-v1.0.1.zip.sha256",
-      "sha256": "8221398d8bcb4644bee678f9b8568ba48c5e7018af42678f09ef0b8bd4f3ae06",
-      "sizeBytes": 1111612,
+      "fileName": "design-system-studio-codex-v1.0.2.zip",
+      "relativePath": "dist/releases/v1.0.2/design-system-studio-codex-v1.0.2.zip",
+      "sha256FileName": "design-system-studio-codex-v1.0.2.zip.sha256",
+      "sha256": "a7484c63a2dc459144a1ac81cc1b2fc47dbaf33cc05319b2f7400f7c42d35376",
+      "sizeBytes": 1116970,
       "fileCount": 22,
       "entries": [
         ".agents/plugins/marketplace.json",
@@ -103,10 +103,10 @@
       ],
       "leakScan": {
         "passed": true,
-        "archiveLabel": "design-system-studio-codex-v1.0.1.zip",
+        "archiveLabel": "design-system-studio-codex-v1.0.2.zip",
         "scannedEntries": 22,
         "scannedTextEntries": 21,
-        "scannedTextBytes": 4715735,
+        "scannedTextBytes": 4769547,
         "licenseBoundaryVerified": true,
         "violations": []
       },

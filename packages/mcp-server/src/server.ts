@@ -16,7 +16,7 @@ import {
 import { createToolRegistry, type McpToolDefinition, type RegisteredMcpTool } from './tools.js';
 
 export const MCP_SERVER_NAME = 'design-system-studio';
-export const MCP_SERVER_VERSION = '1.0.1';
+export const MCP_SERVER_VERSION = '1.0.2';
 export const DEFAULT_MCP_PROTOCOL_VERSION = '2024-11-05';
 
 export interface McpResourceDescriptor {
