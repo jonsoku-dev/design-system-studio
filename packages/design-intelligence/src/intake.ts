@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type {
   BenchmarkSourceSummary,
   KnowledgeCatalog,
@@ -611,7 +612,7 @@ const GENERIC_EXPLICIT_BRAND_BLOCKLIST = new Set([
 function isValidExplicitBrandCandidate(raw: string): boolean {
   const trimmed = raw.trim();
   if (trimmed.length < 2 || trimmed.length > 48) return false;
-  if (!/[A-Za-z가-힣\u3040-\u30FF\u4E00-\u9FFF]/.test(trimmed)) return false;
+  if (!/\p{L}/u.test(trimmed)) return false;
   if (/^https?:\/\//i.test(trimmed)) return false;
   if (/[\\/]/.test(trimmed) || /\.(?:css|scss|json|tsx?|jsx?|html|md|svg|pdf)$/i.test(trimmed)) {
     return false;
@@ -623,46 +624,45 @@ function isValidExplicitBrandCandidate(raw: string): boolean {
   return true;
 }
 
+const BRAND_LABEL =
+  '(?:브랜드명|시스템명|서비스명|ブランド名|システム名|サービス名|brand\\s*name|system\\s*name)';
+const LATIN = '[A-Za-z0-9\\u00C0-\\u024F]';
+// Single quotes touching a Latin letter on the outside are apostrophes ("don't", "users'"), not quotation marks.
+const singleQuoted = (open: string, close: string): string =>
+  `(?<!${LATIN})${open}((?:[^${open}${close}\\n]|(?<=${LATIN})${close}(?=${LATIN})){2,48})${close}(?!${LATIN})`;
+const QUOTED_NAME = [
+  '"([^"\\n]{2,48})"',
+  '“([^”\\n]{2,48})”',
+  singleQuoted("'", "'"),
+  singleQuoted('‘', '’'),
+  '`([^`\\n]{2,48})`',
+  '「([^」\\n]{2,48})」',
+  '『([^』\\n]{2,48})』',
+].join('|');
+
 export function extractExplicitBrandNameFromPrompt(prompt: string): string | undefined {
-  const text = prompt.trim();
-  if (!text) return undefined;
+  const text = prompt.normalize('NFC').trim();
+  const quotedName = (match: RegExpMatchArray | null): string | undefined => {
+    const candidate = match?.slice(1).find((group) => group !== undefined)?.trim();
+    return candidate && isValidExplicitBrandCandidate(candidate) ? candidate : undefined;
+  };
 
-  const quotedLabelMatch = text.match(
-    /(?:브랜드명|시스템명|서비스명|brand\s*name|system\s*name|named|called)\s*[:：]?\s*(?:"([^"\n]{2,48})"|'([^'\n]{2,48})'|`([^`\n]{2,48})`|「([^」\n]{2,48})」|『([^』\n]{2,48})』)/i,
+  const labelled = quotedName(
+    text.match(new RegExp(`(?:${BRAND_LABEL}|named|called)\\s*[:：]?\\s*(?:${QUOTED_NAME})`, 'iu')),
   );
-  if (quotedLabelMatch) {
-    const candidate = (
-      quotedLabelMatch[1] ??
-      quotedLabelMatch[2] ??
-      quotedLabelMatch[3] ??
-      quotedLabelMatch[4] ??
-      quotedLabelMatch[5] ??
-      ''
-    ).trim();
-    if (isValidExplicitBrandCandidate(candidate)) {
-      return candidate;
-    }
-  }
+  if (labelled) return labelled;
 
-  const unquotedLabelMatch = text.match(
-    /(?:브랜드명|시스템명|서비스명|brand\s*name|system\s*name)\s*[:：]\s*([A-Za-z0-9가-힣\u3040-\u30FF\u4E00-\u9FFF][A-Za-z0-9가-힣\u3040-\u30FF\u4E00-\u9FFF\s._-]{1,40})/i,
-  );
-  if (unquotedLabelMatch?.[1]) {
-    const candidate = unquotedLabelMatch[1].split(/[,;\n]/)[0]?.trim() ?? '';
-    if (isValidExplicitBrandCandidate(candidate)) {
-      return candidate;
-    }
-  }
+  const unquoted = text
+    .match(new RegExp(`${BRAND_LABEL}\\s*[:：]\\s*([\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}\\s._+#&!'’・-]{1,40})`, 'iu'))?.[1]
+    // A period ends the name after a whole word ("Acme. Build..."), but not after an abbreviation ("St. Marks").
+    ?.split(/\n|(?<=\p{L}{3})\.\s/u)[0]
+    ?.replace(/[.\s]+$/, '');
+  if (unquoted && isValidExplicitBrandCandidate(unquoted)) return unquoted;
 
-  const quotedScan = /"([^"\n]{2,48})"|'([^'\n]{2,48})'|`([^`\n]{2,48})`|「([^」\n]{2,48})」|『([^』\n]{2,48})』/g;
-  let match: RegExpExecArray | null;
-  while ((match = quotedScan.exec(text)) !== null) {
-    const candidate = (match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5] ?? '').trim();
-    if (isValidExplicitBrandCandidate(candidate)) {
-      return candidate;
-    }
+  for (const match of text.matchAll(new RegExp(QUOTED_NAME, 'gu'))) {
+    const name = quotedName(match);
+    if (name) return name;
   }
-
   return undefined;
 }
 
@@ -687,7 +687,7 @@ export function createInterviewSession(
 
   if (immediateAutonomous) {
     return {
-      id: `session-${slugify(input.slice(0, 24))}`,
+      id: `session-${slugify(input.slice(0, 24))}-${randomUUID().slice(0, 8)}`,
       input,
       ...(explicitSystemName ? { systemName: explicitSystemName } : {}),
       classification,
@@ -712,7 +712,7 @@ export function createInterviewSession(
 
   const questions = buildTargetedQuestions(classification, chosenMode);
   return {
-    id: `session-${slugify(input.slice(0, 24))}`,
+    id: `session-${slugify(input.slice(0, 24))}-${randomUUID().slice(0, 8)}`,
     input,
     ...(explicitSystemName ? { systemName: explicitSystemName } : {}),
     classification,

@@ -68,15 +68,11 @@ export interface ContrastCheckResult {
 }
 
 export function slugify(value: string): string {
-  const source = value.normalize('NFC').trim();
-  const normalized = source
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  const slug = normalized.length > 0 ? normalized : 'system';
-  // Korean, Japanese and accented letters are dropped above, so a hash keeps those names distinct.
-  return /(?![\x00-\x7F])[\p{L}\p{N}]/u.test(source)
-    ? `${slug}-${deterministicHash(source.toLowerCase()).toString(36)}`
+  const source = value.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
+  const slug = source.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'system';
+  // The slug drops non-ASCII letters and symbols, so a hash keeps names such as 한결/바른 or Disney/Disney+ distinct.
+  return /[^a-z0-9\s\-_.,:;/\\'"()[\]\p{Pd}\p{Pi}\p{Pf}]/u.test(source)
+    ? `${slug}-${deterministicHash(source).toString(36)}`
     : slug;
 }
 

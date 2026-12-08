@@ -703,7 +703,7 @@ function asStringArray(value: unknown): string[] | undefined {
   return value.filter((item): item is string => typeof item === 'string');
 }
 
-/** `continued` is the brief of the cached directions this call builds on; stated arguments override it. */
+/** `continued` is the brief of the project this call continues; stated arguments override it. */
 function resolveBrief(args: Record<string, unknown>, continued?: ProjectBrief | null): ProjectBrief {
   const briefArg = asRecord(args['brief']);
   const statedDomain = asString(briefArg?.['domain']) ?? asString(args['domain']);
@@ -715,11 +715,12 @@ function resolveBrief(args: Record<string, unknown>, continued?: ProjectBrief | 
       ? continued
       : undefined;
 
-  const prompt =
-    asString(briefArg?.['prompt']) ??
-    asString(args['prompt']) ??
-    sameProject?.prompt ??
-    'Modern web design system';
+  const statedPrompt = asString(briefArg?.['prompt']) ?? asString(args['prompt']);
+  const prompt = statedPrompt ?? sameProject?.prompt ?? 'Modern web design system';
+  // A new prompt updates what it mentions; without one, the continued brief stands.
+  const inherit = <V>(inferred: V | undefined, previous: V | undefined): V | undefined =>
+    statedPrompt ? (inferred ?? previous) : (previous ?? inferred);
+  const nonEmpty = (list: string[]): string[] | undefined => (list.length > 0 ? list : undefined);
 
   const classified = classifyInputSpecificity(prompt);
   const domain =
@@ -753,18 +754,19 @@ function resolveBrief(args: Record<string, unknown>, continued?: ProjectBrief | 
     domain,
     locale,
     targetAudience:
-      asString(briefArg?.['targetAudience']) ?? sameProject?.targetAudience ?? classified.signals.audience,
+      asString(briefArg?.['targetAudience']) ?? inherit(classified.signals.audience, sameProject?.targetAudience),
     platforms:
       asStringArray(briefArg?.['platforms']) ??
-      sameProject?.platforms ??
-      (classified.signals.platforms.length > 0 ? classified.signals.platforms : ['web', 'mobile']),
+      inherit(nonEmpty(classified.signals.platforms), sameProject?.platforms) ??
+      ['web', 'mobile'],
     accessibilityTarget:
       asString(briefArg?.['accessibilityTarget']) ??
-      sameProject?.accessibilityTarget ??
-      classified.signals.accessibilityTargets[0] ??
+      inherit(classified.signals.accessibilityTargets[0], sameProject?.accessibilityTarget) ??
       'WCAG-AA',
     constraints:
-      asStringArray(briefArg?.['constraints']) ?? sameProject?.constraints ?? classified.signals.constraints,
+      asStringArray(briefArg?.['constraints']) ??
+      inherit(nonEmpty(classified.signals.constraints), sameProject?.constraints) ??
+      [],
     typePresetIds:
       asStringArray(briefArg?.['typePresetIds']) ??
       asStringArray(args['typePresetIds']) ??
@@ -984,6 +986,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         state.directions = candidates;
         state.activeCandidateSource = 'direction';
         state.lastDirectionsBrief = brief;
+        state.lastBrief = brief;
         state.pendingFeedbackTokens.clear();
         state.pendingFeedbackDecisions = [];
         state.pendingFeedbackTargetId = null;
@@ -1222,7 +1225,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
                 typeof spec.metadata?.['domain'] === 'string' ? spec.metadata['domain'] : undefined,
               locale:
                 typeof spec.metadata?.['locale'] === 'string' ? spec.metadata['locale'] : undefined,
-              systemSlug: spec.id,
+              systemSlug: spec.metadata?.['autoNamed'] === true ? undefined : spec.id,
             };
         state.activeCandidateSource = 'spec';
 
@@ -1258,7 +1261,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       definition: {
         name: 'dss_generate_system',
         description:
-          'Generate a complete Design System bundle (SSOT spec, AI manifest, DTCG tokens, CSS custom properties, React TSX components, branded Docs Site + Playground, Figma assets JSON, and desktop/mobile service examples). Continues the last proposed directions when you pass directionId or no brief. A brief with the same domain and locale also counts as the same project, so give each separate project its own systemName or brief.projectId.',
+          'Generate a complete Design System bundle (SSOT spec, AI manifest, DTCG tokens, CSS custom properties, React TSX components, branded Docs Site + Playground, Figma assets JSON, and desktop/mobile service examples). Continues the proposed project when you pass directionId, and the last project when you pass no brief. A brief with the same domain and locale also counts as the same project, so give each separate project its own systemName or brief.projectId.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -1282,11 +1285,26 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
       handler: (args, state) => {
         const directionId = asString(args['directionId']);
-        // A call that names a direction or states no brief continues the brief the directions were proposed for.
+        // A call continues the project of the direction it names, the last project when it states no brief,
+        // or an earlier project that its brief matches.
         const statesBrief = ['brief', 'prompt', 'domain', 'locale', 'projectId'].some(
           (key) => args[key] !== undefined,
         );
-        const brief = resolveBrief(args, directionId || !statesBrief ? state.lastDirectionsBrief : null);
+        const statedBrief = resolveBrief(args);
+        const statesProjectId = Boolean(asString(asRecord(args['brief'])?.['projectId']) ?? asString(args['projectId']));
+        const continued = directionId
+          ? state.lastDirectionsBrief
+          : statesBrief
+            ? [state.lastBrief, state.lastDirectionsBrief].find(
+                (previous) =>
+                  previous &&
+                  briefMatchesScope(
+                    statesProjectId ? statedBrief : { ...statedBrief, projectId: previous.projectId },
+                    briefScope(previous),
+                  ),
+              )
+            : state.lastBrief;
+        const brief = resolveBrief(args, continued);
         const scale = (asString(args['scale']) as ComponentScale | undefined) ?? 'adaptive';
         const distributionArg = asString(args['distribution']);
         if (
@@ -1310,7 +1328,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             );
           }
           chosenDirection = found;
-        } else if (!statesBrief || briefMatchesScope(brief, briefScope(state.lastDirectionsBrief))) {
+        } else if (
+          briefMatchesScope(brief, briefScope(state.lastDirectionsBrief)) ||
+          (!statesBrief && continued && briefMatchesScope(continued, briefScope(state.lastDirectionsBrief)))
+        ) {
           chosenDirection = state.directions[state.directions.length - 1];
         }
 
@@ -1323,15 +1344,9 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           pendingTargetsDirection &&
           directionId !== state.pendingFeedbackTargetId;
 
-        const requestedSlug = brief.name ? slugify(brief.name) : undefined;
         const picksPendingDirection = pendingTargetsDirection && directionId === state.pendingFeedbackTargetId;
         const briefMatchesPending =
-          picksPendingDirection ||
-          (briefMatchesScope(brief, state.pendingFeedbackBriefScope) &&
-            (!state.pendingFeedbackTargetId ||
-              pendingTargetsDirection ||
-              requestedSlug === undefined ||
-              requestedSlug === state.pendingFeedbackTargetId));
+          picksPendingDirection || briefMatchesScope(brief, state.pendingFeedbackBriefScope);
 
         const shouldApplyPendingFeedback =
           state.pendingFeedbackTokens.size > 0 &&
@@ -1372,6 +1387,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           outDir,
         );
 
+        state.lastBrief = brief;
         state.activeCandidateSource = 'spec';
         // Feedback recorded for another project stays pending until that project is generated again.
         if (briefMatchesPending) {

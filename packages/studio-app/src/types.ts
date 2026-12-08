@@ -128,6 +128,8 @@ export interface StudioFigmaSyncRecord {
   tokenUpdateCount?: number;
 }
 
+export type StudioProjectBrief = Pick<ProjectBrief, 'prompt' | 'domain' | 'locale' | 'name'>;
+
 export interface PersistedStudioState {
   schemaVersion: '1.0.0';
   workspaceId: string;
@@ -136,7 +138,8 @@ export interface PersistedStudioState {
   history: StudioHistoryEntry[];
   undoStack: StudioUndoSnapshot[];
   directions: DirectionCandidate[];
-  directionsBrief?: Pick<ProjectBrief, 'prompt' | 'domain' | 'locale' | 'name'>;
+  directionsBrief?: StudioProjectBrief;
+  lastBrief?: StudioProjectBrief;
   diversityReport: DirectionDiversityReport | null;
   lastRemix: RemixResult | null;
   lastFeedback: EmotionalFeedbackInterpretation | null;

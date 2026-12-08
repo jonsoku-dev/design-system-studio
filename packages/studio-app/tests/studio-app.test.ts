@@ -2936,4 +2936,22 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     const state = await requestJson<StudioBootstrapPayload>(restarted.url, '/api/state');
     expect(state.data.lastDesignMd).toBe(readFileSync(path.join(second.data.outputDir, 'DESIGN.md'), 'utf8'));
   }, 30_000);
+
+  it('M24 regression: a reworded prompt with the same domain and locale keeps the project name', async () => {
+    const server = await startTrackedServer(createTempProjectDir('dss-studio-m24-'));
+    const post = <T>(pathname: string, body: Record<string, unknown>) =>
+      requestJson<T>(server.url, pathname, { method: 'POST', body });
+    type Generated = { outputDir: string; spec: { name: string } };
+    const fintech = { domain: 'fintech', locale: 'ko-KR' };
+    const reworded = { ...fintech, prompt: '정산 화면을 더 차분하게' };
+
+    await post('/api/generate/directions', { ...fintech, prompt: '브랜드명: 한결 페이, 정산 서비스' });
+    const first = await post<Generated>('/api/generate/system', reworded);
+    expect(first.data.spec.name).toBe('한결 페이');
+
+    const renamed = await post<Generated>('/api/generate/system', { ...fintech, prompt: '브랜드명: 바른 은행' });
+    expect(renamed.data.spec.name).toBe('바른 은행');
+    const second = await post<Generated>('/api/generate/system', reworded);
+    expect([second.data.spec.name, second.data.outputDir]).toEqual(['바른 은행', renamed.data.outputDir]);
+  }, 30_000);
 });
