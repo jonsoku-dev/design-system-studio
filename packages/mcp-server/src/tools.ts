@@ -37,7 +37,15 @@ import {
   evaluateDesignSystem,
   executeNpmPublish,
   extractExplicitBrandNameFromPrompt,
-  findContinuedProject,
+  addFeedback,
+  applyRemix,
+  commitGeneration,
+  commitProposal,
+  deterministicHash,
+  findDirectionsRecord,
+  overlayTokens,
+  resolveProject,
+  type ProjectRequest,
   extractFromCodebase,
   finalizeInterviewToBrief,
   fixAntiSlopIssues,
@@ -151,10 +159,6 @@ import {
   persistGovernanceState,
   saveApprovalReport,
   syncGovernanceStateFromDisk,
-  activateProject,
-  findProjectOfSpec,
-  type PendingFeedback,
-  type SessionProject,
   type StudioRuntimeState,
 } from './state.js';
 
@@ -785,45 +789,31 @@ function resolveBrief(args: Record<string, unknown>, continued?: ProjectBrief | 
   };
 }
 
-/** Resolves the brief of a call and the session project it continues, if any. */
-function resolveProject(
+function readProjectRequest(
   args: Record<string, unknown>,
   state: StudioRuntimeState,
   directionId?: string,
-): { brief: ProjectBrief; continued: SessionProject | undefined; project: SessionProject } {
-  const identityOf = (project: SessionProject): ProjectBrief => project.brief;
+): ProjectRequest {
   const briefArg = asRecord(args['brief']);
-  const resolved = resolveBrief(args);
-  const stated = {
-    projectId: asString(briefArg?.['projectId']) ?? asString(args['projectId']),
-    name: resolved.name,
-    domain: (asString(briefArg?.['domain']) ?? asString(args['domain'])) as DomainKind | undefined,
-    locale: (asString(briefArg?.['locale']) ?? asString(args['locale'])) as LocaleCode | undefined,
+  return {
+    stated: {
+      projectId: asString(briefArg?.['projectId']) ?? asString(args['projectId']),
+      name: resolveBrief(args).name,
+      domain: (asString(briefArg?.['domain']) ?? asString(args['domain'])) as DomainKind | undefined,
+      locale: (asString(briefArg?.['locale']) ?? asString(args['locale'])) as LocaleCode | undefined,
+    },
+    statesBrief: ['brief', 'prompt', 'domain', 'locale', 'projectId'].some((key) => args[key] !== undefined),
+    directionId,
+    looseDirections: state.directions,
+    resolveBrief: (continued) => resolveBrief(args, continued),
   };
-  const statesBrief = ['brief', 'prompt', 'domain', 'locale', 'projectId'].some((key) => args[key] !== undefined);
+}
 
-  let continued =
-    statesBrief || stated.name
-      ? findContinuedProject(stated, resolved, state.projects, identityOf)
-      : state.projects[0];
-  if (directionId) {
-    const identified = continued && (stated.name || stated.projectId || (stated.domain && stated.locale));
-    if (!identified && !continued?.directions.some((direction) => direction.id === directionId)) {
-      continued = state.directionsProject ?? undefined;
-    }
-  } else if (!statesBrief) {
-    // Only a new name was stated, so the current project is renamed.
-    continued ??= state.projects[0];
-  }
-
-  const brief = resolveBrief(args, continued?.brief);
-  const project = findContinuedProject(brief, brief, state.projects, identityOf) ?? {
-    brief,
-    directions: [],
-    directionId: null,
-    feedback: null,
-  };
-  return { brief, continued, project };
+/** Project IDs are compared exactly, so IDs that slug alike ("team.a", "team-a") still need separate folders. */
+function projectFolder(brief: ProjectBrief): string {
+  const slug = slugify(brief.projectId);
+  const id = slug === brief.projectId ? slug : `${slug}-${deterministicHash(brief.projectId).toString(36)}`;
+  return brief.name ? `${id}--${slugify(brief.name)}` : id;
 }
 
 function resolveSpec(args: Record<string, unknown>, state: StudioRuntimeState): DesignSystemSpec {
@@ -1011,14 +1001,15 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         },
       },
       handler: (args, state) => {
-        const { brief, project } = resolveProject(args, state);
+        const resolved = resolveProject(state.projects, readProjectRequest(args, state));
+        const { brief } = resolved;
         const candidates = generateThreeDirections({ brief });
         const diversity = validateDirectionDiversity(candidates);
-        project.brief = brief;
-        project.directions = candidates;
-        project.directionId = null;
-        project.feedback = null;
-        activateProject(state, project);
+        state.projects = commitProposal(state.projects, resolved, {
+          directions: candidates,
+          directionId: candidates.at(-1)!.id,
+        });
+        state.directions = candidates;
         state.activeCandidateSource = 'direction';
 
         const writtenFiles: string[] = [];
@@ -1108,11 +1099,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const result = remixDirections(candidates, selection);
         state.directions = [...candidates.filter((c) => c.id !== result.candidate.id), result.candidate];
         state.activeCandidateSource = 'direction';
-        if (state.directionsProject) {
-          state.directionsProject.directions = state.directions;
-          state.directionsProject.directionId = null;
-          state.directionsProject.feedback = null;
-        }
+        const record = findDirectionsRecord(state.projects);
+        if (record) applyRemix(record, state.directions, result.candidate.id);
         return {
           candidate: {
             id: result.candidate.id,
@@ -1189,22 +1177,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
                 : 'No active DesignSystemSpec found. Call dss_generate_system first or pass "spec".',
             );
           }
-          const continuesFeedback =
-            state.directionsProject?.feedback?.targetId === dir.id && state.activeSpec?.id === dir.id;
-          spec = continuesFeedback ? state.activeSpec! : synthesizeSpecFromDirection(dir);
+          const earlier = findDirectionsRecord(state.projects)?.feedback.find((entry) => entry.directionId === dir.id);
+          const preview = synthesizeSpecFromDirection(dir);
+          spec = { ...preview, tokens: overlayTokens(preview.tokens, earlier?.tokens ?? []) };
         }
 
-        // A spec from outside the session has no project to regenerate, so its feedback lives only in the spec.
-        const project = findProjectOfSpec(state, spec);
-        const pending: PendingFeedback =
-          project?.feedback?.targetId === spec.id
-            ? project.feedback
-            : {
-                targetId: spec.id,
-                directionId: state.directions.some((d) => d.id === spec.id) ? spec.id : (project?.directionId ?? null),
-                tokens: new Map(),
-                decisions: [],
-              };
         const prevDecisionCount = spec.decisions.length;
         const result = interpretEmotionalFeedback(feedback, spec);
         const allDeltas = [
@@ -1213,15 +1190,13 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           ...result.motionDeltas,
           ...result.typographyDeltas,
         ];
-        for (const delta of allDeltas) {
-          const updatedToken = result.updatedSpec.tokens.find((t) => t.name === delta.property);
-          if (updatedToken) {
-            pending.tokens.set(updatedToken.name, structuredClone(updatedToken));
-          }
-        }
-        const newDecisions = result.updatedSpec.decisions.slice(prevDecisionCount);
-        pending.decisions.push(...structuredClone(newDecisions));
-        if (project) project.feedback = pending;
+        const changed = new Set(allDeltas.map((delta) => delta.property));
+        addFeedback(
+          state.projects,
+          spec,
+          result.updatedSpec.tokens.filter((token) => changed.has(token.name)),
+          result.updatedSpec.decisions.slice(prevDecisionCount),
+        );
 
         const rev = state.pushSpecRevision(
           result.updatedSpec,
@@ -1255,7 +1230,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       definition: {
         name: 'dss_generate_system',
         description:
-          'Generate a complete Design System bundle (SSOT spec, AI manifest, DTCG tokens, CSS custom properties, React TSX components, branded Docs Site + Playground, Figma assets JSON, and desktop/mobile service examples). Call it with systemName or brief.projectId to continue that project, with directionId to continue the proposed project, or with neither and no brief to continue the last project. An unnamed brief continues the last project with the same domain and locale, so give each separate project its own systemName or brief.projectId. A project keeps its chosen direction and feedback until you propose new directions or pick another one.',
+          'Generate a complete Design System bundle (SSOT spec, AI manifest, DTCG tokens, CSS custom properties, React TSX components, branded Docs Site + Playground, Figma assets JSON, and desktop/mobile service examples). Call it with systemName or brief.projectId to continue that project, with directionId to continue the proposed project, or with neither and no brief to continue the last project. An unnamed brief continues the last project with the same domain and locale, so give each separate project its own systemName or brief.projectId. A project keeps its chosen direction, and each direction keeps the feedback given on it, until you propose new directions.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -1283,7 +1258,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
       handler: (args, state) => {
         const directionId = asString(args['directionId']);
-        const { brief, continued, project } = resolveProject(args, state, directionId);
+        const resolved = resolveProject(state.projects, readProjectRequest(args, state, directionId));
+        const { brief, direction: chosenDirection, feedback } = resolved;
         const scale = (asString(args['scale']) as ComponentScale | undefined) ?? 'adaptive';
         const distributionArg = asString(args['distribution']);
         if (
@@ -1298,43 +1274,19 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         }
         const distribution = distributionArg as DistributionAxis | undefined;
         const version = asString(args['version']) ?? '1.0.0';
-        if (!state.directionsProject) {
-          // Remixed inline candidates belong to no project until the first generation uses them.
-          project.directions = state.directions;
-        }
-        const directionOwner = directionId
-          ? ([project, continued, state.directionsProject].find((p) => p?.directions.some((d) => d.id === directionId)) ??
-            project)
-          : // A renamed project keeps the directions it continues from.
-            project.directions.length > 0
-            ? project
-            : (continued ?? project);
-        const wantedDirectionIds = directionId
-          ? [directionId]
-          : [directionOwner.feedback?.directionId, directionOwner.directionId, directionOwner.directions.at(-1)?.id];
-        const chosenDirection = wantedDirectionIds
-          .map((id) => directionOwner.directions.find((d) => d.id === id))
-          .find((d) => d !== undefined);
         if (directionId && !chosenDirection) {
           throw new Error(
             `Cached direction "${directionId}" not found. Call dss_propose_directions / dss_remix_directions first or omit "directionId".`,
           );
         }
 
-        const feedback = [directionOwner.feedback, project.feedback].find(
-          (pending) => pending && pending.directionId === (chosenDirection?.id ?? null),
-        );
-        const tokenOverrides = feedback ? structuredClone([...feedback.tokens.values()]) : undefined;
+        const tokenOverrides = feedback ? structuredClone(feedback.tokens) : undefined;
         const extraDecisions = feedback ? structuredClone(feedback.decisions) : undefined;
 
         const outDirArg = asString(args['outDir']);
         const outDir = outDirArg
           ? resolveSafeOutputPath(outDirArg, state)
-          : path.join(
-              state.paths.stateDir,
-              'generated',
-              [brief.projectId, brief.name].flatMap((part) => (part ? [slugify(part)] : [])).join('--'),
-            );
+          : path.join(state.paths.stateDir, 'generated', projectFolder(brief));
 
         const report = generateDesignSystemBundle(
           {
@@ -1351,14 +1303,13 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         );
 
         state.activeCandidateSource = 'spec';
-        // Regenerating the project from the same direction keeps its feedback.
-        project.feedback = feedback ? { ...structuredClone(feedback), targetId: report.spec.id } : null;
-        project.brief = brief;
-        if (chosenDirection) {
-          project.directions = directionOwner.directions;
-          project.directionId = chosenDirection.id;
-        }
-        activateProject(state, project);
+        state.projects = commitGeneration(state.projects, resolved, {
+          directions: [],
+          directionId: null,
+          generatedFrom: [],
+          feedback: [],
+        });
+        state.directions = findDirectionsRecord(state.projects)?.directions ?? state.directions;
 
         const rev = state.pushSpecRevision(
           report.spec,

@@ -611,7 +611,8 @@ const GENERIC_EXPLICIT_BRAND_BLOCKLIST = new Set([
 
 function isValidExplicitBrandCandidate(raw: string): boolean {
   const trimmed = raw.trim();
-  if (trimmed.length < 2 || trimmed.length > 48) return false;
+  // A single character is a name in Korean or Japanese ("숨"), but not in Latin script.
+  if (trimmed.length > 48 || /^[\x00-\x7F]?$/.test(trimmed)) return false;
   if (!/\p{L}/u.test(trimmed)) return false;
   if (/^https?:\/\//i.test(trimmed)) return false;
   if (/[\\/]/.test(trimmed) || /\.(?:css|scss|json|tsx?|jsx?|html|md|svg|pdf)$/i.test(trimmed)) {
@@ -629,15 +630,15 @@ const BRAND_LABEL =
 const LATIN = '[A-Za-z0-9\\u00C0-\\u024F]';
 // Single quotes touching a Latin letter on the outside are apostrophes ("don't", "users'"), not quotation marks.
 const singleQuoted = (open: string, close: string): string =>
-  `(?<!${LATIN})${open}((?:[^${open}${close}\\n]|(?<=${LATIN})${close}(?=${LATIN})){2,48})${close}(?!${LATIN})`;
+  `(?<!${LATIN})${open}((?:[^${open}${close}\\n]|(?<=${LATIN})${close}(?=${LATIN})){1,48})${close}(?!${LATIN})`;
 const QUOTED_NAME = [
-  '"([^"\\n]{2,48})"',
-  '“([^”\\n]{2,48})”',
+  '"([^"\\n]{1,48})"',
+  '“([^”\\n]{1,48})”',
   singleQuoted("'", "'"),
   singleQuoted('‘', '’'),
-  '`([^`\\n]{2,48})`',
-  '「([^」\\n]{2,48})」',
-  '『([^』\\n]{2,48})』',
+  '`([^`\\n]{1,48})`',
+  '「([^」\\n]{1,48})」',
+  '『([^』\\n]{1,48})』',
 ].join('|');
 
 /**
@@ -646,52 +647,20 @@ const QUOTED_NAME = [
  */
 export function extractExplicitBrandNameFromPrompt(prompt: string): string | undefined {
   const text = prompt.normalize('NFC').trim();
-  const patterns = [
-    `${BRAND_LABEL}\\s*(?:은|는|は|is)?\\s*[:：]?\\s*(?:${QUOTED_NAME})`,
-    `${BRAND_LABEL}\\s*[:：]\\s*([\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M} ._+#&!'’・-]{1,40})`,
-  ];
-  for (const pattern of patterns) {
-    const candidate = text
-      .match(new RegExp(pattern, 'iu'))
-      ?.slice(1)
-      .find((group) => group !== undefined)
-      // The name ends at a sentence break ("Acme. Build…", not "St. Marks" or "J. Crew") or at " for …".
-      ?.split(/(?<!\b(?:St|Dr|Mr|Mrs|Ms|\p{Lu}))\.\s|\sfor\s/u)[0]
-      ?.replace(/[.\s]+$/, '');
+  const quoted = text
+    .match(new RegExp(`${BRAND_LABEL}\\s*(?:은|는|は|is)?\\s*[:：]?\\s*(?:${QUOTED_NAME})`, 'iu'))
+    ?.slice(1)
+    .find((group) => group !== undefined)
+    ?.trim();
+  const unquoted = text
+    .match(new RegExp(`${BRAND_LABEL}\\s*[:：]\\s*([\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M} ._+#&!'’・-]{0,40})`, 'iu'))?.[1]
+    // The name ends at a sentence break ("Acme. Build…", not "St. Marks" or "J. Crew") or at " for …".
+    ?.split(/(?<!\b(?:St|Dr|Mr|Mrs|Ms|\p{Lu}))\.\s|\sfor\s/u)[0]
+    ?.replace(/[.\s]+$/, '');
+  for (const candidate of [quoted, unquoted]) {
     if (candidate && isValidExplicitBrandCandidate(candidate)) return candidate;
   }
   return undefined;
-}
-
-type ProjectIdentity = Partial<Pick<ProjectBrief, 'domain' | 'locale' | 'name' | 'projectId'>>;
-
-/**
- * Finds the earlier project that a call continues. `earlier` is ordered most recent first.
- *
- * `stated` holds only what the caller said, and an earlier project that contradicts it never matches. A stated name or
- * project ID identifies the project. Otherwise the domain and locale in `resolved`, which may be inferred, must match.
- */
-export function findContinuedProject<P>(
-  stated: ProjectIdentity,
-  resolved: Pick<ProjectBrief, 'domain' | 'locale'>,
-  earlier: readonly P[],
-  identityOf: (project: P) => ProjectIdentity,
-): P | undefined {
-  const slug = stated.name ? slugify(stated.name) : undefined;
-  const possible = earlier.filter((project) => {
-    const known = identityOf(project);
-    return (
-      (!stated.domain || known.domain === stated.domain) &&
-      (!stated.locale || known.locale === stated.locale) &&
-      (!stated.projectId || known.projectId === stated.projectId) &&
-      (!slug || !known.name || slugify(known.name) === slug)
-    );
-  });
-  const sharesSetting = (project: P): boolean =>
-    identityOf(project).domain === resolved.domain && identityOf(project).locale === resolved.locale;
-  const sameName = slug ? possible.filter((project) => identityOf(project).name) : [];
-  const identified = sameName.length > 0 || !stated.projectId ? sameName : possible;
-  return identified.find(sharesSetting) ?? identified[0] ?? possible.find(sharesSetting);
 }
 
 export function createInterviewSession(

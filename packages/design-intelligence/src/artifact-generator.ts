@@ -2446,6 +2446,7 @@ export function generateDesignSystemBundle(
       brandFamilyId: input.brief.brandFamilyId,
       visibility: input.brief.visibility ?? 'public',
       ...(input.brief.name || input.brief.existingBrand ? {} : { autoNamed: true }),
+      ...(input.chosenDirection ? { directionId: input.chosenDirection.id } : {}),
     },
   };
 

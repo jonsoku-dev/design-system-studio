@@ -33,8 +33,10 @@ const PROJECTS: Array<{ full: Record<string, unknown>; short: Record<string, unk
     full: { prompt: '学習サービス', domain: 'education', locale: 'ja-JP' },
     short: { domain: 'education', locale: 'ja-JP' },
   },
+  // Unnamed, with the domain and locale a call without a brief would default to.
+  { full: { prompt: 'Modern web design system' }, short: { domain: 'universal', locale: 'en-US' } },
 ];
-const ACTIONS = ['generate', 'propose', 'generateDirection', 'feedback', 'directionFeedback', 'remix', 'pickDirection'] as const;
+const ACTIONS = ['generate', 'propose', 'generateDirection', 'feedback', 'directionFeedback', 'remix', 'pickDirection', 'rename'] as const;
 const FORMS = ['full', 'short', 'reworded'] as const;
 type Step = { project: number; action: (typeof ACTIONS)[number]; form: (typeof FORMS)[number] };
 
@@ -63,8 +65,8 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
             ? short
             : { ...short, prompt: 'Make it calmer' };
       introduced.add(project);
-      const generate = async (extra: Record<string, unknown> = {}) => {
-        const made = await call('dss_generate_system', { ...brief, scale: 'starter', ...extra });
+      const generate = async (extra: Record<string, unknown> = {}, stated: Record<string, unknown> = brief) => {
+        const made = await call('dss_generate_system', { ...stated, scale: 'starter', ...extra });
         results.set(project, [
           ...(results.get(project) ?? []),
           {
@@ -78,6 +80,10 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
         ]);
       };
       if (action === 'generate') await generate();
+      if (action === 'rename') {
+        await generate();
+        await generate({}, { systemName: `Renamed ${project}` });
+      }
       if (action === 'feedback') {
         await generate();
         await call('dss_apply_feedback', { feedback: project % 2 ? '답답해' : '좀 더 쫀득하게' });

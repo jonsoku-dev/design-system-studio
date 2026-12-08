@@ -8,6 +8,7 @@ export * from './preferences.js';
 export * from './architecture-and-brand.js';
 export * from './culture-type-motion-writing.js';
 export * from './directions.js';
+export * from './project-records.js';
 export * from './artifact-generator.js';
 export * from './evaluator.js';
 export * from './anti-slop.js';

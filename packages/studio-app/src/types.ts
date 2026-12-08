@@ -30,6 +30,8 @@ import type {
   NpmPublishCommandRunner,
   PreferenceEntry,
   ProjectBrief,
+  ProjectFeedback,
+  ProjectRecord,
   RemixResult,
   RemixSelection,
 } from '@dss/design-intelligence';
@@ -92,6 +94,8 @@ export interface StudioUndoSnapshot {
   timestamp: string;
   label: string;
   spec: DesignSystemSpec;
+  /** Feedback remembered for the project of `spec`. */
+  feedback?: ProjectFeedback[];
 }
 
 export interface StudioExtensionRecord {
@@ -130,14 +134,10 @@ export interface StudioFigmaSyncRecord {
 
 export type StudioProjectBrief = Pick<ProjectBrief, 'prompt' | 'domain' | 'locale' | 'name'>;
 
-/** Everything Studio remembers about one project. */
-export interface StudioProject {
-  brief: StudioProjectBrief;
-  directions: DirectionCandidate[];
+/** A project record with what the Studio Generate tab shows. `directions` includes the remixed candidate. */
+export interface StudioProject extends ProjectRecord {
   diversityReport: DirectionDiversityReport | null;
   lastRemix: RemixResult | null;
-  /** The direction last generated from or remixed. */
-  directionId: string | null;
 }
 
 export interface PersistedStudioState {
