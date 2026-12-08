@@ -3010,4 +3010,25 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       'direction-b',
     ]);
   }, 30_000);
+
+  it('M29 regressions: Studio keeps the stated name over a prompt label, and undo does not revive replaced feedback', async () => {
+    const server = await startTrackedServer(createTempProjectDir('dss-studio-m29-'));
+    type Generated = { spec: { name: string; tokens: unknown[] } };
+    const post = async <T>(pathname: string, body: Record<string, unknown>): Promise<T> => {
+      const res = await requestJson<T>(server.url, pathname, { method: 'POST', body });
+      expect(res.status).toBe(200);
+      return res.data;
+    };
+    const brief = { prompt: '브랜드명: 한결 페이 정산 앱', domain: 'fintech', locale: 'ko-KR', brandName: '한결 페이' };
+    await post('/api/generate/directions', brief);
+    const first = await post<Generated>('/api/generate/system', { directionId: 'direction-a' });
+    expect(first.spec.name).toBe('한결 페이');
+
+    await post('/api/generate/feedback', { feedback: '답답해' });
+    await post('/api/generate/feedback', { feedback: '좀 더 쫀득하게' });
+    await post('/api/generate/directions', brief);
+    await post('/api/ssot/undo', {});
+    const second = await post<Generated>('/api/generate/system', { directionId: 'direction-a' });
+    expect(second.spec.tokens).toEqual(first.spec.tokens);
+  }, 30_000);
 });

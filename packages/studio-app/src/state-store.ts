@@ -61,9 +61,11 @@ import {
   applyRemix,
   commitGeneration,
   commitProposal,
+  findDirectionOfSpec,
   findDirectionsRecord,
-  findRecordOfSpec,
   resolveProject,
+  restoreFeedback,
+  snapshotFeedback,
   type ResolvedProject,
   fixAntiSlopIssues,
   generateDesignMd,
@@ -1407,6 +1409,7 @@ export class StudioStateStore {
             ? parsed.projects.filter(
                 (project) =>
                   project?.brief &&
+                  project.directionVersions &&
                   [project.directions, project.generatedFrom, project.feedback].every(Array.isArray),
               )
             : [],
@@ -1939,7 +1942,7 @@ export class StudioStateStore {
       timestamp: new Date().toISOString(),
       label,
       spec: deepClone(this.state.activeSpec),
-      feedback: structuredClone(findRecordOfSpec(this.state.projects, this.state.activeSpec)?.feedback),
+      feedback: snapshotFeedback(this.state.projects, this.state.activeSpec),
     });
     if (this.state.undoStack.length > MAX_UNDO_DEPTH) {
       this.state.undoStack.shift();
@@ -2164,11 +2167,6 @@ export class StudioStateStore {
     return project?.directions.filter((direction) => direction.id !== project.lastRemix?.candidate.id) ?? [];
   }
 
-  private findCurrentDirection(): DirectionCandidate | undefined {
-    const project = this.state.projects[0];
-    return project?.directions.find((direction) => direction.id === project.directionId);
-  }
-
   private resolveProject(
     input: Pick<GenerateSystemInput, 'prompt' | 'domain' | 'locale' | 'brandName' | 'directionId'>,
   ): ResolvedProject<StudioProject> {
@@ -2188,7 +2186,8 @@ export class StudioStateStore {
         ...derivedBrief,
         domain: domain ?? derivedBrief.domain,
         locale: locale ?? derivedBrief.locale,
-        name: input.brandName?.trim() || derivedBrief.name || sameProject?.name,
+        // A label in a continued prompt does not override the project's name.
+        name: input.brandName?.trim() || (input.prompt?.trim() ? derivedBrief.name : undefined) || sameProject?.name,
       };
     };
     return resolveProject(this.state.projects, {
@@ -2337,10 +2336,6 @@ export class StudioStateStore {
 
     this.state.activeSpec = report.spec;
     this.state.projects = commitGeneration(this.state.projects, resolved, {
-      directions: [],
-      directionId: null,
-      generatedFrom: [],
-      feedback: [],
       diversityReport: null,
       lastRemix: null,
     });
@@ -2586,8 +2581,7 @@ export class StudioStateStore {
     }
 
     this.state.activeSpec = snapshot.spec;
-    const restoredRecord = findRecordOfSpec(this.state.projects, snapshot.spec);
-    if (restoredRecord && snapshot.feedback) restoredRecord.feedback = snapshot.feedback;
+    restoreFeedback(this.state.projects, snapshot.spec, snapshot.feedback);
     this.projectActiveSpecIntoGraph(this.graphStore, this.state.activeSpec);
 
     this.pushHistory({
@@ -3676,7 +3670,7 @@ export class StudioStateStore {
       css: input.css,
       designMd: input.designMd !== undefined ? input.designMd : this.lastDesignMd,
       spec: input.spec ?? this.state.activeSpec,
-      direction: input.direction ?? this.findCurrentDirection(),
+      direction: input.direction ?? findDirectionOfSpec(this.state.projects, input.spec ?? this.state.activeSpec),
       archetype: input.archetype,
       colorPairs: input.colorPairs,
       evidence: input.evidence,
@@ -3723,7 +3717,7 @@ export class StudioStateStore {
     }
     const markdown = generateDesignMd({
       spec: this.state.activeSpec,
-      direction: this.findCurrentDirection(),
+      direction: findDirectionOfSpec(this.state.projects, this.state.activeSpec),
       archetype: input.archetype,
       forbiddenCliches: input.forbiddenCliches,
     });

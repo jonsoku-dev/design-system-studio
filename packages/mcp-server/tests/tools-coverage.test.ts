@@ -3261,4 +3261,49 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       await server.close();
     }
   }, 45_000);
+
+  it('M29 regressions: stated names outlive prompt labels, and other tools keep or restore feedback', async () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'dss-m29-mcp-'));
+    tempDirs.push(tmp);
+    const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, 'state') });
+    const call = async (tool: string, args: Record<string, unknown>) => {
+      const res = await server.callTool(tool, args);
+      expect(res.isError, `${tool}: ${JSON.stringify(res.content)}`).toBe(false);
+      return res.structuredContent as Record<string, any>;
+    };
+    try {
+      const brief = { prompt: '브랜드명: 한결 페이 정산 앱', domain: 'fintech', locale: 'ko-KR', systemName: '한결 페이' };
+      await call('dss_propose_directions', brief);
+      expect((await call('dss_generate_system', { directionId: 'direction-a' }))['systemName']).toBe('한결 페이');
+      await call('dss_generate_system', { systemName: 'Foo' });
+      expect((await call('dss_generate_system', {}))['systemName']).toBe('Foo');
+
+      const plain = await call('dss_generate_system', { systemName: '한결 페이' });
+      const feedback = await call('dss_apply_feedback', { feedback: '답답해' });
+      await call('dss_record_decision', { title: 'Keep it', purpose: 'Test', chosen: 'Yes', alternatives: [] });
+      await call('dss_edit_ssot', {
+        edits: [{ propertyPath: 'tokens.color-brand-primary', value: '#0F4C81', channel: 'studio', rationale: 'Test' }],
+      });
+      const improved = await call('dss_generate_system', { systemName: '한결 페이' });
+      expect(improved['feedbackApplied']).toBe(true);
+
+      await call('dss_history_rollback', { action: 'rollback', targetRevision: plain['revision'] });
+      const rolledBack = await call('dss_generate_system', { systemName: '한결 페이' });
+      expect(rolledBack['feedbackApplied']).toBe(false);
+      expect(rolledBack['spec'].tokens).toEqual(plain['spec'].tokens);
+      await call('dss_history_rollback', { action: 'rollback', targetRevision: feedback['revision'] });
+      expect((await call('dss_generate_system', { systemName: '한결 페이' }))['spec'].tokens).toEqual(improved['spec'].tokens);
+
+      await call('dss_propose_directions', brief);
+      await call('dss_history_rollback', { action: 'rollback', targetRevision: feedback['revision'] });
+      expect((await call('dss_generate_system', { systemName: '한결 페이', directionId: 'direction-a' }))['feedbackApplied']).toBe(false);
+
+      const remix = await call('dss_remix_directions', { atmosphereFrom: 'direction-a', buttonsFrom: 'direction-b' });
+      await call('dss_propose_directions', { prompt: 'Learning', domain: 'education', locale: 'en-US', systemName: 'Learn' });
+      const borrowed = await call('dss_generate_system', { systemName: 'Learn', directionId: remix['candidate'].id });
+      expect(borrowed['appliedDirectionId']).toBe(remix['candidate'].id);
+    } finally {
+      await server.close();
+    }
+  }, 45_000);
 });

@@ -988,7 +988,6 @@ export const STUDIO_CLIENT_JS = String.raw`
         : 'No recorded changes yet.';
     } else if (state.activeBottomTab === 'history') {
       el.innerHTML = hist
-        .slice(0, 6)
         .map((h) => '<span class="chip">' + esc(h.action + ': ' + h.summary) + '</span>')
         .join(' ');
     } else if (state.activeBottomTab === 'compare') {

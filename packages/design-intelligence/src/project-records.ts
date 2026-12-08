@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { DecisionRationale, DesignSystemSpec, TokenEntry } from '@dss/core-graph';
 import type { DirectionCandidate } from './directions.js';
 import { slugify, type ProjectBrief } from './types.js';
@@ -18,7 +19,12 @@ export interface ProjectRecord {
   /** Directions that systems were generated from since they were proposed. */
   generatedFrom: Array<string | null>;
   feedback: ProjectFeedback[];
+  /** Changes when a direction is replaced under the same ID. The key for "no direction" is "". */
+  directionVersions: Record<string, string>;
 }
+
+/** The feedback of a project at one point in its spec history. */
+export type FeedbackSnapshot = Pick<ProjectRecord, 'feedback' | 'directionVersions'>;
 
 export type ProjectIdentity = Partial<Pick<ProjectBrief, 'domain' | 'locale' | 'name' | 'projectId'>>;
 
@@ -43,6 +49,9 @@ export interface ResolvedProject<R extends ProjectRecord> {
   direction: DirectionCandidate | undefined;
   feedback: ProjectFeedback | undefined;
 }
+
+const versionDirections = (directions: readonly DirectionCandidate[]): Record<string, string> =>
+  Object.fromEntries(['', ...directions.map((direction) => direction.id)].map((id) => [id, randomUUID()]));
 
 const nameSlug = (identity: ProjectIdentity): string | undefined =>
   identity.name ? slugify(identity.name) : undefined;
@@ -115,11 +124,11 @@ export function resolveProject<R extends ProjectRecord>(
           directionId: request.looseDirections.at(-1)!.id,
           generatedFrom: [],
           feedback: [],
+          directionVersions: versionDirections(request.looseDirections),
         }
       : undefined;
-  const owners = [record, continued, proposed, loose];
   const source = directionId
-    ? owners.find(hasDirection)
+    ? [record, continued, proposed, ...records, loose].find(hasDirection)
     : (findDirectionsRecord([record, continued, loose].filter((r): r is R => r !== undefined)) ?? record ?? continued);
   const wantedId = directionId ?? source?.directionId;
   const direction = source?.directions.find((candidate) => candidate.id === wantedId);
@@ -131,9 +140,15 @@ export function resolveProject<R extends ProjectRecord>(
 export function commitProposal<R extends ProjectRecord>(
   records: readonly R[],
   { brief, record }: ResolvedProject<R>,
-  proposal: Omit<R, 'brief' | 'generatedFrom' | 'feedback'>,
+  proposal: Omit<R, 'brief' | 'generatedFrom' | 'feedback' | 'directionVersions'>,
 ): R[] {
-  const next = { ...proposal, brief, generatedFrom: [], feedback: [] } as unknown as R;
+  const next = {
+    ...proposal,
+    brief,
+    generatedFrom: [],
+    feedback: [],
+    directionVersions: versionDirections(proposal.directions),
+  } as unknown as R;
   return [next, ...records.filter((other) => other !== record)];
 }
 
@@ -141,12 +156,14 @@ export function commitProposal<R extends ProjectRecord>(
 export function commitGeneration<R extends ProjectRecord>(
   records: readonly R[],
   { brief, record, source, direction }: ResolvedProject<R>,
-  empty: Omit<R, 'brief'>,
+  extras: Omit<R, keyof ProjectRecord>,
 ): R[] {
-  const base = structuredClone(source ?? empty);
+  const base = structuredClone(
+    source ?? { directions: [], generatedFrom: [], feedback: [], directionVersions: versionDirections([]) },
+  );
   const directionId = direction?.id ?? null;
   const next = {
-    ...empty,
+    ...extras,
     ...base,
     brief,
     directionId,
@@ -161,6 +178,7 @@ export function applyRemix(record: ProjectRecord, directions: DirectionCandidate
   record.directionId = remixedId;
   record.generatedFrom = record.generatedFrom.filter((id) => id !== remixedId);
   record.feedback = record.feedback.filter((entry) => entry.directionId !== remixedId);
+  record.directionVersions[remixedId] = randomUUID();
 }
 
 /** Finds the project that a generated spec, or a preview spec made from a direction, belongs to. */
@@ -178,6 +196,41 @@ export function findRecordOfSpec<R extends ProjectRecord>(
       brief.locale === metadata['locale'] &&
       (metadata['autoNamed'] === true || nameSlug(brief) === spec.id),
   );
+}
+
+/** Finds the direction that a spec shows or was generated from, if it still exists. */
+export function findDirectionOfSpec(
+  records: readonly ProjectRecord[],
+  spec: DesignSystemSpec,
+): DirectionCandidate | undefined {
+  const record = findRecordOfSpec(records, spec);
+  const generatedFrom = record?.generatedFrom.find((id) => id !== null && id === spec.metadata?.['directionId']);
+  return record?.directions.find((direction) => direction.id === spec.id || direction.id === generatedFrom);
+}
+
+/** Copies the feedback of the project a spec belongs to, to restore together with that spec. */
+export function snapshotFeedback(
+  records: readonly ProjectRecord[],
+  spec: DesignSystemSpec,
+): FeedbackSnapshot | undefined {
+  const record = findRecordOfSpec(records, spec);
+  return record && structuredClone({ feedback: record.feedback, directionVersions: record.directionVersions });
+}
+
+/** Restores the feedback of a spec's project, except for directions that were replaced since the snapshot. */
+export function restoreFeedback(
+  records: readonly ProjectRecord[],
+  spec: DesignSystemSpec,
+  snapshot: FeedbackSnapshot | undefined,
+): void {
+  const record = findRecordOfSpec(records, spec);
+  if (!record || !snapshot) return;
+  const isUnchanged = ({ directionId }: ProjectFeedback): boolean =>
+    record.directionVersions[directionId ?? ''] === snapshot.directionVersions[directionId ?? ''];
+  record.feedback = [
+    ...record.feedback.filter((entry) => !isUnchanged(entry)),
+    ...structuredClone(snapshot.feedback.filter(isUnchanged)),
+  ];
 }
 
 /** Remembers feedback given on a spec, so that generating the project again keeps it. */

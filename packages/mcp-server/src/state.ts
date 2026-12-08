@@ -32,8 +32,9 @@ import {
   planNpmPublish,
   PreferenceStore,
   ReferencePathTraversalError,
-  findRecordOfSpec,
+  snapshotFeedback,
   type DirectionCandidate,
+  type FeedbackSnapshot,
   type InterviewSession,
   type NpmPublishCommandRunner,
   type ProjectRecord,
@@ -72,6 +73,8 @@ export interface SpecRevisionEntry {
   actor: string;
   summary: string;
   spec: DesignSystemSpec;
+  /** Feedback of the spec's project when the revision was made. */
+  feedback?: FeedbackSnapshot;
 }
 
 export interface HumanApprovalTokenRecord {
@@ -1219,14 +1222,11 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
         actor,
         summary,
         spec: cloned,
+        feedback: snapshotFeedback(state.projects, cloned),
       };
       state.specHistory.push(entry);
       state.activeSpec = cloned;
       state.activeCandidateSource = 'spec';
-      if (actor !== 'emotional-feedback' && actor !== 'dss_generate_system') {
-        const record = findRecordOfSpec(state.projects, cloned);
-        if (record) record.feedback = [];
-      }
 
       // Keep CommonSpecDiscoveryIndex updated so dss_ai_consume can find the latest system
       try {

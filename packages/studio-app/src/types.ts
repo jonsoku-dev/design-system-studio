@@ -25,12 +25,12 @@ import type {
   DirectionDiversityReport,
   DomainKind,
   EmotionalFeedbackInterpretation,
+  FeedbackSnapshot,
   InterviewMode,
   LocaleCode,
   NpmPublishCommandRunner,
   PreferenceEntry,
   ProjectBrief,
-  ProjectFeedback,
   ProjectRecord,
   RemixResult,
   RemixSelection,
@@ -95,7 +95,7 @@ export interface StudioUndoSnapshot {
   label: string;
   spec: DesignSystemSpec;
   /** Feedback remembered for the project of `spec`. */
-  feedback?: ProjectFeedback[];
+  feedback?: FeedbackSnapshot;
 }
 
 export interface StudioExtensionRecord {
