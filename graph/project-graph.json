@@ -3623,7 +3623,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/intake.ts",
-        "sha256": "bd2592d63a5f6cf49885794efeefc15128bf9957d490ddfee08f949af9282a25",
+        "sha256": "04146073aa476c798ad44146dd2c0b1b47312e33d531796177ead0610604c254",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -4003,7 +4003,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/tools.ts",
-        "sha256": "a1aa36eb2cba8e276499532b32fb67ebf42df1d6f9aa82a4d4b343a3b1ee1149",
+        "sha256": "6752fc782fa55bc501272fb438c84a41cf5bc9cfc9059f3827e07de8da88e749",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4456,7 +4456,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/state-store.ts",
-        "sha256": "2c26a3e7d4bd511acc10ed3d4fb5e4d1a9d3fdb761d8de52765857b263bbc12d",
+        "sha256": "f2a7f7fa1132902f4ff2149a4b2c6c9c89487204ac4104c7a3075dd4b3d0266e",
         "tags": [
           "source-module",
           "studio-app"
@@ -4474,7 +4474,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/types.ts",
-        "sha256": "535f61c70c25ff35d2acda84db5c93142f3f80378c08d4e8e3056f1b7293dc87",
+        "sha256": "032a3c6ca896623685f07ea4b830fd4270106a6987bce4edc4cbb26cd7179668",
         "tags": [
           "source-module",
           "studio-app"
@@ -4510,7 +4510,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/ui-html.ts",
-        "sha256": "059b3a8bc5c4687cb2a2cd23e4343891c5c171f0affd5273bfec4e5c210185a7",
+        "sha256": "cb8cf58e3d77100128ccb9799634ec4c3cef9e3cb102d56703fea7f2b0c171eb",
         "tags": [
           "source-module",
           "studio-app"
@@ -5192,7 +5192,7 @@
         "summary": "Vitest test suite in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/tests/intake-preferences-types.test.ts",
-        "sha256": "b91d0a1be664bfc2e5925e209eaff8be795a962cb88700efba1311d9010ac16d",
+        "sha256": "75e7a3dc162f3372c92e8f3f8846341440ae4103e2312b9a58aa7935721ba435",
         "tags": [
           "design-intelligence",
           "vitest"
@@ -5447,6 +5447,24 @@
         "sha256": "f7e87b165472e395650a5adc6406ceb431d48d931dfff263aa1cb25d2f7b8b42",
         "tags": [
           "self-improvement",
+          "vitest"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/project-isolation.test.ts@1.0.0",
+        "scope": "project",
+        "kind": "TestCase",
+        "slug": "packages/studio-app/tests/project-isolation.test.ts",
+        "version": "1.0.0",
+        "title": "project-isolation.test.ts",
+        "summary": "Vitest test suite in @dss/studio-app",
+        "status": "verified",
+        "sourcePath": "packages/studio-app/tests/project-isolation.test.ts",
+        "sha256": "53a02baf67c47faa7b27d99f45c63e496440f995b662d4da8da3d615cfa081ca",
+        "tags": [
+          "studio-app",
           "vitest"
         ],
         "createdAt": "2026-12-06",
@@ -15862,6 +15880,13 @@
         "source": "urn:dss:project:TestCase:packages/self-improvement/tests/worktree-scheduler-cohort-audit.test.ts@1.0.0",
         "relation": "tests",
         "target": "urn:dss:project:PolicyRule:P06@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/studio-app/tests/project-isolation.test.ts@1.0.0--tests-->urn:dss:project:Module:packages/studio-app@1.0.0",
+        "source": "urn:dss:project:TestCase:packages/studio-app/tests/project-isolation.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:Module:packages/studio-app@1.0.0",
         "createdAt": "2026-12-06"
       },
       {
