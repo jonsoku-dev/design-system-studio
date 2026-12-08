@@ -4383,7 +4383,7 @@
         "summary": "Source module in @dss/self-improvement",
         "status": "verified",
         "sourcePath": "packages/self-improvement/src/worktree-runner.ts",
-        "sha256": "6d7f0703fce4621d44b5457ff4cd1c618796319d5f21704a5934d3d8b26b52ae",
+        "sha256": "d70c4895a0ed7e54d902e517b0b7a8287491e77d16b7cab4b8a5a4baa44a94f0",
         "tags": [
           "self-improvement",
           "source-module"

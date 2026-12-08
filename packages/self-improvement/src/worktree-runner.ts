@@ -313,7 +313,8 @@ function buildSandboxedTestCommand(
         `--allow-fs-read=${realWorktree}`,
         `--allow-fs-write=${realWorktree}`,
         '--test',
-        '--test-isolation=none',
+        // Node 22 knows only this name. Later versions accept it as an alias.
+        '--experimental-test-isolation=none',
         '--',
         ...testArgs,
       ],
