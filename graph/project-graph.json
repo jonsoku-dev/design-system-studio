@@ -4112,7 +4112,7 @@
         "summary": "Source module in @dss/plugin-packager",
         "status": "verified",
         "sourcePath": "packages/plugin-packager/src/packager.ts",
-        "sha256": "e872d60bbe2ac0472e228ed897982b51347dec6db5099953843f5263848fdeb1",
+        "sha256": "850fb65c291e0ba753e19d9f8ec793bd7895421f8acb828d59080a27136b1194",
         "tags": [
           "plugin-packager",
           "source-module"

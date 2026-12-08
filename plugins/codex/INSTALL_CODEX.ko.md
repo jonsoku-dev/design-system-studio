@@ -130,3 +130,17 @@ node ./path/to/design-system-studio-codex/runtime/cli.mjs studio --port 4173 --w
 3. **자가개선 승인 및 범위 분리(Q61–Q67)**:
    - 분석·격리 실험·검증·승인 보고서 작성은 자율 수행되며, 주요 변경·공개 API 변경·데이터 마이그레이션·배포·권한 규칙 변경은 반드시 사용자의 Q62 보고서 승인을 요구합니다.
    - 외부 프로젝트의 디자인 시스템 자가개선(Scope B)은 별도의 데이터 디렉터리와 권한을 명시한 Opt-In 설정이 있을 때만 동작합니다.
+
+---
+
+## 제거 방법
+
+> 제거하기 전에 `.dss/generated/`를 확인하세요. 출력 폴더를 따로 지정하지 않았다면 만든 디자인 시스템이 여기에 있습니다. `.dss`를 지우면 함께 지워집니다.
+
+```bash
+codex plugin remove design-system-studio@design-system-studio-local
+codex plugin marketplace remove design-system-studio-local
+rm -rf ~/.codex/plugins/cache/design-system-studio-local
+```
+
+그다음 압축을 푼 폴더를 지우세요. 데이터까지 지우려면 각 프로젝트의 `.dss` 폴더를 지우세요. 확인 방법과 문제 해결은 [제거 안내](https://jonsoku-dev.github.io/design-system-studio/ko/getting-started/uninstall)에 있습니다.

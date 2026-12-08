@@ -5,6 +5,8 @@
   "author": {
     "name": "Design System Studio Contributors"
   },
+  "homepage": "https://jonsoku-dev.github.io/design-system-studio/",
+  "repository": "https://github.com/jonsoku-dev/design-system-studio",
   "license": "MIT",
   "keywords": [
     "design-system",

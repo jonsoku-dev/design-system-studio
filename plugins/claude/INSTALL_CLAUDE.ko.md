@@ -96,3 +96,19 @@ Studio에서 컬러·Radius·Spacing·모션 등을 직접 수정하면 Claude �
 3. **자가개선 승인 경계(Q61–Q67)**:
    - 문제 탐색, 가설 수립, 격리 검증, 보고서 생성은 자율 수행되지만, 주요 기능 추가·공개 API 변경·데이터 마이그레이션·배포·권한 규칙 변경은 반드시 사용자의 Q62 승인 보고서 결정을 거칩니다.
    - 외부 프로젝트의 디자인 시스템 자가개선(Scope B)은 해당 프로젝트에서 명시적으로 활성화(Opt-In)하기 전까지 실행되지 않습니다.
+
+---
+
+## 제거 방법
+
+> 제거하기 전에 `.dss/generated/`를 확인하세요. 출력 폴더를 따로 지정하지 않았다면 만든 디자인 시스템이 여기에 있습니다. `.dss`를 지우면 함께 지워집니다.
+
+```bash
+claude plugin uninstall design-system-studio@design-system-studio-local
+claude plugin marketplace remove design-system-studio-local
+rm -rf ~/.claude/plugins/cache/design-system-studio-local
+```
+
+`--scope project`로 설치했다면 그 프로젝트에서 첫 번째 명령에 `--scope project`를 붙이세요. `--plugin-dir`로만 썼다면 설치된 것이 없으므로 이 명령은 필요 없습니다.
+
+그다음 압축을 푼 폴더를 지우세요. 데이터까지 지우려면 각 프로젝트의 `.dss` 폴더를 지우세요. 확인 방법과 문제 해결은 [제거 안내](https://jonsoku-dev.github.io/design-system-studio/ko/getting-started/uninstall)에 있습니다.
