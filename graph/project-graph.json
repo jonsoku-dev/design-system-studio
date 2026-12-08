@@ -1749,7 +1749,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M3 / M4 / M7",
-          "gap": "8-role critique separation, reviewer independence guard, and live separate-session Opus 5.5 review audit on orphan review-snapshot/* branch verified via scripts/verify-governance-evidence.mjs (docs/release/v1.0.1/GOVERNANCE_AUDIT.md)."
+          "gap": "8-role critique separation, reviewer independence guard, and live separate-session Opus 5.5 review audit on orphan review-snapshot/* branch verified via scripts/verify-governance-evidence.mjs (docs/release/current/GOVERNANCE_AUDIT.md)."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -2385,7 +2385,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M4 / M6 / M7",
-          "gap": "Separation of powers, golden-test tamper guard, and automated runtime audit of live Orca worker receipts + orphan review-snapshot/* isolation verified via scripts/verify-governance-evidence.mjs and MCP dss_governance_audit (docs/release/v1.0.1/GOVERNANCE_AUDIT.md)."
+          "gap": "Separation of powers, golden-test tamper guard, and automated runtime audit of live Orca worker receipts + orphan review-snapshot/* isolation verified via scripts/verify-governance-evidence.mjs and MCP dss_governance_audit (docs/release/current/GOVERNANCE_AUDIT.md)."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -2802,15 +2802,15 @@
         "updatedAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/GOVERNANCE_AUDIT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/GOVERNANCE_AUDIT.md@1.0.0",
         "scope": "project",
         "kind": "Documentation",
-        "slug": "docs/release/v1.0.1/GOVERNANCE_AUDIT.md",
+        "slug": "docs/release/current/GOVERNANCE_AUDIT.md",
         "version": "1.0.0",
         "title": "GOVERNANCE_AUDIT.md",
-        "summary": "Release/architecture artifact (docs/release/v1.0.1/GOVERNANCE_AUDIT.md)",
+        "summary": "Release/architecture artifact (docs/release/current/GOVERNANCE_AUDIT.md)",
         "status": "verified",
-        "sourcePath": "docs/release/v1.0.1/GOVERNANCE_AUDIT.md",
+        "sourcePath": "docs/release/current/GOVERNANCE_AUDIT.md",
         "tags": [
           "documentation",
           "m7"
@@ -2819,15 +2819,15 @@
         "updatedAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/INSTALL_GUIDE.ko.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/INSTALL_GUIDE.ko.md@1.0.0",
         "scope": "project",
         "kind": "Documentation",
-        "slug": "docs/release/v1.0.1/INSTALL_GUIDE.ko.md",
+        "slug": "docs/release/current/INSTALL_GUIDE.ko.md",
         "version": "1.0.0",
         "title": "INSTALL_GUIDE.ko.md",
-        "summary": "Release/architecture artifact (docs/release/v1.0.1/INSTALL_GUIDE.ko.md)",
+        "summary": "Release/architecture artifact (docs/release/current/INSTALL_GUIDE.ko.md)",
         "status": "verified",
-        "sourcePath": "docs/release/v1.0.1/INSTALL_GUIDE.ko.md",
+        "sourcePath": "docs/release/current/INSTALL_GUIDE.ko.md",
         "tags": [
           "documentation",
           "m7"
@@ -2836,15 +2836,15 @@
         "updatedAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "scope": "project",
         "kind": "Documentation",
-        "slug": "docs/release/v1.0.1/VERIFICATION_REPORT.md",
+        "slug": "docs/release/current/VERIFICATION_REPORT.md",
         "version": "1.0.0",
         "title": "VERIFICATION_REPORT.md",
-        "summary": "Release/architecture artifact (docs/release/v1.0.1/VERIFICATION_REPORT.md)",
+        "summary": "Release/architecture artifact (docs/release/current/VERIFICATION_REPORT.md)",
         "status": "verified",
-        "sourcePath": "docs/release/v1.0.1/VERIFICATION_REPORT.md",
+        "sourcePath": "docs/release/current/VERIFICATION_REPORT.md",
         "tags": [
           "documentation",
           "m7"
@@ -2853,15 +2853,15 @@
         "updatedAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "scope": "project",
         "kind": "Documentation",
-        "slug": "docs/release/v1.0.1/VISUAL_INSPECTION.md",
+        "slug": "docs/release/current/VISUAL_INSPECTION.md",
         "version": "1.0.0",
         "title": "VISUAL_INSPECTION.md",
-        "summary": "Release/architecture artifact (docs/release/v1.0.1/VISUAL_INSPECTION.md)",
+        "summary": "Release/architecture artifact (docs/release/current/VISUAL_INSPECTION.md)",
         "status": "verified",
-        "sourcePath": "docs/release/v1.0.1/VISUAL_INSPECTION.md",
+        "sourcePath": "docs/release/current/VISUAL_INSPECTION.md",
         "sha256": "a1622c8ffb0ce97350f83362e3c982761b9018ffa26b6613556dead473a21907",
         "tags": [
           "documentation",
@@ -4112,7 +4112,7 @@
         "summary": "Source module in @dss/plugin-packager",
         "status": "verified",
         "sourcePath": "packages/plugin-packager/src/packager.ts",
-        "sha256": "b6a252a26c4e4c9fcc7c23c0cc6356a5e04737bacfe38e2d41f9f23f900acd6a",
+        "sha256": "78009c583a3203691b5507424e1bc2b4c4822628dbc1c0e605a6c2f9ad310326",
         "tags": [
           "plugin-packager",
           "source-module"
@@ -4148,7 +4148,7 @@
         "summary": "Source module in @dss/plugin-packager",
         "status": "verified",
         "sourcePath": "packages/plugin-packager/src/types.ts",
-        "sha256": "18f0925fc0d5e3cef217b3ff3b9f7437dd9d44e88593d11caba41774b60955db",
+        "sha256": "d9893e0b298aad846772960b5168310f7dd2616b3582413b0881fba917ffd059",
         "tags": [
           "plugin-packager",
           "source-module"
@@ -4166,7 +4166,7 @@
         "summary": "Source module in @dss/plugin-packager",
         "status": "verified",
         "sourcePath": "packages/plugin-packager/src/zip-builder.ts",
-        "sha256": "c72cb3a822a6e51c2314cb98a11bf0aebeaa7a1bcb3873eaa71bba866f622017",
+        "sha256": "454115f1057f4727cdabea11aa03a6619d737d8f4468f7b277e962df8f0a71a7",
         "tags": [
           "plugin-packager",
           "source-module"
@@ -4564,7 +4564,7 @@
         "summary": "Synchronizes interview baseline, workspace modules, knowledge v1.0.0, project graph JSON, and coverage matrix.",
         "status": "verified",
         "sourcePath": "scripts/sync-project-graph.mjs",
-        "sha256": "f9e139dc66a11cdb8c89261b659556705b07f08157115afcf994ea60e69801a2",
+        "sha256": "e994623b919142aaa8fb0a1d235066750e6415e73dad172d1d08e628b9718cfe",
         "tags": [
           "graph-sync",
           "script"
@@ -4582,7 +4582,7 @@
         "summary": "Runs all automated end-to-end verification stages (including isolated upstream OSS source execution) and renders VERIFICATION_REPORT.md.",
         "status": "verified",
         "sourcePath": "scripts/verify-all.mjs",
-        "sha256": "e5ac90ed90b723b5087af8b45f932740f00db1eebac689cc7b85aed952cbc137",
+        "sha256": "e6f2684057554c550f4ca579eecd85a647df4fd6edb66e13cb2790b368b5ff7a",
         "tags": [
           "m7",
           "script"
@@ -4600,7 +4600,7 @@
         "summary": "Audits live Orca orchestration receipts and orphan review-snapshot isolation against P04/P05/P06/Q47/Q64.",
         "status": "verified",
         "sourcePath": "scripts/verify-governance-evidence.mjs",
-        "sha256": "5f83f553b90fb9682a5df036aded9950c70abbd2b6a9f885f0dd424f76d872f4",
+        "sha256": "9ca368b25968c7d7c8b703254ad76f523a9ef613fdbec32e8b50b48ad63358b3",
         "tags": [
           "m7",
           "script"
@@ -4618,7 +4618,7 @@
         "summary": "Runs live headless Chrome CDP two-track runtime benchmarks, culture/typography/motion checks, browser improvement loop, and blind comparison.",
         "status": "verified",
         "sourcePath": "scripts/verify-render-eval.mjs",
-        "sha256": "bb1283d6a3e8855ebe023ce5cce480fa8031e69771455d3bd0e6830927b608f5",
+        "sha256": "1fc29952b429d3cfaeb3163cbeb178ad5ff92bdae13257e505365a0d5088c544",
         "tags": [
           "m7",
           "script"
@@ -4755,7 +4755,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M1 / M4 / M7",
-          "gap": "Verified via runtime-audit.ts and scripts/verify-governance-evidence.mjs against Orca run receipts through M20 (docs/release/v1.0.1/GOVERNANCE_AUDIT.md, 0 violations). From M21, Claude Opus 5.5 coordinates under a user-approved exception recorded in the same file."
+          "gap": "Verified via runtime-audit.ts and scripts/verify-governance-evidence.mjs against Orca run receipts through M20 (docs/release/current/GOVERNANCE_AUDIT.md, 0 violations). From M21, Claude Opus 5.5 coordinates under a user-approved exception recorded in the same file."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -4784,7 +4784,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M1 / M4 / M7",
-          "gap": "Verified via runtime-audit.ts and scripts/verify-governance-evidence.mjs confirming all non-review implementation workers through M20 ran on antigravity/gemini-4-neon with 0 unauthorized fallbacks (docs/release/v1.0.1/GOVERNANCE_AUDIT.md). M21 was implemented by Claude Opus 5.5 under a user-approved exception recorded in the same file."
+          "gap": "Verified via runtime-audit.ts and scripts/verify-governance-evidence.mjs confirming all non-review implementation workers through M20 ran on antigravity/gemini-4-neon with 0 unauthorized fallbacks (docs/release/current/GOVERNANCE_AUDIT.md). M21 was implemented by Claude Opus 5.5 under a user-approved exception recorded in the same file."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -4813,21 +4813,21 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M1 / M4 / M7",
-          "gap": "Separation-of-powers, context-isolation guards, claude/claude-opus-5-5 independent review receipt, and orphan review-snapshot/* branch (0 parents, 0 forbidden files, 0 worktree writes) verified via scripts/verify-governance-evidence.mjs (docs/release/v1.0.1/GOVERNANCE_AUDIT.md)."
+          "gap": "Separation-of-powers, context-isolation guards, claude/claude-opus-5-5 independent review receipt, and orphan review-snapshot/* branch (0 parents, 0 forbidden files, 0 worktree writes) verified via scripts/verify-governance-evidence.mjs (docs/release/current/GOVERNANCE_AUDIT.md)."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Specification:docs/release/v1.0.1/RELEASE_MANIFEST.json@1.0.0",
+        "id": "urn:dss:project:Specification:docs/release/current/RELEASE_MANIFEST.json@1.0.0",
         "scope": "project",
         "kind": "Specification",
-        "slug": "docs/release/v1.0.1/RELEASE_MANIFEST.json",
+        "slug": "docs/release/current/RELEASE_MANIFEST.json",
         "version": "1.0.0",
         "title": "RELEASE_MANIFEST.json",
-        "summary": "Release/architecture artifact (docs/release/v1.0.1/RELEASE_MANIFEST.json)",
+        "summary": "Release/architecture artifact (docs/release/current/RELEASE_MANIFEST.json)",
         "status": "verified",
-        "sourcePath": "docs/release/v1.0.1/RELEASE_MANIFEST.json",
+        "sourcePath": "docs/release/current/RELEASE_MANIFEST.json",
         "tags": [
           "m7",
           "release-manifest"
@@ -5318,7 +5318,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/cli-and-runtime.test.ts",
-        "sha256": "7f691a78dea46ce4dec08bb9773c3f1bbf5d7fdf331fbc484501d54caea971dc",
+        "sha256": "805378910026dfc0a0eb18f211b0c130d12595f24aefe0a4dedb36161e3957a2",
         "tags": [
           "mcp-server",
           "vitest"
@@ -5336,7 +5336,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/mcp-stdio.test.ts",
-        "sha256": "e8e06ada2bc3d21b1f504a6c9d799cdbfccb387de766d5fb9323a4146455e3a1",
+        "sha256": "7a77a3d080b260f39032a735f3461a1eeeb10dcaaa74b6b56f513be768d4952b",
         "tags": [
           "mcp-server",
           "vitest"
@@ -5390,7 +5390,7 @@
         "summary": "Vitest test suite in @dss/plugin-packager",
         "status": "verified",
         "sourcePath": "packages/plugin-packager/tests/packager.test.ts",
-        "sha256": "e8f18c4d87cbc0494e1c237fdbe27636a0d8e4ebc69891bc4899819e686f2139",
+        "sha256": "f75d8efe0f9fe912d91bbcb715d8388feb230bd5b8694a33bfdb176da40e643f",
         "tags": [
           "plugin-packager",
           "vitest"
@@ -10977,435 +10977,435 @@
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q47@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/GOVERNANCE_AUDIT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q47@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/GOVERNANCE_AUDIT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q47@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q64@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/GOVERNANCE_AUDIT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q64@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/GOVERNANCE_AUDIT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q64@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:PolicyRule:P04@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/GOVERNANCE_AUDIT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:PolicyRule:P04@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/GOVERNANCE_AUDIT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:PolicyRule:P04@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:PolicyRule:P05@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/GOVERNANCE_AUDIT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:PolicyRule:P05@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/GOVERNANCE_AUDIT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:PolicyRule:P05@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:PolicyRule:P06@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/GOVERNANCE_AUDIT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/GOVERNANCE_AUDIT.md@1.0.0--references-->urn:dss:project:PolicyRule:P06@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/GOVERNANCE_AUDIT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:PolicyRule:P06@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/INSTALL_GUIDE.ko.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q01@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/INSTALL_GUIDE.ko.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/INSTALL_GUIDE.ko.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q01@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/INSTALL_GUIDE.ko.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q01@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/INSTALL_GUIDE.ko.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q02@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/INSTALL_GUIDE.ko.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/INSTALL_GUIDE.ko.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q02@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/INSTALL_GUIDE.ko.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q02@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q01@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q01@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q01@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q02@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q02@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q02@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q04@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q04@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q04@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q06@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q06@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q06@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q08@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q08@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q08@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q09@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q09@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q09@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q10@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q10@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q10@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q13@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q13@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q13@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q14@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q14@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q14@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q15@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q15@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q15@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q16@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q16@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q16@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q17@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q17@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q17@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q22@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q22@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q22@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q23@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q23@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q23@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q24@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q24@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q24@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q26@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q26@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q26@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q28@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q28@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q28@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q29@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q29@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q29@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q35@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q35@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q35@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q36@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q36@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q36@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q37@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q37@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q37@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q38@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q38@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q38@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q41@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q41@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q41@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q47@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q47@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q47@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q48@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q48@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q48@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q49@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q49@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q49@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q53@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q53@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q53@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q56@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q56@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q56@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q59@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q59@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q59@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q60@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q60@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q60@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q61@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q61@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q61@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q62@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q62@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q62@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q63@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q63@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q63@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q64@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q64@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q64@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q66@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:DesignDecision:Q66@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q66@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:PolicyRule:P01@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:PolicyRule:P01@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:PolicyRule:P01@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:PolicyRule:P02@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:PolicyRule:P02@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:PolicyRule:P02@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:PolicyRule:P04@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:PolicyRule:P04@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:PolicyRule:P04@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:PolicyRule:P05@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:PolicyRule:P05@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:PolicyRule:P05@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:PolicyRule:P06@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VERIFICATION_REPORT.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0--references-->urn:dss:project:PolicyRule:P06@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VERIFICATION_REPORT.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:PolicyRule:P06@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q10@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q10@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q10@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q15@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q15@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q15@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q22@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q22@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q22@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q23@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q23@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q23@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q24@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q24@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q24@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q35@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q35@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q35@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q36@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q36@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q36@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q38@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q38@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q38@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q49@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q49@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q49@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q56@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q56@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q56@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q62@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--documents-->urn:dss:project:DesignDecision:Q62@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "documents",
         "target": "urn:dss:project:DesignDecision:Q62@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--references-->urn:dss:project:DesignDecision:Q35@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--references-->urn:dss:project:DesignDecision:Q35@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q35@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--references-->urn:dss:project:DesignDecision:Q36@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--references-->urn:dss:project:DesignDecision:Q36@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q36@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--references-->urn:dss:project:DesignDecision:Q38@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--references-->urn:dss:project:DesignDecision:Q38@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q38@1",
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0--references-->urn:dss:project:DesignDecision:Q49@1",
-        "source": "urn:dss:project:Documentation:docs/release/v1.0.1/VISUAL_INSPECTION.md@1.0.0",
+        "id": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0--references-->urn:dss:project:DesignDecision:Q49@1",
+        "source": "urn:dss:project:Documentation:docs/release/current/VISUAL_INSPECTION.md@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q49@1",
         "createdAt": "2026-12-06"
@@ -14431,8 +14431,8 @@
         "createdAt": "2026-12-06"
       },
       {
-        "id": "urn:dss:project:Specification:docs/release/v1.0.1/RELEASE_MANIFEST.json@1.0.0--references-->urn:dss:project:DesignDecision:Q01@1",
-        "source": "urn:dss:project:Specification:docs/release/v1.0.1/RELEASE_MANIFEST.json@1.0.0",
+        "id": "urn:dss:project:Specification:docs/release/current/RELEASE_MANIFEST.json@1.0.0--references-->urn:dss:project:DesignDecision:Q01@1",
+        "source": "urn:dss:project:Specification:docs/release/current/RELEASE_MANIFEST.json@1.0.0",
         "relation": "references",
         "target": "urn:dss:project:DesignDecision:Q01@1",
         "createdAt": "2026-12-06"
