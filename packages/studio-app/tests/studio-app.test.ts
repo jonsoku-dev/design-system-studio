@@ -2916,4 +2916,24 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       );
     }
   }, 30_000);
+
+  it('M23 regressions: Korean-named systems get separate bundles, and DESIGN.md status survives a restart', async () => {
+    const projectDir = createTempProjectDir('dss-studio-m23-');
+    const server = await startTrackedServer(projectDir);
+    const generate = (brandName: string) =>
+      requestJson<{ outputDir: string; spec: { id: string } }>(server.url, '/api/generate/system', {
+        method: 'POST',
+        body: { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', scale: 'starter', brandName },
+      });
+    const first = await generate('한결 페이');
+    const second = await generate('바른 은행');
+    expect([first.status, second.status]).toEqual([200, 200]);
+    expect(second.data.outputDir).not.toBe(first.data.outputDir);
+    expect(second.data.spec.id).not.toBe(first.data.spec.id);
+
+    await server.close();
+    const restarted = await startTrackedServer(projectDir);
+    const state = await requestJson<StudioBootstrapPayload>(restarted.url, '/api/state');
+    expect(state.data.lastDesignMd).toBe(readFileSync(path.join(second.data.outputDir, 'DESIGN.md'), 'utf8'));
+  }, 30_000);
 });

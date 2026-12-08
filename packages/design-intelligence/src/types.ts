@@ -68,12 +68,16 @@ export interface ContrastCheckResult {
 }
 
 export function slugify(value: string): string {
-  const normalized = value
-    .trim()
+  const source = value.normalize('NFC').trim();
+  const normalized = source
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return normalized.length > 0 ? normalized : 'system';
+  const slug = normalized.length > 0 ? normalized : 'system';
+  // Korean, Japanese and accented letters are dropped above, so a hash keeps those names distinct.
+  return /(?![\x00-\x7F])[\p{L}\p{N}]/u.test(source)
+    ? `${slug}-${deterministicHash(source.toLowerCase()).toString(36)}`
+    : slug;
 }
 
 export function deterministicHash(input: string): number {

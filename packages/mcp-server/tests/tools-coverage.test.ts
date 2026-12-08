@@ -2918,13 +2918,53 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         const result = await generate(args);
         expect(result.systemName, JSON.stringify(args)).toBe('Kenko');
         expect(result.html, JSON.stringify(args)).toContain('lang="ja-JP"');
-        expect(path.basename(result.outputDir), JSON.stringify(args)).toBe('kenko-intake');
+        expect(path.basename(result.outputDir), JSON.stringify(args)).toBe('kenko-intake-kenko');
       }
 
       const other = await generate({ directionId: 'direction-a', domain: 'education', locale: 'en-US' });
       expect(other.systemName).not.toBe('Kenko');
       expect(other.html).toContain('lang="en-US"');
-      expect(path.basename(other.outputDir)).not.toBe('kenko-intake');
+      expect(path.basename(other.outputDir)).not.toContain('kenko');
+    } finally {
+      await server.close();
+    }
+  }, 45_000);
+
+  it('M23 regressions: separately named projects stay apart, and a renamed direction keeps its feedback', async () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'dss-m23-mcp-'));
+    tempDirs.push(tmp);
+    const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, 'state') });
+    type Generated = { outputDir: string; systemId: string; spec: { tokens: Array<{ name: string; value: unknown }> } };
+    type Feedback = { tokenDeltas: Array<{ property: string; after: unknown }> };
+    const call = async <T>(tool: string, args: Record<string, unknown>): Promise<T> => {
+      const res = await server.callTool(tool, args);
+      expect(res.isError, `${tool}: ${JSON.stringify(res.content)}`).toBe(false);
+      return res.structuredContent as T;
+    };
+    const applied = (g: Generated, f: Feedback) =>
+      f.tokenDeltas.filter((d) => g.spec.tokens.find((t) => t.name === d.property)?.value === d.after).length;
+    const base = { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', scale: 'starter' };
+    try {
+      for (const [first, second] of [['Alpha', 'Gamma'], ['한결 페이', '바른 은행'], ['토스 Bank', '신한 Bank']]) {
+        const a = await call<Generated>('dss_generate_system', { ...base, systemName: first });
+        const feedback = await call<Feedback>('dss_apply_feedback', { feedback: '너무 AI 같아, 답답해' });
+        expect(feedback.tokenDeltas.length).toBeGreaterThan(0);
+        const b = await call<Generated>('dss_generate_system', { ...base, systemName: second });
+        expect(b.outputDir).not.toBe(a.outputDir);
+        expect(b.systemId).not.toBe(a.systemId);
+        expect(applied(b, feedback), `${first} feedback in ${second}`).toBe(0);
+      }
+
+      await call('dss_propose_directions', { ...base, systemName: 'Alpha' });
+      const directionFeedback = await call<Feedback>('dss_apply_feedback', {
+        directionId: 'direction-a',
+        feedback: '너무 AI 같아, 답답해',
+      });
+      const renamed = await call<Generated>('dss_generate_system', {
+        directionId: 'direction-a',
+        systemName: 'Alpha Bank',
+      });
+      expect(applied(renamed, directionFeedback)).toBe(directionFeedback.tokenDeltas.length);
     } finally {
       await server.close();
     }

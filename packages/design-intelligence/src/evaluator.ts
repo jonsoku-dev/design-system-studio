@@ -13,6 +13,7 @@ import {
   type TripleGraphStore,
   type VerificationStatus,
 } from '@dss/core-graph';
+import { countBadgesBeyondRowStatus } from './anti-slop.js';
 import { calculateContrastRatio, deterministicHash, getTokenStringValue, slugify } from './types.js';
 
 export const EVALUATION_DIMENSIONS = [
@@ -826,35 +827,7 @@ export function detectAiCliches(
   }
 
   // 6. Badge / pill spam (allow 1 status badge per <tr> inside <tbody>; count excess per row + all badges outside <tbody>)
-  const badgeClassRegex = /class=["'][^"']*\b(badge|pill|chip)\b/gi;
-  let badgeSpamCount = 0;
-  const tbodyRegex = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/gi;
-  let tbodyLastIndex = 0;
-  let tbodyMatch: RegExpExecArray | null;
-  while ((tbodyMatch = tbodyRegex.exec(renderedHtml)) !== null) {
-    const outsideBefore = renderedHtml.slice(tbodyLastIndex, tbodyMatch.index);
-    badgeSpamCount += (outsideBefore.match(badgeClassRegex) ?? []).length;
-
-    const tbodyInner = tbodyMatch[1] ?? '';
-    const trRegex = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
-    let trLastIndex = 0;
-    let trMatch: RegExpExecArray | null;
-    while ((trMatch = trRegex.exec(tbodyInner)) !== null) {
-      const outsideTr = tbodyInner.slice(trLastIndex, trMatch.index);
-      badgeSpamCount += (outsideTr.match(badgeClassRegex) ?? []).length;
-      const rowBadges = (trMatch[1]?.match(badgeClassRegex) ?? []).length;
-      if (rowBadges > 1) {
-        badgeSpamCount += rowBadges - 1;
-      }
-      trLastIndex = trRegex.lastIndex;
-    }
-    const trailingTbody = tbodyInner.slice(trLastIndex);
-    badgeSpamCount += (trailingTbody.match(badgeClassRegex) ?? []).length;
-
-    tbodyLastIndex = tbodyRegex.lastIndex;
-  }
-  const trailingHtml = renderedHtml.slice(tbodyLastIndex);
-  badgeSpamCount += (trailingHtml.match(badgeClassRegex) ?? []).length;
+  const badgeSpamCount = countBadgesBeyondRowStatus(renderedHtml, /class=["'][^"']*\b(?:badge|pill|chip)\b/i);
 
   if (badgeSpamCount >= 8) {
     findings.push({

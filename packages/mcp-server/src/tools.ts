@@ -1276,7 +1276,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             },
             version: { type: 'string' },
             directionId: { type: 'string', description: 'Optional cached direction/remix candidate ID to apply.' },
-            outDir: { type: 'string', description: 'Output directory path (defaults to <stateDir>/generated/<id>).' },
+            outDir: { type: 'string', description: 'Output directory path (defaults to <stateDir>/generated/<projectId>-<name>).' },
           },
         },
       },
@@ -1324,12 +1324,14 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           directionId !== state.pendingFeedbackTargetId;
 
         const requestedSlug = brief.name ? slugify(brief.name) : undefined;
+        const picksPendingDirection = pendingTargetsDirection && directionId === state.pendingFeedbackTargetId;
         const briefMatchesPending =
-          briefMatchesScope(brief, state.pendingFeedbackBriefScope) &&
-          (!state.pendingFeedbackTargetId ||
-            pendingTargetsDirection ||
-            requestedSlug === undefined ||
-            requestedSlug === state.pendingFeedbackTargetId);
+          picksPendingDirection ||
+          (briefMatchesScope(brief, state.pendingFeedbackBriefScope) &&
+            (!state.pendingFeedbackTargetId ||
+              pendingTargetsDirection ||
+              requestedSlug === undefined ||
+              requestedSlug === state.pendingFeedbackTargetId));
 
         const shouldApplyPendingFeedback =
           state.pendingFeedbackTokens.size > 0 &&
@@ -1350,7 +1352,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const outDirArg = asString(args['outDir']);
         const outDir = outDirArg
           ? resolveSafeOutputPath(outDirArg, state)
-          : path.join(state.paths.stateDir, 'generated', slugify(brief.projectId));
+          : path.join(
+              state.paths.stateDir,
+              'generated',
+              slugify(brief.name ? `${brief.projectId} ${brief.name}` : brief.projectId),
+            );
 
         const report = generateDesignSystemBundle(
           {
