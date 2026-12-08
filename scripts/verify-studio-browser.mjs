@@ -274,6 +274,11 @@ async function run() {
     screenshots.push({ name: desktopFile, viewport: '1440x900', category: 'studio' });
 
     await cdp.setViewport(390, 844, true);
+    // Compare with 390, not innerWidth: mobile emulation widens innerWidth to fit overflowing content.
+    const mobileWidth = await cdp.evaluate('document.documentElement.scrollWidth');
+    if (mobileWidth > 390) {
+      throw new Error(`Studio ${tabSlug} tab is ${mobileWidth}px wide in a 390px mobile viewport.`);
+    }
     await cdp.capturePng(path.join(visualDir, mobileFile));
     screenshots.push({ name: mobileFile, viewport: '390x844', category: 'studio' });
 
@@ -774,7 +779,7 @@ async function run() {
 
       await cdp.setViewport(390, 844, true);
       await cdp.navigateAndWait(`${previewServer.url}/direction-${label}.html`);
-      const overflowPx = await cdp.evaluate(`document.documentElement.scrollWidth - window.innerWidth`);
+      const overflowPx = await cdp.evaluate(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
       assert(overflowPx <= 2, `Direction ${label.toUpperCase()} overflowed horizontally on 390x844 mobile by ${overflowPx}px`);
       const mobFile = `direction-${label}-mobile.png`;
       await cdp.capturePng(path.join(visualDir, mobFile));
