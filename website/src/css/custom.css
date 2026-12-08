@@ -1,0 +1,35 @@
+:root {
+  --ifm-color-primary: #1d4ed8;
+  --ifm-color-primary-dark: #1a46c2;
+  --ifm-color-primary-darker: #1942b8;
+  --ifm-color-primary-darkest: #143697;
+  --ifm-color-primary-light: #2b5ce3;
+  --ifm-color-primary-lighter: #3564e4;
+  --ifm-color-primary-lightest: #5780e9;
+  --ifm-code-font-size: 92%;
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #8fb0ff;
+  --ifm-color-primary-dark: #6a96ff;
+  --ifm-color-primary-darker: #5889ff;
+  --ifm-color-primary-darkest: #2161ff;
+  --ifm-color-primary-light: #b4caff;
+  --ifm-color-primary-lighter: #c6d7ff;
+  --ifm-color-primary-lightest: #fdfdff;
+}
+
+/* Break Korean lines between words, and Japanese lines between phrases where the browser can. */
+:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+:lang(ja) {
+  word-break: auto-phrase;
+}
+
+.markdown img {
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 6px;
+}

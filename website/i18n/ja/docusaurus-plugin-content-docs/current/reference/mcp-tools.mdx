@@ -1,0 +1,38 @@
+---
+title: MCPツール
+description: Design System StudioのすべてのMCPツールと、そのパラメーター、アクセス権の一覧です。
+---
+
+import Tools from '@site/docs/reference/_mcp-tools.mdx';
+
+# MCPツール
+
+Claude CodeとCodexがこれらのツールを自動で使うので、ふだんは意識する必要はありません。このページは、ほかのMCPクライアントを接続する方や、エージェントを作る方に向けたものです。
+
+サーバーは次のように起動します。
+
+```bash
+node ./design-system-studio-claude/runtime/cli.mjs mcp --workspace /full/path/to/your-project
+```
+
+通信には、MCPの標準入出力トランスポートを使います。
+
+ツールの一覧にある**Access**は、そのツールができることを示します。
+
+- `read`: 読み取りだけを行います。
+- `write`: ファイルや保存済みのデータを変更することがあります。
+- `network`: インターネットに接続することがあります。
+
+一覧はソースコードから作られるため、説明は英語です。
+
+## リソース
+
+| アドレス | 内容 |
+| --- | --- |
+| `dss://knowledge/v1.0.0/catalog` | UIライブラリについてプラグインが持つナレッジ |
+| `dss://knowledge/v1.0.0/licenses` | それらのライブラリのライセンス |
+| `dss://graph/summary` | グラフの概要 |
+
+## ツール
+
+<Tools />

@@ -1,0 +1,18 @@
+{
+  "title": {
+    "message": "Design System Studio",
+    "description": "The title in the navbar"
+  },
+  "item.label.Install": {
+    "message": "설치",
+    "description": "Navbar item with label Install"
+  },
+  "item.label.Uninstall": {
+    "message": "제거",
+    "description": "Navbar item with label Uninstall"
+  },
+  "item.label.GitHub": {
+    "message": "GitHub",
+    "description": "Navbar item with label GitHub"
+  }
+}

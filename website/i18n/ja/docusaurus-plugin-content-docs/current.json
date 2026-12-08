@@ -1,0 +1,22 @@
+{
+  "version.label": {
+    "message": "次のバージョン",
+    "description": "The label for version current"
+  },
+  "sidebar.docs.category.Get started": {
+    "message": "使い始める",
+    "description": "The label for category 'Get started' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Guides": {
+    "message": "ガイド",
+    "description": "The label for category 'Guides' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Reference": {
+    "message": "リファレンス",
+    "description": "The label for category 'Reference' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Concepts": {
+    "message": "仕組みと考え方",
+    "description": "The label for category 'Concepts' in sidebar 'docs'"
+  }
+}

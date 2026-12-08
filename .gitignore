@@ -11,3 +11,8 @@ packages/*/coverage/
 .dss/
 .dss-studio/
 *.log
+
+# Documentation site
+website/.docusaurus/
+website/build/
+website/docs/reference/_mcp-tools.mdx

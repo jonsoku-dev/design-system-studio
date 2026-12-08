@@ -1,0 +1,36 @@
+{
+  "name": "@dss/website",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "reference": "node scripts/generate-mcp-reference.mjs",
+    "start": "pnpm run reference && docusaurus start",
+    "build": "pnpm run reference && docusaurus build",
+    "serve": "docusaurus serve"
+  },
+  "browserslist": {
+    "production": [
+      ">0.5%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
+  },
+  "dependencies": {
+    "@docusaurus/core": "3.10.2",
+    "@docusaurus/faster": "3.10.2",
+    "@docusaurus/preset-classic": "3.10.2",
+    "@docusaurus/theme-common": "3.10.2",
+    "@docusaurus/theme-mermaid": "3.10.2",
+    "@easyops-cn/docusaurus-search-local": "0.55.3",
+    "@mdx-js/react": "3.1.1",
+    "docusaurus-plugin-llms": "0.6.2",
+    "prism-react-renderer": "2.4.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

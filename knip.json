@@ -11,6 +11,7 @@
       "entry": ["src/cli-entry.ts", "src/mcp-entry.ts"],
       "ignoreDependencies": ["@dss/studio-app"]
     },
-    "packages/plugin-packager": { "ignoreDependencies": ["@dss/*"] }
+    "packages/plugin-packager": { "ignoreDependencies": ["@dss/*"] },
+    "website": { "entry": ["i18n/**/*.mdx"] }
   }
 }
