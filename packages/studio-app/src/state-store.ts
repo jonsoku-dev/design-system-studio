@@ -2153,6 +2153,7 @@ export class StudioStateStore {
     const diversity = validateDirectionDiversity(directions);
 
     this.state.directions = directions;
+    this.state.directionsBrief = { domain: brief.domain, locale: brief.locale, name: brief.name };
     this.state.diversityReport = diversity;
     this.state.lastRemix = null;
 
@@ -2227,11 +2228,6 @@ export class StudioStateStore {
   }
 
   generateSystem(input: GenerateSystemInput): GeneratedBundleReport {
-    const chosenDirection =
-      (input.directionId
-        ? this.state.directions.find((d) => d.id === input.directionId)
-        : this.state.lastRemix?.candidate ?? this.state.directions[0]) ?? undefined;
-
     const prompt =
       input.prompt?.trim() ||
       `Design system for ${input.domain ?? 'fintech'} in ${input.locale ?? 'ko-KR'}`;
@@ -2243,6 +2239,32 @@ export class StudioStateStore {
       locale: input.locale ?? derivedBrief.locale,
       name: input.brandName?.trim() || derivedBrief.name,
     };
+
+    const remixed = this.state.lastRemix?.candidate;
+    let chosenDirection: DirectionCandidate | undefined;
+    if (input.directionId) {
+      chosenDirection = [...this.state.directions, ...(remixed ? [remixed] : [])].find(
+        (d) => d.id === input.directionId,
+      );
+      if (!chosenDirection) {
+        throw new Error(
+          `Direction "${input.directionId}" not found. Generate directions first or omit "directionId".`,
+        );
+      }
+    } else {
+      // A request that states no brief continues the proposed directions; any other brief must match theirs.
+      const statesBrief = Boolean(input.prompt?.trim() || input.domain || input.locale);
+      const scope = this.state.directionsBrief;
+      if (
+        !statesBrief ||
+        !scope ||
+        (scope.domain === brief.domain &&
+          scope.locale === brief.locale &&
+          (!scope.name || !brief.name || slugify(scope.name) === slugify(brief.name)))
+      ) {
+        chosenDirection = remixed ?? this.state.directions[0];
+      }
+    }
 
     const knowledge = this.knowledgeService.load();
     const safeSlug = slugify(brief.name || `${brief.domain}-${brief.locale}`);

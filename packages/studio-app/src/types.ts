@@ -29,6 +29,7 @@ import type {
   LocaleCode,
   NpmPublishCommandRunner,
   PreferenceEntry,
+  ProjectBrief,
   RemixResult,
   RemixSelection,
 } from '@dss/design-intelligence';
@@ -135,6 +136,7 @@ export interface PersistedStudioState {
   history: StudioHistoryEntry[];
   undoStack: StudioUndoSnapshot[];
   directions: DirectionCandidate[];
+  directionsBrief?: Pick<ProjectBrief, 'domain' | 'locale' | 'name'>;
   diversityReport: DirectionDiversityReport | null;
   lastRemix: RemixResult | null;
   lastFeedback: EmotionalFeedbackInterpretation | null;
