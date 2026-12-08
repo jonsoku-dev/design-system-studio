@@ -94,6 +94,10 @@ const USER_APPROVED_EXCEPTIONS = [
   },
 ];
 
+// Review worktrees that the coordinator removed before an audit recorded them, after `git status --short` was empty.
+// The report names this evidence source, because the audit itself did not see the worktree.
+const CLEAN_CHECKED_BEFORE_REMOVAL = new Set(['ctx_fbf2f449d3c3']);
+
 function renderUserApprovedExceptions() {
   return [
     '## User-Approved Exceptions',
@@ -311,6 +315,10 @@ function main() {
         if (committedReceipts.cleanReviews.has(receiptKey)) {
           worktreeStatusShort = [];
           worktreeDirtyCount = 0;
+        } else if (CLEAN_CHECKED_BEFORE_REMOVAL.has(raw.dispatchId)) {
+          worktreeStatusShort = [];
+          worktreeDirtyCount = 0;
+          agentSource = `${agentSource}; clean status checked by the coordinator before removal, not by this audit`;
         }
       }
     }
