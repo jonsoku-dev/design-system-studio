@@ -47,6 +47,7 @@ const ACTIONS = [
   'pickDirection',
   'rename',
   'rollback',
+  'rollbackToFirst',
   'edit',
   'decide',
   'evaluate',
@@ -70,6 +71,7 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
   try {
     const introduced = new Set<number>();
     const proposed = new Set<number>();
+    const firstRevision = new Map<number, number>();
     for (const { project, action, form } of steps) {
       const { full, short } = PROJECTS[project]!;
       const brief =
@@ -81,6 +83,7 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
       introduced.add(project);
       const generate = async (extra: Record<string, unknown> = {}, stated: Record<string, unknown> = brief) => {
         const made = await call('dss_generate_system', { ...stated, scale: 'starter', ...extra });
+        if (!firstRevision.has(project)) firstRevision.set(project, made['revision']);
         if (stated === brief && brief['systemName']) expect(made['systemName']).toBe(full['systemName']);
         results.set(project, [
           ...(results.get(project) ?? []),
@@ -104,6 +107,11 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
         const { revision } = await generate();
         await call('dss_apply_feedback', { feedback: '답답해' });
         await call('dss_history_rollback', { action: 'rollback', targetRevision: revision });
+      }
+      if (action === 'rollbackToFirst') {
+        if (!firstRevision.has(project)) await generate();
+        await call('dss_history_rollback', { action: 'rollback', targetRevision: firstRevision.get(project) });
+        await call('dss_apply_feedback', { feedback: '좀 더 쫀득하게' });
       }
       if (action === 'edit') {
         await generate();
@@ -134,7 +142,8 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
       if (action === 'pickDirection') await generate(proposed.has(project) ? { directionId: 'direction-b' } : {});
       if (action === 'generateDirection') await generate({ directionId: 'direction-a' });
       if (action === 'directionFeedback') {
-        await call('dss_apply_feedback', { directionId: 'direction-b', feedback: '답답해' });
+        const { revision } = await call('dss_apply_feedback', { directionId: 'direction-b', feedback: '답답해' });
+        if (!firstRevision.has(project)) firstRevision.set(project, revision);
       }
       if (action === 'remix') {
         await call('dss_remix_directions', { atmosphereFrom: 'direction-a', colorsFrom: 'direction-c' });

@@ -34,6 +34,7 @@ import type {
   ProjectRecord,
   RemixResult,
   RemixSelection,
+  SpecOrigin,
 } from '@dss/design-intelligence';
 import type {
   AiViolationAuditReport,
@@ -94,6 +95,7 @@ export interface StudioUndoSnapshot {
   timestamp: string;
   label: string;
   spec: DesignSystemSpec;
+  origin?: SpecOrigin | null;
   /** Feedback remembered for the project of `spec`. */
   feedback?: FeedbackSnapshot;
 }
@@ -149,6 +151,8 @@ export interface PersistedStudioState {
   undoStack: StudioUndoSnapshot[];
   /** Most recently used first. */
   projects: StudioProject[];
+  /** Where `activeSpec` came from. */
+  specOrigin: SpecOrigin | null;
   lastFeedback: EmotionalFeedbackInterpretation | null;
   lastGeneratedBundle: StudioGeneratedBundleSummary | null;
   lastAntiSlopAudit?: AntiSlopAuditReport | null;

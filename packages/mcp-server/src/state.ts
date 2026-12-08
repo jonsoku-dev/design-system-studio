@@ -38,6 +38,7 @@ import {
   type InterviewSession,
   type NpmPublishCommandRunner,
   type ProjectRecord,
+  type SpecOrigin,
 } from '@dss/design-intelligence';
 import {
   CommonSpecDiscoveryIndex,
@@ -73,6 +74,7 @@ export interface SpecRevisionEntry {
   actor: string;
   summary: string;
   spec: DesignSystemSpec;
+  origin: SpecOrigin | null;
   /** Feedback of the spec's project when the revision was made. */
   feedback?: FeedbackSnapshot;
 }
@@ -141,14 +143,19 @@ export interface StudioRuntimeState {
   projects: ProjectRecord[];
   activeCandidateSource: 'direction' | 'spec';
   specHistory: SpecRevisionEntry[];
-  pendingMerges: Map<string, { mergeResult: SsotMergeResult; spec: DesignSystemSpec }>;
+  pendingMerges: Map<string, { mergeResult: SsotMergeResult; spec: DesignSystemSpec; origin: SpecOrigin | null }>;
   approvalReports: Map<string, ApprovalReport>;
   humanApprovalTokens: Map<string, HumanApprovalTokenRecord>;
   humanPublishTokens: Map<string, HumanPublishTokenRecord>;
   npmCommandRunner?: NpmPublishCommandRunner;
   studioHandle: StudioServerHandle | null;
 
-  pushSpecRevision: (spec: DesignSystemSpec, actor: string, summary: string) => SpecRevisionEntry;
+  pushSpecRevision: (
+    spec: DesignSystemSpec,
+    actor: string,
+    summary: string,
+    origin: SpecOrigin | null,
+  ) => SpecRevisionEntry;
 }
 
 export interface CreateRuntimeStateOptions {
@@ -1214,7 +1221,12 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
     npmCommandRunner: options.npmCommandRunner,
     studioHandle: null,
 
-    pushSpecRevision(spec: DesignSystemSpec, actor: string, summary: string): SpecRevisionEntry {
+    pushSpecRevision(
+      spec: DesignSystemSpec,
+      actor: string,
+      summary: string,
+      origin: SpecOrigin | null,
+    ): SpecRevisionEntry {
       const cloned = structuredClone(spec);
       const entry: SpecRevisionEntry = {
         revision: state.specHistory.length + 1,
@@ -1222,7 +1234,8 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
         actor,
         summary,
         spec: cloned,
-        feedback: snapshotFeedback(state.projects, cloned),
+        origin,
+        feedback: snapshotFeedback(state.projects, origin),
       };
       state.specHistory.push(entry);
       state.activeSpec = cloned;

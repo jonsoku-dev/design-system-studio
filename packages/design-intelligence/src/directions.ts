@@ -2028,13 +2028,16 @@ export function interpretEmotionalFeedback(
   }
 
   const updatedTokens = [...tokenMap.values()];
+  const usedIds = new Set(spec.decisions.map((decision) => decision.id));
+  let feedbackNumber = spec.decisions.length + 1;
+  while (usedIds.has(`decision-feedback-${feedbackNumber}`)) feedbackNumber += 1;
   const updatedSpec: DesignSystemSpec = {
     ...spec,
     tokens: updatedTokens,
     decisions: [
       ...spec.decisions,
       {
-        id: `decision-feedback-${spec.decisions.length + 1}`,
+        id: `decision-feedback-${feedbackNumber}`,
         title: `Emotional feedback refinement (${matchedCues.join(', ')})`,
         purpose: `Translate subjective feedback "${trimmed}" into measurable design token adjustments.`,
         chosen: rationale.join(' '),

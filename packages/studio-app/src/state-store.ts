@@ -59,10 +59,12 @@ import {
   finalizeInterviewToBrief,
   addFeedback,
   applyRemix,
+  classifyInputSpecificity,
   commitGeneration,
   commitProposal,
   findDirectionOfSpec,
   findDirectionsRecord,
+  originOf,
   resolveProject,
   restoreFeedback,
   snapshotFeedback,
@@ -1337,6 +1339,7 @@ export class StudioStateStore {
       ],
       undoStack: [],
       projects: [],
+      specOrigin: null,
       lastFeedback: null,
       lastGeneratedBundle: null,
       preferences: [
@@ -1409,8 +1412,9 @@ export class StudioStateStore {
             ? parsed.projects.filter(
                 (project) =>
                   project?.brief &&
+                  project.id &&
                   project.directionVersions &&
-                  [project.directions, project.generatedFrom, project.feedback].every(Array.isArray),
+                  [project.directions, project.feedback].every(Array.isArray),
               )
             : [],
           preferences: Array.isArray(parsed.preferences) ? parsed.preferences : defaults.preferences,
@@ -1942,7 +1946,8 @@ export class StudioStateStore {
       timestamp: new Date().toISOString(),
       label,
       spec: deepClone(this.state.activeSpec),
-      feedback: snapshotFeedback(this.state.projects, this.state.activeSpec),
+      origin: this.state.specOrigin,
+      feedback: snapshotFeedback(this.state.projects, this.state.specOrigin),
     });
     if (this.state.undoStack.length > MAX_UNDO_DEPTH) {
       this.state.undoStack.shift();
@@ -2190,7 +2195,10 @@ export class StudioStateStore {
         name: input.brandName?.trim() || (input.prompt?.trim() ? derivedBrief.name : undefined) || sameProject?.name,
       };
     };
+    const prompt = input.prompt?.trim();
+    const inferred = prompt ? classifyInputSpecificity(prompt).signals : undefined;
     return resolveProject(this.state.projects, {
+      inferred: { domain: inferred?.domain, locale: inferred?.locale },
       stated: { name: resolveBrief().name, domain: input.domain, locale: input.locale },
       statesBrief: Boolean(input.prompt?.trim() || input.domain || input.locale),
       directionId: input.directionId,
@@ -2285,7 +2293,7 @@ export class StudioStateStore {
     const deltaProps = deltas.map((d) => d.property);
     addFeedback(
       this.state.projects,
-      previousSpec,
+      this.state.specOrigin,
       result.updatedSpec.tokens.filter((token) => deltaProps.includes(token.name)),
       result.updatedSpec.decisions.slice(previousSpec.decisions.length),
     );
@@ -2339,6 +2347,7 @@ export class StudioStateStore {
       diversityReport: null,
       lastRemix: null,
     });
+    this.state.specOrigin = originOf(this.state.projects[0]!, chosenDirection?.id ?? null);
     this.state.lastGeneratedBundle = {
       outputDir: report.outputDir,
       systemId: report.spec.id,
@@ -2581,7 +2590,8 @@ export class StudioStateStore {
     }
 
     this.state.activeSpec = snapshot.spec;
-    restoreFeedback(this.state.projects, snapshot.spec, snapshot.feedback);
+    this.state.specOrigin = snapshot.origin ?? null;
+    restoreFeedback(this.state.projects, snapshot.origin, snapshot.feedback);
     this.projectActiveSpecIntoGraph(this.graphStore, this.state.activeSpec);
 
     this.pushHistory({
@@ -3670,7 +3680,7 @@ export class StudioStateStore {
       css: input.css,
       designMd: input.designMd !== undefined ? input.designMd : this.lastDesignMd,
       spec: input.spec ?? this.state.activeSpec,
-      direction: input.direction ?? findDirectionOfSpec(this.state.projects, input.spec ?? this.state.activeSpec),
+      direction: input.direction ?? (input.spec ? undefined : findDirectionOfSpec(this.state.projects, this.state.specOrigin)),
       archetype: input.archetype,
       colorPairs: input.colorPairs,
       evidence: input.evidence,
@@ -3717,7 +3727,7 @@ export class StudioStateStore {
     }
     const markdown = generateDesignMd({
       spec: this.state.activeSpec,
-      direction: findDirectionOfSpec(this.state.projects, this.state.activeSpec),
+      direction: findDirectionOfSpec(this.state.projects, this.state.specOrigin),
       archetype: input.archetype,
       forbiddenCliches: input.forbiddenCliches,
     });

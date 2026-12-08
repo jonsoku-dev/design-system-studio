@@ -790,6 +790,17 @@ async function run() {
     await captureStudioPair('approvals');
     recordAssertion('tab-approvals', 'Self-improvement scan, honest empty cohort, approval flow & Q67 opt-in', `${reportCount} report(s), honest empty cohort UI, on_hold -> approved via issue-token, external opt-in active`);
 
+    await cdp.evaluate(`(() => {
+      document.querySelector('[data-testid="tab-generate"]').click();
+      document.querySelector('[data-testid="input-system-name"]').value = '한결 페이';
+      document.querySelector('[data-action="generate-from-direction"]').click();
+    })()`);
+    await cdp.waitFor(
+      `document.getElementById('header-system-name')?.textContent.includes('한결 페이')`,
+      'System generated from a direction card uses the System Name field',
+    );
+    recordAssertion('tab-generate', 'Direction card uses the System Name field', 'Generated 한결 페이');
+
     // =========================================================================
     // Visual Captures: Generated Directions A/B/C, Docs Site, Service Examples
     // =========================================================================

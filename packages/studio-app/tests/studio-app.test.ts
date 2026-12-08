@@ -3003,12 +3003,10 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       requestJson<Generated>(fresh.url, pathname, { method: 'POST', body });
     await call('/api/generate/system', unnamed);
     await call('/api/generate/directions', { prompt: '뷰티', domain: 'beauty-commerce', locale: 'ja-JP', brandName: '静謐' });
-    await call('/api/generate/system', { directionId: 'direction-b' });
+    const chosen = await call('/api/generate/system', { directionId: 'direction-b' });
     const renamed = await call('/api/generate/system', { brandName: '새이름' });
-    expect([renamed.data.spec.metadata['domain'], renamed.data.spec.metadata['directionId']]).toEqual([
-      'beauty-commerce',
-      'direction-b',
-    ]);
+    expect(renamed.data.spec.metadata['domain']).toBe('beauty-commerce');
+    expect(renamed.data.spec.tokens).toEqual(chosen.data.spec.tokens);
   }, 30_000);
 
   it('M29 regressions: Studio keeps the stated name over a prompt label, and undo does not revive replaced feedback', async () => {
@@ -3030,5 +3028,28 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     await post('/api/ssot/undo', {});
     const second = await post<Generated>('/api/generate/system', { directionId: 'direction-a' });
     expect(second.spec.tokens).toEqual(first.spec.tokens);
+  }, 30_000);
+
+  it('M30 regressions: undo returns a spec to the project that made it, and name-only calls use the latest match', async () => {
+    const server = await startTrackedServer(createTempProjectDir('dss-studio-m30-'));
+    type Generated = { spec: { tokens: unknown[]; metadata: Record<string, unknown> } };
+    const post = async <T>(pathname: string, body: Record<string, unknown>): Promise<T> => {
+      const res = await requestJson<T>(server.url, pathname, { method: 'POST', body });
+      expect(res.status).toBe(200);
+      return res.data;
+    };
+    const fintech = { prompt: 'p', domain: 'fintech', locale: 'ko-KR' };
+    await post('/api/generate/system', fintech);
+    const alpha = await post<Generated>('/api/generate/system', { ...fintech, brandName: 'Alpha' });
+    const beta = await post<Generated>('/api/generate/system', { ...fintech, brandName: 'Beta' });
+    await post('/api/ssot/undo', {});
+    await post('/api/ssot/undo', {});
+    await post('/api/generate/feedback', { feedback: '답답해' });
+    expect((await post<Generated>('/api/generate/system', { brandName: 'Beta' })).spec.tokens).toEqual(beta.spec.tokens);
+    expect((await post<Generated>('/api/generate/system', { brandName: 'Alpha' })).spec.tokens).not.toEqual(alpha.spec.tokens);
+
+    await post('/api/generate/system', { prompt: 'x', domain: 'healthcare', locale: 'ja-JP', brandName: 'Alpha' });
+    const latest = await post<Generated>('/api/generate/system', { brandName: 'Alpha' });
+    expect(latest.spec.metadata['domain']).toBe('healthcare');
   }, 30_000);
 });

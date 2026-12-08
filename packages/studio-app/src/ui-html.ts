@@ -119,7 +119,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
     }
     .rail-section-label {
       font-family: var(--mono);
-      font-size: 10px;
+      font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--muted);
@@ -264,7 +264,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
     }
     .telemetry-cell { padding: 10px 12px; border-right: 1px solid var(--border); }
     .telemetry-cell:last-child { border-right: none; }
-    .telemetry-label { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .telemetry-label { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
     .telemetry-value { font-family: var(--mono); font-size: 13px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; color: var(--ink); }
 
     .alert { padding: 10px 12px; border-radius: var(--radius-md); font-size: 13px; margin-bottom: 10px; border: 1px solid var(--border); }
@@ -338,7 +338,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
     /* Components split */
     .components-split { display: grid; grid-template-columns: 200px 1fr; gap: 14px; }
     .comp-group { margin-bottom: 12px; }
-    .comp-group-title { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-bottom: 4px; letter-spacing: 0.08em; }
+    .comp-group-title { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 4px; letter-spacing: 0.08em; }
     .comp-list-item {
       width: 100%; display: flex; justify-content: space-between; align-items: center;
       background: transparent; border: 1px solid transparent; color: var(--ink);

@@ -44,10 +44,12 @@ import {
   deterministicHash,
   findDirectionOfSpec,
   findDirectionsRecord,
+  originOf,
   overlayTokens,
   resolveProject,
   restoreFeedback,
   type ProjectRequest,
+  type SpecOrigin,
   extractFromCodebase,
   finalizeInterviewToBrief,
   fixAntiSlopIssues,
@@ -797,14 +799,18 @@ function readProjectRequest(
   directionId?: string,
 ): ProjectRequest {
   const briefArg = asRecord(args['brief']);
+  const read = (key: string): string | undefined => asString(briefArg?.[key]) ?? asString(args[key]);
+  const prompt = read('prompt');
+  const { domain, locale } = prompt ? classifyInputSpecificity(prompt).signals : {};
   return {
     stated: {
-      projectId: asString(briefArg?.['projectId']) ?? asString(args['projectId']),
+      projectId: read('projectId'),
       name: resolveBrief(args).name,
-      domain: (asString(briefArg?.['domain']) ?? asString(args['domain'])) as DomainKind | undefined,
-      locale: (asString(briefArg?.['locale']) ?? asString(args['locale'])) as LocaleCode | undefined,
+      domain: read('domain') as DomainKind | undefined,
+      locale: read('locale') as LocaleCode | undefined,
     },
-    statesBrief: ['brief', 'prompt', 'domain', 'locale', 'projectId'].some((key) => args[key] !== undefined),
+    inferred: { domain, locale },
+    statesBrief: ['prompt', 'domain', 'locale', 'projectId'].some((key) => read(key)),
     directionId,
     looseDirections: state.directions,
     resolveBrief: (continued) => resolveBrief(args, continued),
@@ -836,12 +842,21 @@ function resolveSpec(args: Record<string, unknown>, state: StudioRuntimeState): 
   );
 }
 
+/** Finds the origin of a spec this session made, whether it is the active object or a copy passed back by the caller. */
+function findSpecOrigin(state: StudioRuntimeState, spec: DesignSystemSpec): SpecOrigin | null {
+  const json = JSON.stringify(spec);
+  const entry = [...state.specHistory]
+    .reverse()
+    .find((candidate) => candidate.spec === spec || JSON.stringify(candidate.spec) === json);
+  return entry?.origin ?? null;
+}
+
 function resolveRenderedHtml(args: Record<string, unknown>, state: StudioRuntimeState, spec: DesignSystemSpec): string {
   const html = asString(args['renderedHtml']) ?? asString(args['html']);
   if (html) return html;
   const dirId = asString(args['directionId']);
   const direction =
-    state.directions.find((d) => d.id === dirId) ?? findDirectionOfSpec(state.projects, spec);
+    state.directions.find((d) => d.id === dirId) ?? findDirectionOfSpec(state.projects, findSpecOrigin(state, spec));
   if (direction) return direction.prototypeHtml;
   return `<!doctype html><html><body><header role="banner"><nav aria-label="Main"></nav></header><main><h1>${spec.name}</h1><p>${spec.description}</p><button type="button" style="min-height:44px;padding:10px 16px;">Action</button></main></body></html>`;
 }
@@ -1161,11 +1176,14 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const hasExplicitSpec = Boolean(asRecord(args['spec']) || asString(args['specPath']));
         const dirId = asString(args['directionId']);
         let spec: DesignSystemSpec;
+        let origin: SpecOrigin | null;
 
         if (hasExplicitSpec) {
           spec = resolveSpec(args, state);
+          origin = findSpecOrigin(state, spec);
         } else if (!dirId && state.activeCandidateSource === 'spec' && state.activeSpec) {
           spec = state.activeSpec;
+          origin = findSpecOrigin(state, spec);
         } else {
           const dir = dirId ? state.directions.find((d) => d.id === dirId) : state.directions.at(-1);
           if (!dir) {
@@ -1175,9 +1193,15 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
                 : 'No active DesignSystemSpec found. Call dss_generate_system first or pass "spec".',
             );
           }
-          const earlier = findDirectionsRecord(state.projects)?.feedback.find((entry) => entry.directionId === dir.id);
+          const record = findDirectionsRecord(state.projects);
+          const earlier = record?.feedback.find((entry) => entry.directionId === dir.id);
+          origin = record ? originOf(record, dir.id, true) : null;
           const preview = synthesizeSpecFromDirection(dir);
-          spec = { ...preview, tokens: overlayTokens(preview.tokens, earlier?.tokens ?? []) };
+          spec = {
+            ...preview,
+            tokens: overlayTokens(preview.tokens, earlier?.tokens ?? []),
+            decisions: earlier?.decisions ?? [],
+          };
         }
 
         const prevDecisionCount = spec.decisions.length;
@@ -1191,7 +1215,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const changed = new Set(allDeltas.map((delta) => delta.property));
         addFeedback(
           state.projects,
-          spec,
+          origin,
           result.updatedSpec.tokens.filter((token) => changed.has(token.name)),
           result.updatedSpec.decisions.slice(prevDecisionCount),
         );
@@ -1200,6 +1224,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           result.updatedSpec,
           'emotional-feedback',
           `Applied feedback "${feedback}" (${result.matchedCues.join(', ')})`,
+          origin,
         );
 
         return {
@@ -1308,6 +1333,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           report.spec,
           'dss_generate_system',
           `Generated ${report.spec.name} v${report.spec.version} (${scale})`,
+          originOf(state.projects[0]!, chosenDirection?.id ?? null),
         );
 
         return {
@@ -1371,6 +1397,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             report.draftSpec,
             'dss_extract_codebase',
             `Extracted draft spec from ${projectDir}`,
+            null,
           );
         }
 
@@ -1525,12 +1552,13 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           updatedSpec,
           'dss_edit_ssot',
           `Edited ${mergeResult.autoMerged.length} property(s), ${mergeResult.conflicts.length} conflict(s)`,
+          findSpecOrigin(state, spec),
         );
 
         let mergeId: string | undefined;
         if (mergeResult.conflicts.length > 0) {
           mergeId = `merge_${Date.now()}_${state.pendingMerges.size + 1}`;
-          state.pendingMerges.set(mergeId, { mergeResult, spec: updatedSpec });
+          state.pendingMerges.set(mergeId, { mergeResult, spec: updatedSpec, origin: rev.origin });
         }
 
         return {
@@ -1583,11 +1611,12 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         if (!found) {
           throw new Error(`Revision ${targetRevision} not found in session history.`);
         }
-        restoreFeedback(state.projects, found.spec, found.feedback);
+        restoreFeedback(state.projects, found.origin, found.feedback);
         const restored = state.pushSpecRevision(
           found.spec,
           'dss_history_rollback',
           `Rolled back to revision ${targetRevision} (${found.summary})`,
+          found.origin,
         );
         return {
           rolledBackTo: targetRevision,
@@ -1824,6 +1853,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           result.bestState.spec,
           'dss_auto_improve_design',
           `Auto-improved design (${result.initialScore} -> ${result.bestScore}, stop: ${result.stopReason})`,
+          findSpecOrigin(state, spec),
         );
 
         return {
@@ -1990,6 +2020,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             { ...state.activeSpec, decisions: nextDecisions },
             'dss_record_decision',
             `Recorded decision "${decision.title}"`,
+            findSpecOrigin(state, state.activeSpec),
           );
         }
 
@@ -2389,6 +2420,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             state.pendingMerges.set(mergeId, {
               mergeResult: result.mergeResult,
               spec: result.updatedSpec,
+              origin: findSpecOrigin(state, spec),
             });
           }
           if (!result.cleanApplyBlocked) {
@@ -2396,6 +2428,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
               result.updatedSpec,
               'dss_figma_sync',
               `Figma live-sync cursor ${result.cursor} (${result.mergeResult.status})`,
+              findSpecOrigin(state, spec),
             );
           }
 
@@ -2424,12 +2457,14 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             state.pendingMerges.set(mergeId, {
               mergeResult: result.mergeResult,
               spec: result.reconciledSpec,
+              origin: findSpecOrigin(state, spec),
             });
           }
           state.pushSpecRevision(
             result.reconciledSpec,
             'dss_figma_sync',
             `Figma offline reconcile ${result.fromRevision} -> ${result.toRevision}`,
+            findSpecOrigin(state, spec),
           );
 
           return {
@@ -2473,6 +2508,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           throw new Error('Provide a valid "mergeId" or inline "mergeResult".');
         }
         const baseSpec = stored?.spec ?? resolveSpec(args, state);
+        const origin = stored ? stored.origin : findSpecOrigin(state, baseSpec);
 
         const conflictId = asString(args['conflictId']);
         const chosenActor = asString(args['chosenActor']);
@@ -2492,7 +2528,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           if (resolved.status === 'merged') {
             state.pendingMerges.delete(mergeId);
           } else {
-            state.pendingMerges.set(mergeId, { mergeResult: resolved, spec: updatedSpec });
+            state.pendingMerges.set(mergeId, { mergeResult: resolved, spec: updatedSpec, origin });
           }
         }
 
@@ -2500,6 +2536,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           updatedSpec,
           chosenActor,
           `Resolved conflict ${conflictId}: ${rationale}`,
+          origin,
         );
 
         return {
