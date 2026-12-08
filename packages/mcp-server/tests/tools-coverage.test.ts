@@ -3306,4 +3306,63 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       await server.close();
     }
   }, 45_000);
+
+  it('M30 regressions: every revision belongs to the project that made it, whatever it is called now', async () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'dss-m30-mcp-'));
+    tempDirs.push(tmp);
+    let run = 0;
+    type Call = (tool: string, args: Record<string, unknown>) => Promise<Record<string, any>>;
+    const withSession = async (body: (call: Call) => Promise<void>) => {
+      run += 1;
+      const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, `state-${run}`) });
+      try {
+        await body(async (tool, args) => {
+          const res = await server.callTool(tool, args);
+          expect(res.isError, `${tool}: ${JSON.stringify(res.content)}`).toBe(false);
+          return res.structuredContent as Record<string, any>;
+        });
+      } finally {
+        await server.close();
+      }
+    };
+    const fintech = { prompt: 'p', domain: 'fintech', locale: 'ko-KR' };
+    const rollback = (call: Call, targetRevision: number) =>
+      call('dss_history_rollback', { action: 'rollback', targetRevision });
+
+    await withSession(async (call) => {
+      const { revision } = await call('dss_generate_system', fintech);
+      await call('dss_generate_system', { ...fintech, systemName: 'Alpha' });
+      await call('dss_generate_system', { ...fintech, systemName: 'Beta' });
+      await rollback(call, revision);
+      await call('dss_apply_feedback', { feedback: '답답해' });
+      expect((await call('dss_generate_system', { systemName: 'Beta' }))['feedbackApplied']).toBe(false);
+      expect((await call('dss_generate_system', { systemName: 'Alpha' }))['feedbackApplied']).toBe(true);
+      await rollback(call, revision);
+      expect((await call('dss_generate_system', { systemName: 'Alpha' }))['feedbackApplied']).toBe(false);
+    });
+    await withSession(async (call) => {
+      await call('dss_propose_directions', { ...fintech, systemName: 'Alpha' });
+      const preview = await call('dss_apply_feedback', { directionId: 'direction-a', feedback: '답답해' });
+      await call('dss_propose_directions', { ...fintech, domain: 'healthcare', systemName: 'Beta' });
+      await rollback(call, preview['revision']);
+      await call('dss_apply_feedback', { feedback: '좀 더 쫀득하게' });
+      const beta = await call('dss_generate_system', { systemName: 'Beta' });
+      expect([beta['appliedDirectionId'], beta['feedbackApplied']]).toEqual(['direction-c', false]);
+      const alpha = await call('dss_generate_system', { systemName: 'Alpha' });
+      expect([alpha['appliedDirectionId'], alpha['feedbackApplied']]).toEqual(['direction-a', true]);
+      const ids = alpha['spec'].decisions.map((d: { id: string }) => d.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+    await withSession(async (call) => {
+      await call('dss_generate_system', { prompt: 'x', domain: 'universal', locale: 'en-US', systemName: 'Acme' });
+      await call('dss_propose_directions', { prompt: 'y', domain: 'healthcare', locale: 'ja-JP', systemName: 'Acme' });
+      for (const args of [{ systemName: 'Acme' }, { prompt: '' }, { brief: {} }, { brief: { name: 'New' } }]) {
+        const made = await call('dss_generate_system', args);
+        expect([made['spec'].metadata.domain, made['appliedDirectionId']], JSON.stringify(args)).toEqual([
+          'healthcare',
+          'direction-c',
+        ]);
+      }
+    });
+  }, 45_000);
 });

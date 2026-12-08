@@ -1194,7 +1194,7 @@ export const STUDIO_CLIENT_JS = String.raw`
       try {
         await apiFetch('/api/generate/system', {
           method: 'POST',
-          body: JSON.stringify({ directionId }),
+          body: JSON.stringify({ directionId, brandName: $('input-system-name').value.trim() }),
         });
         showToast('Generated full system from selected direction', 'ok');
         await loadBootstrap();
