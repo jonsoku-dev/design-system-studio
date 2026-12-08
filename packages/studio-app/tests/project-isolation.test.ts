@@ -8,21 +8,24 @@ import { StudioStateStore } from '../src/index.js';
 const root = mkdtempSync(path.join(os.tmpdir(), 'dss-studio-isolation-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-const project = (prompt: string, domain: DomainKind, locale: LocaleCode, brandName?: string) => ({
-  prompt,
-  domain,
-  locale,
-  brandName,
-});
-const PROJECTS = [
-  project('정산 서비스', 'fintech', 'ko-KR', '한결 페이'),
-  project('정산 서비스', 'fintech', 'ko-KR', '바른 은행'),
-  project('Learning', 'education', 'en-US', 'Acme'),
-  project('Settlement', 'fintech', 'en-US', 'Acme'),
-  project('学習サービス', 'education', 'ja-JP'),
+type Brief = { prompt?: string; domain?: DomainKind; locale?: LocaleCode; brandName?: string };
+/** `full` introduces a project. `short` is the least a later call has to say to mean the same project. */
+const PROJECTS: Array<{ full: Brief & { prompt: string }; short: Brief }> = [
+  { full: { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', brandName: '한결 페이' }, short: { brandName: '한결 페이' } },
+  { full: { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', brandName: '바른 은행' }, short: { brandName: '바른 은행' } },
+  {
+    full: { prompt: 'Learning', domain: 'education', locale: 'en-US', brandName: 'Acme' },
+    short: { brandName: 'Acme', domain: 'education' },
+  },
+  {
+    full: { prompt: 'Settlement', domain: 'fintech', locale: 'en-US', brandName: 'Acme' },
+    short: { brandName: 'Acme', domain: 'fintech' },
+  },
+  { full: { prompt: '学習サービス', domain: 'education', locale: 'ja-JP' }, short: { domain: 'education', locale: 'ja-JP' } },
 ];
-const ACTIONS = ['generate', 'propose', 'generateDirection', 'remix', 'restart'] as const;
-type Step = { project: number; action: (typeof ACTIONS)[number] };
+const ACTIONS = ['generate', 'propose', 'generateDirection', 'remix', 'pickDirection', 'restart'] as const;
+const FORMS = ['full', 'short', 'reworded'] as const;
+type Step = { project: number; action: (typeof ACTIONS)[number]; form: (typeof FORMS)[number] };
 
 let workspaces = 0;
 
@@ -33,21 +36,31 @@ function runWorkspace(steps: Step[]): Map<number, unknown[]> {
   const open = () => new StudioStateStore({ workspaceRoot: path.dirname(projectDir), projectDir });
   let store = open();
   const results = new Map<number, unknown[]>();
-  for (const { project: index, action } of steps) {
-    const brief = PROJECTS[index]!;
+  const introduced = new Set<number>();
+  const proposed = new Set<number>();
+  for (const { project: index, action, form } of steps) {
+    const { full, short } = PROJECTS[index]!;
+    const reworded = { ...short, prompt: 'Make it calmer' };
+    const isFull = form === 'full' || !introduced.has(index);
+    const brief = isFull ? full : form === 'short' ? short : reworded;
+    if (action !== 'restart') introduced.add(index);
     if (action === 'restart') {
       store.close();
       store = open();
     }
-    if (action === 'propose' || action === 'generateDirection' || action === 'remix') store.generateDirections(brief);
+    if (action === 'propose' || action === 'generateDirection' || action === 'remix') {
+      store.generateDirections(isFull ? full : reworded);
+      proposed.add(index);
+    }
     if (action === 'remix') {
       store.remix({ selection: { atmosphereFrom: 'direction-a', colorsFrom: 'direction-c' } });
     }
-    if (action === 'generate' || action === 'generateDirection') {
+    if (action === 'generate' || action === 'generateDirection' || action === 'pickDirection') {
+      const picksDirection = action === 'generateDirection' || (action === 'pickDirection' && proposed.has(index));
       const { outputDir, spec } = store.generateSystem({
         ...brief,
         scale: 'starter',
-        ...(action === 'generateDirection' ? { directionId: 'direction-c' } : {}),
+        ...(picksDirection ? { directionId: action === 'pickDirection' ? 'direction-b' : 'direction-c' } : {}),
       });
       results.set(index, [
         ...(results.get(index) ?? []),
@@ -68,8 +81,9 @@ function randomSteps(seed: number): Step[] {
   const steps = Array.from({ length: 10 }, () => ({
     project: next(PROJECTS.length),
     action: ACTIONS[next(ACTIONS.length)]!,
+    form: FORMS[next(FORMS.length)]!,
   }));
-  return [...steps, ...PROJECTS.map((_, index) => ({ project: index, action: 'generate' as const }))];
+  return [...steps, ...PROJECTS.map((_, index) => ({ project: index, action: 'generate' as const, form: 'short' as const }))];
 }
 
 describe('Studio project isolation', () => {

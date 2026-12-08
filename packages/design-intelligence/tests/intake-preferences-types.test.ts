@@ -611,6 +611,8 @@ describe('M19 multi-turn interview systemName preservation', () => {
     ['a modal called "Confirm transfer"', undefined],
     ['The brand name is shown in the header', undefined],
     ['브랜드명은 크게 보여주세요', undefined],
+    ['subsystem name: Foo', undefined],
+    ['rebrand name: Foo', undefined],
     ["brand name: 'Levi's Kit', for retail", "Levi's Kit"],
     ["Our users don't trust banks and it's a fintech app for savers", undefined],
     ["The users' needs and the banks' rules", undefined],

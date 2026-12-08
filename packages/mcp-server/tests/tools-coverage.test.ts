@@ -3163,4 +3163,68 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(one.outputDir).not.toBe(two.outputDir);
     });
   }, 60_000);
+
+  it('M27 regressions: a call finds its project by what it states, not by guessed defaults', async () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'dss-m27-mcp-'));
+    tempDirs.push(tmp);
+    type Generated = {
+      systemName: string;
+      outputDir: string;
+      appliedDirectionId: string | null;
+      feedbackApplied: boolean;
+      spec: { metadata: Record<string, unknown>; tokens: Array<{ name: string; value: unknown }> };
+    };
+    let run = 0;
+    const withSession = async (body: (call: <T = Generated>(tool: string, args: object) => Promise<T>) => Promise<void>) => {
+      run += 1;
+      const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, `state-${run}`) });
+      try {
+        await body(async <T>(tool: string, args: object) => {
+          const res = await server.callTool(tool, args as Record<string, unknown>);
+          expect(res.isError, `${tool}: ${JSON.stringify(res.content)}`).toBe(false);
+          return res.structuredContent as T;
+        });
+      } finally {
+        await server.close();
+      }
+    };
+    const setting = (g: Generated) => [g.systemName, g.spec.metadata['domain'], g.spec.metadata['locale']];
+    const learn = { prompt: 'Learning app', domain: 'education', locale: 'ja-JP', systemName: 'Acme Learn' };
+    const pay = { prompt: '핀테크 정산 서비스', domain: 'fintech', locale: 'ko-KR', systemName: '한결 페이' };
+
+    await withSession(async (call) => {
+      await call('dss_generate_system', { ...pay, brief: { visibility: 'private' } });
+      await call('dss_propose_directions', { ...pay, systemName: '바른 은행' });
+      const resumed = await call('dss_generate_system', { systemName: '한결 페이' });
+      expect(resumed.spec.metadata['visibility']).toBe('private');
+      expect(resumed.appliedDirectionId).toBeNull();
+    });
+    await withSession(async (call) => {
+      await call('dss_propose_directions', { ...learn, brief: { projectId: 'p-x' } });
+      await call('dss_propose_directions', pay);
+      for (const args of [
+        { directionId: 'direction-b', systemName: 'Acme Learn' },
+        { brief: { projectId: 'p-x' } },
+        { domain: 'education', systemName: 'Acme Learn' },
+        { prompt: 'Make it calmer', systemName: 'Acme Learn' },
+      ]) {
+        const generated = await call('dss_generate_system', args);
+        expect(setting(generated), JSON.stringify(args)).toEqual(['Acme Learn', 'education', 'ja-JP']);
+        expect(generated.appliedDirectionId, JSON.stringify(args)).toBe('direction-b');
+      }
+      const renamed = await call('dss_generate_system', { systemName: 'Acme School' });
+      expect(setting(renamed)).toEqual(['Acme School', 'education', 'ja-JP']);
+      expect(renamed.appliedDirectionId).toBe('direction-b');
+    });
+    await withSession(async (call) => {
+      await call('dss_propose_directions', pay);
+      await call('dss_apply_feedback', { directionId: 'direction-a', feedback: '답답해' });
+      const first = await call('dss_generate_system', { directionId: 'direction-a' });
+      const again = await call('dss_generate_system', { prompt: '문구만 다듬어줘', systemName: '한결 페이' });
+      expect([first.feedbackApplied, again.feedbackApplied]).toEqual([true, true]);
+      expect(again.spec.tokens).toEqual(first.spec.tokens);
+      const other = await call('dss_generate_system', { directionId: 'direction-b' });
+      expect(other.feedbackApplied).toBe(false);
+    });
+  }, 45_000);
 });

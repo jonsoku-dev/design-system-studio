@@ -792,18 +792,32 @@ function resolveProject(
   directionId?: string,
 ): { brief: ProjectBrief; continued: SessionProject | undefined; project: SessionProject } {
   const identityOf = (project: SessionProject): ProjectBrief => project.brief;
-  const statedProjectId = asString(asRecord(args['brief'])?.['projectId']) ?? asString(args['projectId']);
+  const briefArg = asRecord(args['brief']);
+  const resolved = resolveBrief(args);
+  const stated = {
+    projectId: asString(briefArg?.['projectId']) ?? asString(args['projectId']),
+    name: resolved.name,
+    domain: (asString(briefArg?.['domain']) ?? asString(args['domain'])) as DomainKind | undefined,
+    locale: (asString(briefArg?.['locale']) ?? asString(args['locale'])) as LocaleCode | undefined,
+  };
   const statesBrief = ['brief', 'prompt', 'domain', 'locale', 'projectId'].some((key) => args[key] !== undefined);
 
-  let continued = statesBrief
-    ? findContinuedProject({ ...resolveBrief(args), projectId: statedProjectId }, state.projects, identityOf)
-    : state.projects[0];
-  if (directionId && !continued?.directions.some((direction) => direction.id === directionId)) {
-    continued = state.directionsProject ?? undefined;
+  let continued =
+    statesBrief || stated.name
+      ? findContinuedProject(stated, resolved, state.projects, identityOf)
+      : state.projects[0];
+  if (directionId) {
+    const identified = continued && (stated.name || stated.projectId || (stated.domain && stated.locale));
+    if (!identified && !continued?.directions.some((direction) => direction.id === directionId)) {
+      continued = state.directionsProject ?? undefined;
+    }
+  } else if (!statesBrief) {
+    // Only a new name was stated, so the current project is renamed.
+    continued ??= state.projects[0];
   }
 
   const brief = resolveBrief(args, continued?.brief);
-  const project = findContinuedProject(brief, state.projects, identityOf) ?? {
+  const project = findContinuedProject(brief, brief, state.projects, identityOf) ?? {
     brief,
     directions: [],
     directionId: null,
@@ -1185,7 +1199,12 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const pending: PendingFeedback =
           project?.feedback?.targetId === spec.id
             ? project.feedback
-            : { targetId: spec.id, tokens: new Map(), decisions: [] };
+            : {
+                targetId: spec.id,
+                directionId: state.directions.some((d) => d.id === spec.id) ? spec.id : (project?.directionId ?? null),
+                tokens: new Map(),
+                decisions: [],
+              };
         const prevDecisionCount = spec.decisions.length;
         const result = interpretEmotionalFeedback(feedback, spec);
         const allDeltas = [
@@ -1236,7 +1255,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       definition: {
         name: 'dss_generate_system',
         description:
-          'Generate a complete Design System bundle (SSOT spec, AI manifest, DTCG tokens, CSS custom properties, React TSX components, branded Docs Site + Playground, Figma assets JSON, and desktop/mobile service examples). Continues the proposed project when you pass directionId, and the last project when you pass no brief. A brief with the same domain and locale also counts as the same project, so give each separate project its own systemName or brief.projectId.',
+          'Generate a complete Design System bundle (SSOT spec, AI manifest, DTCG tokens, CSS custom properties, React TSX components, branded Docs Site + Playground, Figma assets JSON, and desktop/mobile service examples). Call it with systemName or brief.projectId to continue that project, with directionId to continue the proposed project, or with neither and no brief to continue the last project. An unnamed brief continues the last project with the same domain and locale, so give each separate project its own systemName or brief.projectId. A project keeps its chosen direction and feedback until you propose new directions or pick another one.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -1283,11 +1302,16 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           // Remixed inline candidates belong to no project until the first generation uses them.
           project.directions = state.directions;
         }
-        // A renamed project keeps the directions it continues from.
-        const directionOwner = directionId || project.directions.length === 0 ? (continued ?? project) : project;
+        const directionOwner = directionId
+          ? ([project, continued, state.directionsProject].find((p) => p?.directions.some((d) => d.id === directionId)) ??
+            project)
+          : // A renamed project keeps the directions it continues from.
+            project.directions.length > 0
+            ? project
+            : (continued ?? project);
         const wantedDirectionIds = directionId
           ? [directionId]
-          : [directionOwner.feedback?.targetId, directionOwner.directionId, directionOwner.directions.at(-1)?.id];
+          : [directionOwner.feedback?.directionId, directionOwner.directionId, directionOwner.directions.at(-1)?.id];
         const chosenDirection = wantedDirectionIds
           .map((id) => directionOwner.directions.find((d) => d.id === id))
           .find((d) => d !== undefined);
@@ -1297,15 +1321,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           );
         }
 
-        const feedbackOwner =
-          chosenDirection && directionOwner.feedback?.targetId === chosenDirection.id ? directionOwner : project;
-        const feedback = feedbackOwner.feedback;
-        const targetsOtherDirection =
-          feedback?.targetId !== chosenDirection?.id &&
-          feedbackOwner.directions.some((d) => d.id === feedback?.targetId);
-        const appliedFeedback = targetsOtherDirection ? null : feedback;
-        const tokenOverrides = appliedFeedback ? structuredClone([...appliedFeedback.tokens.values()]) : undefined;
-        const extraDecisions = appliedFeedback ? structuredClone(appliedFeedback.decisions) : undefined;
+        const feedback = [directionOwner.feedback, project.feedback].find(
+          (pending) => pending && pending.directionId === (chosenDirection?.id ?? null),
+        );
+        const tokenOverrides = feedback ? structuredClone([...feedback.tokens.values()]) : undefined;
+        const extraDecisions = feedback ? structuredClone(feedback.decisions) : undefined;
 
         const outDirArg = asString(args['outDir']);
         const outDir = outDirArg
@@ -1331,7 +1351,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         );
 
         state.activeCandidateSource = 'spec';
-        feedbackOwner.feedback = null;
+        // Regenerating the project from the same direction keeps its feedback.
+        project.feedback = feedback ? { ...structuredClone(feedback), targetId: report.spec.id } : null;
         project.brief = brief;
         if (chosenDirection) {
           project.directions = directionOwner.directions;
@@ -1353,6 +1374,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           version: report.spec.version,
           urn: report.spec.urn,
           appliedDirectionId: chosenDirection?.id ?? null,
+          feedbackApplied: Boolean(feedback),
           tokenCount: report.spec.tokens.length,
           componentCount: report.spec.components.length,
           writtenFilesCount: report.writtenFiles.length,

@@ -625,7 +625,7 @@ function isValidExplicitBrandCandidate(raw: string): boolean {
 }
 
 const BRAND_LABEL =
-  '(?:브랜드명|시스템명|서비스명|ブランド名|システム名|サービス名|brand\\s*name|system\\s*name)';
+  '(?:브랜드명|시스템명|서비스명|ブランド名|システム名|サービス名|(?<![A-Za-z])(?:brand|system)\\s*name)';
 const LATIN = '[A-Za-z0-9\\u00C0-\\u024F]';
 // Single quotes touching a Latin letter on the outside are apostrophes ("don't", "users'"), not quotation marks.
 const singleQuoted = (open: string, close: string): string =>
@@ -663,28 +663,35 @@ export function extractExplicitBrandNameFromPrompt(prompt: string): string | und
   return undefined;
 }
 
-type ProjectIdentity = Pick<ProjectBrief, 'domain' | 'locale' | 'name'> & { projectId?: string };
+type ProjectIdentity = Partial<Pick<ProjectBrief, 'domain' | 'locale' | 'name' | 'projectId'>>;
 
 /**
- * Finds the earlier project that a brief continues. `earlier` is ordered most recent first. Domain and locale must
- * match. A name or project ID separates projects only when both sides have one.
+ * Finds the earlier project that a call continues. `earlier` is ordered most recent first.
+ *
+ * `stated` holds only what the caller said, and an earlier project that contradicts it never matches. A stated name or
+ * project ID identifies the project. Otherwise the domain and locale in `resolved`, which may be inferred, must match.
  */
 export function findContinuedProject<P>(
   stated: ProjectIdentity,
+  resolved: Pick<ProjectBrief, 'domain' | 'locale'>,
   earlier: readonly P[],
   identityOf: (project: P) => ProjectIdentity,
 ): P | undefined {
   const slug = stated.name ? slugify(stated.name) : undefined;
-  const matches = earlier.filter((project) => {
+  const possible = earlier.filter((project) => {
     const known = identityOf(project);
     return (
-      known.domain === stated.domain &&
-      known.locale === stated.locale &&
-      (!stated.projectId || !known.projectId || known.projectId === stated.projectId) &&
+      (!stated.domain || known.domain === stated.domain) &&
+      (!stated.locale || known.locale === stated.locale) &&
+      (!stated.projectId || known.projectId === stated.projectId) &&
       (!slug || !known.name || slugify(known.name) === slug)
     );
   });
-  return (slug ? matches.find((project) => identityOf(project).name) : undefined) ?? matches[0];
+  const sharesSetting = (project: P): boolean =>
+    identityOf(project).domain === resolved.domain && identityOf(project).locale === resolved.locale;
+  const sameName = slug ? possible.filter((project) => identityOf(project).name) : [];
+  const identified = sameName.length > 0 || !stated.projectId ? sameName : possible;
+  return identified.find(sharesSetting) ?? identified[0] ?? possible.find(sharesSetting);
 }
 
 export function createInterviewSession(
