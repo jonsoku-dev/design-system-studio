@@ -1,13 +1,13 @@
 {
   "schemaVersion": "1.0.0",
   "name": "design-system-studio",
-  "version": "1.0.0",
-  "releaseDate": "2026-12-06",
+  "version": "1.0.1",
+  "releaseDate": "2026-12-08",
   "knowledgeVersion": "1.0.0",
   "buildConfig": {
     "nodeTarget": "node20",
     "format": "esm",
-    "deterministicTimestamp": "2026-12-06T00:00:00Z",
+    "deterministicTimestamp": "2026-12-08T00:00:00Z",
     "normalizedUnixPermissions": {
       "regular": "0644",
       "executable": "0755"
@@ -28,11 +28,11 @@
   "archives": {
     "claude": {
       "host": "claude",
-      "fileName": "design-system-studio-claude-v1.0.0.zip",
-      "relativePath": "dist/releases/v1.0.0/design-system-studio-claude-v1.0.0.zip",
-      "sha256FileName": "design-system-studio-claude-v1.0.0.zip.sha256",
-      "sha256": "a980ce7e9bc62c813d553433303031159a06eaac8f1d50e23df9bc27e20dd9c7",
-      "sizeBytes": 1107314,
+      "fileName": "design-system-studio-claude-v1.0.1.zip",
+      "relativePath": "dist/releases/v1.0.1/design-system-studio-claude-v1.0.1.zip",
+      "sha256FileName": "design-system-studio-claude-v1.0.1.zip.sha256",
+      "sha256": "5fa7f258637c9f84639d665f489266916d048781d29a12d0da93c75b0eed0470",
+      "sizeBytes": 1107412,
       "fileCount": 22,
       "entries": [
         ".claude-plugin/icon.png",
@@ -60,10 +60,10 @@
       ],
       "leakScan": {
         "passed": true,
-        "archiveLabel": "design-system-studio-claude-v1.0.0.zip",
+        "archiveLabel": "design-system-studio-claude-v1.0.1.zip",
         "scannedEntries": 22,
         "scannedTextEntries": 21,
-        "scannedTextBytes": 4715766,
+        "scannedTextBytes": 4716126,
         "licenseBoundaryVerified": true,
         "violations": []
       },
@@ -71,11 +71,11 @@
     },
     "codex": {
       "host": "codex",
-      "fileName": "design-system-studio-codex-v1.0.0.zip",
-      "relativePath": "dist/releases/v1.0.0/design-system-studio-codex-v1.0.0.zip",
-      "sha256FileName": "design-system-studio-codex-v1.0.0.zip.sha256",
-      "sha256": "e5c3791f6d50ded58a0defed26d1145d26d7ddbc3e5c7bcb36cb9f78e17c7fdc",
-      "sizeBytes": 1111515,
+      "fileName": "design-system-studio-codex-v1.0.1.zip",
+      "relativePath": "dist/releases/v1.0.1/design-system-studio-codex-v1.0.1.zip",
+      "sha256FileName": "design-system-studio-codex-v1.0.1.zip.sha256",
+      "sha256": "8221398d8bcb4644bee678f9b8568ba48c5e7018af42678f09ef0b8bd4f3ae06",
+      "sizeBytes": 1111612,
       "fileCount": 22,
       "entries": [
         ".agents/plugins/marketplace.json",
@@ -103,10 +103,10 @@
       ],
       "leakScan": {
         "passed": true,
-        "archiveLabel": "design-system-studio-codex-v1.0.0.zip",
+        "archiveLabel": "design-system-studio-codex-v1.0.1.zip",
         "scannedEntries": 22,
         "scannedTextEntries": 21,
-        "scannedTextBytes": 4715375,
+        "scannedTextBytes": 4715735,
         "licenseBoundaryVerified": true,
         "violations": []
       },
