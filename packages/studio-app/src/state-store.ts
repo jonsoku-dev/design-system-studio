@@ -161,6 +161,7 @@ import type {
   StudioExtensionRecord,
   StudioGraphSummaryPayload,
   StudioHistoryEntry,
+  StudioProject,
   StudioProjectBrief,
   StudioSseEvent,
 } from './types.js';
@@ -1327,9 +1328,7 @@ export class StudioStateStore {
         },
       ],
       undoStack: [],
-      directions: [],
-      diversityReport: null,
-      lastRemix: null,
+      projects: [],
       lastFeedback: null,
       lastGeneratedBundle: null,
       preferences: [
@@ -1398,7 +1397,9 @@ export class StudioStateStore {
           activeSpec: parsed.activeSpec ?? defaults.activeSpec,
           history: Array.isArray(parsed.history) ? parsed.history : defaults.history,
           undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : [],
-          directions: Array.isArray(parsed.directions) ? parsed.directions : [],
+          projects: Array.isArray(parsed.projects)
+            ? parsed.projects.filter((project) => project?.brief && Array.isArray(project.directions))
+            : [],
           preferences: Array.isArray(parsed.preferences) ? parsed.preferences : defaults.preferences,
           figmaPolicy: parsed.figmaPolicy ?? defaults.figmaPolicy,
           figmaConflicts: Array.isArray(parsed.figmaConflicts) ? parsed.figmaConflicts : [],
@@ -2051,18 +2052,19 @@ export class StudioStateStore {
     const redistributableCount = knowledge.catalog.sources.filter((s) => s.redistributable).length;
     const restrictedCount = knowledge.catalog.sources.length - redistributableCount;
     const cohortSnapshots = this.loadCohortSnapshotsWithDisk();
+    const directionsProject = this.findDirectionsProject();
 
     return {
       workspaceId: this.state.workspaceId,
       stateFilePath: this.stateFilePath,
       updatedAt: this.state.updatedAt,
       activeSpec: this.state.activeSpec,
-      currentBrief: this.state.projects?.[0] ?? null,
+      currentBrief: this.state.projects[0]?.brief ?? null,
       history: this.state.history,
       undoDepth: this.state.undoStack.length,
-      directions: this.state.directions,
-      diversityReport: this.state.diversityReport,
-      lastRemix: this.state.lastRemix,
+      directions: directionsProject?.directions ?? [],
+      diversityReport: directionsProject?.diversityReport ?? null,
+      lastRemix: directionsProject?.lastRemix ?? null,
       lastFeedback: this.state.lastFeedback,
       lastGeneratedBundle: this.state.lastGeneratedBundle,
       lastAntiSlopAudit: this.lastAntiSlopAudit,
@@ -2121,7 +2123,7 @@ export class StudioStateStore {
       activeSystemVersion: this.state.activeSpec.version,
       tokenCount: this.state.activeSpec.tokens.length,
       componentCount: this.state.activeSpec.components.length,
-      directionCount: this.state.directions.length,
+      directionCount: this.findDirectionsProject()?.directions.length ?? 0,
       undoDepth: this.state.undoStack.length,
       historyCount: this.state.history.length,
       graphNodes: this.graphStore.listNodes().length,
@@ -2139,14 +2141,26 @@ export class StudioStateStore {
 
   // --- Workflow 1: Generate 3 Directions / Remix / Emotional Feedback / Full System ---
 
-  private statesBrief(input: GenerateSystemInput): boolean {
-    return Boolean(input.prompt?.trim() || input.domain || input.locale);
+  /** The project whose directions Studio shows: the most recently used one that has any. */
+  private findDirectionsProject(): StudioProject | undefined {
+    return this.state.projects.find((project) => project.directions.length > 0);
   }
 
-  /** Resolves the brief of a request and the earlier project it continues, if any. */
-  private resolveProjectBrief(
+  private listCandidates(project: StudioProject): DirectionCandidate[] {
+    return [...project.directions, ...(project.lastRemix ? [project.lastRemix.candidate] : [])];
+  }
+
+  /** The direction a project was last generated from or remixed to, or its first one. */
+  private findCurrentDirection(project: StudioProject | undefined): DirectionCandidate | undefined {
+    if (!project) return undefined;
+    const candidates = this.listCandidates(project);
+    return candidates.find((d) => d.id === project.directionId) ?? candidates[0];
+  }
+
+  /** Resolves the brief of a request, its project, and the earlier project it continues, if any. */
+  private resolveProject(
     input: Pick<GenerateSystemInput, 'prompt' | 'domain' | 'locale' | 'brandName' | 'directionId'>,
-  ): { brief: ProjectBrief; continued: StudioProjectBrief | undefined } {
+  ): { brief: ProjectBrief; continued: StudioProject | undefined; project: StudioProject } {
     const resolveBrief = (continued?: StudioProjectBrief): ProjectBrief => {
       const sameProject = !input.domain || input.domain === continued?.domain ? continued : undefined;
       const domain = input.domain ?? continued?.domain;
@@ -2166,22 +2180,28 @@ export class StudioStateStore {
         name: input.brandName?.trim() || derivedBrief.name || sameProject?.name,
       };
     };
-    const projects = this.state.projects ?? [];
-    const { projectId: _workspaceProjectId, ...stated } = resolveBrief();
-    const continued = input.directionId
-      ? this.state.directionsBrief
-      : this.statesBrief(input)
-        ? findContinuedProject(stated, projects, (project) => project)
-        : projects[0];
-    return { brief: resolveBrief(continued), continued };
+    const find = ({ domain, locale, name }: ProjectBrief): StudioProject | undefined =>
+      findContinuedProject({ domain, locale, name }, this.state.projects, (project) => project.brief);
+
+    const statesBrief = Boolean(input.prompt?.trim() || input.domain || input.locale);
+    let continued = statesBrief ? find(resolveBrief()) : this.state.projects[0];
+    if (input.directionId && !(continued && this.listCandidates(continued).some((d) => d.id === input.directionId))) {
+      continued = this.findDirectionsProject();
+    }
+    const brief = resolveBrief(continued?.brief);
+    const project = find(brief) ?? {
+      brief,
+      directions: [],
+      diversityReport: null,
+      lastRemix: null,
+      directionId: null,
+    };
+    return { brief, continued, project };
   }
 
-  private rememberProject(brief: ProjectBrief): StudioProjectBrief {
-    const project = { prompt: brief.prompt, domain: brief.domain, locale: brief.locale, name: brief.name };
-    const projects = this.state.projects ?? [];
-    const earlier = findContinuedProject(project, projects, (known) => known);
-    this.state.projects = [project, ...projects.filter((known) => known !== earlier)];
-    return project;
+  private activateProject(project: StudioProject, brief: ProjectBrief): void {
+    project.brief = { prompt: brief.prompt, domain: brief.domain, locale: brief.locale, name: brief.name };
+    this.state.projects = [project, ...this.state.projects.filter((other) => other !== project)];
   }
 
   generateDirections(input: GenerateDirectionsInput): {
@@ -2197,16 +2217,13 @@ export class StudioStateStore {
     }
 
     const session = createInterviewSession(prompt, input.mode ?? 'guided');
-    const { brief } = this.resolveProjectBrief(input);
+    const { brief, project } = this.resolveProject(input);
     const references = parseReferences(input.references ?? []);
     const directions = generateThreeDirections({ brief });
     const diversity = validateDirectionDiversity(directions);
 
-    this.state.directions = directions;
-    this.state.directionsBrief = this.rememberProject(brief);
-    this.state.chosenDirectionId = undefined;
-    this.state.diversityReport = diversity;
-    this.state.lastRemix = null;
+    Object.assign(project, { directions, diversityReport: diversity, lastRemix: null, directionId: null });
+    this.activateProject(project, brief);
 
     this.pushHistory({
       actor: 'studio-user',
@@ -2226,12 +2243,13 @@ export class StudioStateStore {
   }
 
   remix(input: GenerateRemixInput): RemixResult {
-    if (this.state.directions.length < 2) {
+    const project = this.findDirectionsProject();
+    if (!project || project.directions.length < 2) {
       throw new Error('Generate 3 directions first before remixing candidates.');
     }
-    const result = remixDirections(this.state.directions, input.selection);
-    this.state.lastRemix = result;
-    this.state.chosenDirectionId = result.candidate.id;
+    const result = remixDirections(project.directions, input.selection);
+    project.lastRemix = result;
+    project.directionId = result.candidate.id;
     this.pushHistory({
       actor: 'studio-user',
       channel: 'studio',
@@ -2257,12 +2275,13 @@ export class StudioStateStore {
     this.state.lastFeedback = result;
     this.projectActiveSpecIntoGraph(this.graphStore, this.state.activeSpec);
 
-    const deltaProps = [
+    const deltas = [
       ...result.tokenDeltas,
       ...result.layoutDeltas,
       ...result.motionDeltas,
       ...result.typographyDeltas,
-    ].map((d) => d.property);
+    ];
+    const deltaProps = deltas.map((d) => d.property);
 
     this.pushHistory({
       actor: 'studio-user',
@@ -2270,6 +2289,8 @@ export class StudioStateStore {
       action: 'emotional-feedback',
       summary: `Applied emotional feedback "${feedback}" (${deltaProps.length} delta(s): ${result.matchedCues.join(', ')}).`,
       changedPaths: deltaProps,
+      before: Object.fromEntries(deltas.map((d) => [d.property, d.before])),
+      after: Object.fromEntries(deltas.map((d) => [d.property, d.after])),
     });
     this.persist('feedback-applied', {
       feedback,
@@ -2280,21 +2301,17 @@ export class StudioStateStore {
   }
 
   generateSystem(input: GenerateSystemInput): GeneratedBundleReport {
-    const { brief, continued } = this.resolveProjectBrief(input);
-    const { directionsBrief, lastRemix } = this.state;
-    const candidates = [...this.state.directions, ...(lastRemix ? [lastRemix.candidate] : [])];
-    const ownsDirections = (project?: StudioProjectBrief): boolean =>
-      Boolean(project && directionsBrief && findContinuedProject(project, [directionsBrief], (known) => known));
-    let chosenDirection: DirectionCandidate | undefined;
-    if (input.directionId) {
-      chosenDirection = candidates.find((d) => d.id === input.directionId);
-      if (!chosenDirection) {
-        throw new Error(
-          `Direction "${input.directionId}" not found. Generate directions first or omit "directionId".`,
-        );
-      }
-    } else if (!directionsBrief || ownsDirections(brief) || (!this.statesBrief(input) && ownsDirections(continued))) {
-      chosenDirection = candidates.find((d) => d.id === this.state.chosenDirectionId) ?? candidates[0];
+    const { brief, continued, project } = this.resolveProject(input);
+    // A renamed project keeps the directions it continues from.
+    const directionOwner =
+      input.directionId || project.directions.length === 0 ? (continued ?? project) : project;
+    const chosenDirection = input.directionId
+      ? this.listCandidates(directionOwner).find((d) => d.id === input.directionId)
+      : this.findCurrentDirection(directionOwner);
+    if (input.directionId && !chosenDirection) {
+      throw new Error(
+        `Direction "${input.directionId}" not found. Generate directions first or omit "directionId".`,
+      );
     }
 
     const knowledge = this.knowledgeService.load();
@@ -2315,11 +2332,11 @@ export class StudioStateStore {
     );
 
     this.state.activeSpec = report.spec;
-    const project = this.rememberProject(brief);
     if (chosenDirection) {
-      this.state.directionsBrief = project;
-      this.state.chosenDirectionId = chosenDirection.id;
+      const { directions, diversityReport, lastRemix } = directionOwner;
+      Object.assign(project, { directions, diversityReport, lastRemix, directionId: chosenDirection.id });
     }
+    this.activateProject(project, brief);
     this.state.lastGeneratedBundle = {
       outputDir: report.outputDir,
       systemId: report.spec.id,
@@ -3650,7 +3667,7 @@ export class StudioStateStore {
       css: input.css,
       designMd: input.designMd !== undefined ? input.designMd : this.lastDesignMd,
       spec: input.spec ?? this.state.activeSpec,
-      direction: input.direction ?? this.state.directions[0],
+      direction: input.direction ?? this.findCurrentDirection(this.state.projects[0]),
       archetype: input.archetype,
       colorPairs: input.colorPairs,
       evidence: input.evidence,
@@ -3697,7 +3714,7 @@ export class StudioStateStore {
     }
     const markdown = generateDesignMd({
       spec: this.state.activeSpec,
-      direction: this.state.directions[0],
+      direction: this.findCurrentDirection(this.state.projects[0]),
       archetype: input.archetype,
       forbiddenCliches: input.forbiddenCliches,
     });

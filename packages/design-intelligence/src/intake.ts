@@ -640,23 +640,15 @@ const QUOTED_NAME = [
   '『([^』\\n]{2,48})』',
 ].join('|');
 
-const UI_NOUN =
-  '(?:버튼|라벨|문구|텍스트|탭|화면|페이지|메뉴|링크|컴포넌트|기능|ボタン|ラベル|タブ|画面|ページ|メニュー|リンク|button|label|text|tab|screen|page|section|menu|link|field|component|token|feature)';
-
 /**
- * Reads a name only where the prompt says it is one: after a label ("브랜드명은 …", "brand name: …") or with a naming
- * word ("…라는 서비스", "a kit called …"). Other quoted text is usually a UI label or a tone word, not a name.
+ * Reads a name only after a label: `브랜드명: 한결 페이`, `브랜드명은 "한결 페이"`, `brand name is "Acme"`. Any other
+ * text may be a button label, a heading or a tone word, so callers pass other names explicitly.
  */
 export function extractExplicitBrandNameFromPrompt(prompt: string): string | undefined {
   const text = prompt.normalize('NFC').trim();
-  const nameChars = "[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M} ._+#&!'’・-]{1,40}";
   const patterns = [
     `${BRAND_LABEL}\\s*(?:은|는|は|is)?\\s*[:：]?\\s*(?:${QUOTED_NAME})`,
-    `${BRAND_LABEL}\\s*(?:은|는)\\s*(${nameChars}?)(?:입니다|이에요|예요|이고|이며|이다)`,
-    `${BRAND_LABEL}\\s*は\\s*(${nameChars}?)(?:です|で[、,]|だ)`,
-    `${BRAND_LABEL}(?:\\s*[:：]\\s*|\\s+is\\s+)(${nameChars})`,
-    `(?<!${UI_NOUN}\\s+)\\b(?:named|called)\\s+(?:${QUOTED_NAME})`,
-    `(?:${QUOTED_NAME})(?:이?라는|という)(?!\\s*${UI_NOUN})`,
+    `${BRAND_LABEL}\\s*[:：]\\s*([\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M} ._+#&!'’・-]{1,40})`,
   ];
   for (const pattern of patterns) {
     const candidate = text
