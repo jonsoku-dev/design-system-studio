@@ -638,4 +638,12 @@ describe('M19 multi-turn interview systemName preservation', () => {
     const japan = createInterviewSession('Fintech app for savers in Japan');
     expect(korea.id).not.toBe(japan.id);
   });
+
+  it.each([
+    ['もっと落ち着いた感じにしてください', 'ja-JP'],
+    ['「しずく」 서비스 화면을 차분하게', 'ko-KR'],
+    ['Make it calmer', 'en-US'],
+  ])('infers the language of %j from its script', (prompt, locale) => {
+    expect(classifyInputSpecificity(prompt).signals.locale).toBe(locale);
+  });
 });

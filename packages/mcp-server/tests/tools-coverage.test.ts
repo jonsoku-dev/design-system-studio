@@ -3365,4 +3365,57 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       }
     });
   }, 45_000);
+
+  it('M31 regressions: a directionId continues the proposed project, and a stated locale beats a guessed one', async () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'dss-m31-mcp-'));
+    tempDirs.push(tmp);
+    let run = 0;
+    type Call = (tool: string, args: Record<string, unknown>) => Promise<Record<string, any>>;
+    const withSession = async (body: (call: Call) => Promise<void>) => {
+      run += 1;
+      const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, `state-${run}`) });
+      try {
+        await body(async (tool, args) => {
+          const res = await server.callTool(tool, args);
+          expect(res.isError, `${tool}: ${JSON.stringify(res.content)}`).toBe(false);
+          return res.structuredContent as Record<string, any>;
+        });
+      } finally {
+        await server.close();
+      }
+    };
+    const pay = { prompt: '정산', domain: 'fintech', locale: 'ko-KR', systemName: '한결 페이' };
+
+    await withSession(async (call) => {
+      await call('dss_propose_directions', pay);
+      await call('dss_generate_system', { directionId: 'direction-a' });
+      await call('dss_propose_directions', { prompt: '게임 상점', domain: 'game', locale: 'ko-KR', systemName: '노바' });
+      const nova = await call('dss_generate_system', { directionId: 'direction-b', prompt: '결제 화면을 더 강조해줘' });
+      expect([nova['systemName'], nova['spec'].metadata.domain]).toEqual(['노바', 'game']);
+    });
+    await withSession(async (call) => {
+      await call('dss_propose_directions', { prompt: 'Modern web design system' });
+      await call('dss_propose_directions', pay);
+      const calmer = await call('dss_generate_system', { directionId: 'direction-b', prompt: 'Make it calmer' });
+      expect(calmer['systemName']).toBe('한결 페이');
+    });
+    await withSession(async (call) => {
+      const acme = { prompt: 'x', systemName: 'Acme' };
+      await call('dss_generate_system', { ...acme, domain: 'fintech', locale: 'ja-JP' });
+      await call('dss_generate_system', { ...acme, domain: 'fintech', locale: 'ko-KR' });
+      await call('dss_generate_system', { ...acme, domain: 'healthcare', locale: 'ko-KR' });
+      const byLocale = await call('dss_generate_system', {
+        systemName: 'Acme',
+        locale: 'ko-KR',
+        prompt: 'Fintech settlement dashboard',
+      });
+      expect([byLocale['spec'].metadata.domain, byLocale['spec'].metadata.locale]).toEqual(['fintech', 'ko-KR']);
+      const byDomain = await call('dss_generate_system', {
+        systemName: 'Acme',
+        domain: 'fintech',
+        prompt: 'もっと落ち着いた感じにしてください',
+      });
+      expect(byDomain['spec'].metadata.locale).toBe('ja-JP');
+    });
+  }, 45_000);
 });

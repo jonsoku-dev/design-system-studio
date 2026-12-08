@@ -45,6 +45,7 @@ const ACTIONS = [
   'directionFeedback',
   'remix',
   'pickDirection',
+  'promptDirection',
   'rename',
   'rollback',
   'rollbackToFirst',
@@ -140,6 +141,11 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
         proposed.add(project);
       }
       if (action === 'pickDirection') await generate(proposed.has(project) ? { directionId: 'direction-b' } : {});
+      if (action === 'promptDirection') {
+        await call('dss_propose_directions', brief);
+        proposed.add(project);
+        await generate({}, { directionId: 'direction-b', prompt: '결제 화면을 더 강조해줘' });
+      }
       if (action === 'generateDirection') await generate({ directionId: 'direction-a' });
       if (action === 'directionFeedback') {
         const { revision } = await call('dss_apply_feedback', { directionId: 'direction-b', feedback: '답답해' });

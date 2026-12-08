@@ -24,7 +24,7 @@ const PROJECTS: Array<{ full: Brief & { prompt: string }; short: Brief }> = [
   { full: { prompt: '学習サービス', domain: 'education', locale: 'ja-JP' }, short: { domain: 'education', locale: 'ja-JP' } },
   { full: { prompt: 'Modern web design system', domain: 'universal', locale: 'en-US' }, short: { domain: 'universal', locale: 'en-US' } },
 ];
-const ACTIONS = ['generate', 'propose', 'generateDirection', 'remix', 'pickDirection', 'feedback', 'undoFeedback', 'undoAfterPropose', 'audit', 'restart'] as const;
+const ACTIONS = ['generate', 'propose', 'generateDirection', 'remix', 'pickDirection', 'promptDirection', 'feedback', 'undoFeedback', 'undoAfterPropose', 'audit', 'restart'] as const;
 const FORMS = ['full', 'short', 'reworded'] as const;
 type Step = { project: number; action: (typeof ACTIONS)[number]; form: (typeof FORMS)[number] };
 
@@ -49,7 +49,7 @@ function runWorkspace(steps: Step[]): Map<number, unknown[]> {
       store.close();
       store = open();
     }
-    if (action === 'propose' || action === 'generateDirection' || action === 'remix') {
+    if (action === 'propose' || action === 'generateDirection' || action === 'remix' || action === 'promptDirection') {
       store.generateDirections(isFull ? full : reworded);
       proposed.add(index);
     }
@@ -57,9 +57,13 @@ function runWorkspace(steps: Step[]): Map<number, unknown[]> {
       store.remix({ selection: { atmosphereFrom: 'direction-a', colorsFrom: 'direction-c' } });
     }
     if (!['propose', 'remix', 'restart'].includes(action)) {
+      if (action === 'promptDirection') {
+        store.generateDirections(isFull ? full : reworded);
+        proposed.add(index);
+      }
       const picksDirection = action === 'generateDirection' || (action === 'pickDirection' && proposed.has(index));
       const { outputDir, spec } = store.generateSystem({
-        ...brief,
+        ...(action === 'promptDirection' ? { prompt: '결제 화면을 더 강조해줘', directionId: 'direction-b' } : brief),
         scale: 'starter',
         ...(picksDirection ? { directionId: action === 'pickDirection' ? 'direction-b' : 'direction-c' } : {}),
       });
