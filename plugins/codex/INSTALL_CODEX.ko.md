@@ -6,7 +6,7 @@
 
 - **Node.js 20 이상** (`node -v`로 확인)
 - **Codex CLI** 최신 버전 (`codex --version`으로 확인)
-- 릴리스 아카이브(`design-system-studio-codex-v1.0.0.zip` 또는 tar.gz) 압축 해제 디렉터리 또는 빌드된 플러그인 디렉터리
+- 릴리스 아카이브(`design-system-studio-codex-v1.0.1.zip` 또는 tar.gz) 압축 해제 디렉터리 또는 빌드된 플러그인 디렉터리
 
 > 배포 패키지에는 `runtime/mcp-server.mjs`, `runtime/cli.mjs`, `runtime/studio-server.mjs`, `runtime/knowledge/v1.0.0/`가 번들되어 있어 별도 패키지 설치 없이 즉시 실행할 수 있습니다.
 

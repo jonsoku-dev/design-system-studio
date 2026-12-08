@@ -30,7 +30,7 @@ import { startStudioServer } from '../packages/studio-app/dist/index.js';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const VISUAL_DIR = path.join(rootDir, 'docs', 'release', 'v1.0.0', 'visual-evidence');
+const VISUAL_DIR = path.join(rootDir, 'docs', 'release', 'v1.0.1', 'visual-evidence');
 const RUNTIME_JSON_PATH = path.join(rootDir, 'knowledge', 'v1.0.0', 'runtime-benchmarks.json');
 const RUNTIME_MD_PATH = path.join(rootDir, 'docs', 'benchmarks', 'RUNTIME_BENCHMARKS.md');
 
@@ -1915,7 +1915,7 @@ async function run() {
           if (shotName) {
             await cdp.capturePng(path.join(visualDir, shotName));
             summary.screenshots.push(shotName);
-            screenshotRel = `docs/release/v1.0.0/visual-evidence/${shotName}`;
+            screenshotRel = `docs/release/v1.0.1/visual-evidence/${shotName}`;
           }
 
           viewportEvidence[vp.width] = {

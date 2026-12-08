@@ -6,8 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const releaseDistDir = path.join(rootDir, 'dist', 'releases', 'v1.0.0');
-const releaseDocsDir = path.join(rootDir, 'docs', 'release', 'v1.0.0');
+const releaseDistDir = path.join(rootDir, 'dist', 'releases', 'v1.0.1');
+const releaseDocsDir = path.join(rootDir, 'docs', 'release', 'v1.0.1');
 
 function runStep(name, cmd, args) {
   console.log(`\n[verify:all] >>> Step: ${name} (${cmd} ${args.join(' ')})`);
@@ -171,13 +171,13 @@ function renderVerificationReport({
     .join('; ');
 
   const rawReport = [
-    '# Design System Studio v1.0.0 — End-to-End Verification Report',
+    '# Design System Studio v1.0.1 — End-to-End Verification Report',
     '',
     `> **Release Version**: \`${manifest.version}\`  `,
     `> **Knowledge Version**: \`v${manifest.knowledgeVersion}\`  `,
     `> **Reproducibility**: Dual-build byte-identical SHA-256 verified (\`${manifest.reproducibility.allArchivesByteIdentical}\`)  `,
     `> **Archive Leak Scan**: \`${manifest.leakScan.totalViolations}\` violations across \`${manifest.leakScan.archivesChecked}\` archives (PASS)  `,
-    `> **Visual QA Report**: [VISUAL_INSPECTION.md](./VISUAL_INSPECTION.md) (${totalVisualCaptures} PNG captures: ${studioReport.screenshots.length} Studio/direction + ${renderEvalReport.screenshots.length} render/eval in \`docs/release/v1.0.0/visual-evidence/\`)`,
+    `> **Visual QA Report**: [VISUAL_INSPECTION.md](./VISUAL_INSPECTION.md) (${totalVisualCaptures} PNG captures: ${studioReport.screenshots.length} Studio/direction + ${renderEvalReport.screenshots.length} render/eval in \`docs/release/v1.0.1/visual-evidence/\`)`,
     '',
     '---',
     '',
@@ -200,7 +200,7 @@ function renderVerificationReport({
     '',
     '- Deterministic ZIP settings: sorted POSIX paths, fixed timestamp `2026-12-06T00:00:00Z`, normalized Unix permissions (`0644`/`0755`), 0 macOS resource forks, 0 external runtime npm dependencies.',
     '- Leak scanner inspected raw `.zip` bytes and confirmed zero occurrences of `.benchmark-workspace/<repo>`, raw OSS library clones, `docs/interview/*`, absolute local user-directory paths (macOS/Linux/Windows home prefixes), credentials, `.audit/`, `decisions.tsv`, verification screenshots, or copied restricted Toss TDS / LINE code/assets.',
-    '- **Zero Upstream Source Code in Release Archives**: Both `dist/releases/v1.0.0/*.zip` archives contain ZERO upstream OSS source code or temporary React `node_modules/` — only clean metadata and summarized two-track benchmark metrics inside `runtime/knowledge/v1.0.0/runtime-benchmarks.json`.',
+    '- **Zero Upstream Source Code in Release Archives**: Both `dist/releases/v1.0.1/*.zip` archives contain ZERO upstream OSS source code or temporary React `node_modules/` — only clean metadata and summarized two-track benchmark metrics inside `runtime/knowledge/v1.0.0/runtime-benchmarks.json`.',
     '',
     '---',
     '',
@@ -220,7 +220,7 @@ function renderVerificationReport({
     '| --- | ---: | --- |',
     codexHostRows,
     '',
-    '- **Codex Cache Inspection**: Verified `<tmp>/codex-home/plugins/cache/design-system-studio-local/design-system-studio/1.0.0/` contains `.codex-plugin/plugin.json`, `.mcp.json`, all 5 skills (`design-system-studio`, `ds-create`, `ds-audit`, `ds-graph`, `ds-improve`), `runtime/{mcp-server.mjs,cli.mjs,studio-server.mjs}`, and `runtime/knowledge/v1.0.0/catalog.json`.',
+    '- **Codex Cache Inspection**: Verified `<tmp>/codex-home/plugins/cache/design-system-studio-local/design-system-studio/1.0.1/` contains `.codex-plugin/plugin.json`, `.mcp.json`, all 5 skills (`design-system-studio`, `ds-create`, `ds-audit`, `ds-graph`, `ds-improve`), `runtime/{mcp-server.mjs,cli.mjs,studio-server.mjs}`, and `runtime/knowledge/v1.0.0/catalog.json`.',
     '- **Honest Host Scope Note**: Claude Code host `claude mcp list` actively spawned and connected to `runtime/mcp-server.mjs` (`Connected`). Codex host `codex plugin list --json` and `codex mcp list --json` confirmed the installed/enabled plugin and registered stdio MCP server config. Live paid LLM chat turns invoking MCP tools inside Claude Code / Codex are NOT executed in CI to avoid paid API spend (tracked below in Section 6).',
     '',
     '### Section B — Standalone Extracted Node Bundle Proof',
@@ -453,8 +453,8 @@ async function main() {
     writeFileSync(path.join(releaseDocsDir, 'VERIFICATION_REPORT.md'), reportMd, 'utf8');
 
     console.log(`\n[verify:all] ALL ${steps.length} verification stages PASSED!`);
-    console.log('  - Wrote dist/releases/v1.0.0/VERIFICATION_REPORT.md');
-    console.log('  - Wrote docs/release/v1.0.0/VERIFICATION_REPORT.md');
+    console.log('  - Wrote dist/releases/v1.0.1/VERIFICATION_REPORT.md');
+    console.log('  - Wrote docs/release/v1.0.1/VERIFICATION_REPORT.md');
   } finally {
     rmSync(tempReports, { recursive: true, force: true });
   }

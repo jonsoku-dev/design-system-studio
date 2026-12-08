@@ -20,7 +20,7 @@ function parseArgs(argv) {
   const opts = {
     runId: 'run_0b7f8c9bc71d',
     reportJson: null,
-    outMd: path.join(repoRoot, 'docs', 'release', 'v1.0.0', 'GOVERNANCE_AUDIT.md'),
+    outMd: path.join(repoRoot, 'docs', 'release', 'v1.0.1', 'GOVERNANCE_AUDIT.md'),
     orcaBin: '/Applications/Orca.app/Contents/Resources/bin/orca',
     coordinator: DEFAULT_COORDINATOR_NAME,
   };
@@ -115,7 +115,7 @@ function loadCommittedReceipts(runId) {
   const verified = { cleanReviews: new Set(), neonWorkers: new Set() };
   let committedMd = '';
   try {
-    committedMd = runGit(['show', 'HEAD:docs/release/v1.0.0/GOVERNANCE_AUDIT.md']);
+    committedMd = runGit(['show', 'HEAD:docs/release/v1.0.1/GOVERNANCE_AUDIT.md']);
   } catch {
     return verified;
   }

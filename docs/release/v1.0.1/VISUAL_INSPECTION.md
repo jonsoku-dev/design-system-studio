@@ -1,8 +1,8 @@
-# Design System Studio v1.0.0 — Visual Inspection Report (Antigravity Neon QA)
+# Design System Studio v1.0.1 — Visual Inspection Report (Antigravity Neon QA)
 
 > **Inspectors**: Antigravity Neon (`m7-packaging-e2e` Pass 1–2, `m7d-final-sync-and-pack` Pass 3 & `m9-final-sync-pack` Pass 4 final craft QA)  
 > **Capture Engine**: Headless Google Chrome CDP (`Page.captureScreenshot`) across Desktop (`1440x900`, `1920x1080`), Tablet (`768x900`), Mobile (`390x844`), and Ultra-Narrow Mobile (`320x700`)  
-> **Evidence Directory**: `docs/release/v1.0.0/visual-evidence/` (**42 PNGs**: 23 Studio/direction/docs captures + 7 `render-*.png` Stage 9 captures + 12 `craft-*.png` M9 Anti-Slop 4-width craft captures, strictly excluded from plugin `.zip` archives by `leak-scanner.ts`)
+> **Evidence Directory**: `docs/release/v1.0.1/visual-evidence/` (**42 PNGs**: 23 Studio/direction/docs captures + 7 `render-*.png` Stage 9 captures + 12 `craft-*.png` M9 Anti-Slop 4-width craft captures, strictly excluded from plugin `.zip` archives by `leak-scanner.ts`)
 
 ## 1. Visual Defects Found & Fixed During Neon Inspection
 

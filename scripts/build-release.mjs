@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { buildReleaseArtifacts } from '../packages/plugin-packager/dist/index.js';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const version = '1.0.0';
+const version = '1.0.1';
 const outputDir = path.join(rootDir, 'dist', 'releases', `v${version}`);
 const docsReleaseDir = path.join(rootDir, 'docs', 'release', `v${version}`);
 
