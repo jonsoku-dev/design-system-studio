@@ -1,6 +1,6 @@
-# Design System Studio v1.0.0 설치 및 운영 가이드
+# Design System Studio v1.0.1 설치 및 운영 가이드
 
-> 릴리스 일자: `2026-12-06` · 번들 지식 버전: `v1.0.0` · 외부 런타임 npm 의존성: `0`
+> 릴리스 일자: `2026-12-08` · 번들 지식 버전: `v1.0.0` · 외부 런타임 npm 의존성: `0`
 
 이 문서는 **Claude Code**와 **Codex** 환경에 Design System Studio 배포 아카이브(`.zip`)를 설치하고, MCP 서버·CLI·로컬 Studio 워크벤치를 안전하게 운영하는 방법을 안내합니다.
 
@@ -10,8 +10,8 @@
 
 | 대상 호스트 | 아카이브 파일 | 크기 (bytes) | 포함 파일 수 | SHA-256 |
 | --- | --- | ---: | ---: | --- |
-| Claude Code | `design-system-studio-claude-v1.0.0.zip` | 1,107,314 | 22 | `a980ce7e9bc62c813d553433303031159a06eaac8f1d50e23df9bc27e20dd9c7` |
-| Codex | `design-system-studio-codex-v1.0.0.zip` | 1,111,515 | 22 | `e5c3791f6d50ded58a0defed26d1145d26d7ddbc3e5c7bcb36cb9f78e17c7fdc` |
+| Claude Code | `design-system-studio-claude-v1.0.1.zip` | 1,107,412 | 22 | `5fa7f258637c9f84639d665f489266916d048781d29a12d0da93c75b0eed0470` |
+| Codex | `design-system-studio-codex-v1.0.1.zip` | 1,111,612 | 22 | `8221398d8bcb4644bee678f9b8568ba48c5e7018af42678f09ef0b8bd4f3ae06` |
 
 압축 해제 전 체크섬을 검증하세요:
 
@@ -31,7 +31,7 @@ shasum -a 256 -c CHECKSUMS.sha256
 
 ### 압축 해제 및 검증
 ```bash
-unzip design-system-studio-claude-v1.0.0.zip -d ./design-system-studio-claude
+unzip design-system-studio-claude-v1.0.1.zip -d ./design-system-studio-claude
 claude plugin validate --strict --json ./design-system-studio-claude
 ```
 
@@ -52,7 +52,7 @@ claude plugin install design-system-studio@design-system-studio-local
 
 ### 압축 해제 및 로컬 마켓플레이스 등록
 ```bash
-unzip design-system-studio-codex-v1.0.0.zip -d ./design-system-studio-codex
+unzip design-system-studio-codex-v1.0.1.zip -d ./design-system-studio-codex
 codex plugin marketplace add ./design-system-studio-codex
 codex plugin list
 codex plugin add design-system-studio@design-system-studio-local

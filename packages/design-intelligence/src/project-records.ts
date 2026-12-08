@@ -92,10 +92,11 @@ function findContinued<R extends ProjectRecord>(
   );
   const sameName = slug ? possible.filter(({ brief }) => brief.name) : [];
   const identified = sameName.length > 0 || !stated.projectId ? sameName : possible;
-  const suggested = inferred.domain
+  // What the prompt suggests only fills in what was not stated.
+  const likely = { domain: stated.domain ?? inferred.domain, locale: stated.locale ?? inferred.locale };
+  const suggested = likely.domain
     ? identified.find(
-        ({ brief }) =>
-          brief.domain === inferred.domain && (!inferred.locale || brief.locale === inferred.locale),
+        ({ brief }) => brief.domain === likely.domain && (!likely.locale || brief.locale === likely.locale),
       )
     : undefined;
   const { domain, locale } = resolveBrief();
@@ -118,8 +119,9 @@ export function resolveProject<R extends ProjectRecord>(
 
   let continued = statesBrief || stated.name ? findContinued(records, request) : records[0];
   if (directionId) {
+    // Direction IDs repeat between projects, so without a stated project they mean the latest proposal.
     const identified = continued && (stated.name || stated.projectId || (stated.domain && stated.locale));
-    if (!identified && !hasDirection(continued)) continued = proposed;
+    if (!identified) continued = proposed;
   } else if (!statesBrief) {
     // Only a new name was stated, so it renames the current project.
     continued ??= records[0];

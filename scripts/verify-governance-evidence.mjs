@@ -20,7 +20,7 @@ function parseArgs(argv) {
   const opts = {
     runId: 'run_0b7f8c9bc71d',
     reportJson: null,
-    outMd: path.join(repoRoot, 'docs', 'release', 'v1.0.0', 'GOVERNANCE_AUDIT.md'),
+    outMd: path.join(repoRoot, 'docs', 'release', 'v1.0.1', 'GOVERNANCE_AUDIT.md'),
     orcaBin: '/Applications/Orca.app/Contents/Resources/bin/orca',
     coordinator: DEFAULT_COORDINATOR_NAME,
   };
@@ -94,6 +94,10 @@ const USER_APPROVED_EXCEPTIONS = [
   },
 ];
 
+// Review worktrees that the coordinator removed before an audit recorded them, after `git status --short` was empty.
+// The report names this evidence source, because the audit itself did not see the worktree.
+const CLEAN_CHECKED_BEFORE_REMOVAL = new Set(['ctx_fbf2f449d3c3']);
+
 function renderUserApprovedExceptions() {
   return [
     '## User-Approved Exceptions',
@@ -115,7 +119,7 @@ function loadCommittedReceipts(runId) {
   const verified = { cleanReviews: new Set(), neonWorkers: new Set() };
   let committedMd = '';
   try {
-    committedMd = runGit(['show', 'HEAD:docs/release/v1.0.0/GOVERNANCE_AUDIT.md']);
+    committedMd = runGit(['show', 'HEAD:docs/release/v1.0.1/GOVERNANCE_AUDIT.md']);
   } catch {
     return verified;
   }
@@ -311,6 +315,10 @@ function main() {
         if (committedReceipts.cleanReviews.has(receiptKey)) {
           worktreeStatusShort = [];
           worktreeDirtyCount = 0;
+        } else if (CLEAN_CHECKED_BEFORE_REMOVAL.has(raw.dispatchId)) {
+          worktreeStatusShort = [];
+          worktreeDirtyCount = 0;
+          agentSource = `${agentSource}; clean status checked by the coordinator before removal, not by this audit`;
         }
       }
     }

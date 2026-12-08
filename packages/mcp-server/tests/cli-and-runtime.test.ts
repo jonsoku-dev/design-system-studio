@@ -171,7 +171,7 @@ describe('CLI subcommands & runtime path resolution', () => {
       cwd: repoRoot,
       encoding: 'utf8',
     });
-    expect(verOut.trim()).toBe('design-system-studio 1.0.0');
+    expect(verOut.trim()).toBe('design-system-studio 1.0.1');
 
     const helpOut = execFileSync(process.execPath, [cliEntry, 'help'], {
       cwd: repoRoot,

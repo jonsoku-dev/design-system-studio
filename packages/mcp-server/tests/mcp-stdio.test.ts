@@ -190,7 +190,7 @@ describe('MCP Server over real child stdio', () => {
       expect(initResult.protocolVersion).toBe('2024-11-05');
       expect(initResult.serverInfo).toEqual({
         name: 'design-system-studio',
-        version: '1.0.0',
+        version: '1.0.1',
       });
       expect(initResult.capabilities.tools).toBeDefined();
       expect(initResult.capabilities.resources).toBeDefined();

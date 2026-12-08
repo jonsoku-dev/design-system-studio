@@ -228,6 +228,7 @@ const DOMAIN_DETECTORS: ReadonlyArray<{ domain: DomainKind; pattern: RegExp }> =
 const LOCALE_DETECTORS: ReadonlyArray<{ locale: LocaleCode; pattern: RegExp }> = [
   { locale: 'ja-JP', pattern: /일본|일본어|일본인|japan|japanese|tokyo|ja-jp|日本|日本語/i },
   { locale: 'ko-KR', pattern: /한국|한글|국내|korea|korean|seoul|ko-kr|[가-힣]/ },
+  { locale: 'ja-JP', pattern: /[\u3040-\u30FF]/ },
   { locale: 'en-US', pattern: /미국|영어권|글로벌|english|us market|global|en-us/i },
 ];
 

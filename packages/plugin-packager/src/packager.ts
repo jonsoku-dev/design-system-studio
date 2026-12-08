@@ -26,7 +26,7 @@ import {
   writeDeterministicZip,
 } from './zip-builder.js';
 
-const DEFAULT_VERSION = '1.0.0';
+const DEFAULT_VERSION = '1.0.1';
 const KNOWLEDGE_VERSION = '1.0.0';
 
 function walkDirFiles(dir: string): string[] {

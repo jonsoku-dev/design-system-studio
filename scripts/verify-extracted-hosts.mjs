@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { extractZipArchive } from '../packages/plugin-packager/dist/index.js';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DEFAULT_RELEASE_DIR = path.join(rootDir, 'dist', 'releases', 'v1.0.0');
+const DEFAULT_RELEASE_DIR = path.join(rootDir, 'dist', 'releases', 'v1.0.1');
 const FALLBACK_RELEASE_DIR = path.join(rootDir, 'release-archives');
 
 function parseArgs(argv) {
@@ -26,13 +26,13 @@ function parseArgs(argv) {
 
 function resolveReleaseDir(cliReleaseDir) {
   if (cliReleaseDir) return cliReleaseDir;
-  const defaultClaude = path.join(DEFAULT_RELEASE_DIR, 'design-system-studio-claude-v1.0.0.zip');
-  const defaultCodex = path.join(DEFAULT_RELEASE_DIR, 'design-system-studio-codex-v1.0.0.zip');
+  const defaultClaude = path.join(DEFAULT_RELEASE_DIR, 'design-system-studio-claude-v1.0.1.zip');
+  const defaultCodex = path.join(DEFAULT_RELEASE_DIR, 'design-system-studio-codex-v1.0.1.zip');
   if (existsSync(defaultClaude) && existsSync(defaultCodex)) {
     return DEFAULT_RELEASE_DIR;
   }
-  const fallbackClaude = path.join(FALLBACK_RELEASE_DIR, 'design-system-studio-claude-v1.0.0.zip');
-  const fallbackCodex = path.join(FALLBACK_RELEASE_DIR, 'design-system-studio-codex-v1.0.0.zip');
+  const fallbackClaude = path.join(FALLBACK_RELEASE_DIR, 'design-system-studio-claude-v1.0.1.zip');
+  const fallbackCodex = path.join(FALLBACK_RELEASE_DIR, 'design-system-studio-codex-v1.0.1.zip');
   if (existsSync(fallbackClaude) && existsSync(fallbackCodex)) {
     return FALLBACK_RELEASE_DIR;
   }
@@ -232,8 +232,8 @@ class StdioMcpClient {
 async function run() {
   const cliArgs = parseArgs(process.argv.slice(2));
   const releaseDir = resolveReleaseDir(cliArgs.releaseDir);
-  const CLAUDE_ZIP = path.join(releaseDir, 'design-system-studio-claude-v1.0.0.zip');
-  const CODEX_ZIP = path.join(releaseDir, 'design-system-studio-codex-v1.0.0.zip');
+  const CLAUDE_ZIP = path.join(releaseDir, 'design-system-studio-claude-v1.0.1.zip');
+  const CODEX_ZIP = path.join(releaseDir, 'design-system-studio-codex-v1.0.1.zip');
   assert(existsSync(CLAUDE_ZIP), `Missing Claude release archive: ${CLAUDE_ZIP}`);
   assert(existsSync(CODEX_ZIP), `Missing Codex release archive: ${CODEX_ZIP}`);
 
@@ -338,7 +338,15 @@ async function run() {
       summary: 'Recognized 5 skills (design-system-studio, ds-audit, ds-create, ds-graph, ds-improve) and 1 MCP server (design-system-studio)',
     });
 
-    const cMcpList = runCmd('claude', ['mcp', 'list'], { env: claudeEnv });
+    // Claude Code 2.1.339 and later start plugin servers only in a trusted folder. Trust an empty folder in the
+    // throwaway config: https://code.claude.com/docs/en/permissions.md#what-runs-before-you-trust-a-folder
+    const trustedDir = path.join(realpathSync(claudeCfgDir), 'trusted-folder');
+    mkdirSync(trustedDir);
+    const claudeJsonPath = path.join(claudeCfgDir, '.claude.json');
+    const claudeJson = existsSync(claudeJsonPath) ? JSON.parse(readFileSync(claudeJsonPath, 'utf8')) : {};
+    claudeJson.projects = { ...claudeJson.projects, [trustedDir]: { hasTrustDialogAccepted: true } };
+    writeFileSync(claudeJsonPath, JSON.stringify(claudeJson));
+    const cMcpList = runCmd('claude', ['mcp', 'list'], { env: claudeEnv, cwd: trustedDir });
     assert(cMcpList.exitCode === 0, `claude mcp list failed: ${cMcpList.stderr}`);
     assert(
       cMcpList.stdout.includes('design-system-studio') && cMcpList.stdout.includes('Connected'),
@@ -457,7 +465,7 @@ async function run() {
       // 2) cli.mjs version & directions WITHOUT --workspace (HIGH #3)
       const verRes = runCmd(process.execPath, [cliScript, 'version'], { cwd: emptyCwd });
       assert(verRes.exitCode === 0, `${hostLabel} cli.mjs version failed (${verRes.exitCode}): ${verRes.stderr}`);
-      assert(verRes.stdout.trim() === 'design-system-studio 1.0.0', `${hostLabel} cli.mjs version unexpected stdout: ${JSON.stringify(verRes.stdout)}`);
+      assert(verRes.stdout.trim() === 'design-system-studio 1.0.1', `${hostLabel} cli.mjs version unexpected stdout: ${JSON.stringify(verRes.stdout)}`);
       assert(!/unknown command/i.test(verRes.stderr), `${hostLabel} cli.mjs version emitted Unknown command stderr: ${verRes.stderr}`);
       assert(readdirSync(emptyCwd).length === 0, `${hostLabel} cli.mjs version polluted empty cwd: ${JSON.stringify(readdirSync(emptyCwd))}`);
 
