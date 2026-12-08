@@ -53,7 +53,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
     /* Q23 Instrument Workbench Shell */
     .workbench {
       display: grid;
-      grid-template-rows: 48px 1fr 58px;
+      grid-template-rows: 48px minmax(0, 1fr) auto;
       height: 100vh;
       overflow: hidden;
     }
@@ -181,6 +181,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
       align-items: center;
       padding: 6px 14px;
       gap: 14px;
+      min-height: 58px;
     }
     .bottom-tabs { display: flex; gap: 6px; }
     .bottom-tab-btn {
@@ -189,7 +190,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
     }
     .bottom-tab-btn.active { background: var(--panel-alt); color: var(--ink); border-color: var(--accent); }
     .bottom-drawer-content {
-      font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-family: var(--mono); font-size: 12px; color: var(--muted); max-height: 96px; overflow-y: auto; overflow-wrap: anywhere;
     }
 
     /* Instrument Controls & Hairline Panels */
@@ -245,7 +246,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
       display: inline-block; padding: 2px 7px; border-radius: var(--radius-sm);
       border: 1px solid var(--border); font-family: var(--mono); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
     }
-    .badge, .data-table th { overflow-wrap: break-word; }
+    .badge, .data-table th, .source-head h4 { overflow-wrap: break-word; }
     .badge-ok { background: rgba(52,211,153,.12); border-color: rgba(52,211,153,.35); color: var(--ok); }
     .badge-warn { background: rgba(226,168,59,.14); border-color: rgba(226,168,59,.4); color: var(--warn); }
     .badge-muted { background: var(--bg); color: var(--muted); }
@@ -426,7 +427,8 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
       .telemetry-cell { border-right: none; border-bottom: 1px solid var(--border); }
       .right-inspector { border-left: none; border-top: 1px solid var(--border); overflow: visible; }
       .bottom-bar { grid-template-columns: minmax(0, 1fr); padding: 8px 10px; gap: 6px; }
-      .bottom-drawer-content { white-space: normal; }
+      .source-head { flex-wrap: wrap; }
+      .motion-puck.is-active { transform: translateX(80px); }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -846,7 +848,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
         <button class="bottom-tab-btn" type="button" data-bottom-tab="compare">Compare</button>
         <button class="bottom-tab-btn" type="button" data-bottom-tab="validation">Validation</button>
       </div>
-      <div id="bottom-drawer-content" class="bottom-drawer-content">Initializing Studio workspace…</div>
+      <div id="bottom-drawer-content" class="bottom-drawer-content" role="region" aria-label="Workbench details" tabindex="0">Initializing Studio workspace…</div>
     </footer>
   </div>
 

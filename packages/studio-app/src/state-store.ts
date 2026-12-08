@@ -1258,6 +1258,13 @@ export class StudioStateStore {
     });
 
     this.state = this.loadOrInitializeState();
+    if (this.state.lastGeneratedBundle) {
+      try {
+        this.lastDesignMd = readFileSync(path.join(this.resolveConfinedBundleDir(), 'DESIGN.md'), 'utf8');
+      } catch {
+        // The bundle was moved or deleted, so there is no DESIGN.md to restore.
+      }
+    }
     this.syncSharedGovernanceStateFromDisk();
     this.hydrateExtensions();
     this.hydrateDualScope();
@@ -2271,7 +2278,7 @@ export class StudioStateStore {
     }
 
     const knowledge = this.knowledgeService.load();
-    const safeSlug = slugify(brief.name || `${brief.domain}-${brief.locale}`);
+    const safeSlug = slugify([brief.domain, brief.locale, brief.name].filter(Boolean).join(' '));
     const outputDir = path.join(this.stateDir, 'generated', safeSlug);
 
     this.pushUndoSnapshot(`Before generating full system "${safeSlug}"`);

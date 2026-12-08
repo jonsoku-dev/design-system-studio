@@ -991,4 +991,14 @@ describe('Anti-Slop Direction Engine, WCAG 2.2 Solver, Tailwind v4 & 67-Check Co
     expect(benignDeno.requiresHumanApproval).toBe(false);
     expect(benignDeno.findings).toHaveLength(0);
   });
+
+  it('S04 allows one status badge per table row but still flags loose badges', () => {
+    const s04 = (html: string) => auditAntiSlop({ html }).checks.find((c) => c.id === 'S04')?.status;
+    const badge = '<span class="badge">Settled</span>';
+    const table = (cell: string) =>
+      `<main><table><tbody>${`<tr><td>TX</td><td>${cell}</td></tr>`.repeat(12)}</tbody></table></main>`;
+    expect(s04(table(badge))).toBe('PASS');
+    expect(s04(table(badge + badge))).toBe('FAIL');
+    expect(s04(`<main>${badge.repeat(12)}</main>`)).toBe('FAIL');
+  });
 });

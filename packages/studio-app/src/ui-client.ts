@@ -302,7 +302,8 @@ export const STUDIO_CLIENT_JS = String.raw`
         .join('');
       ['remix-atmosphere', 'remix-buttons', 'remix-cards', 'remix-motion'].forEach((selId, idx) => {
         const el = $(selId);
-        if (el && el.options.length !== dirs.length) {
+        if (el && el.dataset.options !== optionsHtml) {
+          el.dataset.options = optionsHtml;
           el.innerHTML = optionsHtml;
           if (dirs[idx % dirs.length]) el.value = dirs[idx % dirs.length].id;
         }
@@ -969,7 +970,12 @@ export const STUDIO_CLIENT_JS = String.raw`
     } else if (state.activeBottomTab === 'compare') {
       const withDiff = hist.find((h) => h.before && h.after);
       el.innerHTML = withDiff
-        ? '<strong>Last Direct Diff:</strong> Before <code>' + esc(JSON.stringify(withDiff.before)) + '</code> → After <code>' + esc(JSON.stringify(withDiff.after)) + '</code>'
+        ? '<strong>Last Direct Diff:</strong> ' +
+          (Object.keys(withDiff.after)
+            .map((key) => [key, JSON.stringify(withDiff.before[key]) ?? 'none', JSON.stringify(withDiff.after[key]) ?? 'none'])
+            .filter(([, before, after]) => before !== after)
+            .map(([key, before, after]) => '<div>' + esc(key) + ': Before <code>' + esc(before) + '</code> → After <code>' + esc(after) + '</code></div>')
+            .join('') || 'No values changed.')
         : 'Perform a direct token edit or emotional feedback refinement to compare before/after values.';
     } else {
       const cons = state.bootstrap.graph.consistency;

@@ -4,6 +4,14 @@ import type { DirectionCandidate } from './directions.js';
 import type { ContrastCheckResult, ProjectBrief } from './types.js';
 import { calculateContrastRatio, calculateRawContrastRatio, parseHexColor, slugify } from './types.js';
 
+/** Counts badges, allowing one status badge per table body row. */
+export function countBadgesBeyondRowStatus(html: string, badge: RegExp): number {
+  const rest = html.replace(/<tbody\b[^>]*>[\s\S]*?<\/tbody>/gi, (tbody) =>
+    tbody.replace(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi, (row) => row.replace(badge, '')),
+  );
+  return (rest.match(new RegExp(badge.source, 'gi')) ?? []).length;
+}
+
 export type DesignArchetypeId =
   | 'atelier'
   | 'ledger'
@@ -1779,10 +1787,10 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
         const visibleHtml = html
           .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
           .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
-        const pillMatches = visibleHtml.match(/class=["'][^"']*\b(?:pill|a11y-pill|badge)\b[^"']*["']/gi) ?? [];
-        return pillMatches.length > 8
-          ? { status: 'FAIL', detail: `Detected excessive pill/badge spam (${pillMatches.length} instances).` }
-          : { status: 'PASS', detail: `Restrained status indicators (${pillMatches.length} pill/badge markers).` };
+        const pillCount = countBadgesBeyondRowStatus(visibleHtml, /class=["'][^"']*\b(?:pill|badge)\b/i);
+        return pillCount > 8
+          ? { status: 'FAIL', detail: `Detected excessive pill/badge spam (${pillCount} instances).` }
+          : { status: 'PASS', detail: `Restrained status indicators (${pillCount} pill/badge markers).` };
       }
       case 'S05': {
         if (!hasHtml) {

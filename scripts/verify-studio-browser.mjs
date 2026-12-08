@@ -446,6 +446,22 @@ async function run() {
       'Saved token edit reflected in UI',
     );
     await captureStudioPair('foundations');
+    const compare = await cdp.evaluate(`(() => {
+      document.querySelector('[data-bottom-tab="compare"]').click();
+      const el = document.getElementById('bottom-drawer-content');
+      const after = [...el.querySelectorAll('code')].at(-1);
+      after?.scrollIntoView({ block: 'nearest' });
+      const box = el.getBoundingClientRect();
+      const last = after?.getBoundingClientRect();
+      const result = { text: el.textContent, visible: Boolean(last) && last.right <= box.right + 1 && last.bottom <= box.bottom + 1 && box.bottom <= innerHeight };
+      document.querySelector('[data-bottom-tab="changes"]').click();
+      return result;
+    })()`);
+    assert(
+      compare.visible && compare.text.includes('→ After "#0f766e"'),
+      `Compare drawer must show the saved color and reach the last After value, got: ${JSON.stringify(compare)}`,
+    );
+    recordAssertion('tab-foundations', 'Compare drawer shows Before and After values', compare.text.slice(0, 160));
 
     // Reload browser page and verify persistence
     const reloadDone = new Promise((resolve) => cdp.on('Page.loadEventFired', () => resolve()));
