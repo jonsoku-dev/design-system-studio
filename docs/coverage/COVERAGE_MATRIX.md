@@ -17,10 +17,10 @@ Human-written notes outside `<!-- dss:auto:start:... -->` blocks are preserved v
 | Workspace Packages | 8 (`8` verified M1–M7, `0` planned) |
 | Optional Native Accelerator | `native/dss-fast` (`packages/core-graph/src/rust-bridge.ts`, `docs/architecture/RUST_ACCELERATION.md`; zero-crate Rust with transparent pure-JS fallback) |
 | Published Knowledge & Benchmark Artifacts | 6 knowledge JSON files (`knowledge/v1.0.0/*`), 13 benchmark docs (`docs/benchmarks/*`) |
-| Project Graph Nodes / Edges | 240 nodes / 1315 edges |
+| Project Graph Nodes / Edges | 241 nodes / 1316 edges |
 | Knowledge Graph Nodes / Edges | 92 nodes / 83 edges |
 | Cross-Scope Links (Project ↔ Knowledge) | 18 edges |
-| Total Triple-Graph Nodes / Edges | 332 nodes / 1416 edges |
+| Total Triple-Graph Nodes / Edges | 333 nodes / 1417 edges |
 <!-- dss:auto:end:summary -->
 
 ## User Directives (U0–U5)
@@ -130,7 +130,7 @@ Human-written notes outside `<!-- dss:auto:start:... -->` blocks are preserved v
 | --- | --- | --- | --- | --- | --- |
 | `@dss/benchmark-pipeline` | `packages/benchmark-pipeline` | `verified` (M2) | 13 | 4 | `@dss/core-graph` |
 | `@dss/core-graph` | `packages/core-graph` | `verified` (M1) | 13 | 7 | none |
-| `@dss/design-intelligence` | `packages/design-intelligence` | `verified` (M3) | 13 | 6 | `@dss/core-graph` |
+| `@dss/design-intelligence` | `packages/design-intelligence` | `verified` (M3) | 14 | 6 | `@dss/core-graph` |
 | `@dss/integrations` | `packages/integrations` | `verified` (M4) | 5 | 3 | `@dss/core-graph` |
 | `@dss/mcp-server` | `packages/mcp-server` | `verified` (M6) | 9 | 4 | `@dss/benchmark-pipeline`, `@dss/core-graph`, `@dss/design-intelligence`, `@dss/integrations`, `@dss/self-improvement`, `@dss/studio-app` |
 | `@dss/plugin-packager` | `packages/plugin-packager` | `verified` (M7) | 7 | 1 | `@dss/core-graph`, `@dss/mcp-server`, `@dss/studio-app` |
