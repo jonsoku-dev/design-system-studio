@@ -2862,7 +2862,7 @@
         "summary": "Release/architecture artifact (docs/release/v1.0.0/VISUAL_INSPECTION.md)",
         "status": "verified",
         "sourcePath": "docs/release/v1.0.0/VISUAL_INSPECTION.md",
-        "sha256": "053f6f153eb0c63d7831e43fba04b97846442c1665c71a3f5ab88420a39d6054",
+        "sha256": "c7896a85ab0376816f047373e3832c2a78afb10509e8c29aeb3e8e11198d4b34",
         "tags": [
           "documentation",
           "m7"
