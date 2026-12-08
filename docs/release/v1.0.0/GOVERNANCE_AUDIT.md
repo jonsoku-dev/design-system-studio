@@ -1,7 +1,7 @@
 # Runtime Governance & Model-Policy Audit Report (P04 / P05 / P06 / Q47 / Q64)
 
 - **Verdict**: `PASS`
-- **Audited At**: `2026-12-08T03:37:28.864Z`
+- **Audited At**: `2026-12-08T04:01:15.684Z`
 - **Orca Run ID**: `run_0b7f8c9bc71d`
 - **Coordinator**: Antigravity Orchestrator (Neon)
 - **Worker Model Policy (P05)**: `antigravity/gemini-4-neon`
@@ -11,9 +11,9 @@
 
 | Policy | Status | Details |
 | :--- | :--- | :--- |
-| P04 Orca Orchestration | **PASS** | Coordinator "Antigravity Orchestrator (Neon)" verified with run run_0b7f8c9bc71d and 83 worker receipt(s). |
+| P04 Orca Orchestration | **PASS** | Coordinator "Antigravity Orchestrator (Neon)" verified with run run_0b7f8c9bc71d and 84 worker receipt(s). |
 | P05 Worker Model Policy | **PASS** | All 52 non-review worker receipts used antigravity/gemini-4-neon (0 unauthorized fallbacks). |
-| P06 / Q47 / Q64 Independent Cold Review | **PASS** | 31 independent review worker(s) on claude/claude-opus-5-5, antigravity/gemini-4-carbon with 18 verified orphan snapshot(s) (0 parents, 0 forbidden files, 0 worktree writes). |
+| P06 / Q47 / Q64 Independent Cold Review | **PASS** | 32 independent review worker(s) on claude/claude-opus-5-5, antigravity/gemini-4-carbon with 19 verified orphan snapshot(s) (0 parents, 0 forbidden files, 0 worktree writes). |
 
 ## Orphan Review Snapshot Isolation (`review-snapshot/*`)
 
@@ -28,6 +28,7 @@
 | `review-snapshot/final-r15` | 1 | 0 | 200 | 0 | **PASS** |
 | `review-snapshot/final-r16` | 1 | 0 | 200 | 0 | **PASS** |
 | `review-snapshot/final-r17` | 1 | 0 | 200 | 0 | **PASS** |
+| `review-snapshot/final-r18` | 1 | 0 | 200 | 0 | **PASS** |
 | `review-snapshot/final-r2` | 1 | 0 | 195 | 0 | **PASS** |
 | `review-snapshot/final-r3` | 1 | 0 | 199 | 0 | **PASS** |
 | `review-snapshot/final-r4` | 1 | 0 | 200 | 0 | **PASS** |
@@ -42,8 +43,9 @@
 
 | Dispatch ID | Task ID | Role | Model / Agent | Evidence Source | State | Workspace | Clean / Compliant |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `ctx_bc2306adb0c7` | `task_365bcfd24c0a` | review | `claude/claude-opus-5-5` | orca-worker-list | succeeded | `workspaces/design-system-studio/review-final-opus-r18` | **dirty=0, PASS** |
 | `ctx_9c1053b6e1d4` | `task_d08507e78a80` | review | `claude/claude-opus-5-5` | orca-worker-list | succeeded | `workspaces/design-system-studio/review-final-opus-r17` | **dirty=0, PASS** |
-| `ctx_4680ed3009e2` | `task_38f3804d5ce2` | review | `claude/claude-opus-5-5` | orca-worker-list | succeeded | `workspaces/design-system-studio/review-final-opus-r16` | **dirty=0, PASS** |
+| `ctx_4680ed3009e2` | `task_38f3804d5ce2` | review | `claude/claude-opus-5-5` | orca-worker-read(provider=claude)+task-title | succeeded | `workspaces/design-system-studio/review-final-opus-r16` | **dirty=0, PASS** |
 | `ctx_c7efbe8c3d3d` | `task_86a208a6ad8b` | review | `claude/claude-opus-5-5` | orca-worker-read(provider=claude)+task-title | succeeded | `workspaces/design-system-studio/review-final-opus-r15` | **dirty=0, PASS** |
 | `ctx_2b7952d1471c` | `task_354e928b7e2a` | review | `antigravity/gemini-4-carbon` | orca-worker-read(provider=antigravity,liveness=exited)+task-title | stopped | `workspaces/design-system-studio/review-final-carbon-r14` | **dirty=0, PASS** |
 | `ctx_f3333fa6cea4` | `task_7efd5128dc4e` | review | `claude/claude-opus-5-5` | orca-worker-read(provider=claude)+task-title | succeeded | `workspaces/design-system-studio/review-final-opus-r14` | **dirty=0, PASS** |
