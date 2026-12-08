@@ -12,6 +12,6 @@
       "ignoreDependencies": ["@dss/studio-app"]
     },
     "packages/plugin-packager": { "ignoreDependencies": ["@dss/*"] },
-    "website": { "entry": ["i18n/**/*.mdx"] }
+    "website": { "ignore": ["i18n/**/*.mdx"] }
   }
 }
