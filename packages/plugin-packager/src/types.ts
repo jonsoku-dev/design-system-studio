@@ -107,7 +107,7 @@ export interface ReleaseManifest {
 
 export interface BuildReleaseOptions {
   workspaceRoot: string;
-  version?: string;
+  version: string;
   outputDir?: string;
   docsReleaseDir?: string;
   syncPluginIcons?: boolean;

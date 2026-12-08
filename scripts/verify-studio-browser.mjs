@@ -9,7 +9,7 @@ import { startStudioServer } from '../packages/studio-app/dist/index.js';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const VISUAL_DIR = path.join(rootDir, 'docs', 'release', 'v1.0.1', 'visual-evidence');
+const VISUAL_DIR = path.join(rootDir, 'docs', 'release', 'current', 'visual-evidence');
 
 function parseArgs(argv) {
   const out = {};
@@ -845,7 +845,7 @@ async function run() {
     await cdp.capturePng(path.join(visualDir, 'example-mobile.png'));
     screenshots.push({ name: 'example-mobile.png', viewport: '390x844', category: 'example' });
 
-    recordAssertion('visual-captures', 'Generated directions, docs site & service examples', `Captured ${screenshots.length} PNGs into docs/release/v1.0.1/visual-evidence/`);
+    recordAssertion('visual-captures', 'Generated directions, docs site & service examples', `Captured ${screenshots.length} PNGs into docs/release/current/visual-evidence/`);
 
     assert(consoleErrors.length === 0, `Expected 0 Chrome console errors, got: ${JSON.stringify(consoleErrors)}`);
     assert(pageExceptions.length === 0, `Expected 0 Chrome page exceptions, got: ${JSON.stringify(pageExceptions)}`);
@@ -858,7 +858,7 @@ async function run() {
       assertions,
       consoleErrors,
       pageExceptions,
-      visualEvidenceDir: 'docs/release/v1.0.1/visual-evidence',
+      visualEvidenceDir: 'docs/release/current/visual-evidence',
       screenshots,
     };
 

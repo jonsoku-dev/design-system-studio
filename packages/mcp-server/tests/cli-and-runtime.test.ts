@@ -15,6 +15,9 @@ import {
   saveApprovalReport,
 } from '../src/index.js';
 import { resolveBuiltOrBundledEntry } from './entry-helper.js';
+import rootPackage from '../../../package.json' with { type: 'json' };
+
+const releaseVersion = rootPackage.version;
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '..', '..', '..');
@@ -171,7 +174,7 @@ describe('CLI subcommands & runtime path resolution', () => {
       cwd: repoRoot,
       encoding: 'utf8',
     });
-    expect(verOut.trim()).toBe('design-system-studio 1.0.1');
+    expect(verOut.trim()).toBe(`design-system-studio ${releaseVersion}`);
 
     const helpOut = execFileSync(process.execPath, [cliEntry, 'help'], {
       cwd: repoRoot,

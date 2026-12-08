@@ -6,7 +6,7 @@
 
 - **Node.js 20 이상** (`node -v`로 확인)
 - **Claude Code CLI** 최신 버전 (`claude --version`으로 확인)
-- 릴리스 아카이브(`design-system-studio-claude-v1.0.1.zip` 또는 tar.gz) 압축 해제 디렉터리 또는 빌드된 플러그인 디렉터리
+- 릴리스 아카이브(`design-system-studio-claude-v<버전>.zip` 또는 tar.gz) 압축 해제 디렉터리 또는 빌드된 플러그인 디렉터리
 
 > 릴리스 번들에는 `runtime/mcp-server.mjs`, `runtime/cli.mjs`, `runtime/studio-server.mjs`, `runtime/knowledge/v1.0.0/`가 함께 포함되어 있어 별도의 `npm install` 없이 즉시 실행됩니다.
 

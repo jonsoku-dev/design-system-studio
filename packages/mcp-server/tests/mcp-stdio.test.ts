@@ -13,6 +13,9 @@ import {
   type JsonRpcResponse,
 } from '../src/index.js';
 import { resolveBuiltOrBundledEntry } from './entry-helper.js';
+import rootPackage from '../../../package.json' with { type: 'json' };
+
+const releaseVersion = rootPackage.version;
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '..', '..', '..');
@@ -190,7 +193,7 @@ describe('MCP Server over real child stdio', () => {
       expect(initResult.protocolVersion).toBe('2024-11-05');
       expect(initResult.serverInfo).toEqual({
         name: 'design-system-studio',
-        version: '1.0.1',
+        version: releaseVersion,
       });
       expect(initResult.capabilities.tools).toBeDefined();
       expect(initResult.capabilities.resources).toBeDefined();

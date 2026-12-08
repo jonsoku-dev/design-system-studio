@@ -2,17 +2,15 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildReleaseArtifacts } from '../packages/plugin-packager/dist/index.js';
+import { releaseDistDir, releaseDocsDir, releaseVersion } from './release-info.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const version = '1.0.1';
-const outputDir = path.join(rootDir, 'dist', 'releases', `v${version}`);
-const docsReleaseDir = path.join(rootDir, 'docs', 'release', `v${version}`);
 
 const result = await buildReleaseArtifacts({
   workspaceRoot: rootDir,
-  version,
-  outputDir,
-  docsReleaseDir,
+  version: releaseVersion,
+  outputDir: releaseDistDir,
+  docsReleaseDir: releaseDocsDir,
   syncPluginIcons: true,
   verifyReproducibility: true,
 });
@@ -23,4 +21,4 @@ console.log(`  - Claude: ${claude.relativePath} (${claude.sizeBytes} bytes, ${cl
 console.log(`    SHA-256: ${claude.sha256} (reproducible=${claude.reproducibleMatch}, leaks=${claude.leakScan.violations.length})`);
 console.log(`  - Codex:  ${codex.relativePath} (${codex.sizeBytes} bytes, ${codex.fileCount} files)`);
 console.log(`    SHA-256: ${codex.sha256} (reproducible=${codex.reproducibleMatch}, leaks=${codex.leakScan.violations.length})`);
-console.log(`  - Tracked metadata mirrored to: docs/release/v${version}/`);
+console.log(`  - Tracked metadata mirrored to: docs/release/current/`);

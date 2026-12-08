@@ -26,7 +26,6 @@ import {
   writeDeterministicZip,
 } from './zip-builder.js';
 
-const DEFAULT_VERSION = '1.0.1';
 const KNOWLEDGE_VERSION = '1.0.0';
 
 function walkDirFiles(dir: string): string[] {
@@ -276,7 +275,7 @@ export async function buildReleaseArtifacts(
   options: BuildReleaseOptions,
 ): Promise<BuildReleaseResult> {
   const workspaceRoot = path.resolve(options.workspaceRoot);
-  const version = options.version ?? DEFAULT_VERSION;
+  const version = options.version;
   const outputDir = path.resolve(
     options.outputDir ?? path.join(workspaceRoot, 'dist', 'releases', `v${version}`),
   );

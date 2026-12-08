@@ -28,6 +28,9 @@ import {
   UNIX_MODE_REGULAR,
   writeDeterministicZip,
 } from '../src/index.js';
+import rootPackage from '../../../package.json' with { type: 'json' };
+
+const releaseVersion = rootPackage.version;
 
 const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const tempDirs: string[] = [];
@@ -212,7 +215,7 @@ describe('@dss/plugin-packager', () => {
       timeout: 20_000,
     });
     expect(verRes.status).toBe(0);
-    expect(verRes.stdout.trim()).toBe('design-system-studio 1.0.1');
+    expect(verRes.stdout.trim()).toBe(`design-system-studio ${releaseVersion}`);
     expect(verRes.stderr).not.toMatch(/unknown command/i);
     expect(readdirSync(emptyCwd)).toEqual([]);
     expect(readdirSync(path.join(bundleDir, 'runtime')).sort()).toEqual(runtimeSnapshotBefore);
@@ -430,7 +433,7 @@ describe('@dss/plugin-packager', () => {
 
     const result = await buildReleaseArtifacts({
       workspaceRoot,
-      version: '1.0.1',
+      version: releaseVersion,
       outputDir: outDir,
       docsReleaseDir: docsDir,
       syncPluginIcons: false,
@@ -442,8 +445,8 @@ describe('@dss/plugin-packager', () => {
     expect(result.manifest.leakScan.allPassed).toBe(true);
     expect(result.manifest.leakScan.totalViolations).toBe(0);
 
-    const claudeZip = path.join(outDir, 'design-system-studio-claude-v1.0.1.zip');
-    const codexZip = path.join(outDir, 'design-system-studio-codex-v1.0.1.zip');
+    const claudeZip = path.join(outDir, `design-system-studio-claude-v${releaseVersion}.zip`);
+    const codexZip = path.join(outDir, `design-system-studio-codex-v${releaseVersion}.zip`);
     expect(existsSync(claudeZip)).toBe(true);
     expect(existsSync(codexZip)).toBe(true);
     expect(existsSync(path.join(outDir, 'CHECKSUMS.sha256'))).toBe(true);
