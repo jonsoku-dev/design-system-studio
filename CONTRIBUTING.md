@@ -1,22 +1,38 @@
-# 개발 안내
+# Contributing
 
-## 준비
+English | [한국어](./CONTRIBUTING.ko.md) | [日本語](./CONTRIBUTING.ja.md)
 
-Node.js 22.22.1 이상과 pnpm 10이 필요합니다.
+Thank you for helping. Report bugs and suggest features in [issues](https://github.com/jonsoku-dev/design-system-studio/issues/new/choose). For a large change, open an issue before you write code. Report security problems [privately](./SECURITY.md).
+
+Everyone follows the [code of conduct](./CODE_OF_CONDUCT.md). Contributions are licensed under the [MIT License](./LICENSE).
+
+## Set up
+
+You need Node.js 22.22.1 or later and pnpm 10. Rust is optional.
 
 ```sh
 pnpm install
 pnpm run build
+pnpm test
 ```
 
-`pnpm install`을 하면 Git 훅도 설치됩니다.
+`pnpm install` also installs the Git hooks.
 
-## 커밋 메시지
+## Send a pull request
 
-[Conventional Commits](https://www.conventionalcommits.org/ko/v1.0.0/) 형식을 씁니다. 맞지 않으면 커밋이 거절됩니다.
+1. Fork the repository and create a branch.
+2. Make the change and add a test for it.
+3. If you changed files in `packages/` or `docs/`, run `pnpm run graph:sync` and commit the result.
+4. Push, and open a pull request.
+
+Don't edit `docs/interview/`. It is the original record of the product decisions, and a check fails if it changes.
+
+## Commit messages
+
+Use [Conventional Commits](https://www.conventionalcommits.org/). Other messages are rejected.
 
 ```text
-<타입>(<범위>): <무엇이 달라지는지>
+<type>(<scope>): <what changes>
 ```
 
 ```text
@@ -24,63 +40,78 @@ feat(studio-app): add a System Name field
 fix(mcp-server): keep feedback when a project is regenerated
 ```
 
-| 타입 | 쓰는 때 | 변경 이력 | 올라가는 버전 |
+| Type | Use it for | In the changelog | Version |
 | --- | --- | --- | --- |
-| `feat` | 새 기능 | 새 기능 | 1.**1**.0 |
-| `fix` | 결함 수정 | 고친 문제 | 1.0.**1** |
-| `perf` | 성능 개선 | 성능 개선 | 1.0.**1** |
-| `revert` | 변경 되돌리기 | 되돌린 변경 | 1.0.**1** |
-| `docs`, `refactor`, `test`, `style`, `build`, `ci`, `chore` | 사용자에게 보이지 않는 변경 | 나오지 않음 | 1.0.**1** |
+| `feat` | A new feature | Yes | 1.**1**.0 |
+| `fix` | A bug fix | Yes | 1.0.**1** |
+| `perf` | A speed improvement | Yes | 1.0.**1** |
+| `revert` | Undoing a change | Yes | 1.0.**1** |
+| `docs`, `refactor`, `test`, `style`, `build`, `ci`, `chore` | A change that users don't see | No | 1.0.**1** |
 
-기존 사용법이 깨지는 변경은 타입 뒤에 `!`를 붙입니다(`feat(mcp-server)!: ...`). 이때는 **2**.0.0처럼 앞자리가 올라갑니다.
+If a change breaks existing use, add `!` after the type, as in `feat(mcp-server)!: ...`. The version then becomes **2**.0.0.
 
-범위는 생략할 수 있습니다. 쓸 때는 `packages/` 아래 폴더 이름이나 `native`, `plugins`, `graph`, `knowledge`, `governance`, `release`, `deps`, `docs`, `tooling` 중 하나를 씁니다.
+The scope is optional. It is a folder name in `packages/`, or `native`, `plugins`, `graph`, `knowledge`, `governance`, `release`, `deps`, `docs` or `tooling`.
 
-제목은 변경 이력에 그대로 실립니다. 사용자가 읽고 이해할 수 있게 쓰고, 마침표는 붙이지 않습니다.
+The changelog uses the title as it is. Write it so that a user understands it, without a period at the end.
 
-## Git 훅
+## Git hooks
 
-| 시점 | 하는 일 |
+| When | What runs |
 | --- | --- |
-| 커밋할 때 | 커밋하는 파일 자동 정렬과 검사, 커밋 메시지 검사 |
-| 푸시할 때 | 빌드, 코드 검사, 타입 검사, 전체 테스트 (1~2분) |
+| Commit | Formats and checks the files you commit, and checks the message |
+| Push | Build, code checks, type checks and all tests (1 to 2 minutes) |
 
-`main`에 푸시하거나 PR을 올리면 GitHub Actions(`.github/workflows/ci.yml`)가 Linux에서 같은 검사를 하고, 그래프와 Rust 코드도 확인합니다. 브라우저와 Claude Code, Codex가 필요한 검증은 릴리즈할 때 로컬에서만 돌립니다.
+GitHub Actions runs the same checks on Linux for pull requests and for `main`, and also checks the graph and the Rust code. Checks that need a browser, Claude Code or Codex run only on a maintainer's computer before a release.
 
-## 코드 형식과 검사
+## Format and check the code
 
 ```sh
-pnpm run format   # 자동으로 고치기
-pnpm run lint     # 검사만 하기 (먼저 pnpm run build 필요)
+pnpm run format   # fix automatically
+pnpm run lint     # check only (run pnpm run build first)
 ```
 
-| 도구 | 맡은 일 | 설정 |
+| Tool | What it does | Settings |
 | --- | --- | --- |
-| Biome | 코드 형식, import 순서 | `biome.json` |
-| oxlint | 버그가 되기 쉬운 코드 | `.oxlintrc.json` |
-| knip | 쓰지 않는 파일, export, 의존성 | `knip.json` |
+| Biome | Code format and import order | `biome.json` |
+| oxlint | Code that is likely to be a bug | `.oxlintrc.json` |
+| knip | Unused files, exports and dependencies | `knip.json` |
 
-Biome의 린터는 oxlint와 겹쳐서 껐습니다. 끈 oxlint 규칙의 이유는 `.oxlintrc.json`에 적혀 있습니다.
+The Biome linter is off because it overlaps with oxlint. `.oxlintrc.json` gives the reason for each disabled rule.
 
-## 릴리즈
+## Documentation site
 
-`main`에서 커밋하지 않은 변경이 없을 때 실행합니다.
+The site is in `website/` and uses Docusaurus.
 
 ```sh
-pnpm run release --dry-run   # 다음 버전과 변경 이력 미리보기
-pnpm run release             # 릴리즈 커밋과 태그 만들기
+pnpm run build                               # once, for the MCP tool list
+pnpm --filter @dss/website start             # English, with live reload
+pnpm --filter @dss/website start --locale ko # Korean
+pnpm --filter @dss/website build             # all languages, and checks every link
 ```
 
-`pnpm run release`는 커밋 기록으로 다음 버전을 정하고, `CHANGELOG.md`와 버전 번호를 고친 뒤, 12단계 검증을 돌려 배포 ZIP을 만듭니다. 검증이 실패하면 커밋과 태그를 만들지 않습니다. 이때 바뀐 파일은 `git restore .`로 되돌립니다. 버전을 직접 정하려면 `--release-as 1.1.0`을 붙입니다.
+English is in `website/docs/`. Korean and Japanese are in `website/i18n/<language>/docusaurus-plugin-content-docs/current/`, with the same file names. When you change a page, change all three languages. If you can't write one of them, say so in the pull request.
 
-만들어진 커밋을 확인한 뒤 올립니다.
+Keep the `{#heading-id}` after a heading the same in every language, because links use it.
+
+## Release
+
+This part is for maintainers. Run it on `main` with no uncommitted changes.
+
+```sh
+pnpm run release --dry-run   # preview the version and the changelog
+pnpm run release             # create the release commit and the tag
+```
+
+`pnpm run release` chooses the next version from the commits, updates `CHANGELOG.md` and the version numbers, runs 12 verification stages and builds the ZIP files. If a stage fails, it creates no commit or tag. Undo the changed files with `git restore .`. To choose the version yourself, add `--release-as 1.1.0`.
+
+Check the commit, and then publish it:
 
 ```sh
 git push --follow-tags origin main
 VERSION=$(node -p "require('./package.json').version")
 gh release create "v$VERSION" --verify-tag --title "Design System Studio v$VERSION" \
-  --notes "변경 내용은 CHANGELOG.md를 보세요." \
+  --notes "See CHANGELOG.md for the changes." \
   dist/releases/v$VERSION/*.zip dist/releases/v$VERSION/INSTALL_GUIDE.ko.md docs/release/current/CHECKSUMS.sha256
 ```
 
-버전 번호는 루트 `package.json`이 기준입니다. 손으로 고치지 않습니다. `docs/release/current`에는 최신 릴리즈 문서만 있고, 이전 문서는 각 Git 태그에 있습니다.
+The version in the root `package.json` is the only source. Don't edit it by hand. `docs/release/current` has the documents of the latest release. Earlier ones are in the Git tags.

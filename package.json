@@ -2,6 +2,9 @@
   "name": "design-system-studio-monorepo",
   "version": "1.0.2",
   "private": true,
+  "description": "Claude Code and Codex plugin that creates design systems from natural language",
+  "homepage": "https://jonsoku-dev.github.io/design-system-studio/",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/jonsoku-dev/design-system-studio.git"
