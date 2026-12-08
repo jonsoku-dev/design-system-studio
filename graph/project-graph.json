@@ -3497,7 +3497,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/anti-slop.ts",
-        "sha256": "cd3dfc27f30e05aff36c0314872d82411e77ad55e0aee561da3d45df71d20e50",
+        "sha256": "6d50aa36c3699d09de5013c1ce6b5a75c055c36fb6bd0532f72e02cfcf391bbf",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3587,7 +3587,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/evaluator.ts",
-        "sha256": "564f15001a0548f705b67eef4bd9391f311a456ba8bdcd46d0b73ff4aeda8a8e",
+        "sha256": "9f40c61069d524666c6eb43201a17911214dcb8629d364c83d44755cdb838576",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3713,7 +3713,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/types.ts",
-        "sha256": "3b10b44b9aae7714535512b3041ca5613cf1d4aadf33f058a451c96dae6f3f9e",
+        "sha256": "30d01f08139c6ccc03cf0d980e788019f8102428709b38e45ed26a80bc519c8d",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -4003,7 +4003,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/tools.ts",
-        "sha256": "c4289ac063cfaa3aabbcf3b745d57362da6e78d061520bf0098b0322abe11861",
+        "sha256": "7e5d763ca9979182d1dd907e0dd96e30e7db575068d3f3d5968dd44348066054",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4456,7 +4456,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/state-store.ts",
-        "sha256": "fd051b81304874d400e09ac8db95d0d78e9ba4fcbd1d331d8e571b9c567cfb66",
+        "sha256": "fab6ec8e912ab38b4e554e59d04d19ecf231c67cea840ad9ceb8a1c3db6b1763",
         "tags": [
           "source-module",
           "studio-app"
@@ -4492,7 +4492,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/ui-client.ts",
-        "sha256": "83acaa53e56566987a5691276f05f5e1f34277a62f4d6249735a555f15722c60",
+        "sha256": "63aed453e649a475da9387783595bbbdb77d90d7aedfb3545c139e6e8240002f",
         "tags": [
           "source-module",
           "studio-app"
@@ -4510,7 +4510,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/ui-html.ts",
-        "sha256": "a4a2781fcb727a955d2113ec29b9dbb21d986346929a2c6880e6e1fce4d0a638",
+        "sha256": "fb01148e9ca83fedbb8faec07f2cd9162ff958f379c11afb2275bda806a48be6",
         "tags": [
           "source-module",
           "studio-app"
@@ -5138,7 +5138,7 @@
         "summary": "Vitest test suite in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/tests/anti-slop.test.ts",
-        "sha256": "8c3dbc1e83a0324fffeb8d69ed72e065fdb16d480a7bdbc01a7c74b2f1fdf6f0",
+        "sha256": "343574a9ddd1aa56645a7ae67252f86bcd9e8d6ae4ee91d0772355709aa5b03f",
         "tags": [
           "design-intelligence",
           "vitest"
@@ -5336,7 +5336,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/tools-coverage.test.ts",
-        "sha256": "52b691c253f74778f8dfdcc48603fc5a354130d3132f7f7a55428efc5c7a7dcf",
+        "sha256": "fec63d48f109ca475ffe35243f83e4d86041bd59140f8735a07234d08f806060",
         "tags": [
           "mcp-server",
           "vitest"
@@ -5444,7 +5444,7 @@
         "summary": "Vitest test suite in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/tests/studio-app.test.ts",
-        "sha256": "a9376691f65f06f29c5865fec22df7c6db2671ec60e36bb773f441972c8e71b7",
+        "sha256": "3f0fae8e8c31f8935c59691b6a2f571ac4744fd80037c6f296ab92c58cfb0abb",
         "tags": [
           "studio-app",
           "vitest"
