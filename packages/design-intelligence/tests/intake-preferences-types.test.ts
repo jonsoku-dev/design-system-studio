@@ -18,6 +18,7 @@ import {
   finalizeInterviewToBrief,
   parseReferences,
   researchDomain,
+  slugify,
   type ProjectBrief,
 } from '../src/index.js';
 
@@ -579,5 +580,40 @@ describe('M19 multi-turn interview systemName preservation', () => {
     const brief = finalizeInterviewToBrief(answered);
     expect(brief.locale).toBe('ko-KR');
     expect(brief.name).toBe('K-Ledger Studio');
+  });
+
+  it.each([
+    ['brand name: Café Lumière', 'Café Lumière'],
+    ['brand name: Café Noir, a coffee shop', 'Café Noir'],
+    ['brand name: Élan Pay', 'Élan Pay'],
+    ['brand name: São Paulo', 'São Paulo'],
+    ['brand name: Disney+', 'Disney+'],
+    ['brand name: Acme. Build a fintech app', 'Acme'],
+    ['brand name: St. Marks', 'St. Marks'],
+    ['브랜드명: 代々木カフェ', '代々木カフェ'],
+    ['ブランド名：静謐スキンケア、敏感肌向け', '静謐スキンケア'],
+    ['시스템명: 한결 페이, 정산 서비스', '한결 페이'],
+    ["'한결 페이'라는 정산 서비스", '한결 페이'],
+    ['“바른 은행” 앱 디자인', '바른 은행'],
+    ["A kit called 'Levi's Kit' for retail", "Levi's Kit"],
+    ["Our users don't trust banks and it's a fintech app for savers", undefined],
+    ["The users' needs and the banks' rules", undefined],
+    ['Our users don’t trust banks and it’s hard', undefined],
+  ])('reads the stated name from %j', (prompt, expected) => {
+    expect(extractExplicitBrandNameFromPrompt(prompt)).toBe(expected);
+  });
+
+  it('gives names that differ only by symbols or script distinct slugs, and keeps plain names unchanged', () => {
+    const names = ['Disney', 'Disney+', 'C++', 'C#', '🍎', '🍊', 'Café', 'Cafe', '한결', '바른'];
+    expect(new Set(names.map(slugify)).size).toBe(names.length);
+    expect(slugify('K-Ledger Studio')).toBe('k-ledger-studio');
+    expect(slugify('color.brand.primary')).toBe('color-brand-primary');
+    expect(slugify('Café')).toBe(slugify('Café'));
+  });
+
+  it('keeps interview sessions with the same opening words apart', () => {
+    const korea = createInterviewSession('Fintech app for savers in Korea');
+    const japan = createInterviewSession('Fintech app for savers in Japan');
+    expect(korea.id).not.toBe(japan.id);
   });
 });

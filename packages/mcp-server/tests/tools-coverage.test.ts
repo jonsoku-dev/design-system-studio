@@ -2969,4 +2969,82 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       await server.close();
     }
   }, 45_000);
+
+  it('M24 regressions: a reworded prompt keeps the project name, and naming an unnamed project keeps its feedback', async () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'dss-m24-mcp-'));
+    tempDirs.push(tmp);
+    let run = 0;
+    const openSession = () => {
+      run += 1;
+      const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, `state-${run}`) });
+      const call = async <T>(tool: string, args: Record<string, unknown>): Promise<T> => {
+        const res = await server.callTool(tool, args);
+        expect(res.isError, `${tool}: ${JSON.stringify(res.content)}`).toBe(false);
+        return res.structuredContent as T;
+      };
+      return { server, call };
+    };
+    type Generated = {
+      outputDir: string;
+      systemName: string;
+      appliedDirectionId: string | null;
+      spec: { tokens: Array<{ name: string; value: unknown }> };
+    };
+    const fintech = { domain: 'fintech', locale: 'ko-KR', scale: 'starter' };
+    const reworded = { ...fintech, prompt: '정산 화면을 더 차분하게' };
+
+    const proposedSession = openSession();
+    const generatedSession = openSession();
+    const unnamedSession = openSession();
+    try {
+      await proposedSession.call('dss_propose_directions', { ...fintech, prompt: '정산 서비스', systemName: '한결 페이' });
+      const fromProposal = await proposedSession.call<Generated>('dss_generate_system', reworded);
+      expect(fromProposal.systemName).toBe('한결 페이');
+      expect(fromProposal.appliedDirectionId).not.toBeNull();
+      const unrelated = await proposedSession.call<Generated>('dss_generate_system', {
+        prompt: '学習サービス',
+        domain: 'education',
+        locale: 'ja-JP',
+        scale: 'starter',
+      });
+      expect(unrelated.systemName).not.toBe('한결 페이');
+      const resumed = await proposedSession.call<Generated>('dss_generate_system', reworded);
+      expect(resumed.outputDir).toBe(fromProposal.outputDir);
+
+      const named = await generatedSession.call<Generated>('dss_generate_system', {
+        ...fintech,
+        prompt: '정산 서비스',
+        systemName: '바른 은행',
+      });
+      const again = await generatedSession.call<Generated>('dss_generate_system', reworded);
+      expect([again.systemName, again.outputDir]).toEqual(['바른 은행', named.outputDir]);
+
+      const withId = await generatedSession.call<Generated>('dss_generate_system', {
+        ...fintech,
+        prompt: '대출 서비스',
+        brief: { projectId: 'loan-app' },
+        systemName: 'Loan Kit',
+      });
+      const withoutId = await generatedSession.call<Generated>('dss_generate_system', reworded);
+      expect([withoutId.systemName, withoutId.outputDir]).toEqual(['Loan Kit', withId.outputDir]);
+
+      await unnamedSession.call('dss_generate_system', { ...fintech, prompt: '정산 서비스' });
+      const feedback = await unnamedSession.call<{
+        tokenDeltas: Array<{ property: string; after: unknown }>;
+      }>('dss_apply_feedback', { feedback: '너무 AI 같아, 답답해' });
+      expect(feedback.tokenDeltas.length).toBeGreaterThan(0);
+      const nowNamed = await unnamedSession.call<Generated>('dss_generate_system', {
+        ...fintech,
+        prompt: '정산 서비스',
+        systemName: '한결 페이',
+      });
+      for (const delta of feedback.tokenDeltas) {
+        expect(nowNamed.spec.tokens.find((t) => t.name === delta.property)?.value).toBe(delta.after);
+      }
+    } finally {
+      await proposedSession.server.close();
+      await generatedSession.server.close();
+      await unnamedSession.server.close();
+    }
+  }, 45_000);
 });

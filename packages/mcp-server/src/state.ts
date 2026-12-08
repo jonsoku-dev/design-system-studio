@@ -143,6 +143,7 @@ export interface StudioRuntimeState {
   pendingFeedbackTokens: Map<string, TokenEntry>;
   pendingFeedbackDecisions: DecisionRationale[];
   pendingFeedbackTargetId: string | null;
+  lastBrief: ProjectBrief | null;
   lastDirectionsBrief: ProjectBrief | null;
   pendingFeedbackBriefScope: PendingFeedbackBriefScope | null;
   activeCandidateSource: 'direction' | 'spec';
@@ -1213,6 +1214,7 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
     pendingFeedbackTokens: new Map(),
     pendingFeedbackDecisions: [],
     pendingFeedbackTargetId: null,
+    lastBrief: null,
     lastDirectionsBrief: null,
     pendingFeedbackBriefScope: null,
     activeCandidateSource: 'spec',

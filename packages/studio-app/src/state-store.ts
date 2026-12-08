@@ -160,6 +160,7 @@ import type {
   StudioExtensionRecord,
   StudioGraphSummaryPayload,
   StudioHistoryEntry,
+  StudioProjectBrief,
   StudioSseEvent,
 } from './types.js';
 
@@ -2161,6 +2162,7 @@ export class StudioStateStore {
 
     this.state.directions = directions;
     this.state.directionsBrief = { prompt, domain: brief.domain, locale: brief.locale, name: brief.name };
+    this.state.lastBrief = this.state.directionsBrief;
     this.state.diversityReport = diversity;
     this.state.lastRemix = null;
 
@@ -2235,26 +2237,39 @@ export class StudioStateStore {
   }
 
   generateSystem(input: GenerateSystemInput): GeneratedBundleReport {
-    // A request that names a direction or states no brief continues the brief the directions were proposed for.
-    const statesBrief = Boolean(input.prompt?.trim() || input.domain || input.locale);
-    const scope = this.state.directionsBrief;
-    const continued = input.directionId || !statesBrief ? scope : undefined;
-    const sameProject =
-      !input.domain || input.domain === continued?.domain ? continued : undefined;
-    const domain = input.domain ?? continued?.domain;
-    const locale = input.locale ?? continued?.locale;
-    const prompt =
-      input.prompt?.trim() ||
-      sameProject?.prompt ||
-      `Design system for ${domain ?? 'fintech'} in ${locale ?? 'ko-KR'}`;
-    const session = createInterviewSession(prompt, 'autonomous');
-    const derivedBrief = finalizeInterviewToBrief(session, `proj-${this.state.workspaceId}`);
-    const brief: ProjectBrief = {
-      ...derivedBrief,
-      domain: domain ?? derivedBrief.domain,
-      locale: locale ?? derivedBrief.locale,
-      name: input.brandName?.trim() || derivedBrief.name || sameProject?.name,
+    const resolveBrief = (continued?: StudioProjectBrief): ProjectBrief => {
+      const sameProject = !input.domain || input.domain === continued?.domain ? continued : undefined;
+      const domain = input.domain ?? continued?.domain;
+      const locale = input.locale ?? continued?.locale;
+      const prompt =
+        input.prompt?.trim() ||
+        sameProject?.prompt ||
+        `Design system for ${domain ?? 'fintech'} in ${locale ?? 'ko-KR'}`;
+      const session = createInterviewSession(prompt, 'autonomous');
+      const derivedBrief = finalizeInterviewToBrief(session, `proj-${this.state.workspaceId}`);
+      return {
+        ...derivedBrief,
+        domain: domain ?? derivedBrief.domain,
+        locale: locale ?? derivedBrief.locale,
+        name: input.brandName?.trim() || derivedBrief.name || sameProject?.name,
+      };
     };
+    const isSameProject = (a: StudioProjectBrief, b: StudioProjectBrief): boolean =>
+      a.domain === b.domain &&
+      a.locale === b.locale &&
+      (!a.name || !b.name || slugify(a.name) === slugify(b.name));
+
+    // A request continues the project of the direction it names, the last project when it states no brief,
+    // or an earlier project that its brief matches.
+    const { directionsBrief, lastBrief } = this.state;
+    const statesBrief = Boolean(input.prompt?.trim() || input.domain || input.locale);
+    const statedBrief = resolveBrief();
+    const continued = input.directionId
+      ? directionsBrief
+      : statesBrief
+        ? [lastBrief, directionsBrief].find((previous) => previous && isSameProject(statedBrief, previous))
+        : lastBrief;
+    const brief = resolveBrief(continued);
 
     const remixed = this.state.lastRemix?.candidate;
     let chosenDirection: DirectionCandidate | undefined;
@@ -2268,11 +2283,9 @@ export class StudioStateStore {
         );
       }
     } else if (
-      !statesBrief ||
-      !scope ||
-      (scope.domain === brief.domain &&
-        scope.locale === brief.locale &&
-        (!scope.name || !brief.name || slugify(scope.name) === slugify(brief.name)))
+      !directionsBrief ||
+      isSameProject(brief, directionsBrief) ||
+      (!statesBrief && continued && isSameProject(continued, directionsBrief))
     ) {
       chosenDirection = remixed ?? this.state.directions[0];
     }
@@ -2295,6 +2308,7 @@ export class StudioStateStore {
     );
 
     this.state.activeSpec = report.spec;
+    this.state.lastBrief = { prompt: brief.prompt, domain: brief.domain, locale: brief.locale, name: brief.name };
     this.state.lastGeneratedBundle = {
       outputDir: report.outputDir,
       systemId: report.spec.id,
