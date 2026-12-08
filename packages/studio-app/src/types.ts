@@ -139,7 +139,9 @@ export interface PersistedStudioState {
   undoStack: StudioUndoSnapshot[];
   directions: DirectionCandidate[];
   directionsBrief?: StudioProjectBrief;
-  lastBrief?: StudioProjectBrief;
+  chosenDirectionId?: string;
+  /** Most recently used first. */
+  projects?: StudioProjectBrief[];
   diversityReport: DirectionDiversityReport | null;
   lastRemix: RemixResult | null;
   lastFeedback: EmotionalFeedbackInterpretation | null;
@@ -207,6 +209,7 @@ export interface StudioBootstrapPayload {
   studioSessionToken?: string;
   updatedAt: string;
   activeSpec: DesignSystemSpec;
+  currentBrief: StudioProjectBrief | null;
   history: StudioHistoryEntry[];
   undoDepth: number;
   directions: DirectionCandidate[];

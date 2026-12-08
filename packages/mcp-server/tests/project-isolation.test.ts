@@ -1,0 +1,99 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { createMcpServer } from '../src/index.js';
+
+const root = mkdtempSync(path.join(os.tmpdir(), 'dss-project-isolation-'));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+const PROJECTS: Array<Record<string, unknown>> = [
+  { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', systemName: '한결 페이' },
+  { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', systemName: '바른 은행' },
+  { prompt: 'Settlement', domain: 'fintech', locale: 'ko-KR', systemName: 'Acme', brief: { projectId: 'p1' } },
+  { prompt: 'Settlement', domain: 'fintech', locale: 'ko-KR', systemName: 'Acme', brief: { projectId: 'p2' } },
+  { prompt: 'Learning', domain: 'education', locale: 'en-US', systemName: 'Acme' },
+  { prompt: '学習サービス', domain: 'education', locale: 'ja-JP' },
+];
+const ACTIONS = ['generate', 'propose', 'generateDirection', 'feedback', 'directionFeedback', 'remix'] as const;
+type Step = { project: number; action: (typeof ACTIONS)[number] };
+
+let sessions = 0;
+
+/** Runs the steps in one session and returns, per project, what each of its generations produced. */
+async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
+  sessions += 1;
+  const stateDir = path.join(root, `state-${sessions}`);
+  const server = createMcpServer({ workspaceRoot: root, stateDir });
+  const call = async (tool: string, args: Record<string, unknown>) => {
+    const res = await server.callTool(tool, args);
+    expect(res.isError, `${tool}: ${JSON.stringify(res.content)}`).toBe(false);
+    return res.structuredContent as Record<string, any>;
+  };
+  const results = new Map<number, unknown[]>();
+  try {
+    for (const { project, action } of steps) {
+      const brief = PROJECTS[project]!;
+      const generate = async (extra: Record<string, unknown> = {}) => {
+        const made = await call('dss_generate_system', { ...brief, scale: 'starter', ...extra });
+        results.set(project, [
+          ...(results.get(project) ?? []),
+          {
+            name: made['systemName'],
+            folder: path.relative(stateDir, made['outputDir']),
+            direction: made['appliedDirectionId'],
+            tokens: made['spec'].tokens.map((t: { name: string; value: unknown }) => [t.name, t.value]),
+            decisions: made['spec'].decisions.map((d: { title: string }) => d.title),
+          },
+        ]);
+      };
+      if (action === 'generate') await generate();
+      if (action === 'feedback') {
+        await generate();
+        await call('dss_apply_feedback', { feedback: project % 2 ? '답답해' : '좀 더 쫀득하게' });
+      }
+      if (['propose', 'generateDirection', 'directionFeedback', 'remix'].includes(action)) {
+        await call('dss_propose_directions', brief);
+      }
+      if (action === 'generateDirection') await generate({ directionId: 'direction-a' });
+      if (action === 'directionFeedback') {
+        await call('dss_apply_feedback', { directionId: 'direction-b', feedback: '답답해' });
+      }
+      if (action === 'remix') {
+        await call('dss_remix_directions', { atmosphereFrom: 'direction-a', colorsFrom: 'direction-c' });
+      }
+    }
+  } finally {
+    await server.close();
+  }
+  return results;
+}
+
+function randomSteps(seed: number): Step[] {
+  let x = seed;
+  const next = (bound: number): number => {
+    x = (Math.imul(x, 1103515245) + 12345) >>> 0;
+    return (x >>> 16) % bound;
+  };
+  const steps = Array.from({ length: 10 }, () => ({
+    project: next(PROJECTS.length),
+    action: ACTIONS[next(ACTIONS.length)]!,
+  }));
+  return [...steps, ...PROJECTS.map((_, project) => ({ project, action: 'generate' as const }))];
+}
+
+describe('project isolation', () => {
+  it('gives every project the same result in a shared session as in a session of its own', async () => {
+    const seeds = Number(process.env['DSS_ISOLATION_SEEDS'] ?? 12);
+    for (let seed = 1; seed <= seeds; seed += 1) {
+      const steps = randomSteps(seed);
+      const shared = await runSession(steps);
+      for (const project of shared.keys()) {
+        const alone = await runSession(steps.filter((step) => step.project === project));
+        expect(shared.get(project), `seed ${seed}, project ${project}: ${JSON.stringify(steps)}`).toEqual(
+          alone.get(project),
+        );
+      }
+    }
+  }, 600_000);
+});

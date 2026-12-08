@@ -125,7 +125,31 @@ export const STUDIO_CLIENT_JS = String.raw`
     ) {
       state.selectedComponentId = state.bootstrap.activeSpec.components[0].id;
     }
+    restoreBriefForm();
     renderAll();
+  }
+
+  // Fill the form from saved state once per page load, so later edits are not overwritten.
+  function restoreBriefForm() {
+    const brief = state.bootstrap.currentBrief;
+    if (state.briefFormRestored) return;
+    state.briefFormRestored = true;
+    if (!brief) return;
+    $('input-prompt').value = brief.prompt;
+    $('input-system-name').value = brief.name || '';
+    [['select-domain', brief.domain], ['select-locale', brief.locale]].forEach(([id, value]) => {
+      if (![...$(id).options].some((option) => option.value === value)) $(id).add(new Option(value, value));
+      $(id).value = value;
+    });
+  }
+
+  function readBriefForm() {
+    return {
+      prompt: $('input-prompt').value.trim(),
+      domain: $('select-domain').value,
+      locale: $('select-locale').value,
+      brandName: $('input-system-name').value.trim(),
+    };
   }
 
   async function loadBenchmarksFull() {
@@ -1028,16 +1052,13 @@ export const STUDIO_CLIENT_JS = String.raw`
 
     // Tab 1 actions
     $('btn-generate-directions').addEventListener('click', async () => {
-      const prompt = $('input-prompt').value.trim();
       const mode = $('select-mode').value;
-      const domain = $('select-domain').value;
-      const locale = $('select-locale').value;
       const refsRaw = $('input-references').value.trim();
       const references = refsRaw ? refsRaw.split(',').map((s) => s.trim()).filter(Boolean) : [];
       try {
         await apiFetch('/api/generate/directions', {
           method: 'POST',
-          body: JSON.stringify({ prompt, mode, domain, locale, references }),
+          body: JSON.stringify({ ...readBriefForm(), mode, references }),
         });
         showToast('Generated 3 structurally distinct directions', 'ok');
         await loadBootstrap();
@@ -1092,13 +1113,10 @@ export const STUDIO_CLIENT_JS = String.raw`
     });
 
     $('btn-generate-system').addEventListener('click', async () => {
-      const prompt = $('input-prompt').value.trim();
-      const domain = $('select-domain').value;
-      const locale = $('select-locale').value;
       try {
         await apiFetch('/api/generate/system', {
           method: 'POST',
-          body: JSON.stringify({ prompt, domain, locale }),
+          body: JSON.stringify(readBriefForm()),
         });
         showToast('Generated full design system and loaded into SSOT + Graph', 'ok');
         await loadBootstrap();
@@ -1177,12 +1195,7 @@ export const STUDIO_CLIENT_JS = String.raw`
       try {
         await apiFetch('/api/generate/system', {
           method: 'POST',
-          body: JSON.stringify({
-            prompt: $('input-prompt').value.trim(),
-            domain: $('select-domain').value,
-            locale: $('select-locale').value,
-            directionId,
-          }),
+          body: JSON.stringify({ directionId }),
         });
         showToast('Generated full system from selected direction', 'ok');
         await loadBootstrap();

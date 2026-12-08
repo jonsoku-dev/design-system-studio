@@ -57,6 +57,7 @@ import {
   createInterviewSession,
   executeNpmPublish,
   finalizeInterviewToBrief,
+  findContinuedProject,
   fixAntiSlopIssues,
   generateDesignMd,
   generateDesignSystemBundle,
@@ -627,6 +628,7 @@ function isInsideCanonicalRoot(candidate: string, root: string): boolean {
 
 const PLACEHOLDER_PUBLISH_ACTORS: ReadonlySet<string> = new Set([
   'studio-operator',
+  'cli-operator',
   'operator',
   'default-operator',
   'unknown',
@@ -2055,6 +2057,7 @@ export class StudioStateStore {
       stateFilePath: this.stateFilePath,
       updatedAt: this.state.updatedAt,
       activeSpec: this.state.activeSpec,
+      currentBrief: this.state.projects?.[0] ?? null,
       history: this.state.history,
       undoDepth: this.state.undoStack.length,
       directions: this.state.directions,
@@ -2136,6 +2139,51 @@ export class StudioStateStore {
 
   // --- Workflow 1: Generate 3 Directions / Remix / Emotional Feedback / Full System ---
 
+  private statesBrief(input: GenerateSystemInput): boolean {
+    return Boolean(input.prompt?.trim() || input.domain || input.locale);
+  }
+
+  /** Resolves the brief of a request and the earlier project it continues, if any. */
+  private resolveProjectBrief(
+    input: Pick<GenerateSystemInput, 'prompt' | 'domain' | 'locale' | 'brandName' | 'directionId'>,
+  ): { brief: ProjectBrief; continued: StudioProjectBrief | undefined } {
+    const resolveBrief = (continued?: StudioProjectBrief): ProjectBrief => {
+      const sameProject = !input.domain || input.domain === continued?.domain ? continued : undefined;
+      const domain = input.domain ?? continued?.domain;
+      const locale = input.locale ?? continued?.locale;
+      const prompt =
+        input.prompt?.trim() ||
+        sameProject?.prompt ||
+        `Design system for ${domain ?? 'fintech'} in ${locale ?? 'ko-KR'}`;
+      const derivedBrief = finalizeInterviewToBrief(
+        createInterviewSession(prompt, 'autonomous'),
+        `proj-${this.state.workspaceId}`,
+      );
+      return {
+        ...derivedBrief,
+        domain: domain ?? derivedBrief.domain,
+        locale: locale ?? derivedBrief.locale,
+        name: input.brandName?.trim() || derivedBrief.name || sameProject?.name,
+      };
+    };
+    const projects = this.state.projects ?? [];
+    const { projectId: _workspaceProjectId, ...stated } = resolveBrief();
+    const continued = input.directionId
+      ? this.state.directionsBrief
+      : this.statesBrief(input)
+        ? findContinuedProject(stated, projects, (project) => project)
+        : projects[0];
+    return { brief: resolveBrief(continued), continued };
+  }
+
+  private rememberProject(brief: ProjectBrief): StudioProjectBrief {
+    const project = { prompt: brief.prompt, domain: brief.domain, locale: brief.locale, name: brief.name };
+    const projects = this.state.projects ?? [];
+    const earlier = findContinuedProject(project, projects, (known) => known);
+    this.state.projects = [project, ...projects.filter((known) => known !== earlier)];
+    return project;
+  }
+
   generateDirections(input: GenerateDirectionsInput): {
     session: ReturnType<typeof createInterviewSession>;
     brief: ProjectBrief;
@@ -2149,20 +2197,14 @@ export class StudioStateStore {
     }
 
     const session = createInterviewSession(prompt, input.mode ?? 'guided');
-    const baseBrief = finalizeInterviewToBrief(session, `proj-${this.state.workspaceId}`);
-    const brief: ProjectBrief = {
-      ...baseBrief,
-      domain: input.domain ?? baseBrief.domain,
-      locale: input.locale ?? baseBrief.locale,
-      name: input.brandName?.trim() || baseBrief.name,
-    };
+    const { brief } = this.resolveProjectBrief(input);
     const references = parseReferences(input.references ?? []);
     const directions = generateThreeDirections({ brief });
     const diversity = validateDirectionDiversity(directions);
 
     this.state.directions = directions;
-    this.state.directionsBrief = { prompt, domain: brief.domain, locale: brief.locale, name: brief.name };
-    this.state.lastBrief = this.state.directionsBrief;
+    this.state.directionsBrief = this.rememberProject(brief);
+    this.state.chosenDirectionId = undefined;
     this.state.diversityReport = diversity;
     this.state.lastRemix = null;
 
@@ -2189,6 +2231,7 @@ export class StudioStateStore {
     }
     const result = remixDirections(this.state.directions, input.selection);
     this.state.lastRemix = result;
+    this.state.chosenDirectionId = result.candidate.id;
     this.pushHistory({
       actor: 'studio-user',
       channel: 'studio',
@@ -2237,61 +2280,25 @@ export class StudioStateStore {
   }
 
   generateSystem(input: GenerateSystemInput): GeneratedBundleReport {
-    const resolveBrief = (continued?: StudioProjectBrief): ProjectBrief => {
-      const sameProject = !input.domain || input.domain === continued?.domain ? continued : undefined;
-      const domain = input.domain ?? continued?.domain;
-      const locale = input.locale ?? continued?.locale;
-      const prompt =
-        input.prompt?.trim() ||
-        sameProject?.prompt ||
-        `Design system for ${domain ?? 'fintech'} in ${locale ?? 'ko-KR'}`;
-      const session = createInterviewSession(prompt, 'autonomous');
-      const derivedBrief = finalizeInterviewToBrief(session, `proj-${this.state.workspaceId}`);
-      return {
-        ...derivedBrief,
-        domain: domain ?? derivedBrief.domain,
-        locale: locale ?? derivedBrief.locale,
-        name: input.brandName?.trim() || derivedBrief.name || sameProject?.name,
-      };
-    };
-    const isSameProject = (a: StudioProjectBrief, b: StudioProjectBrief): boolean =>
-      a.domain === b.domain &&
-      a.locale === b.locale &&
-      (!a.name || !b.name || slugify(a.name) === slugify(b.name));
-
-    // A request continues the project of the direction it names, the last project when it states no brief,
-    // or an earlier project that its brief matches.
-    const { directionsBrief, lastBrief } = this.state;
-    const statesBrief = Boolean(input.prompt?.trim() || input.domain || input.locale);
-    const statedBrief = resolveBrief();
-    const continued = input.directionId
-      ? directionsBrief
-      : statesBrief
-        ? [lastBrief, directionsBrief].find((previous) => previous && isSameProject(statedBrief, previous))
-        : lastBrief;
-    const brief = resolveBrief(continued);
-
-    const remixed = this.state.lastRemix?.candidate;
+    const { brief, continued } = this.resolveProjectBrief(input);
+    const { directionsBrief, lastRemix } = this.state;
+    const candidates = [...this.state.directions, ...(lastRemix ? [lastRemix.candidate] : [])];
+    const ownsDirections = (project?: StudioProjectBrief): boolean =>
+      Boolean(project && directionsBrief && findContinuedProject(project, [directionsBrief], (known) => known));
     let chosenDirection: DirectionCandidate | undefined;
     if (input.directionId) {
-      chosenDirection = [...this.state.directions, ...(remixed ? [remixed] : [])].find(
-        (d) => d.id === input.directionId,
-      );
+      chosenDirection = candidates.find((d) => d.id === input.directionId);
       if (!chosenDirection) {
         throw new Error(
           `Direction "${input.directionId}" not found. Generate directions first or omit "directionId".`,
         );
       }
-    } else if (
-      !directionsBrief ||
-      isSameProject(brief, directionsBrief) ||
-      (!statesBrief && continued && isSameProject(continued, directionsBrief))
-    ) {
-      chosenDirection = remixed ?? this.state.directions[0];
+    } else if (!directionsBrief || ownsDirections(brief) || (!this.statesBrief(input) && ownsDirections(continued))) {
+      chosenDirection = candidates.find((d) => d.id === this.state.chosenDirectionId) ?? candidates[0];
     }
 
     const knowledge = this.knowledgeService.load();
-    const safeSlug = slugify([brief.domain, brief.locale, brief.name].filter(Boolean).join(' '));
+    const safeSlug = [`${brief.domain}-${brief.locale}`, brief.name].flatMap((part) => (part ? [slugify(part)] : [])).join('--');
     const outputDir = path.join(this.stateDir, 'generated', safeSlug);
 
     this.pushUndoSnapshot(`Before generating full system "${safeSlug}"`);
@@ -2308,7 +2315,11 @@ export class StudioStateStore {
     );
 
     this.state.activeSpec = report.spec;
-    this.state.lastBrief = { prompt: brief.prompt, domain: brief.domain, locale: brief.locale, name: brief.name };
+    const project = this.rememberProject(brief);
+    if (chosenDirection) {
+      this.state.directionsBrief = project;
+      this.state.chosenDirectionId = chosenDirection.id;
+    }
     this.state.lastGeneratedBundle = {
       outputDir: report.outputDir,
       systemId: report.spec.id,

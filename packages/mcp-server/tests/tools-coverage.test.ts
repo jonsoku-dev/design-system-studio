@@ -2918,7 +2918,7 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         const result = await generate(args);
         expect(result.systemName, JSON.stringify(args)).toBe('Kenko');
         expect(result.html, JSON.stringify(args)).toContain('lang="ja-JP"');
-        expect(path.basename(result.outputDir), JSON.stringify(args)).toBe('kenko-intake-kenko');
+        expect(path.basename(result.outputDir), JSON.stringify(args)).toBe('kenko-intake--kenko');
       }
 
       const other = await generate({ directionId: 'direction-a', domain: 'education', locale: 'en-US' });
@@ -3047,4 +3047,120 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       await unnamedSession.server.close();
     }
   }, 45_000);
+
+  it('M25 regressions: each project in a session keeps its own brief, directions and feedback', async () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'dss-m25-mcp-'));
+    tempDirs.push(tmp);
+    type Generated = {
+      outputDir: string;
+      systemName: string;
+      appliedDirectionId: string | null;
+      spec: { tokens: Array<{ name: string; value: unknown }>; decisions: unknown[] };
+    };
+    type Feedback = { tokenDeltas: Array<{ property: string; after: unknown }> };
+    let run = 0;
+    const withSession = async (
+      body: (tools: {
+        generate: (args: Record<string, unknown>) => Promise<Generated>;
+        feedback: (args: Record<string, unknown>) => Promise<Feedback>;
+        propose: (args: Record<string, unknown>) => Promise<unknown>;
+      }) => Promise<void>,
+    ) => {
+      run += 1;
+      const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, `state-${run}`) });
+      const call = async <T>(tool: string, args: Record<string, unknown>): Promise<T> => {
+        const res = await server.callTool(tool, args);
+        expect(res.isError, `${tool}: ${JSON.stringify(res.content)}`).toBe(false);
+        return res.structuredContent as T;
+      };
+      try {
+        await body({
+          generate: (args) => call('dss_generate_system', { scale: 'starter', ...args }),
+          feedback: (args) => call('dss_apply_feedback', args),
+          propose: (args) => call('dss_propose_directions', args),
+        });
+      } finally {
+        await server.close();
+      }
+    };
+    const tokens = (g: Generated) => g.spec.tokens.map((t) => [t.name, t.value]);
+    const hasFeedback = (g: Generated, f: Feedback) =>
+      f.tokenDeltas.length > 0 &&
+      f.tokenDeltas.every((d) => g.spec.tokens.find((t) => t.name === d.property)?.value === d.after);
+    const fintech = { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR' };
+    const reworded = { ...fintech, prompt: '정산 화면을 더 차분하게' };
+    const education = { prompt: '学習サービス', domain: 'education', locale: 'ja-JP' };
+
+    // Projects that share a system name but not a project ID, or not a domain, never share feedback.
+    for (const [a, b] of [
+      [{ ...fintech, brief: { projectId: 'p1' } }, { ...fintech, brief: { projectId: 'p2' } }],
+      [fintech, { ...education, prompt: '게임' }],
+    ]) {
+      let expected: Generated | undefined;
+      await withSession(async ({ generate, feedback }) => {
+        await generate({ ...b, systemName: 'Acme' });
+        await feedback({ feedback: '좀 더 쫀득하게' });
+        expected = await generate({ ...b, systemName: 'Acme' });
+      });
+      await withSession(async ({ generate, feedback }) => {
+        await generate({ ...a, systemName: 'Acme' });
+        const forA = await feedback({ feedback: '답답해' });
+        await generate({ ...b, systemName: 'Acme' });
+        await feedback({ feedback: '좀 더 쫀득하게' });
+        const generatedB = await generate({ ...b, systemName: 'Acme' });
+        expect(tokens(generatedB)).toEqual(tokens(expected!));
+        expect(generatedB.spec.decisions.length).toBe(expected!.spec.decisions.length);
+        expect(hasFeedback(await generate({ ...a, systemName: 'Acme' }), forA)).toBe(true);
+      });
+    }
+
+    // A project is still found after others were generated, with its name, folder and feedback.
+    await withSession(async ({ generate, feedback }) => {
+      const first = await generate({ ...fintech, systemName: '한결 페이' });
+      const pending = await feedback({ feedback: '답답해' });
+      await generate(education);
+      const resumed = await generate(reworded);
+      expect([resumed.systemName, resumed.outputDir]).toEqual(['한결 페이', first.outputDir]);
+      expect(hasFeedback(resumed, pending)).toBe(true);
+    });
+
+    // A project keeps its own directions after another project proposes new ones.
+    await withSession(async ({ generate, propose }) => {
+      await propose({ ...fintech, systemName: '한결 페이' });
+      const before = await generate(reworded);
+      await propose(education);
+      const after = await generate(reworded);
+      expect(after.appliedDirectionId).toBe(before.appliedDirectionId);
+      expect(tokens(after)).toEqual(tokens(before));
+    });
+
+    // Feedback on one direction selects that direction when the next call names none.
+    await withSession(async ({ generate, propose, feedback }) => {
+      await propose(fintech);
+      const pending = await feedback({ directionId: 'direction-a', feedback: '답답해' });
+      const generated = await generate({});
+      expect(generated.appliedDirectionId).toBe('direction-a');
+      expect(hasFeedback(generated, pending)).toBe(true);
+    });
+
+    // Regenerating without a directionId keeps the direction the project was generated from.
+    await withSession(async ({ generate, propose }) => {
+      await propose(fintech);
+      const picked = await generate({ directionId: 'direction-a' });
+      const again = await generate(reworded);
+      expect(again.appliedDirectionId).toBe('direction-a');
+      expect(tokens(again)).toEqual(tokens(picked));
+    });
+
+    // A quoted UI label does not rename the project, and joined IDs and names never share a folder.
+    await withSession(async ({ generate, propose }) => {
+      await propose({ ...fintech, systemName: '한결 페이' });
+      const relabelled = await generate({ ...fintech, prompt: '"송금하기" 버튼을 더 크게 해주세요' });
+      expect(relabelled.systemName).toBe('한결 페이');
+      expect(relabelled.appliedDirectionId).not.toBeNull();
+      const one = await generate({ ...fintech, brief: { projectId: 'acme' }, systemName: 'Pay Kit' });
+      const two = await generate({ ...fintech, brief: { projectId: 'acme-pay' }, systemName: 'Kit' });
+      expect(one.outputDir).not.toBe(two.outputDir);
+    });
+  }, 60_000);
 });

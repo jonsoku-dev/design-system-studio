@@ -2954,4 +2954,26 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     const second = await post<Generated>('/api/generate/system', reworded);
     expect([second.data.spec.name, second.data.outputDir]).toEqual(['바른 은행', renamed.data.outputDir]);
   }, 30_000);
+
+  it('M25 regressions: Studio finds an earlier project again and reports the current brief for the form', async () => {
+    const projectDir = createTempProjectDir('dss-studio-m25-');
+    const server = await startTrackedServer(projectDir);
+    const generate = (url: string, body: Record<string, unknown>) =>
+      requestJson<{ outputDir: string; spec: { name: string } }>(url, '/api/generate/system', { method: 'POST', body });
+    const fintech = { domain: 'fintech', locale: 'ko-KR' };
+
+    const first = await generate(server.url, { ...fintech, prompt: '정산 서비스', brandName: '한결 페이' });
+    await generate(server.url, { domain: 'education', locale: 'ja-JP', prompt: '学習サービス' });
+    await server.close();
+
+    const restarted = await startTrackedServer(projectDir);
+    const resumed = await generate(restarted.url, { ...fintech, prompt: '정산 화면을 더 차분하게' });
+    expect([resumed.data.spec.name, resumed.data.outputDir]).toEqual(['한결 페이', first.data.outputDir]);
+    const state = await requestJson<StudioBootstrapPayload>(restarted.url, '/api/state');
+    expect(state.data.currentBrief).toEqual({
+      ...fintech,
+      prompt: '정산 화면을 더 차분하게',
+      name: '한결 페이',
+    });
+  }, 30_000);
 });
