@@ -82,8 +82,37 @@ function stripBackticks(value) {
     : trimmed;
 }
 
-function loadCommittedCleanReviewReceipts(runId) {
-  const verified = new Set();
+// Work outside the P04/P05 model policy that the user approved. The strict audit below never reads this list.
+const USER_APPROVED_EXCEPTIONS = [
+  {
+    scope: 'M21 onward (coordination, fixes, packaging)',
+    policies: 'P04, P05',
+    model: 'claude/claude-opus-5-5',
+    approvedOn: '2026-12-08',
+    reason:
+      'The Antigravity quota ran out during the R14 review, and the user told Claude Opus 5.5 to take over. This work ran in the coordinator session, so it has no worker receipt in this report.',
+  },
+];
+
+function renderUserApprovedExceptions() {
+  return [
+    '## User-Approved Exceptions',
+    '',
+    'The verdict, coordinator and P04/P05 rows above cover only the Orca worker receipts listed in this report. They do not cover the work below.',
+    '',
+    '| Scope | Policies | Model | Approved On | Reason |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    ...USER_APPROVED_EXCEPTIONS.map(
+      (e) => `| ${e.scope} | ${e.policies} | \`${e.model}\` | ${e.approvedOn} | ${e.reason} |`,
+    ),
+    '',
+    'Independent reviews of this work run in a fresh session on an isolated snapshot, but Claude Opus 5.5 is then both author and reviewer model.',
+    '',
+  ].join('\n');
+}
+
+function loadCommittedReceipts(runId) {
+  const verified = { cleanReviews: new Set(), neonWorkers: new Set() };
   let committedMd = '';
   try {
     committedMd = runGit(['show', 'HEAD:docs/release/v1.0.0/GOVERNANCE_AUDIT.md']);
@@ -115,13 +144,20 @@ function loadCommittedCleanReviewReceipts(runId) {
       .split('|')
       .map((cell) => cell.trim());
     if (cells.length !== 8) continue;
-    const [dispatchCell, taskCell, roleCell, , , , workspaceCell, cleanCell] = cells;
-    if (roleCell !== 'review' || cleanCell !== '**dirty=0, PASS**') continue;
+    const [dispatchCell, taskCell, roleCell, agentCell, , , workspaceCell, cleanCell] = cells;
+    const isCleanReview = roleCell === 'review' && cleanCell === '**dirty=0, PASS**';
+    const isNeonWorker =
+      roleCell === 'worker' &&
+      cleanCell === '**PASS**' &&
+      stripBackticks(agentCell) === DEFAULT_WORKER_MODEL;
+    if (!isCleanReview && !isNeonWorker) continue;
     const dispatchId = stripBackticks(dispatchCell);
     const taskId = stripBackticks(taskCell);
     const workspace = stripBackticks(workspaceCell);
     if (dispatchId && taskId && workspace) {
-      verified.add(`${dispatchId}\0${taskId}\0${workspace}`);
+      (isCleanReview ? verified.cleanReviews : verified.neonWorkers).add(
+        `${dispatchId}\0${taskId}\0${workspace}`,
+      );
     }
   }
 
@@ -180,11 +216,12 @@ function main() {
       .map((w) => [w.dispatchId.trim(), w]),
   );
 
-  const committedCleanReviewReceipts = loadCommittedCleanReviewReceipts(opts.runId);
+  const committedReceipts = loadCommittedReceipts(opts.runId);
 
   const workers = workerListPayload.result.workers.map((raw) => {
     const taskTitle = taskTitleById.get(raw.taskId);
     const review = isLikelyReviewWorker(raw, taskTitle);
+    const receiptKey = `${raw.dispatchId ?? ''}\0${raw.taskId ?? ''}\0${sanitizeWorkspacePath(raw.workspace)}`;
     let agent = typeof raw.agent === 'string' && raw.agent.trim() ? raw.agent.trim() : undefined;
     let provider;
     let agentSource = agent ? 'orca-worker-list' : undefined;
@@ -243,6 +280,14 @@ function main() {
           ) {
             agent = DEFAULT_WORKER_MODEL;
             agentSource = 'orca-worker-read(provider=antigravity,liveness=handed_on)';
+          } else if (
+            !review &&
+            provider === 'antigravity' &&
+            committedReceipts.neonWorkers.has(receiptKey)
+          ) {
+            // Orca reports a model only while a worker is live, so ended workers rely on the committed audit.
+            agent = DEFAULT_WORKER_MODEL;
+            agentSource = 'orca-worker-read(provider=antigravity)+committed-audit';
           } else {
             agent = `${provider}/unverified`;
             agentSource = `orca-worker-read(provider=${provider})`;
@@ -263,9 +308,7 @@ function main() {
         worktreeStatusShort = lines;
         worktreeDirtyCount = lines.length;
       } else if (raw.state === 'succeeded' && raw.liveness === 'exited') {
-        const sanitizedWs = sanitizeWorkspacePath(raw.workspace);
-        const receiptKey = `${raw.dispatchId ?? ''}\0${raw.taskId ?? ''}\0${sanitizedWs}`;
-        if (committedCleanReviewReceipts.has(receiptKey)) {
+        if (committedReceipts.cleanReviews.has(receiptKey)) {
           worktreeStatusShort = [];
           worktreeDirtyCount = 0;
         }
@@ -334,7 +377,7 @@ function main() {
     reviewSnapshots,
   });
 
-  const markdown = renderGovernanceAuditMarkdown(report);
+  const markdown = `${renderGovernanceAuditMarkdown(report)}\n${renderUserApprovedExceptions()}`;
   if (/\/Users\//i.test(markdown)) {
     throw new Error('Leak guard failed: generated GOVERNANCE_AUDIT.md contains a raw /Users/ path.');
   }
