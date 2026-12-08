@@ -1,13 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import type {
-  DecisionRationale,
-  KnowledgePatternEntry,
-} from '@dss/core-graph';
+import type { DecisionRationale, KnowledgePatternEntry } from '@dss/core-graph';
 import {
-  CORE_COMPONENTS,
   type AnalyzedComponentRecord,
+  CORE_COMPONENTS,
   type CoreComponentName,
   type DimensionEvidence,
   type LibraryAnalysisResult,
@@ -413,13 +410,23 @@ function extractSignalsFromSource(content: string): {
   if (/\bcva\s*\(/.test(content) || content.includes('class-variance-authority')) {
     styling.add('cva');
   }
-  if (content.includes('data-state') || content.includes('data-slot') || content.includes('data-disabled') || content.includes('data-open') || content.includes('data-focus')) {
+  if (
+    content.includes('data-state') ||
+    content.includes('data-slot') ||
+    content.includes('data-disabled') ||
+    content.includes('data-open') ||
+    content.includes('data-focus')
+  ) {
     styling.add('data-attributes');
   }
   if (content.includes('var(--')) {
     styling.add('css-variables');
   }
-  if (content.includes('styled(') || content.includes('@mui/styled-engine') || content.includes('@emotion/')) {
+  if (
+    content.includes('styled(') ||
+    content.includes('@mui/styled-engine') ||
+    content.includes('@emotion/')
+  ) {
     styling.add('styled-engine');
   }
   if (content.includes('@stylexjs/') || content.includes('stylex.create')) {
@@ -428,10 +435,19 @@ function extractSignalsFromSource(content: string): {
   if (content.includes('qvism') || content.includes('recipe(') || content.includes('useRecipe')) {
     styling.add('qvism-recipes');
   }
-  if (/\bcn\s*\(/.test(content) || /\bclassName\s*=\s*["'`][^"'`]*\b(?:inline-flex|rounded-[a-z0-9]+|px-\d|py-\d|bg-[a-z]+-\d|text-[a-z]+-\d)/.test(content)) {
+  if (
+    /\bcn\s*\(/.test(content) ||
+    /\bclassName\s*=\s*["'`][^"'`]*\b(?:inline-flex|rounded-[a-z0-9]+|px-\d|py-\d|bg-[a-z]+-\d|text-[a-z]+-\d)/.test(
+      content,
+    )
+  ) {
     styling.add('tailwind-utilities');
   }
-  if (content.includes('framer-motion') || content.includes('motion/react') || content.includes('AnimatePresence')) {
+  if (
+    content.includes('framer-motion') ||
+    content.includes('motion/react') ||
+    content.includes('AnimatePresence')
+  ) {
     styling.add('motion');
   }
   if (/\bsx\s*[?:]/.test(content)) {
@@ -474,12 +490,16 @@ function extractSignalsFromSource(content: string): {
     }
   }
 
-  const supportsLoading =
-    /\b(loading|isLoading|aria-busy|loadingIndicator|Pending|Spinner)\b/.test(content);
+  const supportsLoading = /\b(loading|isLoading|aria-busy|loadingIndicator|Pending|Spinner)\b/.test(
+    content,
+  );
   const supportsIcon =
-    /\b(startIcon|endIcon|leadingIcon|trailingIcon|icon|PrefixIcon|SuffixIcon|svg)\b/i.test(content);
-  const supportsPolymorphic =
-    /\b(asChild|Slot|as\?:|component\?:|ElementType|Polymorphic)\b/.test(content);
+    /\b(startIcon|endIcon|leadingIcon|trailingIcon|icon|PrefixIcon|SuffixIcon|svg)\b/i.test(
+      content,
+    );
+  const supportsPolymorphic = /\b(asChild|Slot|as\?:|component\?:|ElementType|Polymorphic)\b/.test(
+    content,
+  );
 
   return {
     exports: [...exports].sort(),
@@ -503,7 +523,8 @@ function scoreComponentCandidate(relPath: string, slug: string): number {
   if (slug === 'magicui' && lower.includes('apps/www/registry/magicui/')) score += 100;
   if (slug === 'material-ui' && lower.startsWith('packages/mui-material/src/')) score += 100;
   if (slug === 'radix-primitives' && lower.startsWith('packages/react/')) score += 100;
-  if (slug === 'headlessui' && lower.startsWith('packages/@headlessui-react/src/components/')) score += 100;
+  if (slug === 'headlessui' && lower.startsWith('packages/@headlessui-react/src/components/'))
+    score += 100;
   if (slug === 'seed-design' && lower.startsWith('packages/react/src/components/')) score += 100;
   if (slug === 'seed-design' && lower.startsWith('packages/react-headless/')) score += 60;
   if (slug === 'astryx' && lower.startsWith('packages/core/src/')) score += 100;
@@ -531,7 +552,10 @@ function analyzeCoreComponents(
     const matchers = CORE_COMPONENT_MATCHERS[canonicalName];
     const matchedSources = preferredSources
       .filter((relPath) => matchers.some((rx) => rx.test(relPath)))
-      .sort((a, b) => scoreComponentCandidate(b, slug) - scoreComponentCandidate(a, slug) || a.localeCompare(b))
+      .sort(
+        (a, b) =>
+          scoreComponentCandidate(b, slug) - scoreComponentCandidate(a, slug) || a.localeCompare(b),
+      )
       .slice(0, 6);
 
     if (matchedSources.length === 0) continue;
@@ -615,11 +639,7 @@ const PREFERRED_WORKSPACE_PACKAGE_PATHS: readonly string[] = [
 function parseSemverTuple(version: string): [number, number, number] | null {
   const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(version.trim());
   if (!m) return null;
-  return [
-    Number.parseInt(m[1]!, 10),
-    Number.parseInt(m[2]!, 10),
-    Number.parseInt(m[3]!, 10),
-  ];
+  return [Number.parseInt(m[1]!, 10), Number.parseInt(m[2]!, 10), Number.parseInt(m[3]!, 10)];
 }
 
 function compareSemverDesc(a: string, b: string): number {
@@ -709,9 +729,7 @@ function readRootPackageMeta(
       rootPrivate = Boolean(raw.private);
       rootName = typeof raw.name === 'string' ? raw.name : undefined;
       rootVersion =
-        typeof raw.version === 'string' && raw.version.trim()
-          ? raw.version.trim()
-          : '0.0.0';
+        typeof raw.version === 'string' && raw.version.trim() ? raw.version.trim() : '0.0.0';
       const deps = new Set<string>([
         ...Object.keys(raw.dependencies ?? {}),
         ...Object.keys(raw.devDependencies ?? {}),
@@ -730,9 +748,7 @@ function readRootPackageMeta(
   // For private monorepo roots or placeholder root versions (0.0.0 / 0.0.1 / 0.1.0),
   // resolve the real published package version from workspace packages or git tags.
   if (rootPrivate || PLACEHOLDER_VERSIONS.has(rootVersion)) {
-    const readSubManifest = (
-      relPath: string,
-    ): { name?: string; version: string } | null => {
+    const readSubManifest = (relPath: string): { name?: string; version: string } | null => {
       const fullPath = path.join(repoDir, relPath);
       if (!existsSync(fullPath)) return null;
       try {
@@ -774,9 +790,7 @@ function readRootPackageMeta(
         const priority = relPath.startsWith('packages/react/') ? 2 : 1;
         candidates.push({ ...manifest, priority });
       }
-      candidates.sort(
-        (a, b) => b.priority - a.priority || compareSemverDesc(a.version, b.version),
-      );
+      candidates.sort((a, b) => b.priority - a.priority || compareSemverDesc(a.version, b.version));
       if (candidates[0]) {
         found = { name: candidates[0].name, version: candidates[0].version };
       }
@@ -845,22 +859,33 @@ function buildTwelveDimensions(
   const componentFiles = components.flatMap((c) => c.sourceFiles).slice(0, 6);
 
   const hasAsChild = components.some((c) => c.propsDetected.includes('asChild'));
-  const hasSlotProps = components.some((c) => c.propsDetected.includes('slotProps') || c.propsDetected.includes('slots'));
+  const hasSlotProps = components.some(
+    (c) => c.propsDetected.includes('slotProps') || c.propsDetected.includes('slots'),
+  );
   const hasControllable = allHooks.some((h) => h.includes('Controllable') || h === 'useControlled');
-  const hasFocusManagement = allHooks.some((h) => h.includes('Focus')) || walked.sourceFiles.some((f) => /focus-(scope|trap|guard)/i.test(f));
-  const hasDismissable = walked.sourceFiles.some((f) => /dismiss(a|i)ble-layer|click-?away/i.test(f));
-  const hasPortal = allHooks.includes('Portal') || walked.sourceFiles.some((f) => /portal/i.test(f));
+  const hasFocusManagement =
+    allHooks.some((h) => h.includes('Focus')) ||
+    walked.sourceFiles.some((f) => /focus-(scope|trap|guard)/i.test(f));
+  const hasDismissable = walked.sourceFiles.some((f) =>
+    /dismiss(a|i)ble-layer|click-?away/i.test(f),
+  );
+  const hasPortal =
+    allHooks.includes('Portal') || walked.sourceFiles.some((f) => /portal/i.test(f));
   const hasRtl = walked.sourceFiles.some((f) => /direction|rtl/i.test(f));
   const hasImeGuard =
     walked.docFiles.some((f) => /(?:^|[^a-z])ime(?:[^a-z]|$)/i.test(f)) ||
     walked.sourceFiles.some((f) => /(?:^|[^a-z])ime(?:[^a-z]|$)/i.test(f));
-  const hasSsrTest = walked.sourceFiles.some((f) => /ssr/i.test(f)) || walked.configFiles.some((f) => /ssr/i.test(f));
+  const hasSsrTest =
+    walked.sourceFiles.some((f) => /ssr/i.test(f)) ||
+    walked.configFiles.some((f) => /ssr/i.test(f));
   const hasPlaywright = walked.configFiles.some((f) => f.toLowerCase().includes('playwright'));
   const hasVitest = walked.configFiles.some((f) => f.toLowerCase().includes('vitest'));
   const hasJest = walked.configFiles.some((f) => f.toLowerCase().includes('jest'));
   const hasPerfConfig = walked.configFiles.some((f) => f.toLowerCase().includes('perf'));
   const hasChangelog = walked.docFiles.some((f) => /changelog|release/i.test(f));
-  const hasCodemod = walked.packageJsonFiles.some((f) => /codemod|migration/i.test(f)) || walked.sourceFiles.some((f) => /codemod/i.test(f));
+  const hasCodemod =
+    walked.packageJsonFiles.some((f) => /codemod|migration/i.test(f)) ||
+    walked.sourceFiles.some((f) => /codemod/i.test(f));
 
   const api: DimensionEvidence = {
     dimension: 'api',
@@ -870,7 +895,11 @@ function buildTwelveDimensions(
         : `Inspected ${stats.totalSourceFiles} source files across ${stats.packageCount} workspace packages.`,
     signals: [
       ...allProps.slice(0, 10).map((p) => `prop:${p}`),
-      hasAsChild ? 'composition:asChild-slot' : hasSlotProps ? 'composition:slotProps' : 'composition:compound-or-direct',
+      hasAsChild
+        ? 'composition:asChild-slot'
+        : hasSlotProps
+          ? 'composition:slotProps'
+          : 'composition:compound-or-direct',
     ],
     evidenceFiles: componentFiles.length > 0 ? componentFiles : walked.sourceFiles.slice(0, 4),
     metrics: {
@@ -882,7 +911,7 @@ function buildTwelveDimensions(
 
   const architectureFiles = collectKeyEvidenceFiles(walked, [
     (f) => /architecture\.md|tech\.md|philosophy\.md/i.test(f),
-    (f) => f === 'package.json' || f.startsWith('packages/') && f.endsWith('/package.json'),
+    (f) => f === 'package.json' || (f.startsWith('packages/') && f.endsWith('/package.json')),
   ]);
   const architecture: DimensionEvidence = {
     dimension: 'architecture',
@@ -890,8 +919,11 @@ function buildTwelveDimensions(
     signals: [
       `category:${target.category}`,
       stats.packageCount > 1 ? `monorepo:${stats.packageCount}-packages` : 'single-package',
-      walked.packageJsonFiles.some((f) => /headless/i.test(f)) ? 'headless-styled-split' : 'unified-layer',
-      walked.configFiles.some((f) => f.endsWith('registry.json')) || walked.sourceFiles.some((f) => f.includes('registry/'))
+      walked.packageJsonFiles.some((f) => /headless/i.test(f))
+        ? 'headless-styled-split'
+        : 'unified-layer',
+      walked.configFiles.some((f) => f.endsWith('registry.json')) ||
+      walked.sourceFiles.some((f) => f.includes('registry/'))
         ? 'source-registry-distribution'
         : 'npm-package-distribution',
     ],
@@ -911,7 +943,9 @@ function buildTwelveDimensions(
       ...allHooks.slice(0, 8).map((h) => `primitive:${h}`),
     ],
     evidenceFiles: collectKeyEvidenceFiles(walked, [
-      (f) => /controllable|use-?controlled|state|context/i.test(f) && SOURCE_EXTENSIONS.has(path.extname(f)),
+      (f) =>
+        /controllable|use-?controlled|state|context/i.test(f) &&
+        SOURCE_EXTENSIONS.has(path.extname(f)),
       (f) => componentFiles.includes(f),
     ]),
     metrics: {
@@ -929,7 +963,9 @@ function buildTwelveDimensions(
       ...(hasFocusManagement ? ['dedicated-focus-management'] : []),
     ],
     evidenceFiles: collectKeyEvidenceFiles(walked, [
-      (f) => /focus-(scope|trap|guard)|accessible|aria|keyboard/i.test(f) && SOURCE_EXTENSIONS.has(path.extname(f)),
+      (f) =>
+        /focus-(scope|trap|guard)|accessible|aria|keyboard/i.test(f) &&
+        SOURCE_EXTENSIONS.has(path.extname(f)),
       (f) => componentFiles.includes(f),
     ]),
     metrics: {
@@ -984,15 +1020,17 @@ function buildTwelveDimensions(
 
   const edgeCases: DimensionEvidence = {
     dimension: 'edgeCases',
-    summary: `Edge-case handling signals: ${[
-      hasRtl ? 'RTL/direction support' : null,
-      hasImeGuard ? 'CJK/IME composition guard' : null,
-      hasSsrTest ? 'SSR hydration checks' : null,
-      hasPortal ? 'nested portal/z-index layering' : null,
-      hasDismissable ? 'nested overlay dismissal' : null,
-    ]
-      .filter(Boolean)
-      .join(', ') || 'standard component boundary handling'}.`,
+    summary: `Edge-case handling signals: ${
+      [
+        hasRtl ? 'RTL/direction support' : null,
+        hasImeGuard ? 'CJK/IME composition guard' : null,
+        hasSsrTest ? 'SSR hydration checks' : null,
+        hasPortal ? 'nested portal/z-index layering' : null,
+        hasDismissable ? 'nested overlay dismissal' : null,
+      ]
+        .filter(Boolean)
+        .join(', ') || 'standard component boundary handling'
+    }.`,
     signals: [
       ...(hasRtl ? ['rtl-direction-support'] : []),
       ...(hasImeGuard ? ['ime-composition-guard'] : []),
@@ -1012,13 +1050,11 @@ function buildTwelveDimensions(
 
   const testing: DimensionEvidence = {
     dimension: 'testing',
-    summary: `Found ${stats.totalTestFiles} test files using ${[
-      hasVitest ? 'Vitest' : null,
-      hasJest ? 'Jest' : null,
-      hasPlaywright ? 'Playwright' : null,
-    ]
-      .filter(Boolean)
-      .join(' + ') || 'repository test scripts'}.`,
+    summary: `Found ${stats.totalTestFiles} test files using ${
+      [hasVitest ? 'Vitest' : null, hasJest ? 'Jest' : null, hasPlaywright ? 'Playwright' : null]
+        .filter(Boolean)
+        .join(' + ') || 'repository test scripts'
+    }.`,
     signals: [
       ...(hasVitest ? ['runner:vitest'] : []),
       ...(hasJest ? ['runner:jest'] : []),
@@ -1042,7 +1078,9 @@ function buildTwelveDimensions(
     summary: `Performance posture: ${stats.packageCount > 5 ? 'fine-grained per-package tree-shaking' : 'modular component imports'}; ${allStyling.includes('styled-engine') ? 'runtime CSS-in-JS (with zero-runtime Pigment option if present)' : 'zero-runtime CSS/Tailwind/unstyled overhead'}${hasPerfConfig ? '; dedicated Playwright perf suite present' : ''}.`,
     signals: [
       stats.packageCount > 5 ? 'per-package-treeshaking' : 'module-level-imports',
-      allStyling.includes('styled-engine') ? 'runtime-css-in-js-cost' : 'low-runtime-style-overhead',
+      allStyling.includes('styled-engine')
+        ? 'runtime-css-in-js-cost'
+        : 'low-runtime-style-overhead',
       ...(hasPerfConfig ? ['perf-benchmark-suite'] : []),
     ],
     evidenceFiles: collectKeyEvidenceFiles(walked, [
@@ -1063,7 +1101,8 @@ function buildTwelveDimensions(
       `doc-files:${stats.totalDocFiles}`,
       ...(stats.hasStorybook ? ['storybook-catalog'] : []),
       ...(walked.docFiles.some((f) => f.endsWith('AGENTS.md')) ? ['ai-agents-guide'] : []),
-      ...(walked.sourceFiles.some((f) => f.includes('mcp')) || walked.packageJsonFiles.some((f) => f.includes('mcp'))
+      ...(walked.sourceFiles.some((f) => f.includes('mcp')) ||
+      walked.packageJsonFiles.some((f) => f.includes('mcp'))
         ? ['mcp-docs-integration']
         : []),
     ],
@@ -1104,9 +1143,15 @@ function buildTwelveDimensions(
       `category-tradeoff:${target.category}`,
       ...(allStyling.includes('styled-engine') ? ['tradeoff:rich-theming-vs-runtime-weight'] : []),
       ...(target.category === 'headless' ? ['tradeoff:max-visual-control-vs-design-effort'] : []),
-      ...(target.category === 'source-distribution' ? ['tradeoff:full-code-ownership-vs-manual-upgrades'] : []),
-      ...(target.category === 'creative' ? ['tradeoff:high-visual-impact-vs-a11y-and-motion-budget'] : []),
-      ...(target.category === 'product' ? ['tradeoff:opinionated-ergonomics-vs-brand-coupling'] : []),
+      ...(target.category === 'source-distribution'
+        ? ['tradeoff:full-code-ownership-vs-manual-upgrades']
+        : []),
+      ...(target.category === 'creative'
+        ? ['tradeoff:high-visual-impact-vs-a11y-and-motion-budget']
+        : []),
+      ...(target.category === 'product'
+        ? ['tradeoff:opinionated-ergonomics-vs-brand-coupling']
+        : []),
     ],
     evidenceFiles: architectureFiles.slice(0, 4),
     metrics: {
@@ -1166,7 +1211,10 @@ function synthesizePatternsAndDecisions(
   const shortSha = commitSha.slice(0, 12);
   const evidenceRef = (relPaths: string[]): string =>
     relPaths.length > 0
-      ? relPaths.slice(0, 3).map((p) => `${target.slug}@${shortSha}:${p}`).join(', ')
+      ? relPaths
+          .slice(0, 3)
+          .map((p) => `${target.slug}@${shortSha}:${p}`)
+          .join(', ')
       : `${target.slug}@${shortSha}`;
 
   const patterns: KnowledgePatternEntry[] = [
@@ -1182,7 +1230,12 @@ function synthesizePatternsAndDecisions(
       },
       sourceIds: [target.id],
       visibility: target.visibility,
-      tags: ['architecture', target.category, target.slug, ...components.map((c) => c.canonicalName.toLowerCase())],
+      tags: [
+        'architecture',
+        target.category,
+        target.slug,
+        ...components.map((c) => c.canonicalName.toLowerCase()),
+      ],
       verified: true,
     },
     {
@@ -1278,8 +1331,13 @@ function synthesizePatternsAndDecisions(
         {
           option: `Bundle raw ${target.name} source files directly into generated plugin artifacts`,
           pros: ['Immediate copy-paste fidelity'],
-          cons: ['Violates Q44 source separation', 'Bloats plugin distribution', 'Couples downstream design systems to upstream internals'],
-          rejectedReason: 'Q44 mandates separating raw benchmark clones in .benchmark-workspace/ from published versioned knowledge.',
+          cons: [
+            'Violates Q44 source separation',
+            'Bloats plugin distribution',
+            'Couples downstream design systems to upstream internals',
+          ],
+          rejectedReason:
+            'Q44 mandates separating raw benchmark clones in .benchmark-workspace/ from published versioned knowledge.',
         },
       ],
       impact: [
@@ -1289,7 +1347,9 @@ function synthesizePatternsAndDecisions(
       verificationStatus: 'verified',
       sources: [
         target.repoUrl,
-        ...dimensions.architecture.evidenceFiles.slice(0, 3).map((f) => `${target.slug}@${shortSha}:${f}`),
+        ...dimensions.architecture.evidenceFiles
+          .slice(0, 3)
+          .map((f) => `${target.slug}@${shortSha}:${f}`),
       ],
       decidedAt: analyzedAt,
       author: 'dss-benchmark-pipeline',
@@ -1320,9 +1380,7 @@ export function analyzeOssRepository(
     components.some((c) => c.stylingMechanisms.includes('css-variables')) ||
     walked.styleFiles.slice(0, 8).some((f) => safeReadSnippet(repoDir, f, 8192).includes('--'));
 
-  const hasDataAttributes = components.some((c) =>
-    c.stylingMechanisms.includes('data-attributes'),
-  );
+  const hasDataAttributes = components.some((c) => c.stylingMechanisms.includes('data-attributes'));
 
   const hasAnimationPrimitives =
     pkgMeta.allDeps.some((d) => d === 'motion' || d === 'framer-motion') ||

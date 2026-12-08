@@ -16,16 +16,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { afterEach, describe, expect, it } from 'vitest';
 import { formatGraphUrn, TripleGraphStore } from '@dss/core-graph';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   STUDIO_APP_PACKAGE,
   STUDIO_CLIENT_JS,
-  StudioStateStore,
-  startStudioServer,
   type StudioBootstrapPayload,
   type StudioServerHandle,
   type StudioServerOptions,
+  StudioStateStore,
+  startStudioServer,
 } from '../src/index.js';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -170,7 +170,10 @@ async function fetchStudioSessionHeaders(
   };
 }
 
-function makeTestDefectTelemetry(defectKey = 'ja-jp-line-break-overflow', summary = 'Observed button wrap overflow') {
+function makeTestDefectTelemetry(
+  defectKey = 'ja-jp-line-break-overflow',
+  summary = 'Observed button wrap overflow',
+) {
   return [
     {
       signalType: 'visual_regression' as const,
@@ -230,7 +233,10 @@ async function requestJson<T = Record<string, unknown>>(
 
 function openSseCollector(url: string): {
   events: Array<{ type: string; payload: Record<string, unknown> }>;
-  waitForType: (type: string, timeoutMs?: number) => Promise<{ type: string; payload: Record<string, unknown> }>;
+  waitForType: (
+    type: string,
+    timeoutMs?: number,
+  ) => Promise<{ type: string; payload: Record<string, unknown> }>;
   close: () => void;
 } {
   const events: Array<{ type: string; payload: Record<string, unknown> }> = [];
@@ -250,9 +256,7 @@ function openSseCollector(url: string): {
       while (idx !== -1) {
         const frame = buffer.slice(0, idx);
         buffer = buffer.slice(idx + 2);
-        const dataLine = frame
-          .split('\n')
-          .find((line) => line.startsWith('data: '));
+        const dataLine = frame.split('\n').find((line) => line.startsWith('data: '));
         if (dataLine) {
           const parsed = JSON.parse(dataLine.slice('data: '.length)) as {
             type: string;
@@ -282,7 +286,11 @@ function openSseCollector(url: string): {
       if (existing) return Promise.resolve(existing);
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
-          reject(new Error(`Timed out waiting for SSE event "${type}". Received: ${events.map((e) => e.type).join(', ')}`));
+          reject(
+            new Error(
+              `Timed out waiting for SSE event "${type}". Received: ${events.map((e) => e.type).join(', ')}`,
+            ),
+          );
         }, timeoutMs);
         waiters.push({
           type,
@@ -363,13 +371,17 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(html).toContain('overflow-wrap: anywhere');
 
     // Zero external CDN dependencies
-    expect(html).not.toMatch(/https?:\/\/(cdn\.|unpkg\.com|cdn\.jsdelivr\.net|fonts\.googleapis\.com)/i);
+    expect(html).not.toMatch(
+      /https?:\/\/(cdn\.|unpkg\.com|cdn\.jsdelivr\.net|fonts\.googleapis\.com)/i,
+    );
 
     // Parse & validate client JS syntax cleanly (both exported module and embedded <script>)
     expect(() => new vm.Script(STUDIO_CLIENT_JS, { filename: 'studio-client.js' })).not.toThrow();
     const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
     expect(scriptMatch).not.toBeNull();
-    expect(() => new vm.Script(scriptMatch![1]!, { filename: 'embedded-studio-client.js' })).not.toThrow();
+    expect(
+      () => new vm.Script(scriptMatch![1]!, { filename: 'embedded-studio-client.js' }),
+    ).not.toThrow();
 
     const summary = server.getStateSummary();
     expect(summary['activeSystemId']).toBe('studio-starter-system');
@@ -519,9 +531,9 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     }>(server2.url, '/api/ssot/undo', { method: 'POST', body: {} });
     expect(undoRes.status).toBe(200);
     expect(undoRes.data.undoDepth).toBe(0);
-    expect(
-      undoRes.data.spec.tokens.find((t) => t.name === 'color.brand.primary')?.value,
-    ).toBe('#2563EB');
+    expect(undoRes.data.spec.tokens.find((t) => t.name === 'color.brand.primary')?.value).toBe(
+      '#2563EB',
+    );
 
     // External SSOT file mutation triggers reload & SSE ssot-reloaded
     const sse2 = openSseCollector(`${server2.url}/api/events`);
@@ -560,7 +572,11 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     // Graph node detail lookup
     const targetUrn = nlRes.data.nlResult.matchedNodes[0]!.id;
     const nodeRes = await requestJson<{
-      details: { node: { id: string }; dependencies: unknown[]; impact: { allImpactedUrns: string[] } };
+      details: {
+        node: { id: string };
+        dependencies: unknown[];
+        impact: { allImpactedUrns: string[] };
+      };
     }>(server.url, `/api/graph/node/${encodeURIComponent(targetUrn)}`);
     expect(nodeRes.status).toBe(200);
     expect(nodeRes.data.details.node.id).toBe(targetUrn);
@@ -581,20 +597,18 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(bmRes.data.comparisons.comparisons.some((c) => c.component === 'Button')).toBe(true);
 
     // Custom benchmark registration (private allowed, public local-library blocked)
-    const regPrivate = await requestJson<{ entry: { id: string; visibility: string; redistributable: boolean } }>(
-      server.url,
-      '/api/benchmarks/register',
-      {
-        method: 'POST',
-        body: {
-          slug: 'acme-internal-ui',
-          name: 'Acme Internal UI',
-          sourceKind: 'local-library',
-          location: '/internal/acme-ui',
-          visibility: 'private',
-        },
+    const regPrivate = await requestJson<{
+      entry: { id: string; visibility: string; redistributable: boolean };
+    }>(server.url, '/api/benchmarks/register', {
+      method: 'POST',
+      body: {
+        slug: 'acme-internal-ui',
+        name: 'Acme Internal UI',
+        sourceKind: 'local-library',
+        location: '/internal/acme-ui',
+        visibility: 'private',
       },
-    );
+    });
     expect(regPrivate.status).toBe(200);
     expect(regPrivate.data.entry.visibility).toBe('private');
     expect(regPrivate.data.entry.redistributable).toBe(false);
@@ -630,15 +644,13 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(deniedRes.data.code).toBe('FILE_KEY_NOT_ALLOWED');
 
     // 2. Enable permissions (requires M8/M12 session cookie + nonce + X-DSS-Operator-Secret) -> authorized sync
-    const permRes = await requestJson<{ policy: { readEnabled: boolean; liveSyncEnabled: boolean } }>(
-      server.url,
-      '/api/integrations/figma/permissions',
-      {
-        method: 'POST',
-        headers: session.headers,
-        body: { readEnabled: true, writeEnabled: true, liveSyncEnabled: true },
-      },
-    );
+    const permRes = await requestJson<{
+      policy: { readEnabled: boolean; liveSyncEnabled: boolean };
+    }>(server.url, '/api/integrations/figma/permissions', {
+      method: 'POST',
+      headers: session.headers,
+      body: { readEnabled: true, writeEnabled: true, liveSyncEnabled: true },
+    });
     expect(permRes.status).toBe(200);
     expect(permRes.data.policy.liveSyncEnabled).toBe(true);
 
@@ -671,9 +683,9 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     });
     expect(resolveRes.status).toBe(200);
     expect(resolveRes.data.conflicts[0]!.status).toBe('resolved');
-    expect(
-      resolveRes.data.activeSpec.tokens.find((t) => t.name === 'radius.md')?.value,
-    ).toBe('16px');
+    expect(resolveRes.data.activeSpec.tokens.find((t) => t.name === 'radius.md')?.value).toBe(
+      '16px',
+    );
 
     // 3. Extension registration alongside built-in LineStarterWebAdapter
     const extRes = await requestJson<{
@@ -688,7 +700,9 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       },
     });
     expect(extRes.status).toBe(200);
-    expect(extRes.data.extensions.some((e) => e.id.includes('line-starter-web-adapter'))).toBe(true);
+    expect(extRes.data.extensions.some((e) => e.id.includes('line-starter-web-adapter'))).toBe(
+      true,
+    );
     expect(extRes.data.extensions.some((e) => e.id === 'acme-css-exporter')).toBe(true);
 
     // 4. AI Consumer Audit detects violations on raw inline hex & unknown components
@@ -909,7 +923,9 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(dupExt.status).toBe(409);
 
     const compEdit = await requestJson<{
-      spec: { components: Array<{ id: string; variants: Array<{ name: string; values: string[] }> }> };
+      spec: {
+        components: Array<{ id: string; variants: Array<{ name: string; values: string[] }> }>;
+      };
     }>(server.url, '/api/ssot/edit', {
       method: 'POST',
       body: {
@@ -925,7 +941,10 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(btn?.variants.find((v) => v.name === 'intent')?.values).toContain('tonal');
 
     // 8. Boundary validation: unknown node -> 404, malformed JSON -> 400
-    const missingNode = await requestJson(server.url, '/api/graph/node/urn%3Adss%3Aproject%3AComponent%3Adoes-not-exist%401');
+    const missingNode = await requestJson(
+      server.url,
+      '/api/graph/node/urn%3Adss%3Aproject%3AComponent%3Adoes-not-exist%401',
+    );
     expect(missingNode.status).toBe(404);
     const badJsonRes = await fetch(`${server.url}/api/ssot/edit`, {
       method: 'POST',
@@ -1028,7 +1047,9 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       });
       expect(liveResearch.status).toBe(200);
       expect(liveResearch.data.report.externalNetworkUsed).toBe(true);
-      expect(liveResearch.data.report.competitors.some((c) => c.name === 'StudioLiveBench')).toBe(true);
+      expect(liveResearch.data.report.competitors.some((c) => c.name === 'StudioLiveBench')).toBe(
+        true,
+      );
     } finally {
       await new Promise<void>((resolve) => mockResearchServer.close(() => resolve()));
     }
@@ -1058,7 +1079,12 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       await sse.waitForType('connected');
 
       const initialStatus = await requestJson<{
-        status: { running: boolean; osServiceInstalled: boolean; totalScans: number; totalEvents: number };
+        status: {
+          running: boolean;
+          osServiceInstalled: boolean;
+          totalScans: number;
+          totalEvents: number;
+        };
         lastEvent: unknown;
       }>(server.url, '/api/watch/status');
       expect(initialStatus.status).toBe(200);
@@ -1076,7 +1102,12 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       const driftEventPromise = sse.waitForType('watch-drift-detected');
       const scanRes = await requestJson<{
         detected: boolean;
-        status: { running: boolean; osServiceInstalled: boolean; totalScans: number; totalEvents: number };
+        status: {
+          running: boolean;
+          osServiceInstalled: boolean;
+          totalScans: number;
+          totalEvents: number;
+        };
         changeEvents: Array<{ sourcePath?: string; kind: string }>;
         affectedUrns: string[];
         impactReport: { summary: string } | null;
@@ -1103,7 +1134,9 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       expect(afterStatus.data.status.osServiceInstalled).toBe(false);
       expect(afterStatus.data.status.totalScans).toBeGreaterThanOrEqual(1);
       expect(afterStatus.data.status.totalEvents).toBeGreaterThanOrEqual(1);
-      expect(afterStatus.data.changeEvents.some((e) => e.sourcePath === 'tokens-drift.css')).toBe(true);
+      expect(afterStatus.data.changeEvents.some((e) => e.sourcePath === 'tokens-drift.css')).toBe(
+        true,
+      );
     } finally {
       sse.close();
     }
@@ -1156,9 +1189,7 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(sameOriginState.status).toBe(200);
     const statePayload = (await sameOriginState.json()) as StudioBootstrapPayload;
     // L2: malformed project-graph.json surfaces structured load warning
-    expect(
-      statePayload.warnings.some((w) => w.includes('project-graph.json')),
-    ).toBe(true);
+    expect(statePayload.warnings.some((w) => w.includes('project-graph.json'))).toBe(true);
 
     // 4. Foreign Host header (DNS rebinding guard) -> 403
     const foreignHostStatus = await new Promise<number>((resolve, reject) => {
@@ -1334,7 +1365,12 @@ describe('@dss/studio-app local web Studio server & UI', () => {
         beforeAfterMetrics: [{ label: 'Brands', before: 1, after: 4, improved: true }],
         remainingRisks: ['Migration guide required'],
         affectedScreens: ['ThemeEditor'],
-        codeDiffSummary: { filesChanged: 2, insertions: 30, deletions: 4, highlights: ['Multi-theme tokens'] },
+        codeDiffSummary: {
+          filesChanged: 2,
+          insertions: 30,
+          deletions: 4,
+          highlights: ['Multi-theme tokens'],
+        },
         impactGraphUrns: [],
         evidenceRefs: [{ id: 'ev_1', kind: 'audit', summary: 'Verified' }],
         status: 'pending',
@@ -1403,13 +1439,17 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       expect(hitCount).toBe(0);
 
       // Explicit offline: false against loopback still blocked by default SSRF guard -> 403
-      const ssrfBlockedRes = await requestJson<{ code: string }>(server.url, '/api/references/ingest', {
-        method: 'POST',
-        body: {
-          offline: false,
-          references: [`http://127.0.0.1:${probeAddr.port}/probe`],
+      const ssrfBlockedRes = await requestJson<{ code: string }>(
+        server.url,
+        '/api/references/ingest',
+        {
+          method: 'POST',
+          body: {
+            offline: false,
+            references: [`http://127.0.0.1:${probeAddr.port}/probe`],
+          },
         },
-      });
+      );
       expect(ssrfBlockedRes.status).toBe(403);
       expect(ssrfBlockedRes.data.code).toBe('SSRF_BLOCKED');
       expect(hitCount).toBe(0);
@@ -1532,24 +1572,36 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     const npmSession = await fetchStudioSessionHeaders(server.url, server.operatorSecret);
 
     // Unauthenticated local POSTs to /api/npm/prepare (with or without Origin, or missing cookie/nonce) MUST return 403
-    const unauthPrepareWithOrigin = await requestJson<{ error?: string }>(server.url, '/api/npm/prepare', {
-      method: 'POST',
-      body: { bundleDir, packageName: '@studio-demo/ledger-ui' },
-    });
+    const unauthPrepareWithOrigin = await requestJson<{ error?: string }>(
+      server.url,
+      '/api/npm/prepare',
+      {
+        method: 'POST',
+        body: { bundleDir, packageName: '@studio-demo/ledger-ui' },
+      },
+    );
     expect(unauthPrepareWithOrigin.status).toBe(403);
 
-    const unauthPrepareNoOrigin = await requestJson<{ error?: string }>(server.url, '/api/npm/prepare', {
-      method: 'POST',
-      omitOrigin: true,
-      body: { bundleDir, packageName: '@studio-demo/ledger-ui' },
-    });
+    const unauthPrepareNoOrigin = await requestJson<{ error?: string }>(
+      server.url,
+      '/api/npm/prepare',
+      {
+        method: 'POST',
+        omitOrigin: true,
+        body: { bundleDir, packageName: '@studio-demo/ledger-ui' },
+      },
+    );
     expect(unauthPrepareNoOrigin.status).toBe(403);
 
-    const unauthPrepareCookieOnly = await requestJson<{ error?: string }>(server.url, '/api/npm/prepare', {
-      method: 'POST',
-      headers: { Cookie: npmSession.cookieHeader },
-      body: { bundleDir, packageName: '@studio-demo/ledger-ui' },
-    });
+    const unauthPrepareCookieOnly = await requestJson<{ error?: string }>(
+      server.url,
+      '/api/npm/prepare',
+      {
+        method: 'POST',
+        headers: { Cookie: npmSession.cookieHeader },
+        body: { bundleDir, packageName: '@studio-demo/ledger-ui' },
+      },
+    );
     expect(unauthPrepareCookieOnly.status).toBe(403);
 
     // Protected & escaping bundleDir targets MUST fail closed with 403 PATH_TRAVERSAL_REJECTED
@@ -1569,9 +1621,10 @@ describe('@dss/studio-app local web Studio server & UI', () => {
         body: { bundleDir: forbiddenBundleDir },
       });
       expect(forbiddenPrepare.status, `Expected 403 for bundleDir=${forbiddenBundleDir}`).toBe(403);
-      expect(forbiddenPrepare.data.code, `Expected PATH_TRAVERSAL_REJECTED for bundleDir=${forbiddenBundleDir}`).toBe(
-        'PATH_TRAVERSAL_REJECTED',
-      );
+      expect(
+        forbiddenPrepare.data.code,
+        `Expected PATH_TRAVERSAL_REJECTED for bundleDir=${forbiddenBundleDir}`,
+      ).toBe('PATH_TRAVERSAL_REJECTED');
     }
 
     const prepRes = await requestJson<{ privateLocked: boolean; tarballFiles: string[] }>(
@@ -1587,14 +1640,14 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(prepRes.data.privateLocked).toBe(true);
     expect(prepRes.data.tarballFiles.length).toBeGreaterThan(0);
 
-    const dryRes = await requestJson<{ readyToPublish: boolean; published: boolean; dryRun: boolean }>(
-      server.url,
-      '/api/npm/dry-run',
-      {
-        method: 'POST',
-        body: { bundleDir },
-      },
-    );
+    const dryRes = await requestJson<{
+      readyToPublish: boolean;
+      published: boolean;
+      dryRun: boolean;
+    }>(server.url, '/api/npm/dry-run', {
+      method: 'POST',
+      body: { bundleDir },
+    });
     expect(dryRes.status).toBe(200);
     expect(dryRes.data.dryRun).toBe(true);
     expect(dryRes.data.published).toBe(false);
@@ -1988,10 +2041,19 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     for (const [endpoint, body] of [
       ['/api/approvals/issue-token', { reportId: sharedReportId, issuedTo: 'Aiko Tanaka' }],
       ['/api/npm/issue-publish-token', { issuedTo: 'Aiko Tanaka' }],
-      ['/api/npm/publish', { dryRun: false, userExplicitlyApproved: true, approvedBy: 'Aiko Tanaka' }],
-      ['/api/self-improvement/decide', { reportId: sharedReportId, nextStatus: 'approved', decidedBy: 'Aiko Tanaka' }],
+      [
+        '/api/npm/publish',
+        { dryRun: false, userExplicitlyApproved: true, approvedBy: 'Aiko Tanaka' },
+      ],
+      [
+        '/api/self-improvement/decide',
+        { reportId: sharedReportId, nextStatus: 'approved', decidedBy: 'Aiko Tanaka' },
+      ],
       ['/api/integrations/figma/permissions', { readEnabled: true, writeEnabled: true }],
-      ['/api/self-improvement/external-opt-in', { enabled: true, optedInBy: 'Aiko Tanaka', allowedPaths: ['src'] }],
+      [
+        '/api/self-improvement/external-opt-in',
+        { enabled: true, optedInBy: 'Aiko Tanaka', allowedPaths: ['src'] },
+      ],
     ] as const) {
       const noOpRes = await requestJson(server.url, endpoint, {
         method: 'POST',
@@ -2005,7 +2067,12 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     for (const badOptIn of [
       { enabled: true, optedInBy: 'codex-bot', allowedPaths: ['src'] },
       { enabled: true, optedInBy: 'Claude Opus 5.5', allowedPaths: ['src'] },
-      { enabled: true, optedInBy: 'Aiko Tanaka', permissions: { autoApplyLowRisk: true }, allowedPaths: ['src'] },
+      {
+        enabled: true,
+        optedInBy: 'Aiko Tanaka',
+        permissions: { autoApplyLowRisk: true },
+        allowedPaths: ['src'],
+      },
       { enabled: true, optedInBy: 'Aiko Tanaka', allowedPaths: ['/etc'] },
       { enabled: true, optedInBy: 'Aiko Tanaka', allowedPaths: ['../../outside'] },
       { enabled: true, optedInBy: 'Aiko Tanaka', dataDir: '/etc/evil', allowedPaths: ['src'] },
@@ -2119,7 +2186,9 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       },
     );
     expect(multiScan1.status).toBe(200);
-    const wrapRep = multiScan1.data.reports.find((r) => r.id.startsWith('imp_defect_studio-button-wrap_'))!;
+    const wrapRep = multiScan1.data.reports.find((r) =>
+      r.id.startsWith('imp_defect_studio-button-wrap_'),
+    )!;
     expect(wrapRep).toBeTruthy();
 
     const wrapTok = await requestJson<{ token: string }>(server.url, '/api/approvals/issue-token', {
@@ -2517,20 +2586,16 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     });
     const session = await fetchStudioSessionHeaders(server.url, server.operatorSecret);
 
-    const genRes = await requestJson<{ outputDir: string }>(
-      server.url,
-      '/api/generate/system',
-      {
-        method: 'POST',
-        headers: session.headers,
-        body: {
-          prompt: 'Fintech Studio bundle for R10 M1 test',
-          domain: 'fintech',
-          locale: 'en-US',
-          scale: 'starter',
-        },
+    const genRes = await requestJson<{ outputDir: string }>(server.url, '/api/generate/system', {
+      method: 'POST',
+      headers: session.headers,
+      body: {
+        prompt: 'Fintech Studio bundle for R10 M1 test',
+        domain: 'fintech',
+        locale: 'en-US',
+        scale: 'starter',
       },
-    );
+    });
     expect(genRes.status).toBe(200);
     const bundleDir = genRes.data.outputDir;
 
@@ -2643,20 +2708,16 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     });
     const session = await fetchStudioSessionHeaders(server.url, server.operatorSecret);
 
-    const genRes = await requestJson<{ outputDir: string }>(
-      server.url,
-      '/api/generate/system',
-      {
-        method: 'POST',
-        headers: session.headers,
-        body: {
-          prompt: 'Fintech Studio bundle for M18 symlink test',
-          domain: 'fintech',
-          locale: 'en-US',
-          scale: 'starter',
-        },
+    const genRes = await requestJson<{ outputDir: string }>(server.url, '/api/generate/system', {
+      method: 'POST',
+      headers: session.headers,
+      body: {
+        prompt: 'Fintech Studio bundle for M18 symlink test',
+        domain: 'fintech',
+        locale: 'en-US',
+        scale: 'starter',
       },
-    );
+    });
     expect(genRes.status).toBe(200);
     const bundleDir = genRes.data.outputDir;
 
@@ -2776,18 +2837,22 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     );
     expect(issued.status).toBe(200);
 
-    const validPrep = await requestJson<{ privateLocked: boolean }>(server.url, '/api/npm/prepare', {
-      method: 'POST',
-      headers: session.headers,
-      body: {
-        bundleDir,
-        allowPublicPrivateOverride: true,
-        userExplicitlyApproved: true,
-        approvedBy: 'design-director',
-        confirmationToken: issued.data.token,
-        skipCompile: true,
+    const validPrep = await requestJson<{ privateLocked: boolean }>(
+      server.url,
+      '/api/npm/prepare',
+      {
+        method: 'POST',
+        headers: session.headers,
+        body: {
+          bundleDir,
+          allowPublicPrivateOverride: true,
+          userExplicitlyApproved: true,
+          approvedBy: 'design-director',
+          confirmationToken: issued.data.token,
+          skipCompile: true,
+        },
       },
-    });
+    );
     expect(validPrep.status).toBe(200);
     expect(validPrep.data.privateLocked).toBe(true);
 
@@ -2847,7 +2912,11 @@ describe('@dss/studio-app local web Studio server & UI', () => {
 
   it('M21 regressions: /api/generate/system ignores directions made for another brief and rejects an unknown directionId', async () => {
     type Generated = { spec: { tokens: Array<{ name: string; value: unknown }> } };
-    const projectA = { prompt: 'Treasury reconciliation console', domain: 'fintech', locale: 'en-US' };
+    const projectA = {
+      prompt: 'Treasury reconciliation console',
+      domain: 'fintech',
+      locale: 'en-US',
+    };
     const projectB = { prompt: '日本の学習サービス', domain: 'education', locale: 'ja-JP' };
     const post = <T>(url: string, pathname: string, body: Record<string, unknown>) =>
       requestJson<T>(url, pathname, { method: 'POST', body });
@@ -2886,7 +2955,10 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(tokenValues(restartedB.data)).toEqual(tokenValues(freshB.data));
 
     const remix = await post<{ candidate: { id: string } }>(restarted.url, '/api/generate/remix', {
-      selection: { atmosphereFrom: proposed.data.directions[0]!.id, colorsFrom: proposed.data.directions[1]!.id },
+      selection: {
+        atmosphereFrom: proposed.data.directions[0]!.id,
+        colorsFrom: proposed.data.directions[1]!.id,
+      },
     });
     expect(remix.status).toBe(200);
     const fromRemix = await post<Generated>(restarted.url, '/api/generate/system', {
@@ -2898,10 +2970,19 @@ describe('@dss/studio-app local web Studio server & UI', () => {
 
   it('M22 regression: /api/generate/system keeps the proposed brief when only a directionId is sent', async () => {
     const server = await startTrackedServer(createTempProjectDir('dss-studio-m22-'));
-    const proposed = await requestJson<{ directions: Array<{ id: string }> }>(server.url, '/api/generate/directions', {
-      method: 'POST',
-      body: { prompt: 'Hospital patient intake portal', domain: 'healthcare', locale: 'ja-JP', brandName: 'Kenko' },
-    });
+    const proposed = await requestJson<{ directions: Array<{ id: string }> }>(
+      server.url,
+      '/api/generate/directions',
+      {
+        method: 'POST',
+        body: {
+          prompt: 'Hospital patient intake portal',
+          domain: 'healthcare',
+          locale: 'ja-JP',
+          brandName: 'Kenko',
+        },
+      },
+    );
     expect(proposed.status).toBe(200);
     for (const body of [{ directionId: proposed.data.directions[0]!.id }, {}]) {
       const generated = await requestJson<{ outputDir: string; spec: { name: string } }>(
@@ -2911,9 +2992,9 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       );
       expect(generated.status).toBe(200);
       expect(generated.data.spec.name).toBe('Kenko');
-      expect(readFileSync(path.join(generated.data.outputDir, 'examples', 'desktop.html'), 'utf8')).toContain(
-        'lang="ja-JP"',
-      );
+      expect(
+        readFileSync(path.join(generated.data.outputDir, 'examples', 'desktop.html'), 'utf8'),
+      ).toContain('lang="ja-JP"');
     }
   }, 30_000);
 
@@ -2923,7 +3004,13 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     const generate = (brandName: string) =>
       requestJson<{ outputDir: string; spec: { id: string } }>(server.url, '/api/generate/system', {
         method: 'POST',
-        body: { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', scale: 'starter', brandName },
+        body: {
+          prompt: '정산 서비스',
+          domain: 'fintech',
+          locale: 'ko-KR',
+          scale: 'starter',
+          brandName,
+        },
       });
     const first = await generate('한결 페이');
     const second = await generate('바른 은행');
@@ -2934,7 +3021,9 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     await server.close();
     const restarted = await startTrackedServer(projectDir);
     const state = await requestJson<StudioBootstrapPayload>(restarted.url, '/api/state');
-    expect(state.data.lastDesignMd).toBe(readFileSync(path.join(second.data.outputDir, 'DESIGN.md'), 'utf8'));
+    expect(state.data.lastDesignMd).toBe(
+      readFileSync(path.join(second.data.outputDir, 'DESIGN.md'), 'utf8'),
+    );
   }, 30_000);
 
   it('M24 regression: a reworded prompt with the same domain and locale keeps the project name', async () => {
@@ -2945,30 +3034,52 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     const fintech = { domain: 'fintech', locale: 'ko-KR' };
     const reworded = { ...fintech, prompt: '정산 화면을 더 차분하게' };
 
-    await post('/api/generate/directions', { ...fintech, prompt: '브랜드명: 한결 페이, 정산 서비스' });
+    await post('/api/generate/directions', {
+      ...fintech,
+      prompt: '브랜드명: 한결 페이, 정산 서비스',
+    });
     const first = await post<Generated>('/api/generate/system', reworded);
     expect(first.data.spec.name).toBe('한결 페이');
 
-    const renamed = await post<Generated>('/api/generate/system', { ...fintech, prompt: '브랜드명: 바른 은행' });
+    const renamed = await post<Generated>('/api/generate/system', {
+      ...fintech,
+      prompt: '브랜드명: 바른 은행',
+    });
     expect(renamed.data.spec.name).toBe('바른 은행');
     const second = await post<Generated>('/api/generate/system', reworded);
-    expect([second.data.spec.name, second.data.outputDir]).toEqual(['바른 은행', renamed.data.outputDir]);
+    expect([second.data.spec.name, second.data.outputDir]).toEqual([
+      '바른 은행',
+      renamed.data.outputDir,
+    ]);
   }, 30_000);
 
   it('M25 regressions: Studio finds an earlier project again and reports the current brief for the form', async () => {
     const projectDir = createTempProjectDir('dss-studio-m25-');
     const server = await startTrackedServer(projectDir);
     const generate = (url: string, body: Record<string, unknown>) =>
-      requestJson<{ outputDir: string; spec: { name: string } }>(url, '/api/generate/system', { method: 'POST', body });
+      requestJson<{ outputDir: string; spec: { name: string } }>(url, '/api/generate/system', {
+        method: 'POST',
+        body,
+      });
     const fintech = { domain: 'fintech', locale: 'ko-KR' };
 
-    const first = await generate(server.url, { ...fintech, prompt: '정산 서비스', brandName: '한결 페이' });
+    const first = await generate(server.url, {
+      ...fintech,
+      prompt: '정산 서비스',
+      brandName: '한결 페이',
+    });
     await generate(server.url, { domain: 'education', locale: 'ja-JP', prompt: '学習サービス' });
     await server.close();
 
     const restarted = await startTrackedServer(projectDir);
-    const resumed = await generate(restarted.url, { ...fintech, prompt: '정산 화면을 더 차분하게' });
-    expect([resumed.data.spec.name, resumed.data.outputDir]).toEqual(['한결 페이', first.data.outputDir]);
+    const resumed = await generate(restarted.url, {
+      ...fintech,
+      prompt: '정산 화면을 더 차분하게',
+    });
+    expect([resumed.data.spec.name, resumed.data.outputDir]).toEqual([
+      '한결 페이',
+      first.data.outputDir,
+    ]);
     const state = await requestJson<StudioBootstrapPayload>(restarted.url, '/api/state');
     expect(state.data.currentBrief).toEqual({
       ...fintech,
@@ -2979,13 +3090,16 @@ describe('@dss/studio-app local web Studio server & UI', () => {
 
   it('M28 regressions: Studio keeps feedback on regeneration, drops undone feedback, and renames the current project', async () => {
     const server = await startTrackedServer(createTempProjectDir('dss-studio-m28-'));
-    type Generated = { spec: { tokens: Array<{ name: string; value: unknown }>; metadata: Record<string, unknown> } };
+    type Generated = {
+      spec: { tokens: Array<{ name: string; value: unknown }>; metadata: Record<string, unknown> };
+    };
     const post = async <T>(pathname: string, body: Record<string, unknown>): Promise<T> => {
       const res = await requestJson<T>(server.url, pathname, { method: 'POST', body });
       expect(res.status).toBe(200);
       return res.data;
     };
-    const generate = (body: Record<string, unknown>) => post<Generated>('/api/generate/system', body);
+    const generate = (body: Record<string, unknown>) =>
+      post<Generated>('/api/generate/system', body);
     const pay = { prompt: '한국 핀테크 앱', domain: 'fintech', locale: 'ko-KR', brandName: '한결' };
 
     const before = await generate(pay);
@@ -3002,7 +3116,12 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     const call = (pathname: string, body: Record<string, unknown>) =>
       requestJson<Generated>(fresh.url, pathname, { method: 'POST', body });
     await call('/api/generate/system', unnamed);
-    await call('/api/generate/directions', { prompt: '뷰티', domain: 'beauty-commerce', locale: 'ja-JP', brandName: '静謐' });
+    await call('/api/generate/directions', {
+      prompt: '뷰티',
+      domain: 'beauty-commerce',
+      locale: 'ja-JP',
+      brandName: '静謐',
+    });
     const chosen = await call('/api/generate/system', { directionId: 'direction-b' });
     const renamed = await call('/api/generate/system', { brandName: '새이름' });
     expect(renamed.data.spec.metadata['domain']).toBe('beauty-commerce');
@@ -3017,7 +3136,12 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       expect(res.status).toBe(200);
       return res.data;
     };
-    const brief = { prompt: '브랜드명: 한결 페이 정산 앱', domain: 'fintech', locale: 'ko-KR', brandName: '한결 페이' };
+    const brief = {
+      prompt: '브랜드명: 한결 페이 정산 앱',
+      domain: 'fintech',
+      locale: 'ko-KR',
+      brandName: '한결 페이',
+    };
     await post('/api/generate/directions', brief);
     const first = await post<Generated>('/api/generate/system', { directionId: 'direction-a' });
     expect(first.spec.name).toBe('한결 페이');
@@ -3045,10 +3169,19 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     await post('/api/ssot/undo', {});
     await post('/api/ssot/undo', {});
     await post('/api/generate/feedback', { feedback: '답답해' });
-    expect((await post<Generated>('/api/generate/system', { brandName: 'Beta' })).spec.tokens).toEqual(beta.spec.tokens);
-    expect((await post<Generated>('/api/generate/system', { brandName: 'Alpha' })).spec.tokens).not.toEqual(alpha.spec.tokens);
+    expect(
+      (await post<Generated>('/api/generate/system', { brandName: 'Beta' })).spec.tokens,
+    ).toEqual(beta.spec.tokens);
+    expect(
+      (await post<Generated>('/api/generate/system', { brandName: 'Alpha' })).spec.tokens,
+    ).not.toEqual(alpha.spec.tokens);
 
-    await post('/api/generate/system', { prompt: 'x', domain: 'healthcare', locale: 'ja-JP', brandName: 'Alpha' });
+    await post('/api/generate/system', {
+      prompt: 'x',
+      domain: 'healthcare',
+      locale: 'ja-JP',
+      brandName: 'Alpha',
+    });
     const latest = await post<Generated>('/api/generate/system', { brandName: 'Alpha' });
     expect(latest.spec.metadata['domain']).toBe('healthcare');
   }, 30_000);

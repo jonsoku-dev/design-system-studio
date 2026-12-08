@@ -1,7 +1,7 @@
 import type { ComponentSpec, DesignSystemSpec } from '@dss/core-graph';
 import {
-  CommonSpecDiscoveryIndex,
   type CommonSpecDiscoveryEntry,
+  CommonSpecDiscoveryIndex,
   type CommonSpecDiscoveryQuery,
   type CommonSpecEnvelope,
 } from './common-spec.js';
@@ -207,7 +207,10 @@ export function tokenizeSearchText(text: string): TokenizedSearchText {
   return { orderedPrimary, primary, subTokens };
 }
 
-function findContiguousSequenceIndex(haystack: readonly string[], needle: readonly string[]): number {
+function findContiguousSequenceIndex(
+  haystack: readonly string[],
+  needle: readonly string[],
+): number {
   if (needle.length === 0 || needle.length > haystack.length) return -1;
   for (let i = 0; i <= haystack.length - needle.length; i += 1) {
     let allMatch = true;
@@ -279,10 +282,7 @@ export function searchExistingComponents(
         ...component.variants.map((v) => `${v.name} ${v.values.join(' ')}`),
       ].join(' '),
     );
-    const compPrimary = new Set<string>([
-      ...identityTokenSet,
-      ...compStructuralTokens.primary,
-    ]);
+    const compPrimary = new Set<string>([...identityTokenSet, ...compStructuralTokens.primary]);
     const compSubTokens = new Set<string>([
       ...nameTokens.subTokens,
       ...idTokens.subTokens,
@@ -623,8 +623,7 @@ export function handleMissingComponent(
       canEnterSharedSystem = unknownTokenRefs.length === 0;
     } else if (policy.approvalGrant) {
       approvalStatus = policy.approvalGrant.approved ? 'approved' : 'rejected';
-      canEnterSharedSystem =
-        policy.approvalGrant.approved && unknownTokenRefs.length === 0;
+      canEnterSharedSystem = policy.approvalGrant.approved && unknownTokenRefs.length === 0;
     } else {
       approvalStatus = 'pending';
       canEnterSharedSystem = false;
@@ -661,8 +660,7 @@ export function handleMissingComponent(
 
   return {
     step: 'D_propose_new_component',
-    resolution:
-      scope === 'shared-system' ? 'shared_system_candidate' : 'project_local_one_off',
+    resolution: scope === 'shared-system' ? 'shared_system_candidate' : 'project_local_one_off',
     compositionCheck,
     proposal,
   };

@@ -47,12 +47,7 @@ export const EDGE_RELATIONS = [
 ] as const;
 export type EdgeRelation = (typeof EDGE_RELATIONS)[number];
 
-export const VERIFICATION_STATUSES = [
-  'verified',
-  'stale',
-  'failed',
-  'unknown',
-] as const;
+export const VERIFICATION_STATUSES = ['verified', 'stale', 'failed', 'unknown'] as const;
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 
 declare const GraphUrnBrand: unique symbol;
@@ -477,10 +472,6 @@ export interface VerificationEvidenceRecord {
   invalidationReason?: string;
 }
 
-export function createEdgeId(
-  source: GraphUrn,
-  relation: EdgeRelation,
-  target: GraphUrn,
-): string {
+export function createEdgeId(source: GraphUrn, relation: EdgeRelation, target: GraphUrn): string {
   return `${source}--${relation}-->${target}`;
 }

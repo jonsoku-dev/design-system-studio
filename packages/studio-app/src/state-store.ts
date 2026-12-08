@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   chmodSync,
   existsSync,
+  type FSWatcher,
   lstatSync,
   mkdirSync,
   readdirSync,
@@ -10,82 +11,55 @@ import {
   renameSync,
   watch,
   writeFileSync,
-  type FSWatcher,
 } from 'node:fs';
 import path from 'node:path';
 import {
-  ChangeDetector,
-  FailureStore,
-  LiveChangeWatcher,
-  TripleGraphStore,
+  type CustomBenchmarkEntry,
+  type LicenseTriageInput,
+  type LicenseTriageResult,
+  triageLicenseCompliance,
+} from '@dss/benchmark-pipeline';
+import {
   analyzeImpact,
+  ChangeDetector,
+  type ChannelChangeInput,
+  type ComponentSpec,
   checkConsistency,
+  type DecisionRationale,
+  type DesignSystemSpec,
+  FailureStore,
   filterNodesByStatus,
   formatGraphUrn,
+  type GraphNodeDetails,
+  type GraphUrn,
   getExplorerSummary,
   getNodeDetails,
   isGraphUrn,
-  queryNaturalLanguage,
-  resolveMergeConflict,
-  type ChannelChangeInput,
-  type ComponentSpec,
-  type DecisionRationale,
-  type DesignSystemSpec,
-  type GraphNodeDetails,
-  type GraphUrn,
+  LiveChangeWatcher,
   type LiveWatchEvent,
   type LiveWatcherStatus,
   type MergeConflict,
   type NaturalLanguageQueryResult,
   type PropertyEditProposal,
+  queryNaturalLanguage,
+  resolveMergeConflict,
   type SsotMergeResult,
   type TokenEntry,
+  TripleGraphStore,
   type VerificationStatus,
 } from '@dss/core-graph';
 import {
-  triageLicenseCompliance,
-  type CustomBenchmarkEntry,
-  type LicenseTriageInput,
-  type LicenseTriageResult,
-} from '@dss/benchmark-pipeline';
-import {
-  PreferenceStore,
-  ReferencePathTraversalError,
-  auditAntiSlop,
-  createHttpWebFetcher,
-  createImageProviderRegistry,
-  createInterviewSession,
-  executeNpmPublish,
-  finalizeInterviewToBrief,
+  type AntiSlopAuditInput,
+  type AntiSlopAuditReport,
   addFeedback,
   applyRemix,
+  auditAntiSlop,
   classifyInputSpecificity,
   commitGeneration,
   commitProposal,
-  findDirectionOfSpec,
-  findDirectionsRecord,
-  originOf,
-  resolveProject,
-  restoreFeedback,
-  snapshotFeedback,
-  type ResolvedProject,
-  fixAntiSlopIssues,
-  generateDesignMd,
-  generateDesignSystemBundle,
-  generateThreeDirections,
-  ingestReferences,
-  inspectSkillInstallRisk,
-  interpretEmotionalFeedback,
-  parseReferences,
-  planNpmPublish,
-  prepareNpmPackage,
-  remixDirections,
-  researchDomain,
-  slugify,
-  validateDesignMd,
-  validateDirectionDiversity,
-  type AntiSlopAuditInput,
-  type AntiSlopAuditReport,
+  createHttpWebFetcher,
+  createImageProviderRegistry,
+  createInterviewSession,
   type DesignArchetypeId,
   type DesignMdValidationResult,
   type DirectionCandidate,
@@ -95,62 +69,88 @@ import {
   type EmotionalFeedbackInterpretation,
   type ExecuteNpmPublishOptions,
   type ExecuteNpmPublishResult,
+  executeNpmPublish,
   type FixAntiSlopInput,
   type FixAntiSlopResult,
+  finalizeInterviewToBrief,
+  findDirectionOfSpec,
+  findDirectionsRecord,
+  fixAntiSlopIssues,
   type GeneratedBundleReport,
+  generateDesignMd,
+  generateDesignSystemBundle,
+  generateThreeDirections,
   type ImageGenerationRequest,
   type IngestedReferenceResult,
+  ingestReferences,
+  inspectSkillInstallRisk,
+  interpretEmotionalFeedback,
   type LocaleCode,
   type NpmPublishCommandRunner,
+  originOf,
   type PlanNpmPublishOptions,
   type PlanNpmPublishResult,
+  PreferenceStore,
   type PrepareNpmPackageOptions,
   type PrepareNpmPackageResult,
   type ProjectBrief,
+  parseReferences,
+  planNpmPublish,
+  prepareNpmPackage,
   type RasterSvgImageGenerationResult,
   type RawReferenceInput,
+  ReferencePathTraversalError,
   type RemixResult,
+  type ResolvedProject,
+  remixDirections,
+  researchDomain,
+  resolveProject,
+  restoreFeedback,
   type SkillInstallRiskReport,
+  slugify,
+  snapshotFeedback,
+  validateDesignMd,
+  validateDirectionDiversity,
 } from '@dss/design-intelligence';
 import {
-  DEFAULT_RESTRICTIVE_FIGMA_POLICY,
-  ExtensionRegistry,
+  type AiViolationAuditReport,
   applyMergedPropertiesToSpec,
   auditForViolations,
   buildNativeEditPlan,
   createCommonSpecEnvelope,
+  DEFAULT_RESTRICTIVE_FIGMA_POLICY,
+  ExtensionRegistry,
   extractSpecPropertyMap,
-  ingestLiveChangeSync,
-  registerLineStarterWebAdapter,
-  type AiViolationAuditReport,
   type FigmaOperation,
   type FigmaPermissionPolicy,
+  ingestLiveChangeSync,
   type LiveChangeSyncBatch,
+  registerLineStarterWebAdapter,
 } from '@dss/integrations';
 import {
-  CohortMetricsTracker,
-  DEFAULT_EXTERNAL_PROJECT_PERMISSIONS,
-  DualScopeManager,
-  InvalidApprovalTransitionError,
-  SelfImprovementLoop,
-  SeparationOfPowersError,
-  TELEMETRY_SIGNAL_TYPES,
-  VALID_APPROVAL_TRANSITIONS,
+  type ApprovalReport,
   applyApprovalDecision,
+  type CohortComparisonReport,
+  type CohortMetricsSnapshot,
+  CohortMetricsTracker,
   compareCohortMetrics,
   computeReportContentHash,
+  DEFAULT_EXTERNAL_PROJECT_PERMISSIONS,
+  DualScopeManager,
+  type ExternalProjectOptIn,
+  InvalidApprovalTransitionError,
   isDecidedApprovalReport,
   isNonHumanApproverId,
   isTelemetrySignalType,
+  type LoopRunResult,
   mergeScannedApprovalReports,
   normalizeActorId,
+  SelfImprovementLoop,
+  SeparationOfPowersError,
   scrubSensitiveText,
-  type ApprovalReport,
-  type CohortComparisonReport,
-  type CohortMetricsSnapshot,
-  type ExternalProjectOptIn,
-  type LoopRunResult,
+  TELEMETRY_SIGNAL_TYPES,
   type TelemetryEvent,
+  VALID_APPROVAL_TRANSITIONS,
 } from '@dss/self-improvement';
 import { StudioKnowledgeService } from './knowledge-loader.js';
 import type {
@@ -395,10 +395,15 @@ function computeStudioOnDiskPublishBinding(
       const parsed = JSON.parse(rawBytes.toString('utf8')) as Record<string, unknown>;
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         hasBundleDependencies = Object.prototype.hasOwnProperty.call(parsed, 'bundleDependencies');
-        hasBundledDependencies = Object.prototype.hasOwnProperty.call(parsed, 'bundledDependencies');
+        hasBundledDependencies = Object.prototype.hasOwnProperty.call(
+          parsed,
+          'bundledDependencies',
+        );
       }
       const publishConfig =
-        parsed['publishConfig'] && typeof parsed['publishConfig'] === 'object' && !Array.isArray(parsed['publishConfig'])
+        parsed['publishConfig'] &&
+        typeof parsed['publishConfig'] === 'object' &&
+        !Array.isArray(parsed['publishConfig'])
           ? (parsed['publishConfig'] as Record<string, unknown>)
           : null;
       if (typeof parsed['name'] === 'string' && parsed['name'].trim()) {
@@ -432,15 +437,21 @@ function computeStudioOnDiskPublishBinding(
   const access = plan.access;
   const registry = normalizePublishRegistry(plan.registry);
 
-  const { entries: allDiskEntries, npmrcPaths, symlinkPaths } =
-    collectStudioBundleDiskEntries(canonicalBundleDir);
+  const {
+    entries: allDiskEntries,
+    npmrcPaths,
+    symlinkPaths,
+  } = collectStudioBundleDiskEntries(canonicalBundleDir);
   const nodeModulesTarballPaths: string[] = [];
   for (const rel of plan.tarballFiles) {
     const normalizedRel = rel.replace(/\\/g, '/').replace(/^\.\//, '');
     if (NODE_MODULES_SEGMENT_REGEX.test(normalizedRel)) {
       nodeModulesTarballPaths.push(normalizedRel);
     }
-    if (path.posix.basename(normalizedRel).toLowerCase() === '.npmrc' && !npmrcPaths.includes(normalizedRel)) {
+    if (
+      path.posix.basename(normalizedRel).toLowerCase() === '.npmrc' &&
+      !npmrcPaths.includes(normalizedRel)
+    ) {
       npmrcPaths.push(normalizedRel);
     }
     if (!allDiskEntries.has(normalizedRel)) {
@@ -682,11 +693,7 @@ function normalizeSharedApprovalTokenRecord(
   const contentHash = typeof raw['contentHash'] === 'string' ? raw['contentHash'] : '';
   const issuedAt = typeof raw['issuedAt'] === 'number' ? raw['issuedAt'] : 0;
   const usedAt =
-    typeof raw['usedAt'] === 'number'
-      ? raw['usedAt']
-      : raw['used'] === true
-        ? Date.now()
-        : null;
+    typeof raw['usedAt'] === 'number' ? raw['usedAt'] : raw['used'] === true ? Date.now() : null;
 
   return {
     tokenHash,
@@ -716,11 +723,7 @@ function normalizeSharedPublishTokenRecord(
         ? sha256(rawToken)
         : key;
   const usedAt =
-    typeof raw['usedAt'] === 'number'
-      ? raw['usedAt']
-      : raw['used'] === true
-        ? Date.now()
-        : null;
+    typeof raw['usedAt'] === 'number' ? raw['usedAt'] : raw['used'] === true ? Date.now() : null;
 
   return {
     tokenHash,
@@ -790,7 +793,9 @@ function sanitizeStudioTelemetryEvent(
   }
   return {
     ...raw,
-    id: raw.id?.trim() ? scrubSensitiveText(raw.id.trim()) : `tel_${randomBytes(6).toString('hex')}`,
+    id: raw.id?.trim()
+      ? scrubSensitiveText(raw.id.trim())
+      : `tel_${randomBytes(6).toString('hex')}`,
     timestamp: raw.timestamp?.trim() || nowIso,
     scopeId: scrubSensitiveText(raw.scopeId?.trim() || 'plugin-core'),
     visibility: raw.visibility ?? 'local-only',
@@ -1007,16 +1012,45 @@ function createStarterDesignSystemSpec(nowIso: string): DesignSystemSpec {
         id: 'Button',
         name: 'Button',
         category: 'component',
-        description: 'Primary interactive trigger with explicit loading, disabled, and focus-visible states.',
+        description:
+          'Primary interactive trigger with explicit loading, disabled, and focus-visible states.',
         anatomy: ['root', 'iconStart', 'label', 'spinner', 'iconEnd'],
         props: [
-          { name: 'label', type: 'string', required: true, defaultValue: 'Continue', description: 'Visible action text' },
-          { name: 'loading', type: 'boolean', required: false, defaultValue: false, description: 'Shows busy indicator and sets aria-busy' },
-          { name: 'disabled', type: 'boolean', required: false, defaultValue: false, description: 'Prevents pointer and keyboard activation' },
-          { name: 'fullWidth', type: 'boolean', required: false, defaultValue: false, description: 'Expands button across container width' },
+          {
+            name: 'label',
+            type: 'string',
+            required: true,
+            defaultValue: 'Continue',
+            description: 'Visible action text',
+          },
+          {
+            name: 'loading',
+            type: 'boolean',
+            required: false,
+            defaultValue: false,
+            description: 'Shows busy indicator and sets aria-busy',
+          },
+          {
+            name: 'disabled',
+            type: 'boolean',
+            required: false,
+            defaultValue: false,
+            description: 'Prevents pointer and keyboard activation',
+          },
+          {
+            name: 'fullWidth',
+            type: 'boolean',
+            required: false,
+            defaultValue: false,
+            description: 'Expands button across container width',
+          },
         ],
         variants: [
-          { name: 'intent', values: ['primary', 'secondary', 'ghost', 'danger'], defaultValue: 'primary' },
+          {
+            name: 'intent',
+            values: ['primary', 'secondary', 'ghost', 'danger'],
+            defaultValue: 'primary',
+          },
           { name: 'size', values: ['sm', 'md', 'lg'], defaultValue: 'md' },
         ],
         states: [
@@ -1026,7 +1060,12 @@ function createStarterDesignSystemSpec(nowIso: string): DesignSystemSpec {
           { name: 'loading', description: 'Spinner replaces leading icon while preserving width' },
           { name: 'disabled', description: 'Reduced opacity, non-interactive' },
         ],
-        tokenRefs: ['color.brand.primary', 'radius.md', 'motion.duration.fast', 'typography.font.body'],
+        tokenRefs: [
+          'color.brand.primary',
+          'radius.md',
+          'motion.duration.fast',
+          'typography.font.body',
+        ],
         accessibility: {
           role: 'button',
           keyboard: ['Enter', 'Space'],
@@ -1038,11 +1077,24 @@ function createStarterDesignSystemSpec(nowIso: string): DesignSystemSpec {
         id: 'Card',
         name: 'Card',
         category: 'component',
-        description: 'Structured container surface grouping related content, metadata, and actions.',
+        description:
+          'Structured container surface grouping related content, metadata, and actions.',
         anatomy: ['root', 'header', 'body', 'footer'],
         props: [
-          { name: 'title', type: 'string', required: true, defaultValue: 'Design Token Audit', description: 'Card heading' },
-          { name: 'interactive', type: 'boolean', required: false, defaultValue: true, description: 'Enables hover elevation feedback' },
+          {
+            name: 'title',
+            type: 'string',
+            required: true,
+            defaultValue: 'Design Token Audit',
+            description: 'Card heading',
+          },
+          {
+            name: 'interactive',
+            type: 'boolean',
+            required: false,
+            defaultValue: true,
+            description: 'Enables hover elevation feedback',
+          },
         ],
         variants: [
           { name: 'elevation', values: ['flat', 'raised', 'outlined'], defaultValue: 'outlined' },
@@ -1053,7 +1105,12 @@ function createStarterDesignSystemSpec(nowIso: string): DesignSystemSpec {
           { name: 'hover', description: 'Border highlight and subtle lift' },
           { name: 'selected', description: 'Primary accent outline' },
         ],
-        tokenRefs: ['color.surface.elevated', 'color.border.subtle', 'radius.md', 'space.cardPadding'],
+        tokenRefs: [
+          'color.surface.elevated',
+          'color.border.subtle',
+          'radius.md',
+          'space.cardPadding',
+        ],
         accessibility: {
           role: 'region',
           ariaAttributes: ['aria-labelledby'],
@@ -1064,12 +1121,31 @@ function createStarterDesignSystemSpec(nowIso: string): DesignSystemSpec {
         id: 'Input',
         name: 'Input',
         category: 'component',
-        description: 'Accessible text input supporting validation messaging, helper text, and token-driven focus states.',
+        description:
+          'Accessible text input supporting validation messaging, helper text, and token-driven focus states.',
         anatomy: ['field', 'label', 'control', 'helperText', 'errorText'],
         props: [
-          { name: 'placeholder', type: 'string', required: false, defaultValue: 'Enter value...', description: 'Placeholder hint' },
-          { name: 'invalid', type: 'boolean', required: false, defaultValue: false, description: 'Activates error state and aria-invalid' },
-          { name: 'disabled', type: 'boolean', required: false, defaultValue: false, description: 'Disables text entry' },
+          {
+            name: 'placeholder',
+            type: 'string',
+            required: false,
+            defaultValue: 'Enter value...',
+            description: 'Placeholder hint',
+          },
+          {
+            name: 'invalid',
+            type: 'boolean',
+            required: false,
+            defaultValue: false,
+            description: 'Activates error state and aria-invalid',
+          },
+          {
+            name: 'disabled',
+            type: 'boolean',
+            required: false,
+            defaultValue: false,
+            description: 'Disables text entry',
+          },
         ],
         variants: [
           { name: 'size', values: ['sm', 'md', 'lg'], defaultValue: 'md' },
@@ -1081,7 +1157,12 @@ function createStarterDesignSystemSpec(nowIso: string): DesignSystemSpec {
           { name: 'error', description: 'Semantic destructive border and inline hint' },
           { name: 'disabled', description: 'Muted surface and cursor' },
         ],
-        tokenRefs: ['color.surface.base', 'color.border.subtle', 'color.brand.primary', 'radius.sm'],
+        tokenRefs: [
+          'color.surface.base',
+          'color.border.subtle',
+          'color.brand.primary',
+          'radius.sm',
+        ],
         accessibility: {
           role: 'textbox',
           keyboard: ['Tab'],
@@ -1093,20 +1174,36 @@ function createStarterDesignSystemSpec(nowIso: string): DesignSystemSpec {
         id: 'Dialog',
         name: 'Dialog',
         category: 'component',
-        description: 'Modal dialog with focus trapping, Escape dismissal, and motion-aware entrance transitions.',
+        description:
+          'Modal dialog with focus trapping, Escape dismissal, and motion-aware entrance transitions.',
         anatomy: ['backdrop', 'panel', 'title', 'description', 'actions'],
         props: [
-          { name: 'open', type: 'boolean', required: true, defaultValue: true, description: 'Controls modal visibility' },
-          { name: 'title', type: 'string', required: true, defaultValue: 'Confirm SSOT Update', description: 'Dialog heading' },
+          {
+            name: 'open',
+            type: 'boolean',
+            required: true,
+            defaultValue: true,
+            description: 'Controls modal visibility',
+          },
+          {
+            name: 'title',
+            type: 'string',
+            required: true,
+            defaultValue: 'Confirm SSOT Update',
+            description: 'Dialog heading',
+          },
         ],
-        variants: [
-          { name: 'size', values: ['sm', 'md', 'lg'], defaultValue: 'md' },
-        ],
+        variants: [{ name: 'size', values: ['sm', 'md', 'lg'], defaultValue: 'md' }],
         states: [
           { name: 'open', description: 'Visible with focus trapped inside panel' },
           { name: 'closing', description: 'Exit transition respecting reduced-motion preference' },
         ],
-        tokenRefs: ['color.surface.base', 'radius.lg', 'motion.duration.normal', 'motion.easing.standard'],
+        tokenRefs: [
+          'color.surface.base',
+          'radius.lg',
+          'motion.duration.normal',
+          'motion.easing.standard',
+        ],
         accessibility: {
           role: 'dialog',
           keyboard: ['Escape', 'Tab'],
@@ -1118,13 +1215,18 @@ function createStarterDesignSystemSpec(nowIso: string): DesignSystemSpec {
         id: 'SearchPattern',
         name: 'SearchPattern',
         category: 'pattern',
-        description: 'Composed search bar and filter chip pattern built from Input and Button primitives.',
+        description:
+          'Composed search bar and filter chip pattern built from Input and Button primitives.',
         props: [
-          { name: 'query', type: 'string', required: false, defaultValue: '', description: 'Active filter query' },
+          {
+            name: 'query',
+            type: 'string',
+            required: false,
+            defaultValue: '',
+            description: 'Active filter query',
+          },
         ],
-        variants: [
-          { name: 'layout', values: ['inline', 'toolbar'], defaultValue: 'toolbar' },
-        ],
+        variants: [{ name: 'layout', values: ['inline', 'toolbar'], defaultValue: 'toolbar' }],
         states: [
           { name: 'idle', description: 'Empty search input' },
           { name: 'active', description: 'Live filtering results' },
@@ -1135,10 +1237,23 @@ function createStarterDesignSystemSpec(nowIso: string): DesignSystemSpec {
         id: 'BalanceSummaryCard',
         name: 'BalanceSummaryCard',
         category: 'domain',
-        description: 'Domain-specific financial/commerce metric card with tabular numerals and privacy masking toggle.',
+        description:
+          'Domain-specific financial/commerce metric card with tabular numerals and privacy masking toggle.',
         props: [
-          { name: 'amount', type: 'string', required: true, defaultValue: '₩1,240,000', description: 'Formatted currency amount' },
-          { name: 'masked', type: 'boolean', required: false, defaultValue: false, description: 'Masks sensitive balance digits' },
+          {
+            name: 'amount',
+            type: 'string',
+            required: true,
+            defaultValue: '₩1,240,000',
+            description: 'Formatted currency amount',
+          },
+          {
+            name: 'masked',
+            type: 'boolean',
+            required: false,
+            defaultValue: false,
+            description: 'Masks sensitive balance digits',
+          },
         ],
         variants: [
           { name: 'emphasis', values: ['standard', 'highlighted'], defaultValue: 'highlighted' },
@@ -1147,22 +1262,30 @@ function createStarterDesignSystemSpec(nowIso: string): DesignSystemSpec {
           { name: 'default', description: 'Visible tabular currency readout' },
           { name: 'masked', description: 'Privacy-safe masked display' },
         ],
-        tokenRefs: ['color.brand.primary', 'color.surface.elevated', 'radius.md', 'space.cardPadding'],
+        tokenRefs: [
+          'color.brand.primary',
+          'color.surface.elevated',
+          'radius.md',
+          'space.cardPadding',
+        ],
       },
       {
         id: 'ServiceOverviewTemplate',
         name: 'ServiceOverviewTemplate',
         category: 'template',
-        description: 'Responsive service landing and operational summary template verifying layout grammar across viewports.',
+        description:
+          'Responsive service landing and operational summary template verifying layout grammar across viewports.',
         props: [
-          { name: 'viewport', type: 'string', required: false, defaultValue: 'desktop', description: 'Target viewport layout' },
+          {
+            name: 'viewport',
+            type: 'string',
+            required: false,
+            defaultValue: 'desktop',
+            description: 'Target viewport layout',
+          },
         ],
-        variants: [
-          { name: 'viewport', values: ['desktop', 'mobile'], defaultValue: 'desktop' },
-        ],
-        states: [
-          { name: 'default', description: 'Standard rendered page template' },
-        ],
+        variants: [{ name: 'viewport', values: ['desktop', 'mobile'], defaultValue: 'desktop' }],
+        states: [{ name: 'default', description: 'Standard rendered page template' }],
         tokenRefs: ['color.surface.base', 'space.sectionGap', 'typography.font.display'],
       },
     ],
@@ -1170,10 +1293,16 @@ function createStarterDesignSystemSpec(nowIso: string): DesignSystemSpec {
       {
         id: 'decision-starter-baseline',
         title: 'Starter Studio SSOT Baseline',
-        purpose: 'Provide an immediately inspectable, WCAG AA-compliant starter design system SSOT in Studio.',
-        chosen: 'Structured 20-token semantic foundation + 7 cross-layer components with explicit motion tokens.',
+        purpose:
+          'Provide an immediately inspectable, WCAG AA-compliant starter design system SSOT in Studio.',
+        chosen:
+          'Structured 20-token semantic foundation + 7 cross-layer components with explicit motion tokens.',
         alternatives: [
-          { option: 'Empty blank canvas', rejectedReason: 'Forces users to generate before exploring Studio direct editing or Graph SSOT.' },
+          {
+            option: 'Empty blank canvas',
+            rejectedReason:
+              'Forces users to generate before exploring Studio direct editing or Graph SSOT.',
+          },
         ],
         impact: ['tokens', 'components', 'graph'],
         verificationStatus: 'verified',
@@ -1274,7 +1403,10 @@ export class StudioStateStore {
     this.state = this.loadOrInitializeState();
     if (this.state.lastGeneratedBundle) {
       try {
-        this.lastDesignMd = readFileSync(path.join(this.resolveConfinedBundleDir(), 'DESIGN.md'), 'utf8');
+        this.lastDesignMd = readFileSync(
+          path.join(this.resolveConfinedBundleDir(), 'DESIGN.md'),
+          'utf8',
+        );
       } catch {
         // The bundle was moved or deleted, so there is no DESIGN.md to restore.
       }
@@ -1417,7 +1549,9 @@ export class StudioStateStore {
                   [project.directions, project.feedback].every(Array.isArray),
               )
             : [],
-          preferences: Array.isArray(parsed.preferences) ? parsed.preferences : defaults.preferences,
+          preferences: Array.isArray(parsed.preferences)
+            ? parsed.preferences
+            : defaults.preferences,
           figmaPolicy: parsed.figmaPolicy ?? defaults.figmaPolicy,
           figmaConflicts: Array.isArray(parsed.figmaConflicts) ? parsed.figmaConflicts : [],
           customExtensions: Array.isArray(parsed.customExtensions) ? parsed.customExtensions : [],
@@ -1993,7 +2127,8 @@ export class StudioStateStore {
         version: '1.0.0',
         kind: 'exporter',
         namespace: 'line-starter-web-adapter.export',
-        description: 'Built-in external web adapter exporting CSS variables and component manifests.',
+        description:
+          'Built-in external web adapter exporting CSS variables and component manifests.',
         builtIn: true,
         details: { targetFormat: 'web-css-manifest', adapter: 'LineStarterWebAdapter' },
         registeredAt: '2026-12-06T00:00:00.000Z',
@@ -2004,7 +2139,8 @@ export class StudioStateStore {
         version: '1.0.0',
         kind: 'consumer',
         namespace: 'line-starter-web-adapter.consume',
-        description: 'Built-in external web adapter validating CommonSpec consumption on web targets.',
+        description:
+          'Built-in external web adapter validating CommonSpec consumption on web targets.',
         builtIn: true,
         details: { supportedPlatforms: ['web'], adapter: 'LineStarterWebAdapter' },
         registeredAt: '2026-12-06T00:00:00.000Z',
@@ -2015,7 +2151,11 @@ export class StudioStateStore {
 
   private loadCohortSnapshotsWithDisk(): CohortMetricsSnapshot[] {
     const tracker = new CohortMetricsTracker();
-    const diskHistoryPath = path.join(this.governanceStateDir, 'self-improvement', 'cohort-history.json');
+    const diskHistoryPath = path.join(
+      this.governanceStateDir,
+      'self-improvement',
+      'cohort-history.json',
+    );
     if (existsSync(diskHistoryPath)) {
       try {
         const diskTracker = CohortMetricsTracker.fromJSON(
@@ -2169,14 +2309,18 @@ export class StudioStateStore {
   // --- Workflow 1: Generate 3 Directions / Remix / Emotional Feedback / Full System ---
 
   private listProposedDirections(project: StudioProject | undefined): DirectionCandidate[] {
-    return project?.directions.filter((direction) => direction.id !== project.lastRemix?.candidate.id) ?? [];
+    return (
+      project?.directions.filter((direction) => direction.id !== project.lastRemix?.candidate.id) ??
+      []
+    );
   }
 
   private resolveProject(
     input: Pick<GenerateSystemInput, 'prompt' | 'domain' | 'locale' | 'brandName' | 'directionId'>,
   ): ResolvedProject<StudioProject> {
     const resolveBrief = (continued?: ProjectBrief): ProjectBrief => {
-      const sameProject = !input.domain || input.domain === continued?.domain ? continued : undefined;
+      const sameProject =
+        !input.domain || input.domain === continued?.domain ? continued : undefined;
       const domain = input.domain ?? continued?.domain;
       const locale = input.locale ?? continued?.locale;
       const prompt =
@@ -2192,7 +2336,10 @@ export class StudioStateStore {
         domain: domain ?? derivedBrief.domain,
         locale: locale ?? derivedBrief.locale,
         // A label in a continued prompt does not override the project's name.
-        name: input.brandName?.trim() || (input.prompt?.trim() ? derivedBrief.name : undefined) || sameProject?.name,
+        name:
+          input.brandName?.trim() ||
+          (input.prompt?.trim() ? derivedBrief.name : undefined) ||
+          sameProject?.name,
       };
     };
     const prompt = input.prompt?.trim();
@@ -2325,7 +2472,9 @@ export class StudioStateStore {
     }
 
     const knowledge = this.knowledgeService.load();
-    const safeSlug = [`${brief.domain}-${brief.locale}`, brief.name].flatMap((part) => (part ? [slugify(part)] : [])).join('--');
+    const safeSlug = [`${brief.domain}-${brief.locale}`, brief.name]
+      .flatMap((part) => (part ? [slugify(part)] : []))
+      .join('--');
     const outputDir = path.join(this.stateDir, 'generated', safeSlug);
 
     this.pushUndoSnapshot(`Before generating full system "${safeSlug}"`);
@@ -2337,7 +2486,9 @@ export class StudioStateStore {
         scale: input.scale ?? 'standard',
         chosenDirection,
         knowledgeCatalog: knowledge.catalog,
-        ...(feedback ? { tokenOverrides: feedback.tokens, extraDecisions: feedback.decisions } : {}),
+        ...(feedback
+          ? { tokenOverrides: feedback.tokens, extraDecisions: feedback.decisions }
+          : {}),
       },
       outputDir,
     );
@@ -2363,7 +2514,9 @@ export class StudioStateStore {
     const auditJsonPath = path.join(report.outputDir, 'spec', 'anti-slop-audit.json');
     if (existsSync(auditJsonPath)) {
       try {
-        this.lastAntiSlopAudit = JSON.parse(readFileSync(auditJsonPath, 'utf8')) as AntiSlopAuditReport;
+        this.lastAntiSlopAudit = JSON.parse(
+          readFileSync(auditJsonPath, 'utf8'),
+        ) as AntiSlopAuditReport;
       } catch {
         // Ignore corrupt optional audit file
       }
@@ -2403,7 +2556,9 @@ export class StudioStateStore {
     const hasCompUpdate = Boolean(input.componentUpdate);
     const hasAddComp = Boolean(input.addComponent);
     if (!hasTokens && !hasCompUpdate && !hasAddComp) {
-      throw new Error('SSOT edit requires at least one token update, component update, or new component.');
+      throw new Error(
+        'SSOT edit requires at least one token update, component update, or new component.',
+      );
     }
 
     const beforeMap: Record<string, unknown> = {};
@@ -2477,12 +2632,14 @@ export class StudioStateStore {
       }
       if (upd.updateProp) {
         const existingProp = comp.props.find((p) => p.name === upd.updateProp!.name);
-        beforeMap[`components.${comp.id}.props.${upd.updateProp.name}`] = existingProp?.defaultValue;
+        beforeMap[`components.${comp.id}.props.${upd.updateProp.name}`] =
+          existingProp?.defaultValue;
         if (existingProp) {
           if (upd.updateProp.type !== undefined) existingProp.type = upd.updateProp.type;
           if (upd.updateProp.defaultValue !== undefined)
             existingProp.defaultValue = upd.updateProp.defaultValue;
-          if (upd.updateProp.required !== undefined) existingProp.required = upd.updateProp.required;
+          if (upd.updateProp.required !== undefined)
+            existingProp.required = upd.updateProp.required;
           if (upd.updateProp.description !== undefined)
             existingProp.description = upd.updateProp.description;
         } else {
@@ -2500,7 +2657,8 @@ export class StudioStateStore {
       }
       if (upd.updateState) {
         const existingState = comp.states.find((s) => s.name === upd.updateState!.name);
-        beforeMap[`components.${comp.id}.states.${upd.updateState.name}`] = existingState?.description;
+        beforeMap[`components.${comp.id}.states.${upd.updateState.name}`] =
+          existingState?.description;
         if (existingState) {
           if (upd.updateState.description !== undefined) {
             existingState.description = upd.updateState.description;
@@ -2541,7 +2699,9 @@ export class StudioStateStore {
       title: input.reason ?? `Studio direct edit (${changedPaths.slice(0, 3).join(', ')})`,
       purpose: 'Apply direct authoring adjustment from Design System Studio into shared SSOT.',
       chosen: JSON.stringify(afterMap),
-      alternatives: [{ option: 'Keep previous value', rejectedReason: 'Superseded by direct Studio edit.' }],
+      alternatives: [
+        { option: 'Keep previous value', rejectedReason: 'Superseded by direct Studio edit.' },
+      ],
       impact: changedPaths,
       verificationStatus: 'verified',
       decidedAt: nowIso,
@@ -2615,10 +2775,7 @@ export class StudioStateStore {
 
   // --- Workflow 4: Graph SSOT Explorer & Natural Language Query (Q56) ---
 
-  queryGraph(input: {
-    query?: string;
-    status?: VerificationStatus | 'all';
-  }): {
+  queryGraph(input: { query?: string; status?: VerificationStatus | 'all' }): {
     summary: StudioGraphSummaryPayload;
     filteredNodes: StudioGraphSummaryPayload['nodes'];
     nlResult: NaturalLanguageQueryResult | null;
@@ -2746,7 +2903,8 @@ export class StudioStateStore {
   }
 
   syncFigma(input: FigmaSyncRequestInput): Record<string, unknown> {
-    const fileKey = input.fileKey?.trim() || this.state.figmaPolicy.allowedFileKeys[0] || DEFAULT_FIGMA_FILE_KEY;
+    const fileKey =
+      input.fileKey?.trim() || this.state.figmaPolicy.allowedFileKeys[0] || DEFAULT_FIGMA_FILE_KEY;
     const pageId = input.pageId?.trim() || DEFAULT_FIGMA_PAGE_ID;
     const mode = input.mode ?? 'live-sync';
     const nowIso = new Date().toISOString();
@@ -2952,7 +3110,8 @@ export class StudioStateStore {
       version: input.version?.trim() || '1.0.0',
       kind: input.kind,
       namespace: input.namespace?.trim() || undefined,
-      description: input.description?.trim() || `Custom ${input.kind} extension registered in Studio.`,
+      description:
+        input.description?.trim() || `Custom ${input.kind} extension registered in Studio.`,
       builtIn: false,
       details: {
         ...(input.styleFamily ? { styleFamily: input.styleFamily } : {}),
@@ -2999,14 +3158,24 @@ export class StudioStateStore {
           proposedNewComponents: input.proposedNewComponents ?? [],
         }
       : {
-          usedComponentIds: [this.state.activeSpec.components[0]?.id ?? 'Button', 'LegacyCustomCard'],
-          usedTokenRefs: [this.state.activeSpec.tokens[0]?.name ?? 'color.brand.primary', 'color.legacy.purple'],
+          usedComponentIds: [
+            this.state.activeSpec.components[0]?.id ?? 'Button',
+            'LegacyCustomCard',
+          ],
+          usedTokenRefs: [
+            this.state.activeSpec.tokens[0]?.name ?? 'color.brand.primary',
+            'color.legacy.purple',
+          ],
           inlineRawStyles: {
             backgroundColor: '#7c3aed',
             borderRadius: '24px',
           },
           proposedNewComponents: [
-            { name: 'PrimaryActionBtn', description: 'Clickable primary button trigger', props: ['label', 'disabled'] },
+            {
+              name: 'PrimaryActionBtn',
+              description: 'Clickable primary button trigger',
+              props: ['label', 'disabled'],
+            },
           ],
         };
 
@@ -3146,11 +3315,13 @@ export class StudioStateStore {
     };
   }
 
-  issueHumanApprovalToken(input: {
+  issueHumanApprovalToken(input: { reportId: string; issuedTo: string; ttlMs?: number }): {
+    token: string;
     reportId: string;
+    contentHash: string;
     issuedTo: string;
-    ttlMs?: number;
-  }): { token: string; reportId: string; contentHash: string; issuedTo: string; expiresAt: number } {
+    expiresAt: number;
+  } {
     this.syncSharedGovernanceStateFromDisk();
     const reportId = input.reportId.trim();
     const issuedTo = input.issuedTo.trim();
@@ -3186,9 +3357,7 @@ export class StudioStateStore {
     return { token, reportId, contentHash, issuedTo, expiresAt };
   }
 
-  decideApprovalReport(
-    input: SelfImprovementDecideInput & { humanApprovalToken?: string },
-  ): {
+  decideApprovalReport(input: SelfImprovementDecideInput & { humanApprovalToken?: string }): {
     report: ApprovalReport;
     reports: ApprovalReport[];
   } {
@@ -3304,7 +3473,9 @@ export class StudioStateStore {
     const confineOptInPath = (rawPath: string, label: string): string => {
       const trimmed = rawPath.trim();
       if (!trimmed) {
-        throw new Error(`Studio Scope B external opt-in "${label}" entries must be non-empty strings.`);
+        throw new Error(
+          `Studio Scope B external opt-in "${label}" entries must be non-empty strings.`,
+        );
       }
       const candidate = path.resolve(this.workspaceRoot, trimmed);
       const canonical = canonicalizeStudioPath(candidate, {
@@ -3323,7 +3494,8 @@ export class StudioStateStore {
       return canonical;
     };
 
-    const projectId = input.projectId?.trim() || this.state.externalOptIn.projectId || 'consumer-app';
+    const projectId =
+      input.projectId?.trim() || this.state.externalOptIn.projectId || 'consumer-app';
     const designSystemId = input.designSystemId?.trim() || this.state.activeSpec.id;
     const isolatedDir =
       input.dataDir !== undefined
@@ -3338,7 +3510,9 @@ export class StudioStateStore {
     }
     const confinedAllowedPaths = rawAllowedPaths.map((entry) => {
       if (typeof entry !== 'string') {
-        throw new Error('Studio Scope B external opt-in "allowedPaths" entries must be non-empty strings.');
+        throw new Error(
+          'Studio Scope B external opt-in "allowedPaths" entries must be non-empty strings.',
+        );
       }
       return confineOptInPath(entry, 'allowedPaths');
     });
@@ -3654,9 +3828,7 @@ export class StudioStateStore {
     const relFromWorkspace = insideWorkspace
       ? path.relative(canonicalWorkspaceRoot, canonicalCandidate)
       : '';
-    const relFromState = insideState
-      ? path.relative(canonicalStateDir, canonicalCandidate)
-      : '';
+    const relFromState = insideState ? path.relative(canonicalStateDir, canonicalCandidate) : '';
     if (
       hasProtectedBundleDirSegment(relFromWorkspace) ||
       hasProtectedBundleDirSegment(relFromState)
@@ -3680,7 +3852,9 @@ export class StudioStateStore {
       css: input.css,
       designMd: input.designMd !== undefined ? input.designMd : this.lastDesignMd,
       spec: input.spec ?? this.state.activeSpec,
-      direction: input.direction ?? (input.spec ? undefined : findDirectionOfSpec(this.state.projects, this.state.specOrigin)),
+      direction:
+        input.direction ??
+        (input.spec ? undefined : findDirectionOfSpec(this.state.projects, this.state.specOrigin)),
       archetype: input.archetype,
       colorPairs: input.colorPairs,
       evidence: input.evidence,
@@ -3719,7 +3893,12 @@ export class StudioStateStore {
   } {
     const action = input.action ?? 'generate';
     if (action === 'validate') {
-      const md = input.markdown !== undefined ? input.markdown : (input.designMd !== undefined ? input.designMd : this.lastDesignMd);
+      const md =
+        input.markdown !== undefined
+          ? input.markdown
+          : input.designMd !== undefined
+            ? input.designMd
+            : this.lastDesignMd;
       return {
         action: 'validate',
         validation: validateDesignMd(md),

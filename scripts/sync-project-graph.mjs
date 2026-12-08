@@ -520,10 +520,7 @@ const DECISION_COVERAGE_OVERRIDES = {
   Q15: {
     status: 'verified',
     milestone: 'M3 / M5 / M7',
-    code: [
-      'packages/design-intelligence/src/directions.ts',
-      'packages/studio-app/src/ui-html.ts',
-    ],
+    code: ['packages/design-intelligence/src/directions.ts', 'packages/studio-app/src/ui-html.ts'],
     docs: [
       'docs/interview/round-2.md#q15',
       'docs/release/current/VISUAL_INSPECTION.md',
@@ -656,7 +653,10 @@ const DECISION_COVERAGE_OVERRIDES = {
       'docs/release/current/VISUAL_INSPECTION.md',
       'docs/coverage/COVERAGE_MATRIX.md',
     ],
-    tests: ['packages/studio-app/tests/studio-app.test.ts', 'packages/mcp-server/tests/cli-and-runtime.test.ts'],
+    tests: [
+      'packages/studio-app/tests/studio-app.test.ts',
+      'packages/mcp-server/tests/cli-and-runtime.test.ts',
+    ],
     evidence: ['graph/project-graph.json', 'docs/release/current/VERIFICATION_REPORT.md'],
     evidenceSuites: ['M5', 'M6', 'M7'],
     gap: 'Shared local Studio workbench (distinct from consumer docs site) verified across all 7 tabs in real Chrome E2E and from extracted Claude/Codex runtime/studio-server.mjs.',
@@ -757,10 +757,7 @@ const DECISION_COVERAGE_OVERRIDES = {
   Q29: {
     status: 'verified',
     milestone: 'M3 / M5 / M7',
-    code: [
-      'packages/design-intelligence/src/evaluator.ts',
-      'scripts/verify-render-eval.mjs',
-    ],
+    code: ['packages/design-intelligence/src/evaluator.ts', 'scripts/verify-render-eval.mjs'],
     docs: ['docs/interview/round-3.md#q29', 'docs/coverage/COVERAGE_MATRIX.md'],
     tests: [
       'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
@@ -1101,10 +1098,7 @@ const DECISION_COVERAGE_OVERRIDES = {
   Q48: {
     status: 'verified',
     milestone: 'M3 / M5 / M7',
-    code: [
-      'packages/design-intelligence/src/evaluator.ts',
-      'scripts/verify-render-eval.mjs',
-    ],
+    code: ['packages/design-intelligence/src/evaluator.ts', 'scripts/verify-render-eval.mjs'],
     docs: ['docs/interview/round-3.md#q48', 'docs/coverage/COVERAGE_MATRIX.md'],
     tests: [
       'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
@@ -1117,10 +1111,7 @@ const DECISION_COVERAGE_OVERRIDES = {
   Q49: {
     status: 'partial',
     milestone: 'M3 / M7',
-    code: [
-      'packages/design-intelligence/src/evaluator.ts',
-      'scripts/verify-render-eval.mjs',
-    ],
+    code: ['packages/design-intelligence/src/evaluator.ts', 'scripts/verify-render-eval.mjs'],
     docs: [
       'docs/interview/round-3.md#q49',
       'docs/release/current/VISUAL_INSPECTION.md',
@@ -1266,10 +1257,7 @@ const DECISION_COVERAGE_OVERRIDES = {
   Q57: {
     status: 'verified',
     milestone: 'M4',
-    code: [
-      'packages/self-improvement/src/governance.ts',
-      'packages/self-improvement/src/loop.ts',
-    ],
+    code: ['packages/self-improvement/src/governance.ts', 'packages/self-improvement/src/loop.ts'],
     docs: ['docs/interview/round-4.md#q57', 'docs/coverage/COVERAGE_MATRIX.md'],
     tests: [
       'packages/self-improvement/tests/telemetry-and-governance.test.ts',
@@ -1410,10 +1398,7 @@ const DECISION_COVERAGE_OVERRIDES = {
   Q65: {
     status: 'verified',
     milestone: 'M1 / M4',
-    code: [
-      'packages/core-graph/src/failure-store.ts',
-      'packages/self-improvement/src/loop.ts',
-    ],
+    code: ['packages/core-graph/src/failure-store.ts', 'packages/self-improvement/src/loop.ts'],
     docs: ['docs/interview/round-4.md#q65', 'docs/coverage/COVERAGE_MATRIX.md'],
     tests: [
       'packages/core-graph/tests/ssot-inheritance-failure.test.ts',
@@ -1520,10 +1505,7 @@ function relPosix(filePath) {
  * @returns {string[]}
  */
 function findBrokenCoverageReferences(policies, decisions) {
-  const generatedRelPaths = new Set([
-    relPosix(graphOutputPath),
-    relPosix(coverageOutputPath),
-  ]);
+  const generatedRelPaths = new Set([relPosix(graphOutputPath), relPosix(coverageOutputPath)]);
   /** @type {string[]} */
   const broken = [];
 
@@ -1695,7 +1677,12 @@ function buildProjectGraphAndCoverage() {
         createdAt: interviewDate,
         updatedAt: interviewDate,
       });
-      store.addEdge({ source: urn, relation: 'depends_on', target: pkgUrn, createdAt: interviewDate });
+      store.addEdge({
+        source: urn,
+        relation: 'depends_on',
+        target: pkgUrn,
+        createdAt: interviewDate,
+      });
     }
 
     for (const testFile of testFiles) {
@@ -1754,7 +1741,12 @@ function buildProjectGraphAndCoverage() {
         version: '1.0.0',
       });
       if (store.hasNode(depUrn)) {
-        store.addEdge({ source: srcUrn, relation: 'depends_on', target: depUrn, createdAt: interviewDate });
+        store.addEdge({
+          source: srcUrn,
+          relation: 'depends_on',
+          target: depUrn,
+          createdAt: interviewDate,
+        });
       }
     }
   }
@@ -1913,7 +1905,8 @@ function buildProjectGraphAndCoverage() {
     slug: syncScriptRel,
     version: '1.0.0',
     title: 'sync-project-graph.mjs',
-    summary: 'Synchronizes interview baseline, workspace modules, knowledge v1.0.0, project graph JSON, and coverage matrix.',
+    summary:
+      'Synchronizes interview baseline, workspace modules, knowledge v1.0.0, project graph JSON, and coverage matrix.',
     status: 'verified',
     sourcePath: syncScriptRel,
     sha256: hashContent(readFileSync(path.join(rootDir, syncScriptRel))),
@@ -1935,7 +1928,8 @@ function buildProjectGraphAndCoverage() {
     slug: 'docs/coverage/COVERAGE_MATRIX.md',
     version: '1.0.0',
     title: 'Interview Coverage Matrix',
-    summary: 'Traceability matrix mapping U0-U5, P01-P06, and Q01-Q67 to code, docs, tests, evidence, and gaps.',
+    summary:
+      'Traceability matrix mapping U0-U5, P01-P06, and Q01-Q67 to code, docs, tests, evidence, and gaps.',
     status: 'verified',
     sourcePath: 'docs/coverage/COVERAGE_MATRIX.md',
     tags: ['coverage', 'auto-guarded'],
@@ -1991,11 +1985,31 @@ function buildProjectGraphAndCoverage() {
 
   // Register verification & benchmark scripts in project graph
   const extraScripts = [
-    { rel: 'scripts/verify-all.mjs', summary: 'Runs all automated end-to-end verification stages (including isolated upstream OSS source execution) and renders VERIFICATION_REPORT.md.' },
-    { rel: 'scripts/verify-upstream-benchmarks.mjs', summary: 'Compiles and executes real upstream MIT/Apache-2.0 OSS React components in an isolated temp sandbox under headless Chrome CDP with strict non-fallback reporting.' },
-    { rel: 'scripts/verify-render-eval.mjs', summary: 'Runs live headless Chrome CDP two-track runtime benchmarks, culture/typography/motion checks, browser improvement loop, and blind comparison.' },
-    { rel: 'scripts/verify-governance-evidence.mjs', summary: 'Audits live Orca orchestration receipts and orphan review-snapshot isolation against P04/P05/P06/Q47/Q64.' },
-    { rel: 'scripts/bench-rust-hotpath.mjs', summary: 'Verifies 12/12 byte-for-byte parity and A/A noise-controlled speedups for optional native/dss-fast Rust batch accelerator.' },
+    {
+      rel: 'scripts/verify-all.mjs',
+      summary:
+        'Runs all automated end-to-end verification stages (including isolated upstream OSS source execution) and renders VERIFICATION_REPORT.md.',
+    },
+    {
+      rel: 'scripts/verify-upstream-benchmarks.mjs',
+      summary:
+        'Compiles and executes real upstream MIT/Apache-2.0 OSS React components in an isolated temp sandbox under headless Chrome CDP with strict non-fallback reporting.',
+    },
+    {
+      rel: 'scripts/verify-render-eval.mjs',
+      summary:
+        'Runs live headless Chrome CDP two-track runtime benchmarks, culture/typography/motion checks, browser improvement loop, and blind comparison.',
+    },
+    {
+      rel: 'scripts/verify-governance-evidence.mjs',
+      summary:
+        'Audits live Orca orchestration receipts and orphan review-snapshot isolation against P04/P05/P06/Q47/Q64.',
+    },
+    {
+      rel: 'scripts/bench-rust-hotpath.mjs',
+      summary:
+        'Verifies 12/12 byte-for-byte parity and A/A noise-controlled speedups for optional native/dss-fast Rust batch accelerator.',
+    },
   ];
   for (const scriptInfo of extraScripts) {
     const abs = path.join(rootDir, scriptInfo.rel);
@@ -2076,7 +2090,8 @@ function buildProjectGraphAndCoverage() {
       slug: 'm1-core-graph-suite',
       version: '1.0.0',
       title: 'M1 Core Graph Build, Typecheck, Vitest & Graph Check Evidence',
-      summary: 'Verified via pnpm run build, pnpm run typecheck, pnpm test (@dss/core-graph), and pnpm run graph:check.',
+      summary:
+        'Verified via pnpm run build, pnpm run typecheck, pnpm test (@dss/core-graph), and pnpm run graph:check.',
       status: 'verified',
       sourcePath: 'packages/core-graph/tests/contracts-and-store.test.ts',
       tags: ['evidence', 'm1'],
@@ -2090,7 +2105,8 @@ function buildProjectGraphAndCoverage() {
       slug: 'm2-benchmark-pipeline-suite',
       version: '1.0.0',
       title: 'M2 Benchmark Pipeline & Knowledge v1.0.0 Verification Evidence',
-      summary: 'Verified via @dss/benchmark-pipeline Vitest suites, published knowledge/v1.0.0/* artifacts, and leak-free docs/benchmarks/* reports.',
+      summary:
+        'Verified via @dss/benchmark-pipeline Vitest suites, published knowledge/v1.0.0/* artifacts, and leak-free docs/benchmarks/* reports.',
       status: 'verified',
       sourcePath: 'packages/benchmark-pipeline/tests/analyzer-and-cross-compare.test.ts',
       tags: ['evidence', 'm2'],
@@ -2104,7 +2120,8 @@ function buildProjectGraphAndCoverage() {
       slug: 'm3-design-intelligence-suite',
       version: '1.0.0',
       title: 'M3 Design Intelligence Engine Verification Evidence',
-      summary: 'Verified via @dss/design-intelligence Vitest suites covering intake, architecture, craft, directions, bundle generation, and evaluation.',
+      summary:
+        'Verified via @dss/design-intelligence Vitest suites covering intake, architecture, craft, directions, bundle generation, and evaluation.',
       status: 'verified',
       sourcePath: 'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
       tags: ['evidence', 'm3'],
@@ -2118,7 +2135,8 @@ function buildProjectGraphAndCoverage() {
       slug: 'm4-integrations-self-improvement-suite',
       version: '1.0.0',
       title: 'M4 Integrations & Self-Improvement Verification Evidence',
-      summary: 'Verified via @dss/integrations and @dss/self-improvement Vitest suites covering Common Spec v1, Figma Flow 1.5.1, AI consumer, telemetry, governance, and self-improvement loop.',
+      summary:
+        'Verified via @dss/integrations and @dss/self-improvement Vitest suites covering Common Spec v1, Figma Flow 1.5.1, AI consumer, telemetry, governance, and self-improvement loop.',
       status: 'verified',
       sourcePath: 'packages/integrations/tests/figma-flow-adapter.test.ts',
       tags: ['evidence', 'm4'],
@@ -2132,7 +2150,8 @@ function buildProjectGraphAndCoverage() {
       slug: 'm5-studio-app-suite',
       version: '1.0.0',
       title: 'M5 Shared Local Studio Workbench & Headless Chrome E2E Evidence',
-      summary: 'Verified via @dss/studio-app Vitest suite and scripts/verify-studio-browser.mjs across all 7 tabs with 0 console errors and 30 Neon-inspected screenshots (23 Studio/direction + 7 render/eval captures).',
+      summary:
+        'Verified via @dss/studio-app Vitest suite and scripts/verify-studio-browser.mjs across all 7 tabs with 0 console errors and 30 Neon-inspected screenshots (23 Studio/direction + 7 render/eval captures).',
       status: 'verified',
       sourcePath: 'packages/studio-app/tests/studio-app.test.ts',
       tags: ['evidence', 'm5'],
@@ -2146,7 +2165,8 @@ function buildProjectGraphAndCoverage() {
       slug: 'm6-mcp-cli-suite',
       version: '1.0.0',
       title: 'M6/M9 MCP Server (48 Tools), CLI & Plugin Manifests Verification Evidence',
-      summary: 'Verified via @dss/mcp-server Vitest suites and isolated Claude Code & Codex host recognition + extracted stdio JSON-RPC checks.',
+      summary:
+        'Verified via @dss/mcp-server Vitest suites and isolated Claude Code & Codex host recognition + extracted stdio JSON-RPC checks.',
       status: 'verified',
       sourcePath: 'packages/mcp-server/tests/mcp-stdio.test.ts',
       tags: ['evidence', 'm6'],
@@ -2160,7 +2180,8 @@ function buildProjectGraphAndCoverage() {
       slug: 'm7-packaging-e2e-suite',
       version: '1.0.0',
       title: 'M7 Reproducible Packager, Leak Scanner, Render/Eval, Governance & Host Verification',
-      summary: 'Verified via @dss/plugin-packager Vitest suite, dual-build byte-identical ZIPs, leak scanner, consumer React tsc + Chrome keyboard E2E, render/eval suite, governance audit, and 10-stage scripts/verify-all.mjs.',
+      summary:
+        'Verified via @dss/plugin-packager Vitest suite, dual-build byte-identical ZIPs, leak scanner, consumer React tsc + Chrome keyboard E2E, render/eval suite, governance audit, and 10-stage scripts/verify-all.mjs.',
       status: 'verified',
       sourcePath: 'packages/plugin-packager/tests/packager.test.ts',
       tags: ['evidence', 'm7'],
@@ -2173,38 +2194,69 @@ function buildProjectGraphAndCoverage() {
   const linkCoverage = (targetId, cov) => {
     const targetUrn = baseline.idToUrn[targetId];
     if (!targetUrn) return;
-    store.addEdge({ source: coverageDocUrn, relation: 'documents', target: targetUrn, createdAt: interviewDate });
+    store.addEdge({
+      source: coverageDocUrn,
+      relation: 'documents',
+      target: targetUrn,
+      createdAt: interviewDate,
+    });
     for (const codePath of cov.code) {
       const codeUrn = filePathToUrn.get(codePath);
       if (codeUrn) {
-        store.addEdge({ source: codeUrn, relation: 'implements', target: targetUrn, createdAt: interviewDate });
+        store.addEdge({
+          source: codeUrn,
+          relation: 'implements',
+          target: targetUrn,
+          createdAt: interviewDate,
+        });
       }
     }
     for (const docPath of cov.docs) {
       const cleanDocPath = docPath.split('#')[0];
       const docUrn = filePathToUrn.get(cleanDocPath);
       if (docUrn) {
-        store.addEdge({ source: docUrn, relation: 'documents', target: targetUrn, createdAt: interviewDate });
+        store.addEdge({
+          source: docUrn,
+          relation: 'documents',
+          target: targetUrn,
+          createdAt: interviewDate,
+        });
       }
     }
     for (const testPath of cov.tests) {
       const testUrn = filePathToUrn.get(testPath);
       if (testUrn) {
-        store.addEdge({ source: testUrn, relation: 'tests', target: targetUrn, createdAt: interviewDate });
+        store.addEdge({
+          source: testUrn,
+          relation: 'tests',
+          target: targetUrn,
+          createdAt: interviewDate,
+        });
       }
     }
     for (const evidencePath of cov.evidence) {
       const evidenceArtifactUrn = filePathToUrn.get(evidencePath);
       if (evidenceArtifactUrn) {
-        store.addEdge({ source: evidenceArtifactUrn, relation: 'references', target: targetUrn, createdAt: interviewDate });
+        store.addEdge({
+          source: evidenceArtifactUrn,
+          relation: 'references',
+          target: targetUrn,
+          createdAt: interviewDate,
+        });
       }
     }
     if (cov.status === 'verified') {
-      const suites = cov.evidenceSuites && cov.evidenceSuites.length > 0 ? cov.evidenceSuites : ['M1'];
+      const suites =
+        cov.evidenceSuites && cov.evidenceSuites.length > 0 ? cov.evidenceSuites : ['M1'];
       for (const suiteKey of suites) {
         const suiteUrn = evidenceSuiteUrns[suiteKey];
         if (suiteUrn) {
-          store.addEdge({ source: suiteUrn, relation: 'verifies', target: targetUrn, createdAt: interviewDate });
+          store.addEdge({
+            source: suiteUrn,
+            relation: 'verifies',
+            target: targetUrn,
+            createdAt: interviewDate,
+          });
         }
       }
     }
@@ -2231,7 +2283,8 @@ function buildProjectGraphAndCoverage() {
       const codeCell = cov.code.length > 0 ? cov.code.map((c) => `\`${c}\``).join(', ') : '-';
       const docsCell = cov.docs.length > 0 ? cov.docs.map((doc) => `\`${doc}\``).join(', ') : '-';
       const testsCell = cov.tests.length > 0 ? cov.tests.map((t) => `\`${t}\``).join(', ') : '-';
-      const evidenceCell = cov.evidence.length > 0 ? cov.evidence.map((e) => `\`${e}\``).join(', ') : '-';
+      const evidenceCell =
+        cov.evidence.length > 0 ? cov.evidence.map((e) => `\`${e}\``).join(', ') : '-';
       return `| ${d.id} | R${d.round} | ${d.topic} | \`${cov.status}\` | ${cov.milestone} | ${codeCell} | ${docsCell} | ${testsCell} | ${evidenceCell} | ${cov.gap} |`;
     });
 
@@ -2244,7 +2297,8 @@ function buildProjectGraphAndCoverage() {
       const codeCell = cov.code.map((c) => `\`${c}\``).join(', ');
       const docsCell = cov.docs.map((doc) => `\`${doc}\``).join(', ');
       const testsCell = cov.tests.length > 0 ? cov.tests.map((t) => `\`${t}\``).join(', ') : '-';
-      const evidenceCell = cov.evidence.length > 0 ? cov.evidence.map((e) => `\`${e}\``).join(', ') : '-';
+      const evidenceCell =
+        cov.evidence.length > 0 ? cov.evidence.map((e) => `\`${e}\``).join(', ') : '-';
       return `| ${p.id} | ${p.title} | \`${cov.status}\` | ${cov.milestone} | ${codeCell} | ${docsCell} | ${testsCell} | ${evidenceCell} | ${cov.gap} |`;
     });
 
@@ -2406,9 +2460,13 @@ if (isCheckMode) {
     for (const [blockId, expectedContent] of Object.entries(autoBlocks)) {
       const actualContent = byId.get(blockId);
       if (actualContent === undefined) {
-        failures.push(`Missing guarded auto-block "${blockId}" in ${relPosix(coverageOutputPath)}.`);
+        failures.push(
+          `Missing guarded auto-block "${blockId}" in ${relPosix(coverageOutputPath)}.`,
+        );
       } else if (actualContent.trim() !== expectedContent.trim()) {
-        failures.push(`Guarded auto-block "${blockId}" in ${relPosix(coverageOutputPath)} is out of sync. Run "pnpm run graph:sync".`);
+        failures.push(
+          `Guarded auto-block "${blockId}" in ${relPosix(coverageOutputPath)} is out of sync. Run "pnpm run graph:sync".`,
+        );
       }
     }
   }

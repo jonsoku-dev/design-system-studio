@@ -1,14 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { formatGraphUrn, TripleGraphStore, type DesignSystemSpec } from '@dss/core-graph';
+import { type DesignSystemSpec, formatGraphUrn, TripleGraphStore } from '@dss/core-graph';
 import {
   buildNativeEditPlan,
   DEFAULT_RESTRICTIVE_FIGMA_POLICY,
   FIGMA_FLOW_NATIVE_EDIT_PLAN_SCHEMA,
+  type FigmaPermissionPolicy,
   ingestLiveChangeSync,
   PermissionDeniedError,
   reconcileOfflineDisconnect,
-  type FigmaPermissionPolicy,
 } from '@dss/integrations';
+import { describe, expect, it } from 'vitest';
 
 function makeSpec(): DesignSystemSpec {
   const colorUrn = formatGraphUrn({
@@ -88,7 +88,15 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
     writeEnabled: true,
     liveSyncEnabled: true,
     allowedFileKeys: ['FILE_ALLOWED_1'],
-    allowedOperations: ['read', 'inspect', 'live-sync', 'build-plan', 'write', 'apply', 'asset-export'],
+    allowedOperations: [
+      'read',
+      'inspect',
+      'live-sync',
+      'build-plan',
+      'write',
+      'apply',
+      'asset-export',
+    ],
     includeTextOptIn: false,
   };
 
@@ -200,8 +208,24 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
     const radiusUrn = spec.tokens[1]!.urn!;
     const buttonUrn = spec.components[0]!.urn!;
     store.upsertNodes([
-      { id: radiusUrn, scope: 'design-system', kind: 'DesignToken', slug: 'radius.button', version: '1.0.0', title: 'Button Radius', status: 'verified' },
-      { id: buttonUrn, scope: 'design-system', kind: 'Component', slug: 'button', version: '1.0.0', title: 'Button', status: 'verified' },
+      {
+        id: radiusUrn,
+        scope: 'design-system',
+        kind: 'DesignToken',
+        slug: 'radius.button',
+        version: '1.0.0',
+        title: 'Button Radius',
+        status: 'verified',
+      },
+      {
+        id: buttonUrn,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'button',
+        version: '1.0.0',
+        title: 'Button',
+        status: 'verified',
+      },
     ]);
     store.addEdge({ source: buttonUrn, relation: 'depends_on', target: radiusUrn });
 
@@ -353,7 +377,9 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
     expect(reconciled.bothChangedPaths).toEqual(['tokens.radius.button']);
 
     // Remote-only figma-owned color + local-only spacing both auto-merge
-    expect(reconciled.reconciledSpec.tokens.find((t) => t.id === 'color.brand.primary')?.value).toBe('#1133CC');
+    expect(
+      reconciled.reconciledSpec.tokens.find((t) => t.id === 'color.brand.primary')?.value,
+    ).toBe('#1133CC');
     expect(reconciled.reconciledSpec.tokens.find((t) => t.id === 'spacing.pad')?.value).toBe(24);
 
     // Diverged shared property surfaces as unresolved conflict
@@ -459,16 +485,16 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
     expect(reconciled.offlineEvents.filter((e) => e.kind === 'deleted')).toHaveLength(3);
 
     // Figma-owned remote deletion applied cleanly; shared delete-vs-edit surfaces as conflict
-    expect(reconciled.reconciledSpec.tokens.find((t) => t.id === 'color.brand.primary')).toBeUndefined();
+    expect(
+      reconciled.reconciledSpec.tokens.find((t) => t.id === 'color.brand.primary'),
+    ).toBeUndefined();
     expect(reconciled.mergeResult.conflicts).toHaveLength(1);
     expect(reconciled.mergeResult.conflicts[0]?.propertyPath).toBe('tokens.radius.button');
   });
 
   it('does NOT mutate token values when listener_status is stopped, epoch reset, and graph hash mismatch trigger clean apply blocked (M9)', () => {
     const spec = makeSpec();
-    spec.tokens = spec.tokens.map((t) =>
-      t.id === 'spacing.pad' ? { ...t, value: 8 } : t,
-    );
+    spec.tokens = spec.tokens.map((t) => (t.id === 'spacing.pad' ? { ...t, value: 8 } : t));
 
     const res = ingestLiveChangeSync(
       {

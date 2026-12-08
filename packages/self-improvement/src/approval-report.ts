@@ -3,11 +3,11 @@ import type { GraphUrn } from '@dss/core-graph';
 import {
   assertSeparationOfPowers,
   evaluateActionPolicy,
+  type GovernanceActionCategory,
+  type GovernanceActorRecord,
   isNonHumanApproverId,
   normalizeActorId,
   SeparationOfPowersError,
-  type GovernanceActionCategory,
-  type GovernanceActorRecord,
 } from './governance.js';
 
 export const APPROVAL_REPORT_STATUSES = [
@@ -142,12 +142,7 @@ export const VALID_APPROVAL_TRANSITIONS: Readonly<
     'needs_improvement',
     'rejected',
   ] as const),
-  needs_improvement: Object.freeze([
-    'pending',
-    'discussing',
-    'rejected',
-    'on_hold',
-  ] as const),
+  needs_improvement: Object.freeze(['pending', 'discussing', 'rejected', 'on_hold'] as const),
   approved: Object.freeze([] as const),
   rejected: Object.freeze([] as const),
 });
@@ -252,9 +247,7 @@ export function mergeScannedApprovalReports(
 ): MergeScannedApprovalReportsResult {
   const merged = new Map<string, ApprovalReport>();
   const existingList: Iterable<ApprovalReport> =
-    existing instanceof Map
-      ? existing.values()
-      : (existing as readonly ApprovalReport[]);
+    existing instanceof Map ? existing.values() : (existing as readonly ApprovalReport[]);
   for (const report of existingList) {
     merged.set(report.id, report);
   }
@@ -517,7 +510,8 @@ export function renderApprovalReportMarkdown(report: ApprovalReport): string {
     '| Metric | Before | After |',
     '|---|---:|---:|',
     ...report.beforeAfterMetrics.map(
-      (m) => `| ${m.label} | ${m.before}${m.unit ? ` ${m.unit}` : ''} | ${m.after}${m.unit ? ` ${m.unit}` : ''} |`,
+      (m) =>
+        `| ${m.label} | ${m.before}${m.unit ? ` ${m.unit}` : ''} | ${m.after}${m.unit ? ` ${m.unit}` : ''} |`,
     ),
     '',
     '## Remaining Risks',

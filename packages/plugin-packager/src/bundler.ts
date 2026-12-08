@@ -4,11 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { generateDeterministicPluginIconPng } from './png-icon.js';
-import type {
-  BundledRuntimeArtifact,
-  BundleRuntimeOptions,
-  BundleRuntimeResult,
-} from './types.js';
+import type { BundledRuntimeArtifact, BundleRuntimeOptions, BundleRuntimeResult } from './types.js';
 
 interface EsbuildOutputFile {
   path: string;
@@ -91,9 +87,7 @@ function assertZeroMachinePaths(bundleText: string, relativePath: string): void 
   for (const check of forbiddenPatterns) {
     const match = check.regex.exec(bundleText);
     if (match) {
-      throw new Error(
-        `Bundled artifact "${relativePath}" leaked ${check.label}: "${match[0]}"`,
-      );
+      throw new Error(`Bundled artifact "${relativePath}" leaked ${check.label}: "${match[0]}"`);
     }
   }
 }

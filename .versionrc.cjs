@@ -15,16 +15,21 @@ module.exports = {
       filename: 'packages/plugin-packager/src/zip-builder.ts',
       updater: {
         ...releaseDate,
-        writeVersion: (contents) => releaseDate.writeVersion(contents, new Date().toISOString().slice(0, 10)),
+        writeVersion: (contents) =>
+          releaseDate.writeVersion(contents, new Date().toISOString().slice(0, 10)),
       },
     },
   ],
-  header: '# 변경 이력\n\n커밋 기록에서 자동으로 만듭니다. 규칙은 [CONTRIBUTING.md](./CONTRIBUTING.md)에 있습니다.\n',
+  header:
+    '# 변경 이력\n\n커밋 기록에서 자동으로 만듭니다. 규칙은 [CONTRIBUTING.md](./CONTRIBUTING.md)에 있습니다.\n',
   types: [
     { type: 'feat', section: '새 기능' },
     { type: 'fix', section: '고친 문제' },
     { type: 'perf', section: '성능 개선' },
     { type: 'revert', section: '되돌린 변경' },
-    ...['build', 'chore', 'ci', 'docs', 'refactor', 'style', 'test'].map((type) => ({ type, hidden: true })),
+    ...['build', 'chore', 'ci', 'docs', 'refactor', 'style', 'test'].map((type) => ({
+      type,
+      hidden: true,
+    })),
   ],
 };

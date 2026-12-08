@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type BenchmarkRuntimeReport,
   buildBenchmarkRuntimeSpecimens,
   buildRestrictedReferenceRuntimeItems,
   renderRuntimeBenchmarksMarkdown,
   scanKnowledgeForLeaks,
-  type BenchmarkRuntimeReport,
 } from '../src/index.js';
 
 describe('Q06 & Q41 clean-room benchmark runtime specimens', () => {
@@ -31,7 +31,9 @@ describe('Q06 & Q41 clean-room benchmark runtime specimens', () => {
       expect(spec.html).toContain('aria-modal="true"');
       expect(spec.html).toContain('prefers-reduced-motion: reduce');
       expect(spec.html).toContain('transition-property: transform, opacity');
-      expect(spec.html).not.toMatch(/\/Users\/|\/home\/|\.benchmark-workspace|toss-tds|line-design-system/i);
+      expect(spec.html).not.toMatch(
+        /\/Users\/|\/home\/|\.benchmark-workspace|toss-tds|line-design-system/i,
+      );
       docs[`specimen-${spec.libraryId}.html`] = spec.html;
     }
 
@@ -78,7 +80,8 @@ describe('Q06 & Q41 clean-room benchmark runtime specimens', () => {
     const report: BenchmarkRuntimeReport = {
       schemaVersion: '1.0.0',
       generatedAt: '2026-12-06T00:00:00.000Z',
-      methodology: 'Two-track runtime evaluation separating real upstream source builds from clean-room control specimens.',
+      methodology:
+        'Two-track runtime evaluation separating real upstream source builds from clean-room control specimens.',
       viewportDesktop: '1440x900',
       viewportMobile: '390x844',
       upstreamSourceExecution: {
@@ -131,7 +134,8 @@ describe('Q06 & Q41 clean-room benchmark runtime specimens', () => {
             licenseSpdx: 'MIT',
             compiledUpstreamEntries: [],
             attemptedUpstreamEntries: ['packages/core/src/Button/index.ts'],
-            unverifiedReason: 'Missing build-time generated i18n modules and StyleX Babel transform.',
+            unverifiedReason:
+              'Missing build-time generated i18n modules and StyleX Babel transform.',
             bundleSizeBytes: null,
             domNodeCount: null,
             interactiveControlCount: null,
@@ -176,9 +180,15 @@ describe('Q06 & Q41 clean-room benchmark runtime specimens', () => {
 
     const md = renderRuntimeBenchmarksMarkdown(report);
     expect(md).toContain('# OSS Pattern Runtime Benchmarks');
-    expect(md).toContain('## 1. Real Upstream OSS Source Execution & Build Results (Permitted MIT / Apache-2.0)');
-    expect(md).toContain('## 2. Clean-Room Reconstructed Behavioral Specimens (Non-Upstream Control)');
-    expect(md).toContain('## 3. Restricted Proprietary References (Unexecuted / Metadata-Only, Q44)');
+    expect(md).toContain(
+      '## 1. Real Upstream OSS Source Execution & Build Results (Permitted MIT / Apache-2.0)',
+    );
+    expect(md).toContain(
+      '## 2. Clean-Room Reconstructed Behavioral Specimens (Non-Upstream Control)',
+    );
+    expect(md).toContain(
+      '## 3. Restricted Proprietary References (Unexecuted / Metadata-Only, Q44)',
+    );
     expect(md).toContain('real-upstream-source-build');
     expect(md).toContain('unverified-upstream-build');
     expect(md).toContain('clean-room-reconstructed-specimen');

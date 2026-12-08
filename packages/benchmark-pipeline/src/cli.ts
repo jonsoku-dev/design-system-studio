@@ -2,18 +2,9 @@ import path from 'node:path';
 import { analyzeOssRepository, analyzeRestrictedReference } from './analyzer.js';
 import { buildCrossComparisonReport } from './cross-compare.js';
 import { cloneBenchmarks, resolveSafeWorkspaceDir } from './downloader.js';
-import {
-  publishKnowledgeBundle,
-  scanKnowledgeForLeaks,
-} from './knowledge-publisher.js';
-import {
-  inspectRepoLicense,
-  inspectRestrictedReference,
-} from './license-inspector.js';
-import {
-  DEFAULT_OSS_BENCHMARKS,
-  DEFAULT_RESTRICTED_REFERENCES,
-} from './registry.js';
+import { publishKnowledgeBundle, scanKnowledgeForLeaks } from './knowledge-publisher.js';
+import { inspectRepoLicense, inspectRestrictedReference } from './license-inspector.js';
+import { DEFAULT_OSS_BENCHMARKS, DEFAULT_RESTRICTED_REFERENCES } from './registry.js';
 import type {
   LibraryAnalysisResult,
   LicenseInspectionResult,
@@ -68,13 +59,9 @@ export function runBenchmarkPipeline(
     const license = inspectRepoLicense(target, repoDir);
     licenses.push(license);
 
-    const analysis = analyzeOssRepository(
-      target,
-      repoDir,
-      outcome.entry.commitSha,
-      license,
-      { branch: outcome.entry.branch ?? undefined },
-    );
+    const analysis = analyzeOssRepository(target, repoDir, outcome.entry.commitSha, license, {
+      branch: outcome.entry.branch ?? undefined,
+    });
     analyses.push(analysis);
   }
 

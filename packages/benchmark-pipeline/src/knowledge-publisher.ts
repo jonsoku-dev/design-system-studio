@@ -1,28 +1,28 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  type BenchmarkSourceSummary,
+  type DecisionRationale,
   formatGraphUrn,
+  type GraphDocument,
+  type GraphNode,
   hashContent,
+  type KnowledgeCatalog,
+  type KnowledgePatternEntry,
   renderGuardedBlock,
   TripleGraphStore,
   updateGuardedBlocks,
-  type BenchmarkSourceSummary,
-  type DecisionRationale,
-  type GraphDocument,
-  type GraphNode,
-  type KnowledgeCatalog,
-  type KnowledgePatternEntry,
 } from '@dss/core-graph';
 import { assertPublicExportSafe } from './custom-registry.js';
 import {
-  Q41_DIMENSIONS,
-  Q42_COMPARISON_AXES,
   type CrossComparisonReport,
   type LeakFinding,
   type LeakScanResult,
   type LibraryAnalysisResult,
   type LicenseInspectionResult,
   type PublishedKnowledgeBundle,
+  Q41_DIMENSIONS,
+  Q42_COMPARISON_AXES,
 } from './types.js';
 
 const LOCAL_ABSOLUTE_PATH_PATTERNS: readonly RegExp[] = [
@@ -41,10 +41,7 @@ const LOCAL_ABSOLUTE_PATH_PATTERNS: readonly RegExp[] = [
 const WORKSPACE_LEAK_REGEX = /\.benchmark-workspace(?:\/|\\\\|\\)[A-Za-z0-9._-]+/;
 const NON_PUBLIC_VISIBILITY_REGEX = /"visibility"\s*:\s*"(personal|private)"/;
 
-const RESTRICTED_SOURCE_IDS: ReadonlySet<string> = new Set([
-  'toss-tds',
-  'line-design-system',
-]);
+const RESTRICTED_SOURCE_IDS: ReadonlySet<string> = new Set(['toss-tds', 'line-design-system']);
 
 const RESTRICTED_IMPORT_OR_TOKEN_PATTERNS: readonly RegExp[] = [
   /\b(?:from|require\s*\()\s*['"`]@(?:toss\/tds|toss\/design-system|line\/design-system|linecorp\/)/i,
@@ -85,9 +82,7 @@ export function buildKnowledgeCatalog(
     redistributable: lib.redistributable,
     visibility: lib.visibility,
     analyzedAt: lib.analyzedAt,
-    componentsAnalyzed: lib.redistributable
-      ? lib.components.map((c) => c.canonicalName)
-      : [],
+    componentsAnalyzed: lib.redistributable ? lib.components.map((c) => c.canonicalName) : [],
     summary: lib.summary,
     urn: formatGraphUrn({
       scope: 'knowledge',
@@ -192,7 +187,11 @@ export function buildKnowledgeGraphStore(
       status: 'verified',
       sourcePath: `docs/benchmarks/libraries/${lib.slug}.md`,
       sha256: hashContent(`${lib.sourceId}:${lib.commitSha}:${lib.license.spdxId}`),
-      tags: [lib.category, lib.license.spdxId, lib.redistributable ? 'redistributable' : 'restricted'],
+      tags: [
+        lib.category,
+        lib.license.spdxId,
+        lib.redistributable ? 'redistributable' : 'restricted',
+      ],
       metadata: {
         sourceId: lib.sourceId,
         repoOrUrl: lib.repoOrUrl,
@@ -202,9 +201,7 @@ export function buildKnowledgeGraphStore(
         licenseClassification: lib.license.classification,
         redistributable: lib.redistributable,
         visibility: lib.visibility,
-        componentsAnalyzed: lib.redistributable
-          ? lib.components.map((c) => c.canonicalName)
-          : [],
+        componentsAnalyzed: lib.redistributable ? lib.components.map((c) => c.canonicalName) : [],
       },
       createdAt: lib.analyzedAt,
       updatedAt: lib.analyzedAt,
@@ -421,9 +418,7 @@ function renderBenchmarksReadme(
     .sort((a, b) => a.sourceId.localeCompare(b.sourceId))
     .map((lib) => {
       const ref =
-        lib.commitSha === 'reference-only'
-          ? 'reference-only'
-          : `\`${lib.commitSha.slice(0, 12)}\``;
+        lib.commitSha === 'reference-only' ? 'reference-only' : `\`${lib.commitSha.slice(0, 12)}\``;
       const compCount = lib.redistributable
         ? `${lib.components.length}/${comparisons.coreComponents.length}`
         : '0 (restricted)';
@@ -489,7 +484,9 @@ function renderComparisonMatrixDoc(report: CrossComparisonReport): string {
   for (const comp of report.comparisons) {
     lines.push(`## ${comp.component}`);
     lines.push('');
-    lines.push('| Library | Category | Supported | API Design | Accessibility | Styling / Variants | Extensibility |');
+    lines.push(
+      '| Library | Category | Supported | API Design | Accessibility | Styling / Variants | Extensibility |',
+    );
     lines.push('|---|---|---|---|---|---|---|');
     for (const cell of comp.libraries) {
       const esc = (v: string): string => v.replace(/\|/g, '\\|');
@@ -509,10 +506,7 @@ function renderComparisonMatrixDoc(report: CrossComparisonReport): string {
   return `${lines.join('\n').trimEnd()}\n`;
 }
 
-function renderLicensesDoc(
-  version: string,
-  licenses: readonly LicenseInspectionResult[],
-): string {
+function renderLicensesDoc(version: string, licenses: readonly LicenseInspectionResult[]): string {
   const lines: string[] = [
     `# Benchmark License & Redistribution Audit (v${version})`,
     '',
@@ -537,7 +531,9 @@ function renderLicensesDoc(
     lines.push(`- **License**: ${lic.licenseName} (\`${lic.spdxId}\`)`);
     lines.push(`- **Classification**: \`${lic.classification}\``);
     lines.push(`- **Allow Source Code Copy**: \`${String(lic.guardRules.allowSourceCodeCopy)}\``);
-    lines.push(`- **Allow Asset Redistribution**: \`${String(lic.guardRules.allowAssetRedistribution)}\``);
+    lines.push(
+      `- **Allow Asset Redistribution**: \`${String(lic.guardRules.allowAssetRedistribution)}\``,
+    );
     lines.push(
       `- **Allow Abstract Knowledge Publication**: \`${String(lic.guardRules.allowAbstractKnowledgePublication)}\``,
     );
@@ -597,7 +593,12 @@ function renderLibraryDoc(lib: LibraryAnalysisResult, version: string): string {
     lines.push('|---|---|---|---|---|');
     for (const comp of lib.components) {
       lines.push(
-        `| ${comp.canonicalName} | ${comp.sourceFiles.slice(0, 2).map((f) => `\`${f}\``).join(', ')} | ${comp.propsDetected.slice(0, 6).join(', ') || '-'} | ${comp.ariaAttributes.slice(0, 5).join(', ') || '-'} | ${comp.keyboardInteractions.slice(0, 5).join(', ') || '-'} |`,
+        `| ${comp.canonicalName} | ${comp.sourceFiles
+          .slice(0, 2)
+          .map((f) => `\`${f}\``)
+          .join(
+            ', ',
+          )} | ${comp.propsDetected.slice(0, 6).join(', ') || '-'} | ${comp.ariaAttributes.slice(0, 5).join(', ') || '-'} | ${comp.keyboardInteractions.slice(0, 5).join(', ') || '-'} |`,
       );
     }
     lines.push('');
@@ -645,11 +646,7 @@ function collectFilesRecursive(dirPath: string): string[] {
   return results.sort();
 }
 
-function checkRestrictedContentText(
-  location: string,
-  text: string,
-  findings: LeakFinding[],
-): void {
+function checkRestrictedContentText(location: string, text: string, findings: LeakFinding[]): void {
   for (const rx of RESTRICTED_IMPORT_OR_TOKEN_PATTERNS) {
     const match = rx.exec(text);
     if (match) {
@@ -849,8 +846,7 @@ function scanComparisonsStructured(
 ): void {
   for (const comp of report.comparisons) {
     for (const cell of comp.libraries) {
-      const isRestricted =
-        !cell.redistributable || RESTRICTED_SOURCE_IDS.has(cell.sourceId);
+      const isRestricted = !cell.redistributable || RESTRICTED_SOURCE_IDS.has(cell.sourceId);
       if (!isRestricted) continue;
 
       if (cell.redistributable) {
@@ -1000,9 +996,7 @@ function scanAnalysesStructured(
   }
 }
 
-export function publishKnowledgeBundle(
-  options: PublishKnowledgeOptions,
-): PublishedKnowledgeBundle {
+export function publishKnowledgeBundle(options: PublishKnowledgeOptions): PublishedKnowledgeBundle {
   const version = (options.version ?? '1.0.0').replace(/^v/i, '');
   const generatedAt = (options.now ?? (() => new Date().toISOString()))();
   const repoRoot = path.resolve(options.repoRoot);
@@ -1029,9 +1023,7 @@ export function publishKnowledgeBundle(
   const analysesJson = `${JSON.stringify(options.analyses, null, 2)}\n`;
 
   const readmePath = path.join(docsDir, 'README.md');
-  const existingReadme = existsSync(readmePath)
-    ? readFileSync(readmePath, 'utf8')
-    : null;
+  const existingReadme = existsSync(readmePath) ? readFileSync(readmePath, 'utf8') : null;
   const readmeMd = renderBenchmarksReadme(
     existingReadme,
     version,
@@ -1042,9 +1034,7 @@ export function publishKnowledgeBundle(
   const matrixMd = renderComparisonMatrixDoc(options.comparisons);
   const licensesMd = renderLicensesDoc(version, options.licenses);
 
-  const sortedAnalyses = [...options.analyses].sort((a, b) =>
-    a.slug.localeCompare(b.slug),
-  );
+  const sortedAnalyses = [...options.analyses].sort((a, b) => a.slug.localeCompare(b.slug));
   const libraryDocs = sortedAnalyses.map((lib) => {
     const absPath = path.join(librariesDir, `${lib.slug}.md`);
     return {

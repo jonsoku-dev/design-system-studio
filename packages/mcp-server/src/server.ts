@@ -1,23 +1,19 @@
 import { getExplorerSummary } from '@dss/core-graph';
-import {
-  JSON_RPC_ERRORS,
-  StdioJsonRpcTransport,
-  makeErrorResponse,
-  type JsonRpcRequest,
-  type JsonRpcResponse,
-  type StdioTransportOptions,
-} from './stdio-transport.js';
 import { cleanupIsolatedTempSandbox } from './runtime-paths.js';
 import {
-  createRuntimeState,
   type CreateRuntimeStateOptions,
+  createRuntimeState,
   type StudioRuntimeState,
 } from './state.js';
 import {
-  createToolRegistry,
-  type McpToolDefinition,
-  type RegisteredMcpTool,
-} from './tools.js';
+  JSON_RPC_ERRORS,
+  type JsonRpcRequest,
+  type JsonRpcResponse,
+  makeErrorResponse,
+  StdioJsonRpcTransport,
+  type StdioTransportOptions,
+} from './stdio-transport.js';
+import { createToolRegistry, type McpToolDefinition, type RegisteredMcpTool } from './tools.js';
 
 export const MCP_SERVER_NAME = 'design-system-studio';
 export const MCP_SERVER_VERSION = '1.0.1';
@@ -40,7 +36,10 @@ export interface McpServerInstance {
   listTools: () => McpToolDefinition[];
   listResources: () => McpResourceDescriptor[];
   readResource: (uri: string) => { uri: string; mimeType: string; text: string };
-  callTool: (name: string, args?: Record<string, unknown>) => Promise<{
+  callTool: (
+    name: string,
+    args?: Record<string, unknown>,
+  ) => Promise<{
     content: Array<{ type: 'text'; text: string }>;
     structuredContent?: unknown;
     isError?: boolean;
@@ -92,8 +91,7 @@ export function createMcpServer(options: CreateMcpServerOptions = {}): McpServer
   const state = options.state ?? createRuntimeState(options);
   const tools = createToolRegistry();
 
-  const listTools = (): McpToolDefinition[] =>
-    [...tools.values()].map((entry) => entry.definition);
+  const listTools = (): McpToolDefinition[] => [...tools.values()].map((entry) => entry.definition);
 
   const listResources = (): McpResourceDescriptor[] => [...RESOURCES];
 
@@ -222,7 +220,11 @@ export function createMcpServer(options: CreateMcpServerOptions = {}): McpServer
       case 'tools/call': {
         const toolName = typeof params?.['name'] === 'string' ? params['name'] : '';
         if (!toolName) {
-          return makeErrorResponse(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'tools/call requires "name".');
+          return makeErrorResponse(
+            id,
+            JSON_RPC_ERRORS.INVALID_PARAMS,
+            'tools/call requires "name".',
+          );
         }
         const toolArgs =
           typeof params?.['arguments'] === 'object' &&
@@ -258,7 +260,11 @@ export function createMcpServer(options: CreateMcpServerOptions = {}): McpServer
       case 'resources/read': {
         const uri = typeof params?.['uri'] === 'string' ? params['uri'] : '';
         if (!uri) {
-          return makeErrorResponse(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'resources/read requires "uri".');
+          return makeErrorResponse(
+            id,
+            JSON_RPC_ERRORS.INVALID_PARAMS,
+            'resources/read requires "uri".',
+          );
         }
         try {
           const item = readResource(uri);

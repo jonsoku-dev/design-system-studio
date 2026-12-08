@@ -1,9 +1,9 @@
 import {
   ChangeDetector,
-  mergeSpecChanges,
   type ChangeEvent,
   type DesignSystemSpec,
   type GraphUrn,
+  mergeSpecChanges,
   type OfflineReconciliationReport,
   type PropertyEditProposal,
   type PropertyOwnership,
@@ -300,7 +300,9 @@ function validateAssetExchangePlan(plan: FigmaAssetExchangePlan): void {
         PDF: ['pdf'],
       };
       if (!validExts[item.format]?.includes(ext)) {
-        throw new Error(`Filename "${item.filename}" extension does not match format ${item.format}.`);
+        throw new Error(
+          `Filename "${item.filename}" extension does not match format ${item.format}.`,
+        );
       }
       if (item.scale !== undefined && (item.scale <= 0 || item.scale > 4)) {
         throw new Error(`Export scale must be in (0, 4], got ${item.scale}.`);
@@ -478,9 +480,7 @@ export function extractSpecPropertyMap(spec: DesignSystemSpec): Record<string, u
 function matchesGlobPropertyPath(pattern: string, propertyPath: string): boolean {
   if (pattern === propertyPath) return true;
   if (!pattern.includes('*')) return false;
-  const escaped = pattern
-    .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*/g, '[^.]+');
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^.]+');
   return new RegExp(`^${escaped}$`).test(propertyPath);
 }
 
@@ -514,7 +514,11 @@ export function collectSpecOwnershipRules(
   for (const propPath of candidatePropertyPaths) {
     if (existingExact.has(propPath)) continue;
     const multiWildcardMatches = rules
-      .filter((r) => r.propertyPath.split('*').length - 1 >= 2 && matchesGlobPropertyPath(r.propertyPath, propPath))
+      .filter(
+        (r) =>
+          r.propertyPath.split('*').length - 1 >= 2 &&
+          matchesGlobPropertyPath(r.propertyPath, propPath),
+      )
       .sort((a, b) => b.propertyPath.length - a.propertyPath.length);
     const best = multiWildcardMatches[0];
     if (best) {
@@ -613,8 +617,7 @@ export function ingestLiveChangeSync(
   const actor = options.actor ?? 'figma-live-change-sync';
 
   const reviewReasons: string[] = [];
-  const epochReset =
-    Boolean(batch.previous_epoch) && batch.previous_epoch !== batch.epoch;
+  const epochReset = Boolean(batch.previous_epoch) && batch.previous_epoch !== batch.epoch;
 
   const boundedEvents = batch.events.slice(0, FIGMA_LIVE_SYNC_LIMITS.maxBatchEvents);
   const overflowEvents = batch.events.slice(FIGMA_LIVE_SYNC_LIMITS.maxBatchEvents);
@@ -634,10 +637,14 @@ export function ingestLiveChangeSync(
   const cacheInvalidated = batch.gap || epochReset || eventsTruncated;
 
   if (batch.gap) {
-    reviewReasons.push('Feed gap detected; previous node cache invalidated (AC-LIVE-04/AC-LIVE-08).');
+    reviewReasons.push(
+      'Feed gap detected; previous node cache invalidated (AC-LIVE-04/AC-LIVE-08).',
+    );
   }
   if (epochReset) {
-    reviewReasons.push(`Cursor epoch changed (${batch.previous_epoch} -> ${batch.epoch}); cache reset.`);
+    reviewReasons.push(
+      `Cursor epoch changed (${batch.previous_epoch} -> ${batch.epoch}); cache reset.`,
+    );
   }
   const listenerBlocked = batch.listener_status !== 'active';
   if (listenerBlocked) {
@@ -667,7 +674,10 @@ export function ingestLiveChangeSync(
       ignoredPluginOriginCount += 1;
       continue;
     }
-    if (event.properties_truncated || event.properties.length > FIGMA_LIVE_SYNC_LIMITS.maxEventProperties) {
+    if (
+      event.properties_truncated ||
+      event.properties.length > FIGMA_LIVE_SYNC_LIMITS.maxEventProperties
+    ) {
       truncatedEventsCount += 1;
       invalidatedNodeIds.add(event.node_id);
       options.nodeCache?.delete(event.node_id);
@@ -761,8 +771,8 @@ export function ingestLiveChangeSync(
   const witnessedPropertyPaths: string[] = [];
 
   if (preview) {
-    for (const [nodeFieldKey, propertyPath] of Object.entries(preview.property_mapping).sort(([a], [b]) =>
-      a.localeCompare(b),
+    for (const [nodeFieldKey, propertyPath] of Object.entries(preview.property_mapping).sort(
+      ([a], [b]) => a.localeCompare(b),
     )) {
       if (!witnessedNodeProps.has(nodeFieldKey)) continue;
       if (!detailValueMap.has(nodeFieldKey)) continue;
@@ -963,8 +973,7 @@ export function reconcileOfflineDisconnect(
       Object.prototype.hasOwnProperty.call(latestReadback.properties, propertyPath) &&
       remoteVal !== undefined;
     const hasLocal =
-      Object.prototype.hasOwnProperty.call(localProperties, propertyPath) &&
-      localVal !== undefined;
+      Object.prototype.hasOwnProperty.call(localProperties, propertyPath) && localVal !== undefined;
 
     const remoteChanged = !deepEqual(baseVal, remoteVal);
     const localChanged = !deepEqual(baseVal, localVal);
@@ -988,7 +997,12 @@ export function reconcileOfflineDisconnect(
         propertyPath,
         side: remoteDeleted && localDeleted ? 'both' : remoteDeleted ? 'remote' : 'local',
         previousValue: baseVal,
-        otherSideValue: remoteDeleted && !localDeleted ? localVal : !remoteDeleted && localDeleted ? remoteVal : undefined,
+        otherSideValue:
+          remoteDeleted && !localDeleted
+            ? localVal
+            : !remoteDeleted && localDeleted
+              ? remoteVal
+              : undefined,
       });
     }
 

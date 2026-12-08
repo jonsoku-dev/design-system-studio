@@ -10,7 +10,18 @@ export default {
     'scope-enum': [
       2,
       'always',
-      [...packages, 'native', 'plugins', 'graph', 'knowledge', 'governance', 'release', 'deps', 'docs', 'tooling'],
+      [
+        ...packages,
+        'native',
+        'plugins',
+        'graph',
+        'knowledge',
+        'governance',
+        'release',
+        'deps',
+        'docs',
+        'tooling',
+      ],
     ],
   },
 };

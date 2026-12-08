@@ -271,7 +271,8 @@ export function buildCultureProfile(locale: LocaleCode, domain: DomainKind): Cul
         mobilePlacement: 'sticky-bottom-bar',
         secondaryActionStyle: 'subtle-outline',
         reassuranceNearCta: isFintech || isCommerce,
-        notes: 'Korean mobile users expect crisp single-focus sticky bottom CTAs with clear fee/benefit confirmation nearby.',
+        notes:
+          'Korean mobile users expect crisp single-focus sticky bottom CTAs with clear fee/benefit confirmation nearby.',
       },
       lineBreaking: {
         wordBreak: 'keep-all',
@@ -290,10 +291,17 @@ export function buildCultureProfile(locale: LocaleCode, domain: DomainKind): Cul
         example: '2026.12.06 (일)',
       },
       trustCues: isFintech
-        ? ['수수료 무료/명시 표기', '보안 인증 배지 및 송금 전 수취인 재확인', '실시간 처리 상태 안내']
+        ? [
+            '수수료 무료/명시 표기',
+            '보안 인증 배지 및 송금 전 수취인 재확인',
+            '실시간 처리 상태 안내',
+          ]
         : ['실구매자 리뷰 및 평점 요약', '무료배송/교환 기준 명확 표기', '고객센터·정품 보증 안내'],
-      honorificAndTonePattern: '해요체 중심의 명료하고 친절한 대화형 문체 (불필요한 과장/느낌표 배제)',
-      promotionStyle: isCommerce ? '혜택 수치와 기한을 구조화된 배지로 명확 제시' : '절제된 인라인 안내',
+      honorificAndTonePattern:
+        '해요체 중심의 명료하고 친절한 대화형 문체 (불필요한 과장/느낌표 배제)',
+      promotionStyle: isCommerce
+        ? '혜택 수치와 기한을 구조화된 배지로 명확 제시'
+        : '절제된 인라인 안내',
       serviceConventions: [
         '한 손 조작을 고려한 하단 고정 CTA 및 바텀시트 활용',
         '단어 단위 줄바꿈(word-break: keep-all)으로 한글 가독성 보호',
@@ -313,7 +321,8 @@ export function buildCultureProfile(locale: LocaleCode, domain: DomainKind): Cul
         mobilePlacement: 'sticky-bottom-bar',
         secondaryActionStyle: 'subtle-outline',
         reassuranceNearCta: true,
-        notes: 'Japanese users expect tax-included pricing (税込), delivery/return clarity, and courteous confirmation cues right next to the primary CTA.',
+        notes:
+          'Japanese users expect tax-included pricing (税込), delivery/return clarity, and courteous confirmation cues right next to the primary CTA.',
       },
       lineBreaking: {
         wordBreak: 'normal',
@@ -355,7 +364,8 @@ export function buildCultureProfile(locale: LocaleCode, domain: DomainKind): Cul
       mobilePlacement: isCommerce ? 'sticky-bottom-bar' : 'inline-prominent',
       secondaryActionStyle: 'text-link',
       reassuranceNearCta: isFintech || isCommerce,
-      notes: 'Clear primary CTA hierarchy with concise verb-first labels and low-friction secondary actions.',
+      notes:
+        'Clear primary CTA hierarchy with concise verb-first labels and low-friction secondary actions.',
     },
     lineBreaking: {
       wordBreak: 'normal',
@@ -406,7 +416,8 @@ export function buildTypographySystem(
             variableFont: false,
             sizeAdjustPercent: 98,
             fallbackStack: '"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif',
-            preloadHref: 'https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&display=swap',
+            preloadHref:
+              'https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&display=swap',
           }
         : {
             family: 'Zen Kaku Gothic New',
@@ -417,7 +428,8 @@ export function buildTypographySystem(
             variableFont: false,
             sizeAdjustPercent: 97,
             fallbackStack: '"Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif',
-            preloadHref: 'https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&display=swap',
+            preloadHref:
+              'https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&display=swap',
           }
       : culture.locale === 'ko-KR'
         ? isEditorial
@@ -431,7 +443,8 @@ export function buildTypographySystem(
               variableAxes: ['wght'],
               sizeAdjustPercent: 96,
               fallbackStack: '"Noto Serif KR", "AppleMyungjo", Georgia, serif',
-              preloadHref: 'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400..700&display=swap',
+              preloadHref:
+                'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400..700&display=swap',
             }
           : {
               family: 'Pretendard Variable',
@@ -442,7 +455,8 @@ export function buildTypographySystem(
               variableFont: true,
               variableAxes: ['wght'],
               sizeAdjustPercent: 97,
-              fallbackStack: '"Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif',
+              fallbackStack:
+                '"Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif',
             }
         : isEditorial
           ? {
@@ -455,7 +469,8 @@ export function buildTypographySystem(
               variableAxes: ['wght', 'opsz'],
               sizeAdjustPercent: 100,
               fallbackStack: '"Fraunces", Georgia, "Times New Roman", serif',
-              preloadHref: 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&display=swap',
+              preloadHref:
+                'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&display=swap',
             }
           : {
               family: 'Plus Jakarta Sans',
@@ -466,8 +481,10 @@ export function buildTypographySystem(
               variableFont: true,
               variableAxes: ['wght'],
               sizeAdjustPercent: 100,
-              fallbackStack: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-              preloadHref: 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500..800&display=swap',
+              fallbackStack:
+                '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+              preloadHref:
+                'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500..800&display=swap',
             };
 
   const bodyFont: FontCandidate =
@@ -482,7 +499,8 @@ export function buildTypographySystem(
           variableAxes: ['wght'],
           sizeAdjustPercent: 96,
           fallbackStack: '"Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif',
-          preloadHref: 'https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400..700&display=swap',
+          preloadHref:
+            'https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400..700&display=swap',
         }
       : culture.locale === 'ko-KR'
         ? {
@@ -494,7 +512,8 @@ export function buildTypographySystem(
             variableFont: true,
             variableAxes: ['wght'],
             sizeAdjustPercent: 97,
-            fallbackStack: '"Pretendard Variable", "Pretendard", "Noto Sans KR", -apple-system, sans-serif',
+            fallbackStack:
+              '"Pretendard Variable", "Pretendard", "Noto Sans KR", -apple-system, sans-serif',
           }
         : {
             family: 'IBM Plex Sans',
@@ -505,8 +524,10 @@ export function buildTypographySystem(
             variableFont: true,
             variableAxes: ['wght'],
             sizeAdjustPercent: 100,
-            fallbackStack: '"IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-            preloadHref: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400..600&display=swap',
+            fallbackStack:
+              '"IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+            preloadHref:
+              'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400..600&display=swap',
           };
 
   const monoFont: FontCandidate = {
@@ -677,7 +698,12 @@ export function buildTypographySystem(
   };
 }
 
-function makeIconSvg(name: string, pathMarkup: string, strokeWidth: number, linecap: 'round' | 'square'): string {
+function makeIconSvg(
+  name: string,
+  pathMarkup: string,
+  strokeWidth: number,
+  linecap: 'round' | 'square',
+): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="${linecap}" stroke-linejoin="${linecap === 'round' ? 'round' : 'miter'}" aria-hidden="true" data-icon="${name}">${pathMarkup}</svg>`;
 }
 
@@ -690,22 +716,54 @@ export function buildGraphicAssetSystem(brand: BrandIdentity): GraphicAssetSyste
     category: SvgIconEntry['category'];
     path: string;
   }> = [
-    { name: 'search', category: 'action', path: '<circle cx="11" cy="11" r="7"/><path d="M20 20L16.2 16.2"/>' },
+    {
+      name: 'search',
+      category: 'action',
+      path: '<circle cx="11" cy="11" r="7"/><path d="M20 20L16.2 16.2"/>',
+    },
     { name: 'close', category: 'action', path: '<path d="M6 6L18 18M18 6L6 18"/>' },
     { name: 'chevron-right', category: 'navigation', path: '<path d="M9 6L15 12L9 18"/>' },
     { name: 'chevron-down', category: 'navigation', path: '<path d="M6 9L12 15L18 9"/>' },
     { name: 'arrow-right', category: 'navigation', path: '<path d="M5 12H19M13 6L19 12L13 18"/>' },
     { name: 'check', category: 'status', path: '<path d="M5 13L9.5 17.5L19 7"/>' },
-    { name: 'alert', category: 'status', path: '<path d="M12 4L21 19H3L12 4Z"/><path d="M12 10V13.5M12 16.5H12.01"/>' },
-    { name: 'info', category: 'status', path: '<circle cx="12" cy="12" r="9"/><path d="M12 11V16M12 8H12.01"/>' },
-    { name: 'heart', category: 'commerce', path: '<path d="M12 20S4 14.8 4 9.2A4.5 4.5 0 0 1 12 6.4A4.5 4.5 0 0 1 20 9.2C20 14.8 12 20 12 20Z"/>' },
-    { name: 'cart', category: 'commerce', path: '<path d="M3 5H6L8 15H18L20 8H7"/><circle cx="9.5" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>' },
-    { name: 'user', category: 'system', path: '<circle cx="12" cy="8" r="4"/><path d="M5 20C5.8 16.5 8.5 14.5 12 14.5C15.5 14.5 18.2 16.5 19 20"/>' },
-    { name: 'settings', category: 'system', path: '<circle cx="12" cy="12" r="3"/><path d="M12 3V5M12 19V21M3 12H5M19 12H21M5.6 5.6L7 7M17 17L18.4 18.4M18.4 5.6L17 7M7 17L5.6 18.4"/>' },
+    {
+      name: 'alert',
+      category: 'status',
+      path: '<path d="M12 4L21 19H3L12 4Z"/><path d="M12 10V13.5M12 16.5H12.01"/>',
+    },
+    {
+      name: 'info',
+      category: 'status',
+      path: '<circle cx="12" cy="12" r="9"/><path d="M12 11V16M12 8H12.01"/>',
+    },
+    {
+      name: 'heart',
+      category: 'commerce',
+      path: '<path d="M12 20S4 14.8 4 9.2A4.5 4.5 0 0 1 12 6.4A4.5 4.5 0 0 1 20 9.2C20 14.8 12 20 12 20Z"/>',
+    },
+    {
+      name: 'cart',
+      category: 'commerce',
+      path: '<path d="M3 5H6L8 15H18L20 8H7"/><circle cx="9.5" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+    },
+    {
+      name: 'user',
+      category: 'system',
+      path: '<circle cx="12" cy="8" r="4"/><path d="M5 20C5.8 16.5 8.5 14.5 12 14.5C15.5 14.5 18.2 16.5 19 20"/>',
+    },
+    {
+      name: 'settings',
+      category: 'system',
+      path: '<circle cx="12" cy="12" r="3"/><path d="M12 3V5M12 19V21M3 12H5M19 12H21M5.6 5.6L7 7M17 17L18.4 18.4M18.4 5.6L17 7M7 17L5.6 18.4"/>',
+    },
     { name: 'filter', category: 'action', path: '<path d="M4 6H20L14 13V19L10 17V13L4 6Z"/>' },
     { name: 'plus', category: 'action', path: '<path d="M12 5V19M5 12H19"/>' },
     { name: 'minus', category: 'action', path: '<path d="M5 12H19"/>' },
-    { name: 'shield', category: 'status', path: '<path d="M12 3L19 6V12C19 16.4 15.9 19.6 12 21C8.1 19.6 5 16.4 5 12V6L12 3Z"/>' },
+    {
+      name: 'shield',
+      category: 'status',
+      path: '<path d="M12 3L19 6V12C19 16.4 15.9 19.6 12 21C8.1 19.6 5 16.4 5 12V6L12 3Z"/>',
+    },
   ];
 
   const icons: SvgIconEntry[] = iconSpecs.map((spec) => ({
@@ -777,7 +835,15 @@ export function buildGraphicAssetSystem(brand: BrandIdentity): GraphicAssetSyste
     artDirectionSpec,
     imageProviderContract: {
       providerName: 'pluggable-art-directed-image-provider',
-      supportedKinds: ['illustration', 'empty-state', 'onboarding', 'mascot', '3d-object', 'texture', 'skin'],
+      supportedKinds: [
+        'illustration',
+        'empty-state',
+        'onboarding',
+        'mascot',
+        '3d-object',
+        'texture',
+        'skin',
+      ],
       createRequest: (kind, subject, aspectRatio = '4:3') => ({
         kind,
         subject,
@@ -793,7 +859,8 @@ export function buildMotionSystem(
   brand: BrandIdentity,
   expression: ExpressionAxis = 'interactive',
 ): MotionSystem {
-  const isMotionCentric = expression === 'motion-centric' || brand.motionIdentity.character === 'kinetic-bold';
+  const isMotionCentric =
+    expression === 'motion-centric' || brand.motionIdentity.character === 'kinetic-bold';
   const isStatic = expression === 'static';
   const isEditorial = brand.motionIdentity.character === 'calm-editorial';
 
@@ -809,12 +876,19 @@ export function buildMotionSystem(
     standard: isEditorial ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.2, 0, 0, 1)',
     enter: 'cubic-bezier(0.16, 1, 0.3, 1)',
     exit: 'cubic-bezier(0.4, 0, 1, 1)',
-    emphasized: isMotionCentric ? 'cubic-bezier(0.34, 1.56, 0.64, 1)' : 'cubic-bezier(0.25, 0.8, 0.25, 1)',
+    emphasized: isMotionCentric
+      ? 'cubic-bezier(0.34, 1.56, 0.64, 1)'
+      : 'cubic-bezier(0.25, 0.8, 0.25, 1)',
     linear: 'linear',
   };
 
   const springs = {
-    snappy: { stiffness: isMotionCentric ? 420 : 360, damping: 28, mass: 0.9, estimatedDurationMs: durationsMs.fast },
+    snappy: {
+      stiffness: isMotionCentric ? 420 : 360,
+      damping: 28,
+      mass: 0.9,
+      estimatedDurationMs: durationsMs.fast,
+    },
     gentle: { stiffness: 180, damping: 24, mass: 1, estimatedDurationMs: durationsMs.normal },
     bouncy: { stiffness: 320, damping: 18, mass: 0.9, estimatedDurationMs: durationsMs.slow },
     stiff: { stiffness: 520, damping: 38, mass: 1, estimatedDurationMs: durationsMs.instant + 60 },
@@ -930,16 +1004,24 @@ export function validateMotionPerformance(
       }
     }
     if (/\ball\s+\d+ms/i.test(lower)) {
-      warnings.push(`Avoid "transition: all" ("${rule}") as it can animate layout properties unexpectedly.`);
-      recommendations.push('Explicitly list GPU-composited properties such as transform and opacity.');
+      warnings.push(
+        `Avoid "transition: all" ("${rule}") as it can animate layout properties unexpectedly.`,
+      );
+      recommendations.push(
+        'Explicitly list GPU-composited properties such as transform and opacity.',
+      );
     }
   }
 
   if (motion.durationsMs.fast > 250) {
-    warnings.push(`Fast micro-interaction duration (${motion.durationsMs.fast}ms) exceeds 250ms responsiveness guideline.`);
+    warnings.push(
+      `Fast micro-interaction duration (${motion.durationsMs.fast}ms) exceeds 250ms responsiveness guideline.`,
+    );
   }
   if (motion.durationsMs.deliberate > 900) {
-    warnings.push(`Deliberate duration (${motion.durationsMs.deliberate}ms) risks sluggish perceived performance.`);
+    warnings.push(
+      `Deliberate duration (${motion.durationsMs.deliberate}ms) risks sluggish perceived performance.`,
+    );
   }
 
   const reducedMotionCovered =
@@ -948,14 +1030,18 @@ export function validateMotionPerformance(
 
   if (!reducedMotionCovered) {
     warnings.push('Missing prefers-reduced-motion accessibility fallback.');
-    recommendations.push('Add @media (prefers-reduced-motion: reduce) disabling non-essential motion.');
+    recommendations.push(
+      'Add @media (prefers-reduced-motion: reduce) disabling non-essential motion.',
+    );
   }
 
   if (layoutThrashPropertiesFound.size > 0) {
     warnings.push(
       `Animating layout-triggering CSS properties (${[...layoutThrashPropertiesFound].join(', ')}) risks exceeding the 16.67ms 60fps frame budget.`,
     );
-    recommendations.push('Replace layout property animations with transform (translate3d/scale) and opacity.');
+    recommendations.push(
+      'Replace layout property animations with transform (translate3d/scale) and opacity.',
+    );
   }
 
   return {
@@ -1061,7 +1147,8 @@ const TEMPLATES_BY_LOCALE: Record<'ko-KR' | 'ja-JP' | 'en-US', UxWritingTemplate
     },
     empty: {
       list: '表示できる項目がまだありません。新しく追加して始めましょう。',
-      search: '条件に一致する結果が見つかりませんでした。キーワードや絞り込みを変更してお試しください。',
+      search:
+        '条件に一致する結果が見つかりませんでした。キーワードや絞り込みを変更してお試しください。',
     },
     warning: {
       unsavedChanges: '保存されていない変更があります。このまま移動すると編集内容は失われます。',
@@ -1079,7 +1166,8 @@ const TEMPLATES_BY_LOCALE: Record<'ko-KR' | 'ja-JP' | 'en-US', UxWritingTemplate
     error: {
       network: 'Connection interrupted. Check your network and try again.',
       validation: 'Review the highlighted fields and fix the formatting before continuing.',
-      permission: 'You do not have permission to perform this action. Contact your workspace admin.',
+      permission:
+        'You do not have permission to perform this action. Contact your workspace admin.',
     },
     success: {
       saved: 'Changes saved.',
@@ -1096,16 +1184,9 @@ const TEMPLATES_BY_LOCALE: Record<'ko-KR' | 'ja-JP' | 'en-US', UxWritingTemplate
   },
 };
 
-export function buildUxWritingGuide(
-  brand: BrandIdentity,
-  culture: CultureProfile,
-): UxWritingGuide {
+export function buildUxWritingGuide(brand: BrandIdentity, culture: CultureProfile): UxWritingGuide {
   const activeKey: 'ko-KR' | 'ja-JP' | 'en-US' =
-    culture.locale === 'ko-KR'
-      ? 'ko-KR'
-      : culture.locale === 'ja-JP'
-        ? 'ja-JP'
-        : 'en-US';
+    culture.locale === 'ko-KR' ? 'ko-KR' : culture.locale === 'ja-JP' ? 'ja-JP' : 'en-US';
   const templates = TEMPLATES_BY_LOCALE[activeKey];
 
   return {
@@ -1123,7 +1204,9 @@ export function buildUxWritingGuide(
       `Primary currency format: ${culture.currencyFormat.example} (${culture.currencyFormat.currencyCode})`,
       'Always render monetary figures with tabular numerals (font-variant-numeric: tabular-nums).',
       ...(culture.currencyFormat.taxLabel
-        ? [`Include tax clarity label "${culture.currencyFormat.taxLabel}" adjacent to consumer prices.`]
+        ? [
+            `Include tax clarity label "${culture.currencyFormat.taxLabel}" adjacent to consumer prices.`,
+          ]
         : []),
     ],
     piiMaskingRules: [

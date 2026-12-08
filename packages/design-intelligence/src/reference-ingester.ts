@@ -13,12 +13,12 @@ import type {
   ImageGenerationResult,
 } from './culture-type-motion-writing.js';
 import {
-  parseReferences,
   type CompetitorInsight,
   type DomainWebFetcher,
   type DomainWebFetcherResult,
   type ExternalResearchFinding,
   type ParsedReference,
+  parseReferences,
   type RawReferenceInput,
   type ReferenceAspect,
 } from './intake.js';
@@ -83,9 +83,7 @@ export class ReferenceSecretFileError extends Error {
 
   constructor(attemptedSource: string) {
     const safeName = path.basename(attemptedSource) || 'secret-file';
-    super(
-      `Refusing to ingest restricted secret/credential file "${safeName}" by default.`,
-    );
+    super(`Refusing to ingest restricted secret/credential file "${safeName}" by default.`);
     this.name = 'ReferenceSecretFileError';
     this.attemptedSource = safeName;
   }
@@ -101,8 +99,7 @@ function isRestrictedSecretFilePath(filePath: string): boolean {
   const base = path.posix.basename(normalized);
   if (!base) return false;
   return (
-    RESTRICTED_SECRET_BASENAME_REGEX.test(base) ||
-    RESTRICTED_SECRET_EXTENSION_REGEX.test(base)
+    RESTRICTED_SECRET_BASENAME_REGEX.test(base) || RESTRICTED_SECRET_EXTENSION_REGEX.test(base)
   );
 }
 
@@ -231,7 +228,10 @@ function expandIpv6Hextets(rawIp: string): number[] | null {
 }
 
 function isPrivateOrReservedIp(rawIp: string): boolean {
-  const cleaned = rawIp.replace(/^\[|\]$/g, '').split('%')[0]!.trim();
+  const cleaned = rawIp
+    .replace(/^\[|\]$/g, '')
+    .split('%')[0]!
+    .trim();
   const family = isIP(cleaned);
   if (family === 4) {
     return isPrivateOrReservedIpv4(cleaned);
@@ -312,8 +312,7 @@ const SENSITIVE_REDIRECT_HEADER_KEYWORD_REGEX =
 function isSensitiveRedirectHeader(headerName: string): boolean {
   const lower = headerName.trim().toLowerCase();
   return (
-    SENSITIVE_REDIRECT_HEADER_SET.has(lower) ||
-    SENSITIVE_REDIRECT_HEADER_KEYWORD_REGEX.test(lower)
+    SENSITIVE_REDIRECT_HEADER_SET.has(lower) || SENSITIVE_REDIRECT_HEADER_KEYWORD_REGEX.test(lower)
   );
 }
 
@@ -335,7 +334,10 @@ async function resolveAndAssertSafeHttpTarget(
     );
   }
 
-  const rawHost = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase().replace(/\.+$/, '');
+  const rawHost = parsed.hostname
+    .replace(/^\[|\]$/g, '')
+    .toLowerCase()
+    .replace(/\.+$/, '');
   const ipFamily = isIP(rawHost);
 
   if (options?.allowPrivateNetwork === true) {
@@ -377,8 +379,7 @@ async function resolveAndAssertSafeHttpTarget(
   }
 
   const lookupFn =
-    options?.dnsLookupFn ??
-    (async (hostname: string) => dnsLookup(hostname, { all: true }));
+    options?.dnsLookupFn ?? (async (hostname: string) => dnsLookup(hostname, { all: true }));
   let records: Array<{ address: string; family: number }>;
   try {
     records = await lookupFn(rawHost);
@@ -484,12 +485,16 @@ function pinnedNodeHttpFetch(
     });
 
     const onAbort = (): void => {
-      req.destroy(init.signal?.reason instanceof Error ? init.signal.reason : new Error('Request aborted'));
+      req.destroy(
+        init.signal?.reason instanceof Error ? init.signal.reason : new Error('Request aborted'),
+      );
     };
     if (init.signal) {
       if (init.signal.aborted) {
         onAbort();
-        reject(init.signal.reason instanceof Error ? init.signal.reason : new Error('Request aborted'));
+        reject(
+          init.signal.reason instanceof Error ? init.signal.reason : new Error('Request aborted'),
+        );
         return;
       }
       init.signal.addEventListener('abort', onAbort, { once: true });
@@ -498,7 +503,11 @@ function pinnedNodeHttpFetch(
 
     req.on('error', reject);
 
-    if (typeof init.body === 'string' || Buffer.isBuffer(init.body) || init.body instanceof Uint8Array) {
+    if (
+      typeof init.body === 'string' ||
+      Buffer.isBuffer(init.body) ||
+      init.body instanceof Uint8Array
+    ) {
       req.write(init.body);
     }
     req.end();
@@ -510,7 +519,10 @@ async function readResponseBufferWithLimit(
   urlForError: string,
   maxBytes: number = DEFAULT_MAX_HTTP_RESPONSE_BYTES,
 ): Promise<Buffer> {
-  const limit = Number.isFinite(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes) : DEFAULT_MAX_HTTP_RESPONSE_BYTES;
+  const limit =
+    Number.isFinite(maxBytes) && maxBytes > 0
+      ? Math.floor(maxBytes)
+      : DEFAULT_MAX_HTTP_RESPONSE_BYTES;
   const contentLengthHeader = response.headers.get('content-length');
   if (contentLengthHeader) {
     const declared = Number.parseInt(contentLengthHeader, 10);
@@ -790,7 +802,8 @@ function extractFontFamilies(text: string): string[] {
 
 function extractMotionCues(text: string): string[] {
   const cues: string[] = [];
-  const rx = /(?:transition(?:-duration|-timing-function)?|animation(?:-duration)?|cubic-bezier\([^)]+\)|prefers-reduced-motion)\s*:?\s*[^;{}\n]*/gi;
+  const rx =
+    /(?:transition(?:-duration|-timing-function)?|animation(?:-duration)?|cubic-bezier\([^)]+\)|prefers-reduced-motion)\s*:?\s*[^;{}\n]*/gi;
   let match: RegExpExecArray | null;
   while ((match = rx.exec(text)) !== null) {
     const val = match[0]?.trim();
@@ -864,7 +877,11 @@ function parseJsonTokensOrFigma(content: string, sourceLabel?: string): RawExtra
 
   const recordToken = (keyPath: string, value: unknown, typeHint?: string): void => {
     const cleanKey = keyPath.replace(/^\.+/, '');
-    if (/(?:password|secret|api[_-]?key|auth[_-]?token|access[_-]?token|private[_-]?key)/i.test(cleanKey)) {
+    if (
+      /(?:password|secret|api[_-]?key|auth[_-]?token|access[_-]?token|private[_-]?key)/i.test(
+        cleanKey,
+      )
+    ) {
       return;
     }
     if (typeof value === 'string' && containsPotentialSecretText(value)) {
@@ -941,9 +958,14 @@ function parseJsonTokensOrFigma(content: string, sourceLabel?: string): RawExtra
     const obj = node as Record<string, unknown>;
 
     // Figma variable entry: { name, resolvedType, valuesByMode }
-    if (typeof obj['name'] === 'string' && obj['valuesByMode'] && typeof obj['valuesByMode'] === 'object') {
+    if (
+      typeof obj['name'] === 'string' &&
+      obj['valuesByMode'] &&
+      typeof obj['valuesByMode'] === 'object'
+    ) {
       const varName = obj['name'].replace(/\//g, '.');
-      const resolvedType = typeof obj['resolvedType'] === 'string' ? obj['resolvedType'] : undefined;
+      const resolvedType =
+        typeof obj['resolvedType'] === 'string' ? obj['resolvedType'] : undefined;
       for (const modeVal of Object.values(obj['valuesByMode'] as Record<string, unknown>)) {
         recordToken(varName, modeVal, resolvedType);
       }
@@ -960,7 +982,9 @@ function parseJsonTokensOrFigma(content: string, sourceLabel?: string): RawExtra
       Object.prototype.hasOwnProperty.call(obj, 'value') &&
       (typeof obj['value'] === 'string' ||
         typeof obj['value'] === 'number' ||
-        (typeof obj['value'] === 'object' && obj['value'] !== null && rgbaObjectToHex(obj['value'] as Record<string, unknown>) !== null))
+        (typeof obj['value'] === 'object' &&
+          obj['value'] !== null &&
+          rgbaObjectToHex(obj['value'] as Record<string, unknown>) !== null))
     ) {
       const typeHint = typeof obj['type'] === 'string' ? obj['type'] : undefined;
       recordToken(prefix, obj['value'], typeHint);
@@ -1052,8 +1076,7 @@ function parseSvgContent(content: string): RawExtractedData {
   const data = emptyRawData('svg');
   const pathCount = (content.match(/<path\b/gi) ?? []).length;
   const shapeCount =
-    pathCount +
-    (content.match(/<(?:circle|rect|ellipse|polygon|polyline|line)\b/gi) ?? []).length;
+    pathCount + (content.match(/<(?:circle|rect|ellipse|polygon|polyline|line)\b/gi) ?? []).length;
   const viewBoxMatch = /viewBox\s*=\s*["']([^"']+)["']/i.exec(content);
   const strokeWidths: string[] = [];
   const swRx = /stroke-width\s*=\s*["']([^"']+)["']/gi;
@@ -1189,7 +1212,8 @@ function isBufferTooLargeError(err: unknown): boolean {
   const message = (err as { message?: unknown }).message;
   return (
     code === 'ERR_BUFFER_TOO_LARGE' ||
-    (typeof message === 'string' && /cannot create a buffer larger than|maxOutputLength/i.test(message))
+    (typeof message === 'string' &&
+      /cannot create a buffer larger than|maxOutputLength/i.test(message))
   );
 }
 
@@ -1199,7 +1223,9 @@ function parsePdfBuffer(
   sourceLabel = 'pdf-stream',
 ): RawExtractedData {
   const limit =
-    Number.isFinite(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes) : DEFAULT_MAX_HTTP_RESPONSE_BYTES;
+    Number.isFinite(maxBytes) && maxBytes > 0
+      ? Math.floor(maxBytes)
+      : DEFAULT_MAX_HTTP_RESPONSE_BYTES;
   const data = emptyRawData('pdf');
   const latin1 = buf.toString('latin1');
   const extractedTexts: string[] = [];
@@ -1252,14 +1278,22 @@ function parsePdfBuffer(
           break;
         } catch (err) {
           if (isBufferTooLargeError(err)) {
-            throw new ReferenceSizeLimitError(sourceLabel, limit, totalInflatedBytes + remainingBudget + 1);
+            throw new ReferenceSizeLimitError(
+              sourceLabel,
+              limit,
+              totalInflatedBytes + remainingBudget + 1,
+            );
           }
           try {
             inflated = inflateRawSync(rawStream, { maxOutputLength: remainingBudget });
             break;
           } catch (rawErr) {
             if (isBufferTooLargeError(rawErr)) {
-              throw new ReferenceSizeLimitError(sourceLabel, limit, totalInflatedBytes + remainingBudget + 1);
+              throw new ReferenceSizeLimitError(
+                sourceLabel,
+                limit,
+                totalInflatedBytes + remainingBudget + 1,
+              );
             }
             // try next candidate
           }
@@ -1397,7 +1431,7 @@ function resolveEffectiveAspects(ref: ParsedReference): {
   const excludedSet = new Set<EffectiveReferenceAspect>(ref.excludeAspects);
   const base: EffectiveReferenceAspect[] = ref.aspects.includes('all')
     ? [...ALL_EFFECTIVE_ASPECTS]
-    : (ref.aspects.filter((a): a is EffectiveReferenceAspect => a !== 'all'));
+    : ref.aspects.filter((a): a is EffectiveReferenceAspect => a !== 'all');
   const included = base.filter((a) => !excludedSet.has(a));
   return {
     included,
@@ -1405,10 +1439,7 @@ function resolveEffectiveAspects(ref: ParsedReference): {
   };
 }
 
-function applyAspectScope(
-  raw: RawExtractedData,
-  ref: ParsedReference,
-): IngestedReferenceSignals {
+function applyAspectScope(raw: RawExtractedData, ref: ParsedReference): IngestedReferenceSignals {
   const { included, excluded } = resolveEffectiveAspects(ref);
   const has = (aspect: EffectiveReferenceAspect): boolean => included.includes(aspect);
 
@@ -1419,7 +1450,9 @@ function applyAspectScope(
   const scopedProps = has('interaction') ? raw.propNames : [];
   const scopedRoles = has('interaction') ? raw.ariaRoles : [];
   const safeTitle = raw.title ? scrubSecretText(raw.title) : undefined;
-  const scopedHeadings = (has('writing') || has('layout') ? raw.headings : []).map((h) => scrubSecretText(h));
+  const scopedHeadings = (has('writing') || has('layout') ? raw.headings : []).map((h) =>
+    scrubSecretText(h),
+  );
   const scopedExcerpts = (has('writing') ? raw.textExcerpts : []).map((ex) => scrubSecretText(ex));
   const scopedPdfText = has('writing') && raw.pdfText ? scrubSecretText(raw.pdfText) : undefined;
 
@@ -1428,7 +1461,8 @@ function applyAspectScope(
   for (const [k, v] of Object.entries(raw.cssCustomProperties)) {
     if (containsPotentialSecretText(`${k}: ${v}`)) continue;
     const lk = k.toLowerCase();
-    const isColor = /color|bg|background|ink|surface|brand|accent|border/.test(lk) || /^#[0-9a-f]{3,8}$/i.test(v);
+    const isColor =
+      /color|bg|background|ink|surface|brand|accent|border/.test(lk) || /^#[0-9a-f]{3,8}$/i.test(v);
     const isTypo = /font|type|text|line-height|letter-spacing/.test(lk);
     const isMotion = /motion|duration|ease|transition|spring/.test(lk);
     const isLayout = /space|spacing|gap|grid|radius|width|padding|margin/.test(lk);
@@ -1527,7 +1561,10 @@ function looksLikeLocalFilePath(source: string, ref: ParsedReference): boolean {
   if (isRestrictedSecretFilePath(s) && !/\s{2,}/.test(s)) {
     return true;
   }
-  if (ref.type === 'natural-language' && !/[\\/]|\.(css|scss|json|tsx?|jsx?|svg|md|mdx|pdf|html?|txt)$/i.test(s)) {
+  if (
+    ref.type === 'natural-language' &&
+    !/[\\/]|\.(css|scss|json|tsx?|jsx?|svg|md|mdx|pdf|html?|txt)$/i.test(s)
+  ) {
     return false;
   }
   if (s.startsWith('./') || s.startsWith('../') || s.startsWith('/') || /^[A-Za-z]:[\\/]/.test(s)) {
@@ -1630,11 +1667,7 @@ function resolveBoundedLocalPath(source: string, baseDir?: string): string {
         throw new ReferencePathTraversalError(cleanSource, resolvedBase);
       }
       const probeRel = path.relative(resolvedBase, realProbe);
-      if (
-        probeRel === '..' ||
-        probeRel.startsWith(`..${path.sep}`) ||
-        path.isAbsolute(probeRel)
-      ) {
+      if (probeRel === '..' || probeRel.startsWith(`..${path.sep}`) || path.isAbsolute(probeRel)) {
         throw new ReferencePathTraversalError(cleanSource, resolvedBase);
       }
       probe = realProbe;
@@ -1703,7 +1736,8 @@ export async function ingestReference(
         {
           method: 'GET',
           headers: {
-            Accept: 'text/html, application/json, text/css, image/svg+xml, text/plain;q=0.9, */*;q=0.5',
+            Accept:
+              'text/html, application/json, text/css, image/svg+xml, text/plain;q=0.9, */*;q=0.5',
           },
           signal: AbortSignal.timeout(timeoutMs),
         },
@@ -1731,7 +1765,10 @@ export async function ingestReference(
 
       const buf = await readResponseBufferWithLimit(response, finalUrl, maxBytes);
       let raw: RawExtractedData;
-      if (contentType.includes('application/pdf') || buf.subarray(0, 5).toString('latin1') === '%PDF-') {
+      if (
+        contentType.includes('application/pdf') ||
+        buf.subarray(0, 5).toString('latin1') === '%PDF-'
+      ) {
         raw = parsePdfBuffer(buf, maxBytes, finalUrl);
       } else {
         const text = buf.toString('utf8');
@@ -1739,7 +1776,10 @@ export async function ingestReference(
           raw = parseJsonTokensOrFigma(text, finalUrl);
         } else if (contentType.includes('text/css') || finalUrl.toLowerCase().endsWith('.css')) {
           raw = parseCssContent(text);
-        } else if (contentType.includes('image/svg+xml') || finalUrl.toLowerCase().endsWith('.svg')) {
+        } else if (
+          contentType.includes('image/svg+xml') ||
+          finalUrl.toLowerCase().endsWith('.svg')
+        ) {
           raw = parseSvgContent(text);
         } else if (contentType.includes('text/html') || /<html|<head|<body|<h1/i.test(text)) {
           raw = parseHtmlContent(text);
@@ -1811,7 +1851,9 @@ export async function ingestReference(
 
     const maxBytes = options.maxBytes ?? DEFAULT_MAX_HTTP_RESPONSE_BYTES;
     const limit =
-      Number.isFinite(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes) : DEFAULT_MAX_HTTP_RESPONSE_BYTES;
+      Number.isFinite(maxBytes) && maxBytes > 0
+        ? Math.floor(maxBytes)
+        : DEFAULT_MAX_HTTP_RESPONSE_BYTES;
     if (stat.size > limit) {
       throw new ReferenceSizeLimitError(resolvedPath, limit, stat.size);
     }
@@ -1949,7 +1991,7 @@ export function createHttpWebFetcher(options: HttpWebFetcherOptions): DomainWebF
     return scrubSecretValueDeep({
       summary: safeTitle
         ? `${safeTitle}${safeTextExcerpts[0] ? ` — ${safeTextExcerpts[0]}` : ''}`
-        : safeTextExcerpts[0] ?? `HTML research retrieved from ${url.hostname}`,
+        : (safeTextExcerpts[0] ?? `HTML research retrieved from ${url.hostname}`),
       findings,
       competitors,
       differentiators,
@@ -1991,7 +2033,10 @@ function makePngChunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([lenBuf, typeBuf, data, crcBuf]);
 }
 
-function hexToRgbTuple(hex: string | undefined, fallback: [number, number, number]): [number, number, number] {
+function hexToRgbTuple(
+  hex: string | undefined,
+  fallback: [number, number, number],
+): [number, number, number] {
   if (!hex) return fallback;
   const normalized = normalizeHex(hex);
   const m = /^#([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})/i.exec(normalized);
@@ -2024,7 +2069,9 @@ function encodeDeterministicPng(request: ImageGenerationRequest): {
 } {
   const { width, height } = dimensionsForAspectRatio(request.aspectRatio);
   const seedHash = createHash('sha256')
-    .update(`${request.kind}|${request.subject}|${request.artDirectionPrompt}|${request.palette.join(',')}`)
+    .update(
+      `${request.kind}|${request.subject}|${request.artDirectionPrompt}|${request.palette.join(',')}`,
+    )
     .digest();
 
   const bgHex = request.palette[0] ?? '#F8FAFC';
@@ -2038,9 +2085,9 @@ function encodeDeterministicPng(request: ImageGenerationRequest): {
   const inkRgb = hexToRgbTuple(inkHex, [15, 23, 42]);
 
   // Deterministic geometric layout derived from hash
-  const cx = Math.round(width * (0.62 + ((seedHash[0]! % 18) / 100)));
-  const cy = Math.round(height * (0.38 + ((seedHash[1]! % 22) / 100)));
-  const radius = Math.round(Math.min(width, height) * (0.18 + ((seedHash[2]! % 10) / 100)));
+  const cx = Math.round(width * (0.62 + (seedHash[0]! % 18) / 100));
+  const cy = Math.round(height * (0.38 + (seedHash[1]! % 22) / 100));
+  const radius = Math.round(Math.min(width, height) * (0.18 + (seedHash[2]! % 10) / 100));
   const cardX = Math.round(width * 0.1);
   const cardY = Math.round(height * 0.16);
   const cardW = Math.round(width * 0.48);
@@ -2090,7 +2137,7 @@ function encodeDeterministicPng(request: ImageGenerationRequest): {
       const dy = y - cy;
       const distSq = dx * dx + dy * dy;
       if (distSq <= radius * radius) {
-        rgb = distSq <= (radius * 0.55) * (radius * 0.55) ? primaryRgb : accentRgb;
+        rgb = distSq <= radius * 0.55 * (radius * 0.55) ? primaryRgb : accentRgb;
       }
 
       const px = rowOffset + 1 + x * 3;
@@ -2180,7 +2227,9 @@ export class HttpImageGenerationProvider implements ImageGenerationProvider {
 
   constructor(options: HttpImageGenerationProviderOptions) {
     if (!options.endpointUrl || !/^https?:\/\//i.test(options.endpointUrl.trim())) {
-      throw new Error(`Invalid endpointUrl for HttpImageGenerationProvider: "${options.endpointUrl}"`);
+      throw new Error(
+        `Invalid endpointUrl for HttpImageGenerationProvider: "${options.endpointUrl}"`,
+      );
     }
     this.name = options.name?.trim() || 'http-image-generation-provider';
     this.endpointUrl = options.endpointUrl.trim();

@@ -1,20 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { GraphDocument, KnowledgeCatalog } from '@dss/core-graph';
 import {
-  CustomBenchmarkRegistry,
   type CrossComparisonReport,
   type CustomBenchmarkEntry,
+  CustomBenchmarkRegistry,
   type LicenseInspectionResult,
 } from '@dss/benchmark-pipeline';
+import type { GraphDocument, KnowledgeCatalog } from '@dss/core-graph';
 import { createEmptyKnowledgeCatalog } from '@dss/design-intelligence';
 import type { LoadedKnowledgeBundle, RegisterBenchmarkInput } from './types.js';
 
-function readJsonIfExists<T>(
-  filePath: string,
-  warnings: string[],
-  label: string,
-): T | null {
+function readJsonIfExists<T>(filePath: string, warnings: string[], label: string): T | null {
   if (!existsSync(filePath)) return null;
   try {
     const raw = readFileSync(filePath, 'utf8');

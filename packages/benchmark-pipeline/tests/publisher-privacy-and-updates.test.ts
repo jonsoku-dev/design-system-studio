@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { KnowledgeCatalog } from '@dss/core-graph';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   applySelectiveRevalidation,
@@ -10,18 +11,17 @@ import {
   buildKnowledgeGraphStore,
   bumpSemver,
   CustomBenchmarkRegistry,
-  diffLibraryAnalyses,
-  planKnowledgeUpdate,
-  PrivacyIsolationError,
-  publishKnowledgeBundle,
-  Q41_DIMENSIONS,
-  scanKnowledgeForLeaks,
   type DimensionEvidence,
+  diffLibraryAnalyses,
   type LibraryAnalysisResult,
   type LicenseInspectionResult,
+  PrivacyIsolationError,
+  planKnowledgeUpdate,
+  publishKnowledgeBundle,
+  Q41_DIMENSIONS,
   type Q41DimensionKey,
+  scanKnowledgeForLeaks,
 } from '../src/index.js';
-import type { KnowledgeCatalog } from '@dss/core-graph';
 
 const tempDirs: string[] = [];
 
@@ -209,7 +209,9 @@ describe('Q44 publisher & Export Leak Scanner', () => {
 
     expect(published.leakScan.clean).toBe(true);
     expect(existsSync(path.join(repoRoot, 'knowledge', 'v1.0.0', 'catalog.json'))).toBe(true);
-    expect(existsSync(path.join(repoRoot, 'knowledge', 'v1.0.0', 'knowledge-graph.json'))).toBe(true);
+    expect(existsSync(path.join(repoRoot, 'knowledge', 'v1.0.0', 'knowledge-graph.json'))).toBe(
+      true,
+    );
     expect(existsSync(path.join(repoRoot, 'knowledge', 'v1.0.0', 'comparisons.json'))).toBe(true);
     expect(existsSync(path.join(repoRoot, 'knowledge', 'v1.0.0', 'licenses.json'))).toBe(true);
 
@@ -272,15 +274,51 @@ describe('Q44 publisher & Export Leak Scanner', () => {
 
   it('catches Windows raw/JSON-escaped paths, /private/var, /private/tmp, /Volumes, /root, and Toss/LINE restricted leaks', () => {
     const samples: Array<{ name: string; content: string; expectedCode: string }> = [
-      { name: 'win-raw', content: 'Path: C:\\Users\\alice\\repo', expectedCode: 'ABSOLUTE_LOCAL_PATH' },
-      { name: 'win-json', content: JSON.stringify({ p: 'C:\\Users\\alice\\repo' }), expectedCode: 'ABSOLUTE_LOCAL_PATH' },
-      { name: 'win-slash', content: 'Path: D:/Users/bob/project', expectedCode: 'ABSOLUTE_LOCAL_PATH' },
-      { name: 'private-var', content: 'Temp: /private/var/folders/xy/tmp', expectedCode: 'ABSOLUTE_LOCAL_PATH' },
-      { name: 'private-tmp', content: 'Temp: /private/tmp/bench', expectedCode: 'ABSOLUTE_LOCAL_PATH' },
-      { name: 'volumes', content: 'Disk: /Volumes/CorpDrive/ds', expectedCode: 'ABSOLUTE_LOCAL_PATH' },
-      { name: 'root-dir', content: 'Root: /root/.config/secret', expectedCode: 'ABSOLUTE_LOCAL_PATH' },
-      { name: 'toss-import', content: "import { Button } from '@toss/tds-mobile';", expectedCode: 'RESTRICTED_CONTENT_COPY' },
-      { name: 'line-table', content: '| LINE Design System | product | Yes | Direct typed component API |', expectedCode: 'RESTRICTED_CONTENT_COPY' },
+      {
+        name: 'win-raw',
+        content: 'Path: C:\\Users\\alice\\repo',
+        expectedCode: 'ABSOLUTE_LOCAL_PATH',
+      },
+      {
+        name: 'win-json',
+        content: JSON.stringify({ p: 'C:\\Users\\alice\\repo' }),
+        expectedCode: 'ABSOLUTE_LOCAL_PATH',
+      },
+      {
+        name: 'win-slash',
+        content: 'Path: D:/Users/bob/project',
+        expectedCode: 'ABSOLUTE_LOCAL_PATH',
+      },
+      {
+        name: 'private-var',
+        content: 'Temp: /private/var/folders/xy/tmp',
+        expectedCode: 'ABSOLUTE_LOCAL_PATH',
+      },
+      {
+        name: 'private-tmp',
+        content: 'Temp: /private/tmp/bench',
+        expectedCode: 'ABSOLUTE_LOCAL_PATH',
+      },
+      {
+        name: 'volumes',
+        content: 'Disk: /Volumes/CorpDrive/ds',
+        expectedCode: 'ABSOLUTE_LOCAL_PATH',
+      },
+      {
+        name: 'root-dir',
+        content: 'Root: /root/.config/secret',
+        expectedCode: 'ABSOLUTE_LOCAL_PATH',
+      },
+      {
+        name: 'toss-import',
+        content: "import { Button } from '@toss/tds-mobile';",
+        expectedCode: 'RESTRICTED_CONTENT_COPY',
+      },
+      {
+        name: 'line-table',
+        content: '| LINE Design System | product | Yes | Direct typed component API |',
+        expectedCode: 'RESTRICTED_CONTENT_COPY',
+      },
     ];
 
     for (const sample of samples) {
@@ -422,12 +460,12 @@ describe('Q45 custom benchmark registry & privacy isolation', () => {
     expect(() => assertPublicExportSafe(mergedPublic)).not.toThrow();
 
     // Attempting to export personal or private entries throws PrivacyIsolationError
-    expect(() =>
-      registry.mergeIntoPublicCatalog(baseCatalog, [pubEntry, privateEntry]),
-    ).toThrow(PrivacyIsolationError);
-    expect(() =>
-      registry.mergeIntoPublicCatalog(baseCatalog, [personalEntry]),
-    ).toThrow(PrivacyIsolationError);
+    expect(() => registry.mergeIntoPublicCatalog(baseCatalog, [pubEntry, privateEntry])).toThrow(
+      PrivacyIsolationError,
+    );
+    expect(() => registry.mergeIntoPublicCatalog(baseCatalog, [personalEntry])).toThrow(
+      PrivacyIsolationError,
+    );
   });
 });
 
@@ -527,7 +565,9 @@ describe('Q46 update tracker & selective revalidation with version pinning', () 
     expect(v1CatalogOnDisk.version).toBe('1.0.0');
     expect(v1CatalogOnDisk.sources.find((s) => s.id === 'alpha-ui')?.version).toBe('aaaa1111aaaa');
     expect(v101CatalogOnDisk.version).toBe('1.0.1');
-    expect(v101CatalogOnDisk.sources.find((s) => s.id === 'alpha-ui')?.version).toBe('cccc3333cccc');
+    expect(v101CatalogOnDisk.sources.find((s) => s.id === 'alpha-ui')?.version).toBe(
+      'cccc3333cccc',
+    );
 
     expect(bumpSemver('1.0.0', 'patch')).toBe('1.0.1');
     expect(bumpSemver('1.0.0', 'minor')).toBe('1.1.0');
@@ -614,23 +654,33 @@ describe('Q46 update tracker & selective revalidation with version pinning', () 
     expect(alphaSrc?.license).toBe('MIT AND CC-BY-NC-4.0');
 
     // 2. Exclusive alpha-ui patterns, anti-patterns, decisions removed; multi-source pattern pruned to beta-ui only
-    expect(release.updatedCatalog.patterns.some((p) => p.id === 'alpha-ui-button-pattern')).toBe(false);
-    expect(release.updatedCatalog.antiPatterns.some((p) => p.id === 'alpha-ui-anti-pattern')).toBe(false);
+    expect(release.updatedCatalog.patterns.some((p) => p.id === 'alpha-ui-button-pattern')).toBe(
+      false,
+    );
+    expect(release.updatedCatalog.antiPatterns.some((p) => p.id === 'alpha-ui-anti-pattern')).toBe(
+      false,
+    );
     expect(release.updatedCatalog.decisions.some((d) => d.id === 'dec-alpha-ui')).toBe(false);
     expect(release.updatedCatalog.decisions.some((d) => d.id === 'dec-beta-ui')).toBe(true);
 
     const sharedPat = release.updatedCatalog.patterns.find((p) => p.id === 'shared-button-pattern');
     expect(sharedPat?.sourceIds).toEqual(['beta-ui']);
-    expect(release.updatedGraph.nodes.some((n) => n.slug === 'alpha-ui-button-pattern')).toBe(false);
+    expect(release.updatedGraph.nodes.some((n) => n.slug === 'alpha-ui-button-pattern')).toBe(
+      false,
+    );
 
     // 3. Comparisons pruned of alpha-ui and updated with gamma-ui
-    const buttonComp = release.updatedComparisons?.comparisons.find((c) => c.component === 'Button');
+    const buttonComp = release.updatedComparisons?.comparisons.find(
+      (c) => c.component === 'Button',
+    );
     expect(buttonComp?.libraries.some((l) => l.sourceId === 'alpha-ui')).toBe(false);
     expect(buttonComp?.libraries.some((l) => l.sourceId === 'gamma-ui')).toBe(true);
 
     // 4. Newly introduced gamma-ui source, patterns, and decisions ingested
     expect(release.updatedCatalog.sources.some((s) => s.id === 'gamma-ui')).toBe(true);
-    expect(release.updatedCatalog.patterns.some((p) => p.id === 'gamma-ui-button-pattern')).toBe(true);
+    expect(release.updatedCatalog.patterns.some((p) => p.id === 'gamma-ui-button-pattern')).toBe(
+      true,
+    );
     expect(release.updatedCatalog.decisions.some((d) => d.id === 'dec-gamma-ui')).toBe(true);
     expect(release.leakScan.clean).toBe(true);
 
@@ -646,13 +696,21 @@ describe('Q46 update tracker & selective revalidation with version pinning', () 
       previousAnalyses: [betaV1],
       currentAnalyses: [betaV1, leakyGamma],
       previousCatalog: buildKnowledgeCatalog([betaV1], { version: '1.0.0' }),
-      graphStore: buildKnowledgeGraphStore([betaV1], buildKnowledgeCatalog([betaV1], { version: '1.0.0' }), { version: '1.0.0' }),
+      graphStore: buildKnowledgeGraphStore(
+        [betaV1],
+        buildKnowledgeCatalog([betaV1], { version: '1.0.0' }),
+        { version: '1.0.0' },
+      ),
     });
     expect(() =>
       applySelectiveRevalidation({
         plan: leakyPlan,
         previousCatalog: buildKnowledgeCatalog([betaV1], { version: '1.0.0' }),
-        graphStore: buildKnowledgeGraphStore([betaV1], buildKnowledgeCatalog([betaV1], { version: '1.0.0' }), { version: '1.0.0' }),
+        graphStore: buildKnowledgeGraphStore(
+          [betaV1],
+          buildKnowledgeCatalog([betaV1], { version: '1.0.0' }),
+          { version: '1.0.0' },
+        ),
         currentAnalyses: [betaV1, leakyGamma],
       }),
     ).toThrow(/Export Leak Scanner blocked revalidated catalog/);

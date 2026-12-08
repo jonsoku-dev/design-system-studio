@@ -3,9 +3,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   createEdgeId,
-  formatGraphUrn,
   type EdgeRelation,
   type EntityKind,
+  formatGraphUrn,
   type GraphEdge,
   type GraphNode,
   type GraphUrn,
@@ -21,11 +21,7 @@ export const REQUIRED_INTERVIEW_FILES = [
   'round-4.md',
 ] as const;
 
-export type InterviewRawNodeType =
-  | 'user_message'
-  | 'directive'
-  | 'interview_round'
-  | 'decision';
+export type InterviewRawNodeType = 'user_message' | 'directive' | 'interview_round' | 'decision';
 
 export interface InterviewRawNode {
   id: string;
@@ -207,9 +203,7 @@ export function parseInterviewGraphSnapshot(raw: unknown): InterviewGraphSnapsho
   };
 }
 
-function findDanglingInterviewEdges(
-  snapshot: InterviewGraphSnapshot,
-): DanglingInterviewEdge[] {
+function findDanglingInterviewEdges(snapshot: InterviewGraphSnapshot): DanglingInterviewEdge[] {
   const knownIds = new Set(snapshot.nodes.map((n) => n.id));
   const dangling: DanglingInterviewEdge[] = [];
   for (const rawEdge of snapshot.edges) {
@@ -233,10 +227,7 @@ export function verifyInterviewFiles(
   snapshot: InterviewGraphSnapshot,
 ): InterviewVerificationReport {
   const requiredSet = new Set<string>(REQUIRED_INTERVIEW_FILES);
-  const fileSet = new Set<string>([
-    ...REQUIRED_INTERVIEW_FILES,
-    ...Object.keys(snapshot.files),
-  ]);
+  const fileSet = new Set<string>([...REQUIRED_INTERVIEW_FILES, ...Object.keys(snapshot.files)]);
   const results: InterviewFileVerification[] = [];
   const mismatchedFiles: string[] = [];
   const missingFiles: string[] = [];
@@ -247,9 +238,7 @@ export function verifyInterviewFiles(
   for (const file of [...fileSet].sort()) {
     const rawExpected = snapshot.files[file];
     const expectedSha256 =
-      typeof rawExpected === 'string' && rawExpected.trim().length > 0
-        ? rawExpected
-        : null;
+      typeof rawExpected === 'string' && rawExpected.trim().length > 0 ? rawExpected : null;
     if (!file || path.isAbsolute(file)) {
       throw new Error(`Unsafe interview digest key rejected (absolute/empty path): "${file}".`);
     }
@@ -302,9 +291,7 @@ export function verifyInterviewFiles(
 
   const danglingEdges = findDanglingInterviewEdges(snapshot);
   const driftDetected =
-    mismatchedFiles.length > 0 ||
-    missingFiles.length > 0 ||
-    missingDigestFiles.length > 0;
+    mismatchedFiles.length > 0 || missingFiles.length > 0 || missingDigestFiles.length > 0;
   return {
     valid: !driftDetected && danglingEdges.length === 0,
     driftDetected,
@@ -324,8 +311,7 @@ export function parseInterviewReadmeMetadata(readmeMarkdown: string): {
   decisions: ParsedDecisionMetadata[];
 } {
   const policies: ParsedPolicyMetadata[] = [];
-  const policyRegex =
-    /\*\*(P\d{2})\s*·\s*([^*]+?)\*\*\s+([^\n]+)\n(?:\n)?([^\n]+)/g;
+  const policyRegex = /\*\*(P\d{2})\s*·\s*([^*]+?)\*\*\s+([^\n]+)\n(?:\n)?([^\n]+)/g;
   for (const match of readmeMarkdown.matchAll(policyRegex)) {
     const id = match[1]?.trim() ?? '';
     const title = match[2]?.trim() ?? '';
@@ -435,7 +421,11 @@ function mapImplementationToVerificationStatus(
   driftDetected: boolean,
 ): VerificationStatus {
   if (driftDetected) return 'stale';
-  if (node.type === 'user_message' || node.type === 'interview_round' || node.type === 'directive') {
+  if (
+    node.type === 'user_message' ||
+    node.type === 'interview_round' ||
+    node.type === 'directive'
+  ) {
     return 'verified';
   }
   if (node.implementation === 'verified') return 'verified';
@@ -498,16 +488,9 @@ export function loadInterviewBaseline(
     const userMeta = userById.get(rawNode.id);
 
     const title =
-      rawNode.title ??
-      policyMeta?.title ??
-      decisionMeta?.topic ??
-      userMeta?.title ??
-      rawNode.id;
+      rawNode.title ?? policyMeta?.title ?? decisionMeta?.topic ?? userMeta?.title ?? rawNode.id;
 
-    const summary =
-      policyMeta?.description ??
-      decisionMeta?.summary ??
-      userMeta?.excerpt;
+    const summary = policyMeta?.description ?? decisionMeta?.summary ?? userMeta?.excerpt;
 
     return {
       id: urn,

@@ -235,13 +235,20 @@ async function run() {
         platforms: ['web-desktop', 'web-mobile'],
       },
     };
-    const generated = generateDesignSystemBundle({ brief, version: '1.0.0', scale: 'standard' }, dsDir);
+    const generated = generateDesignSystemBundle(
+      { brief, version: '1.0.0', scale: 'standard' },
+      dsDir,
+    );
     assert(existsSync(path.join(dsDir, 'package.json')), 'Expected generated package.json');
     assert(existsSync(path.join(dsDir, 'components', 'Button.tsx')), 'Expected Button.tsx');
     assert(existsSync(path.join(dsDir, 'components', 'Dialog.tsx')), 'Expected Dialog.tsx');
     assert(existsSync(path.join(dsDir, 'components', 'Select.tsx')), 'Expected Select.tsx');
     assert(existsSync(path.join(dsDir, 'components', 'Tabs.tsx')), 'Expected Tabs.tsx');
-    record('generate', 'Package bundle created', `${generated.spec.name} (${generated.writtenFiles.length} files)`);
+    record(
+      'generate',
+      'Package bundle created',
+      `${generated.spec.name} (${generated.writtenFiles.length} files)`,
+    );
 
     // Create isolated React TypeScript consumer app
     mkdirSync(path.join(appDir, 'src'), { recursive: true });
@@ -285,7 +292,12 @@ async function run() {
             skipLibCheck: true,
             noEmit: true,
           },
-          include: ['src/**/*.ts', 'src/**/*.tsx', 'design-system/components/**/*.ts', 'design-system/components/**/*.tsx'],
+          include: [
+            'src/**/*.ts',
+            'src/**/*.tsx',
+            'design-system/components/**/*.ts',
+            'design-system/components/**/*.tsx',
+          ],
         },
         null,
         2,
@@ -385,9 +397,15 @@ if (rootEl) {
       { cwd: appDir, encoding: 'utf8', timeout: 120_000 },
     );
     if (installRes.status !== 0) {
-      throw new Error(`npm install in temp consumer app failed:\n${installRes.stderr || installRes.stdout}`);
+      throw new Error(
+        `npm install in temp consumer app failed:\n${installRes.stderr || installRes.stdout}`,
+      );
     }
-    record('install', 'Isolated temp React install', 'Installed react, react-dom, @types/react, @types/react-dom in /tmp only');
+    record(
+      'install',
+      'Isolated temp React install',
+      'Installed react, react-dom, @types/react, @types/react-dom in /tmp only',
+    );
 
     // Run strict TypeScript check
     const tscBin = path.join(rootDir, 'node_modules', '.bin', 'tsc');
@@ -399,7 +417,11 @@ if (rootEl) {
     if (tscRes.status !== 0) {
       throw new Error(`Consumer strict tsc --noEmit FAILED:\n${tscRes.stdout}\n${tscRes.stderr}`);
     }
-    record('typecheck', 'Strict consumer tsc --noEmit', '0 TypeScript errors across generated Design System + consumer App.tsx');
+    record(
+      'typecheck',
+      'Strict consumer tsc --noEmit',
+      '0 TypeScript errors across generated Design System + consumer App.tsx',
+    );
 
     // Bundle with esbuild for browser
     const esbuild = await loadEsbuild();
@@ -432,7 +454,11 @@ if (rootEl) {
 </html>`,
       'utf8',
     );
-    record('bundle', 'esbuild browser bundle', 'Bundled consumer React app + generated components & tokens.css');
+    record(
+      'bundle',
+      'esbuild browser bundle',
+      'Bundled consumer React app + generated components & tokens.css',
+    );
 
     // Serve dist via local HTTP
     httpServer = createServer((req, res) => {
@@ -467,11 +493,17 @@ if (rootEl) {
 
     cdp.on('Runtime.consoleAPICalled', (params) => {
       if (params.type === 'error') {
-        consoleErrors.push((params.args || []).map((a) => a.value ?? a.description ?? '').join(' '));
+        consoleErrors.push(
+          (params.args || []).map((a) => a.value ?? a.description ?? '').join(' '),
+        );
       }
     });
     cdp.on('Runtime.exceptionThrown', (params) => {
-      pageExceptions.push(params.exceptionDetails?.exception?.description || params.exceptionDetails?.text || 'Exception');
+      pageExceptions.push(
+        params.exceptionDetails?.exception?.description ||
+          params.exceptionDetails?.text ||
+          'Exception',
+      );
     });
 
     await cdp.navigateAndWait(baseUrl);
@@ -495,10 +527,23 @@ if (rootEl) {
       };
     })()`);
     const uniqueStyleSigs = new Set(btnCheck.styles.map((s) => `${s.bg}|${s.color}|${s.border}`));
-    assert(uniqueStyleSigs.size >= 3, `Expected distinct variant button styles, got ${JSON.stringify(btnCheck.styles)}`);
-    assert(btnCheck.loadingBusy === 'true' && btnCheck.loadingDisabled === true, 'Expected loading button aria-busy=true & disabled');
-    assert(btnCheck.loadingText.includes('로딩 중'), `Expected localized Korean loading label, got "${btnCheck.loadingText}"`);
-    record('Button', 'Distinct variant styles & localized loading', `${uniqueStyleSigs.size} distinct visual styles; loading="${btnCheck.loadingText}"`);
+    assert(
+      uniqueStyleSigs.size >= 3,
+      `Expected distinct variant button styles, got ${JSON.stringify(btnCheck.styles)}`,
+    );
+    assert(
+      btnCheck.loadingBusy === 'true' && btnCheck.loadingDisabled === true,
+      'Expected loading button aria-busy=true & disabled',
+    );
+    assert(
+      btnCheck.loadingText.includes('로딩 중'),
+      `Expected localized Korean loading label, got "${btnCheck.loadingText}"`,
+    );
+    record(
+      'Button',
+      'Distinct variant styles & localized loading',
+      `${uniqueStyleSigs.size} distinct visual styles; loading="${btnCheck.loadingText}"`,
+    );
 
     // 2. Dialog keyboard E2E (ARIA + focus trap Tab / Shift+Tab + Escape close & focus restore)
     await cdp.evaluate(`(() => {
@@ -521,8 +566,14 @@ if (rootEl) {
         activeTag: document.activeElement?.tagName,
       };
     })()`);
-    assert(dialogOpenState && dialogOpenState.ariaModal === 'true', 'Expected role=dialog with aria-modal=true');
-    assert(dialogOpenState.titleText === '송금 확인', `Expected aria-labelledby title "송금 확인", got "${dialogOpenState?.titleText}"`);
+    assert(
+      dialogOpenState && dialogOpenState.ariaModal === 'true',
+      'Expected role=dialog with aria-modal=true',
+    );
+    assert(
+      dialogOpenState.titleText === '송금 확인',
+      `Expected aria-labelledby title "송금 확인", got "${dialogOpenState?.titleText}"`,
+    );
     assert(dialogOpenState.focusInside === true, 'Expected initial focus inside Dialog');
 
     // Cycle Tab forward through all focusables and ensure focus remains trapped inside dialog
@@ -553,8 +604,15 @@ if (rootEl) {
       activeId: document.activeElement?.id || '',
     }))()`);
     assert(afterEsc.dialogPresent === false, 'Expected Dialog to close on Escape');
-    assert(afterEsc.activeId === 'dialog-trigger', `Expected focus restored to dialog-trigger, got "${afterEsc.activeId}"`);
-    record('Dialog', 'ARIA, Tab/Shift+Tab focus trap, Escape close & focus restore', `Forward Tab trace=[${tabTrace.join(' -> ')}], focus restored to #dialog-trigger`);
+    assert(
+      afterEsc.activeId === 'dialog-trigger',
+      `Expected focus restored to dialog-trigger, got "${afterEsc.activeId}"`,
+    );
+    record(
+      'Dialog',
+      'ARIA, Tab/Shift+Tab focus trap, Escape close & focus restore',
+      `Forward Tab trace=[${tabTrace.join(' -> ')}], focus restored to #dialog-trigger`,
+    );
 
     // 3. Select keyboard E2E (Enter/ArrowDown open, ArrowDown+Enter select, Escape close)
     await cdp.evaluate(`document.querySelector('button[role="combobox"]').focus()`);
@@ -564,7 +622,10 @@ if (rootEl) {
       const lb = document.querySelector('[role="listbox"]');
       return { expanded: btn.getAttribute('aria-expanded'), listboxOpen: Boolean(lb) };
     })()`);
-    assert(selOpened.expanded === 'true' && selOpened.listboxOpen, 'Expected Select combobox to open listbox on Enter');
+    assert(
+      selOpened.expanded === 'true' && selOpened.listboxOpen,
+      'Expected Select combobox to open listbox on Enter',
+    );
 
     await cdp.dispatchKey('ArrowDown');
     await cdp.dispatchKey('Enter');
@@ -576,17 +637,31 @@ if (rootEl) {
         outputVal: document.getElementById('selected-bank-out').textContent.trim(),
       };
     })()`);
-    assert(selChosen.expanded === 'false', 'Expected Select listbox to close after Enter selection');
-    assert(selChosen.outputVal === 'shinhan', `Expected selected option "shinhan", got "${selChosen.outputVal}"`);
+    assert(
+      selChosen.expanded === 'false',
+      'Expected Select listbox to close after Enter selection',
+    );
+    assert(
+      selChosen.outputVal === 'shinhan',
+      `Expected selected option "shinhan", got "${selChosen.outputVal}"`,
+    );
 
     // Re-open with ArrowDown and close with Escape
     await cdp.dispatchKey('ArrowDown');
-    const selReopened = await cdp.evaluate(`document.querySelector('button[role="combobox"]').getAttribute('aria-expanded')`);
+    const selReopened = await cdp.evaluate(
+      `document.querySelector('button[role="combobox"]').getAttribute('aria-expanded')`,
+    );
     assert(selReopened === 'true', 'Expected Select to re-open on ArrowDown');
     await cdp.dispatchKey('Escape');
-    const selClosedEsc = await cdp.evaluate(`document.querySelector('button[role="combobox"]').getAttribute('aria-expanded')`);
+    const selClosedEsc = await cdp.evaluate(
+      `document.querySelector('button[role="combobox"]').getAttribute('aria-expanded')`,
+    );
     assert(selClosedEsc === 'false', 'Expected Select to close on Escape');
-    record('Select', 'Enter/ArrowDown open, ArrowDown+Enter select & Escape close', `Selected "${selChosen.outputVal}" (${selChosen.buttonText}), closed cleanly on Escape`);
+    record(
+      'Select',
+      'Enter/ArrowDown open, ArrowDown+Enter select & Escape close',
+      `Selected "${selChosen.outputVal}" (${selChosen.buttonText}), closed cleanly on Escape`,
+    );
 
     // 4. Tabs keyboard E2E (ArrowRight, End, ArrowLeft, Home)
     await cdp.evaluate(`document.querySelector('[role="tab"][aria-selected="true"]').focus()`);
@@ -595,17 +670,25 @@ if (rootEl) {
       selectedText: document.querySelector('[role="tab"][aria-selected="true"]').textContent.trim(),
       panelText: document.querySelector('[role="tabpanel"]:not([hidden])').textContent.trim(),
     }))()`);
-    assert(tabRight.selectedText === '이체' && tabRight.panelText.includes('최근 이체'), `Expected ArrowRight -> 이체, got ${JSON.stringify(tabRight)}`);
+    assert(
+      tabRight.selectedText === '이체' && tabRight.panelText.includes('최근 이체'),
+      `Expected ArrowRight -> 이체, got ${JSON.stringify(tabRight)}`,
+    );
 
     await cdp.dispatchKey('End');
     const tabEnd = await cdp.evaluate(`(() => ({
       selectedText: document.querySelector('[role="tab"][aria-selected="true"]').textContent.trim(),
       panelText: document.querySelector('[role="tabpanel"]:not([hidden])').textContent.trim(),
     }))()`);
-    assert(tabEnd.selectedText === '보안' && tabEnd.panelText.includes('인증'), `Expected End -> 보안, got ${JSON.stringify(tabEnd)}`);
+    assert(
+      tabEnd.selectedText === '보안' && tabEnd.panelText.includes('인증'),
+      `Expected End -> 보안, got ${JSON.stringify(tabEnd)}`,
+    );
 
     await cdp.dispatchKey('ArrowLeft');
-    const tabLeft = await cdp.evaluate(`document.querySelector('[role="tab"][aria-selected="true"]').textContent.trim()`);
+    const tabLeft = await cdp.evaluate(
+      `document.querySelector('[role="tab"][aria-selected="true"]').textContent.trim()`,
+    );
     assert(tabLeft === '이체', `Expected ArrowLeft -> 이체, got "${tabLeft}"`);
 
     await cdp.dispatchKey('Home');
@@ -613,12 +696,29 @@ if (rootEl) {
       selectedText: document.querySelector('[role="tab"][aria-selected="true"]').textContent.trim(),
       panelText: document.querySelector('[role="tabpanel"]:not([hidden])').textContent.trim(),
     }))()`);
-    assert(tabHome.selectedText === '개요' && tabHome.panelText.includes('총 자산'), `Expected Home -> 개요, got ${JSON.stringify(tabHome)}`);
-    record('Tabs', 'ArrowRight / End / ArrowLeft / Home keyboard navigation', '개요 -> 이체 -> 보안 -> 이체 -> 개요 with synced aria-selected & visible tabpanel');
+    assert(
+      tabHome.selectedText === '개요' && tabHome.panelText.includes('총 자산'),
+      `Expected Home -> 개요, got ${JSON.stringify(tabHome)}`,
+    );
+    record(
+      'Tabs',
+      'ArrowRight / End / ArrowLeft / Home keyboard navigation',
+      '개요 -> 이체 -> 보안 -> 이체 -> 개요 with synced aria-selected & visible tabpanel',
+    );
 
-    assert(consoleErrors.length === 0, `Expected 0 console errors, got ${JSON.stringify(consoleErrors)}`);
-    assert(pageExceptions.length === 0, `Expected 0 page exceptions, got ${JSON.stringify(pageExceptions)}`);
-    record('runtime-health', 'Zero consumer browser errors', '0 console errors, 0 uncaught page exceptions');
+    assert(
+      consoleErrors.length === 0,
+      `Expected 0 console errors, got ${JSON.stringify(consoleErrors)}`,
+    );
+    assert(
+      pageExceptions.length === 0,
+      `Expected 0 page exceptions, got ${JSON.stringify(pageExceptions)}`,
+    );
+    record(
+      'runtime-health',
+      'Zero consumer browser errors',
+      '0 console errors, 0 uncaught page exceptions',
+    );
 
     // 5. Real Consumer npm Package Verification: distribution: 'package' -> tsc -p tsconfig.build.json -> npm pack --dry-run --json -> fail-closed publish gate
     // Placed inside appDir so real tsc resolves the isolated temp consumer app's @types/react without mutating the workspace!
@@ -647,17 +747,29 @@ if (rootEl) {
       packageName: '@dss-e2e/k-ledger-ui',
       version: '1.0.0',
     });
-    assert(preparedPkg.privateLocked === true, 'Expected package.json private: true fail-safe lock');
+    assert(
+      preparedPkg.privateLocked === true,
+      'Expected package.json private: true fail-safe lock',
+    );
     assert(
       preparedPkg.compiled === true &&
-        (preparedPkg.compilerUsed === 'typescript-api' || preparedPkg.compilerUsed === 'esbuild-fallback'),
+        (preparedPkg.compilerUsed === 'typescript-api' ||
+          preparedPkg.compilerUsed === 'esbuild-fallback'),
       `Expected real compiler execution (H3), got compiled=${preparedPkg.compiled}, compilerUsed=${preparedPkg.compilerUsed}`,
     );
     const pkgJson = JSON.parse(readFileSync(path.join(npmPkgDir, 'package.json'), 'utf8'));
-    assert(pkgJson.private === true, 'Expected package.json on disk to have private: true by default');
+    assert(
+      pkgJson.private === true,
+      'Expected package.json on disk to have private: true by default',
+    );
 
     // Run real tsc -p tsconfig.build.json
-    const pkgTscBin = path.join(rootDir, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
+    const pkgTscBin = path.join(
+      rootDir,
+      'node_modules',
+      '.bin',
+      process.platform === 'win32' ? 'tsc.cmd' : 'tsc',
+    );
     const tscRun = spawnSync(pkgTscBin, ['-p', 'tsconfig.build.json'], {
       cwd: npmPkgDir,
       encoding: 'utf8',
@@ -668,9 +780,19 @@ if (rootEl) {
       `Real tsc -p tsconfig.build.json failed (exit ${tscRun.status}):\n${tscRun.stdout}\n${tscRun.stderr}`,
     );
     assert(existsSync(path.join(npmPkgDir, 'dist', 'index.js')), 'Missing compiled dist/index.js');
-    assert(existsSync(path.join(npmPkgDir, 'dist', 'index.d.ts')), 'Missing compiled dist/index.d.ts');
-    assert(existsSync(path.join(npmPkgDir, 'dist', 'Button.d.ts')), 'Missing compiled dist/Button.d.ts');
-    record('npm-package-tsc', 'Real tsc -p tsconfig.build.json build', 'Compiled dist/index.js, dist/index.d.ts, and component .d.ts with 0 TypeScript errors');
+    assert(
+      existsSync(path.join(npmPkgDir, 'dist', 'index.d.ts')),
+      'Missing compiled dist/index.d.ts',
+    );
+    assert(
+      existsSync(path.join(npmPkgDir, 'dist', 'Button.d.ts')),
+      'Missing compiled dist/Button.d.ts',
+    );
+    record(
+      'npm-package-tsc',
+      'Real tsc -p tsconfig.build.json build',
+      'Compiled dist/index.js, dist/index.d.ts, and component .d.ts with 0 TypeScript errors',
+    );
 
     // Run real npm pack --dry-run --json
     const packRun = spawnSync('npm', ['pack', '--dry-run', '--json'], {
@@ -685,17 +807,36 @@ if (rootEl) {
     const packEntriesRaw = JSON.parse(packRun.stdout.trim());
     const packEntry = Array.isArray(packEntriesRaw) ? packEntriesRaw[0] : packEntriesRaw;
     const packedFiles = (packEntry?.files ?? []).map((f) => String(f.path));
-    assert(packedFiles.length >= 6, `Expected >= 6 packed tarball files, got ${packedFiles.length}`);
-    const ALLOWED_TARBALL_PREFIXES = ['dist/', 'tokens/', 'DESIGN.md', 'README.md', 'LICENSE', 'package.json'];
+    assert(
+      packedFiles.length >= 6,
+      `Expected >= 6 packed tarball files, got ${packedFiles.length}`,
+    );
+    const ALLOWED_TARBALL_PREFIXES = [
+      'dist/',
+      'tokens/',
+      'DESIGN.md',
+      'README.md',
+      'LICENSE',
+      'package.json',
+    ];
     for (const fileRel of packedFiles) {
       const allowed = ALLOWED_TARBALL_PREFIXES.some((p) => fileRel === p || fileRel.startsWith(p));
       assert(allowed, `Unexpected non-whitelisted file in npm pack tarball: "${fileRel}"`);
       const content = readFileSync(path.join(npmPkgDir, fileRel), 'utf8');
-      assert(!/\/Users\/|\/home\/|[A-Za-z]:\\Users\\/.test(content), `Machine path leaked in packed file "${fileRel}"`);
-      assert(!/npm_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}/.test(content), `Secret leaked in packed file "${fileRel}"`);
+      assert(
+        !/\/Users\/|\/home\/|[A-Za-z]:\\Users\\/.test(content),
+        `Machine path leaked in packed file "${fileRel}"`,
+      );
+      assert(
+        !/npm_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}/.test(content),
+        `Secret leaked in packed file "${fileRel}"`,
+      );
     }
     const plan = planNpmPublish(npmPkgDir, { packageName: '@dss-e2e/k-ledger-ui' });
-    assert(plan.dryRun === true && plan.published === false, 'Expected planNpmPublish dryRun=true, published=false');
+    assert(
+      plan.dryRun === true && plan.published === false,
+      'Expected planNpmPublish dryRun=true, published=false',
+    );
     record(
       'npm-pack-dry-run',
       'Real npm pack --dry-run --json whitelist & leak scan',
@@ -723,13 +864,24 @@ if (rootEl) {
       expectedConfirmationToken: 'mock-confirm-token-01',
       commandRunner: (_cmd, _args, cwd) => {
         const duringPkg = JSON.parse(readFileSync(path.join(cwd, 'package.json'), 'utf8'));
-        assert(duringPkg.private === false, 'Expected package.json private: false temporarily during mock publish');
+        assert(
+          duringPkg.private === false,
+          'Expected package.json private: false temporarily during mock publish',
+        );
         return { exitCode: 0, stdout: '+ @dss-e2e/k-ledger-ui@1.0.0 (mock)', stderr: '' };
       },
     });
-    assert(mockSuccessRes.published === true && mockSuccessRes.exitCode === 0, 'Expected mock executeNpmPublish to succeed');
-    const pkgAfterMockSuccess = JSON.parse(readFileSync(path.join(npmPkgDir, 'package.json'), 'utf8'));
-    assert(pkgAfterMockSuccess.private === true, 'M8: Expected finally to restore private: true after mock publish success');
+    assert(
+      mockSuccessRes.published === true && mockSuccessRes.exitCode === 0,
+      'Expected mock executeNpmPublish to succeed',
+    );
+    const pkgAfterMockSuccess = JSON.parse(
+      readFileSync(path.join(npmPkgDir, 'package.json'), 'utf8'),
+    );
+    assert(
+      pkgAfterMockSuccess.private === true,
+      'M8: Expected finally to restore private: true after mock publish success',
+    );
 
     const mockFailRes = executeNpmPublish(npmPkgDir, {
       dryRun: false,
@@ -739,9 +891,15 @@ if (rootEl) {
       expectedConfirmationToken: 'mock-confirm-token-02',
       commandRunner: () => ({ exitCode: 1, stdout: '', stderr: 'mock registry error' }),
     });
-    assert(mockFailRes.published === false && mockFailRes.exitCode === 1, 'Expected mock failing executeNpmPublish to return exitCode 1');
+    assert(
+      mockFailRes.published === false && mockFailRes.exitCode === 1,
+      'Expected mock failing executeNpmPublish to return exitCode 1',
+    );
     const pkgAfterMockFail = JSON.parse(readFileSync(path.join(npmPkgDir, 'package.json'), 'utf8'));
-    assert(pkgAfterMockFail.private === true, 'M8: Expected finally to restore private: true after mock publish failure');
+    assert(
+      pkgAfterMockFail.private === true,
+      'M8: Expected finally to restore private: true after mock publish failure',
+    );
     record(
       'npm-publish-gate',
       'Fail-closed user-opt-in-only npm publish gate & M8 private lock restore',
@@ -762,7 +920,8 @@ if (rootEl) {
         tarballFileCount: packedFiles.length,
         tarballFiles: packedFiles,
         failClosedPublishBlocked: blockedNoApproval.published === false,
-        privateLockRestoredAfterMockPublish: pkgAfterMockSuccess.private === true && pkgAfterMockFail.private === true,
+        privateLockRestoredAfterMockPublish:
+          pkgAfterMockSuccess.private === true && pkgAfterMockFail.private === true,
       },
       consoleErrors,
       pageExceptions,
@@ -772,7 +931,9 @@ if (rootEl) {
       writeFileSync(cliArgs.reportJson, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
     }
 
-    console.log(`[consumer-e2e] ALL ${assertions.length} consumer build & real Chrome keyboard E2E checks PASSED!`);
+    console.log(
+      `[consumer-e2e] ALL ${assertions.length} consumer build & real Chrome keyboard E2E checks PASSED!`,
+    );
   } finally {
     if (cdp) await cdp.close().catch(() => {});
     if (chrome) await chrome.close().catch(() => {});

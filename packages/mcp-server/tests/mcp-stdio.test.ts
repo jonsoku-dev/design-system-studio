@@ -1,19 +1,19 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import rootPackage from '../../../package.json' with { type: 'json' };
 import {
   createMcpServer,
   encodeFramedMessage,
-  runMcpStdio,
   type FramingMode,
   type JsonRpcResponse,
+  runMcpStdio,
 } from '../src/index.js';
 import { resolveBuiltOrBundledEntry } from './entry-helper.js';
-import rootPackage from '../../../package.json' with { type: 'json' };
 
 const releaseVersion = rootPackage.version;
 
@@ -21,20 +21,20 @@ const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '..', '..', '..');
 
 interface StdioRpcClient {
-  sendRequest: (method: string, params?: Record<string, unknown>, mode?: FramingMode) => Promise<JsonRpcResponse>;
+  sendRequest: (
+    method: string,
+    params?: Record<string, unknown>,
+    mode?: FramingMode,
+  ) => Promise<JsonRpcResponse>;
   sendNotification: (method: string, params?: Record<string, unknown>, mode?: FramingMode) => void;
   close: () => Promise<void>;
 }
 
 function createChildMcpClient(entryPath: string, extraArgs: string[] = []): StdioRpcClient {
-  const child: ChildProcessWithoutNullStreams = spawn(
-    process.execPath,
-    [entryPath, ...extraArgs],
-    {
-      cwd: repoRoot,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    },
-  );
+  const child: ChildProcessWithoutNullStreams = spawn(process.execPath, [entryPath, ...extraArgs], {
+    cwd: repoRoot,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
 
   let nextId = 1;
   let buffer = Buffer.alloc(0);
@@ -96,7 +96,9 @@ function createChildMcpClient(entryPath: string, extraArgs: string[] = []): Stdi
 
   child.on('exit', (code) => {
     for (const [, entry] of pending) {
-      entry.reject(new Error(`MCP child exited prematurely with code ${String(code)}: ${stderrLog}`));
+      entry.reject(
+        new Error(`MCP child exited prematurely with code ${String(code)}: ${stderrLog}`),
+      );
     }
     pending.clear();
   });
@@ -522,7 +524,10 @@ describe('MCP Server over real child stdio', () => {
   }, 30_000);
 
   it('supports Content-Length framed messages with multi-byte UTF-8 payloads on mcp-entry.js', async () => {
-    const client = createChildMcpClient(resolveBuiltOrBundledEntry('mcp-entry'), ['--workspace', repoRoot]);
+    const client = createChildMcpClient(resolveBuiltOrBundledEntry('mcp-entry'), [
+      '--workspace',
+      repoRoot,
+    ]);
     try {
       const initRes = await client.sendRequest(
         'initialize',

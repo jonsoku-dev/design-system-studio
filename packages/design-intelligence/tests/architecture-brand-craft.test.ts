@@ -6,9 +6,9 @@ import {
   buildTypographySystem,
   buildUxWritingGuide,
   generateBrandIdentity,
+  type ProjectBrief,
   planComponentArchitecture,
   validateMotionPerformance,
-  type ProjectBrief,
 } from '../src/index.js';
 
 describe('component architecture & brand identity (Q7, Q19-Q21)', () => {
@@ -186,7 +186,9 @@ describe('culture, typography, graphics, motion, and UX writing (Q35-Q39)', () =
 
     const thrashCheck = validateMotionPerformance(motion, ['width 300ms ease, top 200ms linear']);
     expect(thrashCheck.passed).toBe(false);
-    expect(thrashCheck.layoutThrashPropertiesFound).toEqual(expect.arrayContaining(['width', 'top']));
+    expect(thrashCheck.layoutThrashPropertiesFound).toEqual(
+      expect.arrayContaining(['width', 'top']),
+    );
   });
 
   it('builds locale-aware UX writing guide with currency formatting and PII masking helpers', () => {

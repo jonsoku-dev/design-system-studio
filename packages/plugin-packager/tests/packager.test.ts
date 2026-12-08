@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import rootPackage from '../../../package.json' with { type: 'json' };
 import {
   buildDeterministicZipBuffer,
   buildReleaseArtifacts,
@@ -28,7 +29,6 @@ import {
   UNIX_MODE_REGULAR,
   writeDeterministicZip,
 } from '../src/index.js';
-import rootPackage from '../../../package.json' with { type: 'json' };
 
 const releaseVersion = rootPackage.version;
 
@@ -71,7 +71,10 @@ describe('@dss/plugin-packager', () => {
 
     const entriesA = [
       { archivePath: 'z-last.txt', content: Buffer.from('last file\n', 'utf8') },
-      { archivePath: 'runtime/cli.mjs', content: Buffer.from('#!/usr/bin/env node\nconsole.log("ok");\n', 'utf8') },
+      {
+        archivePath: 'runtime/cli.mjs',
+        content: Buffer.from('#!/usr/bin/env node\nconsole.log("ok");\n', 'utf8'),
+      },
       { archivePath: 'a-first.json', content: Buffer.from('{"ok":true}\n', 'utf8') },
     ];
     // Reverse input order to prove sorting determinism
@@ -84,7 +87,11 @@ describe('@dss/plugin-packager', () => {
     expect(builtA.entries).toEqual(['a-first.json', 'runtime/cli.mjs', 'z-last.txt']);
 
     const parsed = readZipEntries(builtA.archivePath);
-    expect(parsed.map((e) => e.archivePath)).toEqual(['a-first.json', 'runtime/cli.mjs', 'z-last.txt']);
+    expect(parsed.map((e) => e.archivePath)).toEqual([
+      'a-first.json',
+      'runtime/cli.mjs',
+      'z-last.txt',
+    ]);
     for (const entry of parsed) {
       expect(entry.dosDate).toBe(DETERMINISTIC_DOS_DATE);
       expect(entry.dosTime).toBe(DETERMINISTIC_DOS_TIME);
@@ -95,7 +102,9 @@ describe('@dss/plugin-packager', () => {
     const extractDir = makeTempDir('dss-zip-ext-');
     extractZipArchive(builtA.archivePath, extractDir);
     expect(readFileSync(path.join(extractDir, 'a-first.json'), 'utf8')).toBe('{"ok":true}\n');
-    expect(readFileSync(path.join(extractDir, 'runtime/cli.mjs'), 'utf8')).toContain('#!/usr/bin/env node');
+    expect(readFileSync(path.join(extractDir, 'runtime/cli.mjs'), 'utf8')).toContain(
+      '#!/usr/bin/env node',
+    );
 
     expect(() =>
       buildDeterministicZipBuffer([{ archivePath: '.DS_Store', content: Buffer.from('junk') }]),
@@ -126,16 +135,37 @@ describe('@dss/plugin-packager', () => {
 
     // 2. Dirty archive fails every forbidden leak category
     const dirtyZip = buildDeterministicZipBuffer([
-      { archivePath: '.benchmark-workspace/radix-ui/Button.tsx', content: Buffer.from('export const Button = () => null;\n') },
-      { archivePath: 'docs/interview/users.md', content: Buffer.from('최초 요청 사용자 승인 U1\n') },
+      {
+        archivePath: '.benchmark-workspace/radix-ui/Button.tsx',
+        content: Buffer.from('export const Button = () => null;\n'),
+      },
+      {
+        archivePath: 'docs/interview/users.md',
+        content: Buffer.from('최초 요청 사용자 승인 U1\n'),
+      },
       { archivePath: 'round-1.md', content: Buffer.from('인터뷰 종료 · 4개 라운드\n') },
       { archivePath: '.audit/log.txt', content: Buffer.from('audit\n') },
       { archivePath: 'decisions.tsv', content: Buffer.from('id\tdecision\n') },
-      { archivePath: '.env', content: Buffer.from('OPENAI_API_KEY=sk-1234567890abcdefghijklmno\n') },
-      { archivePath: 'runtime/leaked-mac.mjs', content: Buffer.from('const p = "/Users/alice/project";\n') },
-      { archivePath: 'runtime/leaked-win.mjs', content: Buffer.from('const p = "C:\\\\Users\\\\alice\\\\repo";\n') },
-      { archivePath: 'runtime/leaked-key.txt', content: Buffer.from('-----BEGIN RSA PRIVATE KEY-----\nabc\n') },
-      { archivePath: 'runtime/leaked-toss.mjs', content: Buffer.from("import { Button } from '@toss/tds-mobile';\n") },
+      {
+        archivePath: '.env',
+        content: Buffer.from('OPENAI_API_KEY=sk-1234567890abcdefghijklmno\n'),
+      },
+      {
+        archivePath: 'runtime/leaked-mac.mjs',
+        content: Buffer.from('const p = "/Users/alice/project";\n'),
+      },
+      {
+        archivePath: 'runtime/leaked-win.mjs',
+        content: Buffer.from('const p = "C:\\\\Users\\\\alice\\\\repo";\n'),
+      },
+      {
+        archivePath: 'runtime/leaked-key.txt',
+        content: Buffer.from('-----BEGIN RSA PRIVATE KEY-----\nabc\n'),
+      },
+      {
+        archivePath: 'runtime/leaked-toss.mjs',
+        content: Buffer.from("import { Button } from '@toss/tds-mobile';\n"),
+      },
       {
         archivePath: 'runtime/knowledge/v1.0.0/licenses.json',
         content: Buffer.from(
@@ -235,54 +265,56 @@ describe('@dss/plugin-packager', () => {
     expect(readdirSync(path.join(bundleDir, 'runtime')).sort()).toEqual(runtimeSnapshotBefore);
 
     // 2. mcp-server.mjs raw JSON-RPC over stdio WITHOUT --workspace (initialize + tools/list + dss_graph_status + dss_studio_status)
-    const mcpResult = await new Promise<{ stdout: string; stderr: string; exitCode: number | null }>(
-      (resolve, reject) => {
-        const proc = spawn(process.execPath, [mcpScript], {
-          cwd: emptyCwd,
-          stdio: ['pipe', 'pipe', 'pipe'],
-        });
-        let stdout = '';
-        let stderr = '';
-        let responses = 0;
-        const timer = setTimeout(() => {
-          proc.kill('SIGTERM');
-          reject(new Error(`Bundled mcp-server.mjs timed out. Stdout: ${stdout}\nStderr: ${stderr}`));
-        }, 20_000);
+    const mcpResult = await new Promise<{
+      stdout: string;
+      stderr: string;
+      exitCode: number | null;
+    }>((resolve, reject) => {
+      const proc = spawn(process.execPath, [mcpScript], {
+        cwd: emptyCwd,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      let stdout = '';
+      let stderr = '';
+      let responses = 0;
+      const timer = setTimeout(() => {
+        proc.kill('SIGTERM');
+        reject(new Error(`Bundled mcp-server.mjs timed out. Stdout: ${stdout}\nStderr: ${stderr}`));
+      }, 20_000);
 
-        proc.stderr.on('data', (chunk: Buffer) => {
-          stderr += chunk.toString('utf8');
-        });
-        proc.stdout.on('data', (chunk: Buffer) => {
-          stdout += chunk.toString('utf8');
-          const lines = stdout.split('\n').filter((line) => line.trim().length > 0);
-          responses = lines.length;
-          if (responses >= 4) {
-            proc.stdin.end();
-          }
-        });
-        proc.once('error', (err) => {
-          clearTimeout(timer);
-          reject(err);
-        });
-        proc.once('exit', (code) => {
-          clearTimeout(timer);
-          resolve({ stdout, stderr, exitCode: code });
-        });
+      proc.stderr.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString('utf8');
+      });
+      proc.stdout.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString('utf8');
+        const lines = stdout.split('\n').filter((line) => line.trim().length > 0);
+        responses = lines.length;
+        if (responses >= 4) {
+          proc.stdin.end();
+        }
+      });
+      proc.once('error', (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+      proc.once('exit', (code) => {
+        clearTimeout(timer);
+        resolve({ stdout, stderr, exitCode: code });
+      });
 
-        proc.stdin.write(
-          `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', clientInfo: { name: 'c1-test', version: '1.0.0' } } })}\n`,
-        );
-        proc.stdin.write(
-          `${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })}\n`,
-        );
-        proc.stdin.write(
-          `${JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'dss_studio_status', arguments: {} } })}\n`,
-        );
-        proc.stdin.write(
-          `${JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'dss_graph_status', arguments: {} } })}\n`,
-        );
-      },
-    );
+      proc.stdin.write(
+        `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', clientInfo: { name: 'c1-test', version: '1.0.0' } } })}\n`,
+      );
+      proc.stdin.write(
+        `${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })}\n`,
+      );
+      proc.stdin.write(
+        `${JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'dss_studio_status', arguments: {} } })}\n`,
+      );
+      proc.stdin.write(
+        `${JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'dss_graph_status', arguments: {} } })}\n`,
+      );
+    });
 
     expect(mcpResult.stdout.startsWith('{')).toBe(true);
     const jsonLines = mcpResult.stdout
@@ -313,7 +345,9 @@ describe('@dss/plugin-packager', () => {
       realpathSync(path.join(bundleDir, 'runtime', 'knowledge', 'v1.0.0')),
     );
     // HIGH #5: single-scope knowledge-graph.json loads >= 90 nodes with 0 loadWarnings
-    expect(graphStatusResp.result?.structuredContent?.counts?.byScope?.knowledge).toBeGreaterThanOrEqual(90);
+    expect(
+      graphStatusResp.result?.structuredContent?.counts?.byScope?.knowledge,
+    ).toBeGreaterThanOrEqual(90);
     expect(graphStatusResp.result?.structuredContent?.loadWarnings).toEqual([]);
     // Zero stray files created in BOTH emptyCwd and plugin runtime/
     expect(readdirSync(emptyCwd)).toEqual([]);

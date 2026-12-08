@@ -4,9 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
 import { formatGraphUrn, TripleGraphStore } from '@dss/core-graph';
 import { buildApprovalReport } from '@dss/self-improvement';
+import { afterEach, describe, expect, it } from 'vitest';
+import rootPackage from '../../../package.json' with { type: 'json' };
 import {
   createRuntimeState,
   issueHumanPublishToken,
@@ -15,7 +16,6 @@ import {
   saveApprovalReport,
 } from '../src/index.js';
 import { resolveBuiltOrBundledEntry } from './entry-helper.js';
-import rootPackage from '../../../package.json' with { type: 'json' };
 
 const releaseVersion = rootPackage.version;
 
@@ -130,7 +130,10 @@ describe('CLI subcommands & runtime path resolution', () => {
     const runtimeDir = path.join(tmpPluginDir, 'runtime');
     const bundledKnowledge = path.join(runtimeDir, 'knowledge', 'v1.0.0');
     mkdirSync(bundledKnowledge, { recursive: true });
-    writeFileSync(path.join(bundledKnowledge, 'catalog.json'), '{"version":"1.0.0","sources":[],"patterns":[],"antiPatterns":[],"decisions":[]}');
+    writeFileSync(
+      path.join(bundledKnowledge, 'catalog.json'),
+      '{"version":"1.0.0","sources":[],"patterns":[],"antiPatterns":[],"decisions":[]}',
+    );
 
     const resolved = resolveRuntimePaths({
       runtimeDir,
@@ -145,7 +148,10 @@ describe('CLI subcommands & runtime path resolution', () => {
 
     // H9: When cwd IS the plugin install root (containing .codex-plugin/plugin.json), NEVER resolve workspaceRoot or stateDir to plugin root!
     mkdirSync(path.join(tmpPluginDir, '.codex-plugin'), { recursive: true });
-    writeFileSync(path.join(tmpPluginDir, '.codex-plugin', 'plugin.json'), '{"name":"design-system-studio"}');
+    writeFileSync(
+      path.join(tmpPluginDir, '.codex-plugin', 'plugin.json'),
+      '{"name":"design-system-studio"}',
+    );
 
     const resolvedFromPluginWithEnv = resolveRuntimePaths({
       runtimeDir,
@@ -153,7 +159,9 @@ describe('CLI subcommands & runtime path resolution', () => {
       env: { CODEX_WORKSPACE_DIR: userProjectDir },
     });
     expect(resolvedFromPluginWithEnv.workspaceRoot).toBe(path.resolve(userProjectDir));
-    expect(resolvedFromPluginWithEnv.stateDir).toBe(path.join(path.resolve(userProjectDir), '.dss'));
+    expect(resolvedFromPluginWithEnv.stateDir).toBe(
+      path.join(path.resolve(userProjectDir), '.dss'),
+    );
     expect(resolvedFromPluginWithEnv.warnings.length).toBeGreaterThanOrEqual(1);
 
     const resolvedFromPluginNoEnv = resolveRuntimePaths({
@@ -163,9 +171,9 @@ describe('CLI subcommands & runtime path resolution', () => {
     });
     expect(resolvedFromPluginNoEnv.workspaceRoot).not.toBe(path.resolve(tmpPluginDir));
     expect(resolvedFromPluginNoEnv.stateDir).not.toContain(path.resolve(tmpPluginDir));
-    expect(resolvedFromPluginNoEnv.warnings.some((w) => w.includes('plugin install directory'))).toBe(
-      true,
-    );
+    expect(
+      resolvedFromPluginNoEnv.warnings.some((w) => w.includes('plugin install directory')),
+    ).toBe(true);
   });
 
   it('runs version and help via real node cli-entry process (L9 cold-clone resilient)', () => {
@@ -205,7 +213,10 @@ describe('CLI subcommands & runtime path resolution', () => {
       stateDir,
     ]);
     expect(dirsRes.exitCode).toBe(0);
-    const dirsJson = JSON.parse(dirsRes.stdout) as { directions: unknown[]; writtenFiles: string[] };
+    const dirsJson = JSON.parse(dirsRes.stdout) as {
+      directions: unknown[];
+      writtenFiles: string[];
+    };
     expect(dirsJson.directions).toHaveLength(3);
     expect(dirsJson.writtenFiles.length).toBeGreaterThanOrEqual(4);
 
@@ -697,9 +708,12 @@ describe('CLI subcommands & runtime path resolution', () => {
       id: 'apr_m15b_cli_test',
       title: 'M15b CLI Q62 decision regression report',
       summary: 'Verify interactive non-terminal transitions and placeholder actor rejection.',
-      problem: 'CLI improve decide previously defaulted --decided-by to cli-operator and skipped non-terminal TTY prompts.',
+      problem:
+        'CLI improve decide previously defaulted --decided-by to cli-operator and skipped non-terminal TTY prompts.',
       rootCause: 'Hardcoded cli-operator fallback and terminal-only prompt guard.',
-      beforeAfterMetrics: [{ label: 'Non-terminal TTY prompt', before: 'missing', after: 'enabled', improved: true }],
+      beforeAfterMetrics: [
+        { label: 'Non-terminal TTY prompt', before: 'missing', after: 'enabled', improved: true },
+      ],
       remainingRisks: ['Requires explicit human review before merging.'],
       affectedScreens: ['cli-improve-decide'],
       codeDiffSummary: {
@@ -795,7 +809,9 @@ describe('CLI subcommands & runtime path resolution', () => {
         },
       );
       expect(pCode, `Expected placeholder actor "${placeholder}" rejected`).toBe(1);
-      expect(placeholderPrompted, `Expected no interactive prompt for "${placeholder}"`).toBe(false);
+      expect(placeholderPrompted, `Expected no interactive prompt for "${placeholder}"`).toBe(
+        false,
+      );
       expect(pErrBuf).toContain('HUMAN_APPROVAL_REQUIRED');
     }
 

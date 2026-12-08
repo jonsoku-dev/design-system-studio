@@ -151,9 +151,7 @@ function validatePreferenceEntry(raw: unknown): PreferenceEntry {
   }
   const polarity = raw['polarity'];
   const validPolarity: PreferencePolarity =
-    polarity === 'prefer' || polarity === 'avoid' || polarity === 'rule'
-      ? polarity
-      : 'prefer';
+    polarity === 'prefer' || polarity === 'avoid' || polarity === 'rule' ? polarity : 'prefer';
   const category = raw['category'];
   const validCategory: PreferenceEntry['category'] =
     category === 'visual' ||
@@ -263,10 +261,7 @@ export class PreferenceStore {
     const existingByComposite =
       existingById ??
       [...this.entries.values()].find(
-        (e) =>
-          e.scope === input.scope &&
-          e.ownerId === trimmedOwnerId &&
-          e.key === trimmedKey,
+        (e) => e.scope === input.scope && e.ownerId === trimmedOwnerId && e.key === trimmedKey,
       );
 
     if (!existingById && effectiveContext) {
@@ -294,9 +289,7 @@ export class PreferenceStore {
       polarity: input.polarity ?? existingByComposite?.polarity ?? 'prefer',
       category: input.category ?? existingByComposite?.category ?? 'general',
       confidential:
-        input.confidential ??
-        existingByComposite?.confidential ??
-        (input.scope === 'organization'),
+        input.confidential ?? existingByComposite?.confidential ?? input.scope === 'organization',
       rationale: input.rationale ?? existingByComposite?.rationale,
       tags: input.tags ? [...new Set(input.tags)].sort() : existingByComposite?.tags,
       createdAt: existingByComposite?.createdAt ?? now,

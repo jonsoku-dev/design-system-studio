@@ -1,7 +1,4 @@
-import type {
-  OssRepoBenchmarkTarget,
-  RestrictedReferenceTarget,
-} from './types.js';
+import type { OssRepoBenchmarkTarget, RestrictedReferenceTarget } from './types.js';
 
 export const DEFAULT_OSS_BENCHMARKS: readonly OssRepoBenchmarkTarget[] = [
   {

@@ -1,9 +1,9 @@
 import type { DesignSystemSpec, TokenEntry } from '@dss/core-graph';
 import {
   ARCHETYPE_PROFILES,
+  type DesignArchetypeId,
   selectArchetypesForDomain,
   solveAccessibleColorPair,
-  type DesignArchetypeId,
 } from './anti-slop.js';
 import type { BrandIdentity } from './architecture-and-brand.js';
 import { generateBrandIdentity } from './architecture-and-brand.js';
@@ -201,7 +201,10 @@ function localeToHtmlLang(locale: LocaleCode | undefined): string {
   return primary && /^[a-z]{2,3}$/.test(primary) ? primary : 'en';
 }
 
-export function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdentity): SharedServiceContent {
+export function buildSharedServiceContent(
+  brief: ProjectBrief,
+  brand: BrandIdentity,
+): SharedServiceContent {
   const domain = brief.domain.toLowerCase();
   const isJa = brief.locale.toLowerCase().startsWith('ja');
   const isKo = brief.locale.toLowerCase().startsWith('ko');
@@ -212,14 +215,36 @@ export function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdent
         serviceTitle: brand.name,
         eyebrow: '2026 AUTUMN COLLECTION',
         headline: '素肌に溶け込む、透明感ルージュとセラム',
-        subheadline: '光を受けるたびに自然な血色感を引き出す、20代のためのエフォートレス・ビューティー。',
+        subheadline:
+          '光を受けるたびに自然な血色感を引き出す、20代のためのエフォートレス・ビューティー。',
         primaryCta: 'カートに追加する',
         secondaryCta: 'カラーを比較する',
         tabs: ['人気アイテム', 'リップ', 'スキンケア'],
         items: [
-          { id: 'item-1', title: 'シルキーグロウ リップティント 04', subtitle: 'ローズフィグ · ブルベ/イエベ両用', price: formatLocalizedCurrency(2970, 'ja-JP'), meta: '★ 4.8 (342件)', swatchColor: '#B55B52' },
-          { id: 'item-2', title: 'ボタニカル デュー セラム', subtitle: '敏感肌対応 · 無香料 40mL', price: formatLocalizedCurrency(4400, 'ja-JP'), meta: '★ 4.9 (518件)', swatchColor: '#D9A78B' },
-          { id: 'item-3', title: 'ソフトベール クッションファンデ', subtitle: 'SPF40 PA+++ · 02 ポーセリン', price: formatLocalizedCurrency(3850, 'ja-JP'), meta: '★ 4.7 (209件)', swatchColor: '#E3C6B0' },
+          {
+            id: 'item-1',
+            title: 'シルキーグロウ リップティント 04',
+            subtitle: 'ローズフィグ · ブルベ/イエベ両用',
+            price: formatLocalizedCurrency(2970, 'ja-JP'),
+            meta: '★ 4.8 (342件)',
+            swatchColor: '#B55B52',
+          },
+          {
+            id: 'item-2',
+            title: 'ボタニカル デュー セラム',
+            subtitle: '敏感肌対応 · 無香料 40mL',
+            price: formatLocalizedCurrency(4400, 'ja-JP'),
+            meta: '★ 4.9 (518件)',
+            swatchColor: '#D9A78B',
+          },
+          {
+            id: 'item-3',
+            title: 'ソフトベール クッションファンデ',
+            subtitle: 'SPF40 PA+++ · 02 ポーセリン',
+            price: formatLocalizedCurrency(3850, 'ja-JP'),
+            meta: '★ 4.7 (209件)',
+            swatchColor: '#E3C6B0',
+          },
         ],
         reassuranceNote: '全品税込表示 · 3,000円以上で送料無料 · 14日以内返品可能',
       };
@@ -229,14 +254,36 @@ export function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdent
         serviceTitle: brand.name,
         eyebrow: 'SEASONAL CURATION',
         headline: '피부 결을 살리는 투명 글로우 메이크업',
-        subheadline: '실제 발색과 피부 타입별 리뷰를 한눈에 비교하고 나에게 맞는 컬러를 선택해 보세요.',
+        subheadline:
+          '실제 발색과 피부 타입별 리뷰를 한눈에 비교하고 나에게 맞는 컬러를 선택해 보세요.',
         primaryCta: '장바구니 담기',
         secondaryCta: '발색 비교하기',
         tabs: ['베스트', '립 컬러', '스킨케어'],
         items: [
-          { id: 'item-1', title: '실키 글로우 립 틴트 04 로즈피그', subtitle: '촉촉한 광택 · 뉴트럴 톤 추천', price: formatLocalizedCurrency(24000, brief.locale), meta: '★ 4.8 (342)', swatchColor: '#B55B52' },
-          { id: 'item-2', title: '보태니컬 듀 카밍 세럼 40ml', subtitle: '민감성 피부 저자극 테스트 완료', price: formatLocalizedCurrency(38000, brief.locale), meta: '★ 4.9 (518)', swatchColor: '#D9A78B' },
-          { id: 'item-3', title: '소프트 베일 쿠션 21호', subtitle: '얇은 밀착 · SPF40 PA+++', price: formatLocalizedCurrency(32000, brief.locale), meta: '★ 4.7 (209)', swatchColor: '#E3C6B0' },
+          {
+            id: 'item-1',
+            title: '실키 글로우 립 틴트 04 로즈피그',
+            subtitle: '촉촉한 광택 · 뉴트럴 톤 추천',
+            price: formatLocalizedCurrency(24000, brief.locale),
+            meta: '★ 4.8 (342)',
+            swatchColor: '#B55B52',
+          },
+          {
+            id: 'item-2',
+            title: '보태니컬 듀 카밍 세럼 40ml',
+            subtitle: '민감성 피부 저자극 테스트 완료',
+            price: formatLocalizedCurrency(38000, brief.locale),
+            meta: '★ 4.9 (518)',
+            swatchColor: '#D9A78B',
+          },
+          {
+            id: 'item-3',
+            title: '소프트 베일 쿠션 21호',
+            subtitle: '얇은 밀착 · SPF40 PA+++',
+            price: formatLocalizedCurrency(32000, brief.locale),
+            meta: '★ 4.7 (209)',
+            swatchColor: '#E3C6B0',
+          },
         ],
         reassuranceNote: '오늘 출발 무료배송 · 개봉 전 14일 무료 교환',
       };
@@ -245,14 +292,36 @@ export function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdent
       serviceTitle: brand.name,
       eyebrow: 'AUTUMN EDIT',
       headline: 'Sheer-buildable pigment and barrier-first skincare',
-      subheadline: 'Compare undertone swatches, dermatologist-tested ingredients, and real wear reviews.',
+      subheadline:
+        'Compare undertone swatches, dermatologist-tested ingredients, and real wear reviews.',
       primaryCta: 'Add to bag',
       secondaryCta: 'Compare shades',
       tabs: ['Bestsellers', 'Lip Tints', 'Skincare'],
       items: [
-        { id: 'item-1', title: 'Silky Glow Lip Tint 04 Rose Fig', subtitle: 'Neutral rose undertone · hydrating glaze', price: formatLocalizedCurrency(28, brief.locale), meta: '★ 4.8 (342)', swatchColor: '#B55B52' },
-        { id: 'item-2', title: 'Botanical Dew Barrier Serum 40mL', subtitle: 'Fragrance-free · sensitive skin tested', price: formatLocalizedCurrency(44, brief.locale), meta: '★ 4.9 (518)', swatchColor: '#D9A78B' },
-        { id: 'item-3', title: 'Soft Veil Cushion SPF40', subtitle: 'Shade 02 Porcelain · breathable finish', price: formatLocalizedCurrency(38, brief.locale), meta: '★ 4.7 (209)', swatchColor: '#E3C6B0' },
+        {
+          id: 'item-1',
+          title: 'Silky Glow Lip Tint 04 Rose Fig',
+          subtitle: 'Neutral rose undertone · hydrating glaze',
+          price: formatLocalizedCurrency(28, brief.locale),
+          meta: '★ 4.8 (342)',
+          swatchColor: '#B55B52',
+        },
+        {
+          id: 'item-2',
+          title: 'Botanical Dew Barrier Serum 40mL',
+          subtitle: 'Fragrance-free · sensitive skin tested',
+          price: formatLocalizedCurrency(44, brief.locale),
+          meta: '★ 4.9 (518)',
+          swatchColor: '#D9A78B',
+        },
+        {
+          id: 'item-3',
+          title: 'Soft Veil Cushion SPF40',
+          subtitle: 'Shade 02 Porcelain · breathable finish',
+          price: formatLocalizedCurrency(38, brief.locale),
+          meta: '★ 4.7 (209)',
+          swatchColor: '#E3C6B0',
+        },
       ],
       reassuranceNote: 'Free shipping over $50 · 30-day shade guarantee',
     };
@@ -269,9 +338,27 @@ export function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdent
         secondaryCta: '取引明細を見る',
         tabs: ['口座一覧', '投資信託', '定期振込'],
         items: [
-          { id: 'item-1', title: '普通預金メイン口座', subtitle: '口座番号 ***-8842', price: formatLocalizedCurrency(1428000, 'ja-JP'), meta: '年利 0.25%' },
-          { id: 'item-2', title: 'グローバル配当ETF口座', subtitle: '東証 · NASDAQ', price: formatLocalizedCurrency(4890000, 'ja-JP'), meta: '+4.2% (30日)' },
-          { id: 'item-3', title: '緊急予備リザーブ', subtitle: '即時出金対応', price: formatLocalizedCurrency(950000, 'ja-JP'), meta: '年利 0.35%' },
+          {
+            id: 'item-1',
+            title: '普通預金メイン口座',
+            subtitle: '口座番号 ***-8842',
+            price: formatLocalizedCurrency(1428000, 'ja-JP'),
+            meta: '年利 0.25%',
+          },
+          {
+            id: 'item-2',
+            title: 'グローバル配当ETF口座',
+            subtitle: '東証 · NASDAQ',
+            price: formatLocalizedCurrency(4890000, 'ja-JP'),
+            meta: '+4.2% (30日)',
+          },
+          {
+            id: 'item-3',
+            title: '緊急予備リザーブ',
+            subtitle: '即時出金対応',
+            price: formatLocalizedCurrency(950000, 'ja-JP'),
+            meta: '年利 0.35%',
+          },
         ],
         reassuranceNote: '振込手数料無料 · 預金保険制度対象 · 生体認証保護',
       };
@@ -279,17 +366,41 @@ export function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdent
     return {
       serviceTitle: brand.name,
       eyebrow: isKo ? '내 자산 현황' : 'PORTFOLIO OVERVIEW',
-      headline: isKo ? '한눈에 확인하는 자산과 안전한 즉시 송금' : 'Clear balances and verifiable instant transfers',
-      subheadline: isKo ? '수수료와 예상 잔액을 송금 전에 정확히 안내해 드려요.' : 'Transparent fees, tabular precision, and step-by-step verification.',
+      headline: isKo
+        ? '한눈에 확인하는 자산과 안전한 즉시 송금'
+        : 'Clear balances and verifiable instant transfers',
+      subheadline: isKo
+        ? '수수료와 예상 잔액을 송금 전에 정확히 안내해 드려요.'
+        : 'Transparent fees, tabular precision, and step-by-step verification.',
       primaryCta: isKo ? '송금하기' : 'Send money',
       secondaryCta: isKo ? '거래 내역 보기' : 'View ledger',
       tabs: isKo ? ['전체 계좌', '투자', '자동이체'] : ['Accounts', 'Investments', 'Scheduled'],
       items: [
-        { id: 'item-1', title: isKo ? '생활비 입출금 통장' : 'Primary Checking', subtitle: '110-***-8842', price: formatLocalizedCurrency(isKo ? 4280500 : 14280, brief.locale), meta: '+1.8% APY' },
-        { id: 'item-2', title: isKo ? '글로벌 배당 ETF 계좌' : 'Dividend ETF Portfolio', subtitle: 'KRX · NASDAQ', price: formatLocalizedCurrency(isKo ? 18940000 : 84920, brief.locale), meta: '+4.2% (30d)' },
-        { id: 'item-3', title: isKo ? '비상금 파킹 통장' : 'Reserve Vault', subtitle: 'Instant withdrawal', price: formatLocalizedCurrency(isKo ? 6500000 : 26500, brief.locale), meta: '+3.1% APY' },
+        {
+          id: 'item-1',
+          title: isKo ? '생활비 입출금 통장' : 'Primary Checking',
+          subtitle: '110-***-8842',
+          price: formatLocalizedCurrency(isKo ? 4280500 : 14280, brief.locale),
+          meta: '+1.8% APY',
+        },
+        {
+          id: 'item-2',
+          title: isKo ? '글로벌 배당 ETF 계좌' : 'Dividend ETF Portfolio',
+          subtitle: 'KRX · NASDAQ',
+          price: formatLocalizedCurrency(isKo ? 18940000 : 84920, brief.locale),
+          meta: '+4.2% (30d)',
+        },
+        {
+          id: 'item-3',
+          title: isKo ? '비상금 파킹 통장' : 'Reserve Vault',
+          subtitle: 'Instant withdrawal',
+          price: formatLocalizedCurrency(isKo ? 6500000 : 26500, brief.locale),
+          meta: '+3.1% APY',
+        },
       ],
-      reassuranceNote: isKo ? '이체 수수료 무료 · 예금자보호 대상 · 생체인증 보호' : 'Zero transfer fee · FDIC insured · Biometric confirmation',
+      reassuranceNote: isKo
+        ? '이체 수수료 무료 · 예금자보호 대상 · 생체인증 보호'
+        : 'Zero transfer fee · FDIC insured · Biometric confirmation',
     };
   }
 
@@ -297,17 +408,48 @@ export function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdent
     return {
       serviceTitle: brand.name,
       eyebrow: isKo ? '환자 케어 포털' : isJa ? '診療ポータル' : 'PATIENT CARE PORTAL',
-      headline: isKo ? '진료 예약과 검사 결과를 명확하고 안심할 수 있게' : isJa ? '予約・検査結果・処方を迷わず確認' : 'Clear appointments, lab results, and care plans',
-      subheadline: isKo ? '높은 가독성과 명확한 복약 안내로 환자의 불안을 줄입니다.' : isJa ? '高コントラストと落ち着いた情報設計で受診手続きを支援します。' : 'Calm high-contrast readability for scheduling, prescriptions, and clinician messaging.',
+      headline: isKo
+        ? '진료 예약과 검사 결과를 명확하고 안심할 수 있게'
+        : isJa
+          ? '予約・検査結果・処方を迷わず確認'
+          : 'Clear appointments, lab results, and care plans',
+      subheadline: isKo
+        ? '높은 가독성과 명확한 복약 안내로 환자의 불안을 줄입니다.'
+        : isJa
+          ? '高コントラストと落ち着いた情報設計で受診手続きを支援します。'
+          : 'Calm high-contrast readability for scheduling, prescriptions, and clinician messaging.',
       primaryCta: isKo ? '진료 예약하기' : isJa ? '診療を予約する' : 'Book visit',
       secondaryCta: isKo ? '검사 결과 보기' : isJa ? '検査結果を見る' : 'View lab results',
-      tabs: isKo ? ['예정 진료', '처방약', '검사 기록'] : isJa ? ['予約', '処方箋', '検査結果'] : ['Upcoming Visits', 'Prescriptions', 'Lab Results'],
+      tabs: isKo
+        ? ['예정 진료', '처방약', '검사 기록']
+        : isJa
+          ? ['予約', '処方箋', '検査結果']
+          : ['Upcoming Visits', 'Prescriptions', 'Lab Results'],
       items: [
-        { id: 'item-1', title: 'Annual Preventive Checkup', subtitle: 'Dr. S. Park · Telehealth or Clinic', price: '15 min', meta: 'Confirmed · Thu 10:00' },
-        { id: 'item-2', title: 'Comprehensive Metabolic Panel', subtitle: 'All biomarkers within reference range', price: '98/100', meta: 'Reviewed by clinician' },
-        { id: 'item-3', title: 'Prescription Refill Ready', subtitle: 'Local pharmacy pickup available', price: formatLocalizedCurrency(12, brief.locale), meta: '2 refills remaining' },
+        {
+          id: 'item-1',
+          title: 'Annual Preventive Checkup',
+          subtitle: 'Dr. S. Park · Telehealth or Clinic',
+          price: '15 min',
+          meta: 'Confirmed · Thu 10:00',
+        },
+        {
+          id: 'item-2',
+          title: 'Comprehensive Metabolic Panel',
+          subtitle: 'All biomarkers within reference range',
+          price: '98/100',
+          meta: 'Reviewed by clinician',
+        },
+        {
+          id: 'item-3',
+          title: 'Prescription Refill Ready',
+          subtitle: 'Local pharmacy pickup available',
+          price: formatLocalizedCurrency(12, brief.locale),
+          meta: '2 refills remaining',
+        },
       ],
-      reassuranceNote: 'WCAG AA+ clinical legibility · Encrypted health records · Clear care instructions',
+      reassuranceNote:
+        'WCAG AA+ clinical legibility · Encrypted health records · Clear care instructions',
     };
   }
 
@@ -316,16 +458,36 @@ export function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdent
       serviceTitle: brand.name,
       eyebrow: 'SEASON IV · ARENA COMMAND',
       headline: 'Diegetic loadout clarity and high-frame-rate HUD controls',
-      subheadline: 'Instant visual hierarchy for quests, inventory gear, and party readiness across desktop and controller.',
+      subheadline:
+        'Instant visual hierarchy for quests, inventory gear, and party readiness across desktop and controller.',
       primaryCta: 'Equip loadout',
       secondaryCta: 'Inspect stats',
       tabs: ['Loadout', 'Quests', 'Guild'],
       items: [
-        { id: 'item-1', title: 'Aether Blade Mk.IV', subtitle: 'Kinetic · +18% Crit Velocity', price: 'PWR 940', meta: 'Legendary · Slot 1' },
-        { id: 'item-2', title: 'Chrono Ward Mantle', subtitle: 'Arc Shield · 4.2s Cooldown', price: 'DEF 780', meta: 'Masterwork · Slot 2' },
-        { id: 'item-3', title: 'Sunken Citadel Raid', subtitle: '4-player co-op · Weekly milestone', price: '3 / 4', meta: 'Party ready' },
+        {
+          id: 'item-1',
+          title: 'Aether Blade Mk.IV',
+          subtitle: 'Kinetic · +18% Crit Velocity',
+          price: 'PWR 940',
+          meta: 'Legendary · Slot 1',
+        },
+        {
+          id: 'item-2',
+          title: 'Chrono Ward Mantle',
+          subtitle: 'Arc Shield · 4.2s Cooldown',
+          price: 'DEF 780',
+          meta: 'Masterwork · Slot 2',
+        },
+        {
+          id: 'item-3',
+          title: 'Sunken Citadel Raid',
+          subtitle: '4-player co-op · Weekly milestone',
+          price: '3 / 4',
+          meta: 'Party ready',
+        },
       ],
-      reassuranceNote: '60fps compositor-safe transitions · Reduced-motion mode · Gamepad + keyboard focus',
+      reassuranceNote:
+        '60fps compositor-safe transitions · Reduced-motion mode · Gamepad + keyboard focus',
     };
   }
 
@@ -333,17 +495,42 @@ export function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdent
     return {
       serviceTitle: brand.name,
       eyebrow: isJa ? '季節の宿と旅' : 'CURATED STAYS & ITINERARIES',
-      headline: isJa ? '静謐な宿と透明な料金プランを比較して予約' : 'Serene stays with transparent nightly rates and flexible cancellation',
-      subheadline: isJa ? '写真・アクセス・キャンセル規定をひと目で確認できます。' : 'Editorial photography balanced with instant availability, neighborhood context, and verified reviews.',
+      headline: isJa
+        ? '静謐な宿と透明な料金プランを比較して予約'
+        : 'Serene stays with transparent nightly rates and flexible cancellation',
+      subheadline: isJa
+        ? '写真・アクセス・キャンセル規定をひと目で確認できます。'
+        : 'Editorial photography balanced with instant availability, neighborhood context, and verified reviews.',
       primaryCta: isJa ? '空室を確認する' : 'Check availability',
       secondaryCta: isJa ? '日程を比較する' : 'Compare dates',
-      tabs: isJa ? ['おすすめ宿', '温泉旅館', '都市ホテル'] : ['Featured Stays', 'Boutique', 'City Guides'],
+      tabs: isJa
+        ? ['おすすめ宿', '温泉旅館', '都市ホテル']
+        : ['Featured Stays', 'Boutique', 'City Guides'],
       items: [
-        { id: 'item-1', title: 'Komorebi Courtyard Ryokan', subtitle: 'Kyoto Higashiyama · Private hinoki bath', price: formatLocalizedCurrency(isJa ? 38000 : 290, brief.locale), meta: '★ 4.94 · Free cancel' },
-        { id: 'item-2', title: 'Alba Coastal Pavilion', subtitle: 'Naoshima · Sea-view terrace', price: formatLocalizedCurrency(isJa ? 31500 : 240, brief.locale), meta: '★ 4.89 · Breakfast incl.' },
-        { id: 'item-3', title: 'Atrium Loft Residence', subtitle: 'Shibuya · 3 min walk to station', price: formatLocalizedCurrency(isJa ? 24800 : 195, brief.locale), meta: '★ 4.85 · Self check-in' },
+        {
+          id: 'item-1',
+          title: 'Komorebi Courtyard Ryokan',
+          subtitle: 'Kyoto Higashiyama · Private hinoki bath',
+          price: formatLocalizedCurrency(isJa ? 38000 : 290, brief.locale),
+          meta: '★ 4.94 · Free cancel',
+        },
+        {
+          id: 'item-2',
+          title: 'Alba Coastal Pavilion',
+          subtitle: 'Naoshima · Sea-view terrace',
+          price: formatLocalizedCurrency(isJa ? 31500 : 240, brief.locale),
+          meta: '★ 4.89 · Breakfast incl.',
+        },
+        {
+          id: 'item-3',
+          title: 'Atrium Loft Residence',
+          subtitle: 'Shibuya · 3 min walk to station',
+          price: formatLocalizedCurrency(isJa ? 24800 : 195, brief.locale),
+          meta: '★ 4.85 · Self check-in',
+        },
       ],
-      reassuranceNote: 'Taxes & service fees shown upfront · Instant confirmation · 24/7 traveler support',
+      reassuranceNote:
+        'Taxes & service fees shown upfront · Instant confirmation · 24/7 traveler support',
     };
   }
 
@@ -351,14 +538,33 @@ export function buildSharedServiceContent(brief: ProjectBrief, brand: BrandIdent
     serviceTitle: brand.name,
     eyebrow: 'WORKSPACE OVERVIEW',
     headline: 'Structured clarity across every workflow and screen',
-    subheadline: 'Compare typography, spatial rhythm, component silhouettes, and interaction feedback using identical service content.',
+    subheadline:
+      'Compare typography, spatial rhythm, component silhouettes, and interaction feedback using identical service content.',
     primaryCta: 'Create workflow',
     secondaryCta: 'Inspect tokens',
     tabs: ['Active', 'Metrics', 'Activity'],
     items: [
-      { id: 'item-1', title: 'Design Token Pipeline', subtitle: '48 semantic tokens synced', price: formatLocalizedCurrency(129, brief.locale), meta: '99.98% uptime' },
-      { id: 'item-2', title: 'Accessibility Audit Suite', subtitle: 'WCAG AA contrast verified', price: formatLocalizedCurrency(249, brief.locale), meta: '0 critical issues' },
-      { id: 'item-3', title: 'Component Registry', subtitle: '24 versioned modules', price: formatLocalizedCurrency(499, brief.locale), meta: 'v1.4.0' },
+      {
+        id: 'item-1',
+        title: 'Design Token Pipeline',
+        subtitle: '48 semantic tokens synced',
+        price: formatLocalizedCurrency(129, brief.locale),
+        meta: '99.98% uptime',
+      },
+      {
+        id: 'item-2',
+        title: 'Accessibility Audit Suite',
+        subtitle: 'WCAG AA contrast verified',
+        price: formatLocalizedCurrency(249, brief.locale),
+        meta: '0 critical issues',
+      },
+      {
+        id: 'item-3',
+        title: 'Component Registry',
+        subtitle: '24 versioned modules',
+        price: formatLocalizedCurrency(499, brief.locale),
+        meta: 'v1.4.0',
+      },
     ],
     reassuranceNote: 'WCAG AA compliant · Keyboard navigable · Reduced-motion safe',
   };
@@ -417,8 +623,7 @@ function buildDomainVisualPlate(
   if (d === 'fintech' || d === 'finance') {
     const primaryOnSubtle = calculateContrastRatio(primary, subtle)?.ratio ?? 0;
     const accentOnSubtle = calculateContrastRatio(accent, subtle)?.ratio ?? 0;
-    const sparkStroke =
-      primaryOnSubtle >= 3.0 ? primary : accentOnSubtle >= 3.0 ? accent : ink;
+    const sparkStroke = primaryOnSubtle >= 3.0 ? primary : accentOnSubtle >= 3.0 ? accent : ink;
     return {
       figureCaption: 'RESERVE LEDGER · 30-DAY CLEARING CURVE',
       specs: [
@@ -785,7 +990,9 @@ ${grammarCss}
           ${plate.svgPlate}
           <dl class="story-specs">
             ${plate.specs
-              .map((s) => `<div><dt>${escapeHtml(s.label)}</dt><dd>${escapeHtml(s.value)}</dd></div>`)
+              .map(
+                (s) => `<div><dt>${escapeHtml(s.label)}</dt><dd>${escapeHtml(s.value)}</dd></div>`,
+              )
               .join('\n            ')}
           </dl>
         </figure>
@@ -965,12 +1172,17 @@ interface DomainDirectionConceptSet {
   c: { concept: string; tagline: string; displayFont: string; bodyFont: string };
 }
 
-function buildDomainDirectionConceptSet(brief: ProjectBrief, brand: BrandIdentity): DomainDirectionConceptSet {
+function buildDomainDirectionConceptSet(
+  brief: ProjectBrief,
+  brand: BrandIdentity,
+): DomainDirectionConceptSet {
   const domain = brief.domain.toLowerCase();
   const isJa = brief.locale.toLowerCase().startsWith('ja');
   const isKo = brief.locale.toLowerCase().startsWith('ko');
   const audienceCue = brief.targetAudience ? ` for ${brief.targetAudience}` : '';
-  const brandCue = brief.existingBrand?.name ? ` (${brief.existingBrand.name} DNA)` : ` (${brand.name})`;
+  const brandCue = brief.existingBrand?.name
+    ? ` (${brief.existingBrand.name} DNA)`
+    : ` (${brand.name})`;
 
   const serifDisplay = isJa
     ? '"Shippori Mincho", "Fraunces", "Hiragino Mincho ProN", serif'
@@ -1023,18 +1235,30 @@ function buildDomainDirectionConceptSet(brief: ProjectBrief, brand: BrandIdentit
   if (domain === 'fintech') {
     return {
       a: {
-        concept: isKo ? '프라이빗 웰스 에디토리얼 원장' : isJa ? '資産エディトリアル台帳' : 'Private Wealth Editorial Ledger',
+        concept: isKo
+          ? '프라이빗 웰스 에디토리얼 원장'
+          : isJa
+            ? '資産エディトリアル台帳'
+            : 'Private Wealth Editorial Ledger',
         tagline: `Composed financial briefing layout${audienceCue}${brandCue} with asymmetric balance narrative, hairline audit specs, and calm precision.`,
         displayFont: serifDisplay,
       },
       b: {
-        concept: isKo ? '인스티튜셔널 KPI 커맨드 그리드' : isJa ? '資産KPIモジュラーグリッド' : 'Institutional KPI Command Grid',
+        concept: isKo
+          ? '인스티튜셔널 KPI 커맨드 그리드'
+          : isJa
+            ? '資産KPIモジュラーグリッド'
+            : 'Institutional KPI Command Grid',
         tagline: `Tabular-first multi-account workspace${audienceCue}${brandCue} led by a top balance KPI strip and structured account overview grid.`,
         displayFont: sansDisplay,
         bodyFont: sansBody,
       },
       c: {
-        concept: isKo ? '즉시 송금 액션 레일 스튜디오' : isJa ? '即時送金アクションレール' : 'Instant Transfer Action Rail',
+        concept: isKo
+          ? '즉시 송금 액션 레일 스튜디오'
+          : isJa
+            ? '即時送金アクションレール'
+            : 'Instant Transfer Action Rail',
         tagline: `High-velocity fintech rail layout${audienceCue}${brandCue} combining a sticky transfer quick-sheet with a chronological ledger timeline.`,
         displayFont: kineticDisplay,
         bodyFont: kineticBody,
@@ -1145,10 +1369,24 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
   const profileB = ARCHETYPE_PROFILES[archB];
   const profileC = ARCHETYPE_PROFILES[archC];
 
-  const solveDirectionPalette = (raw: DirectionDesignTokens['colors']): DirectionDesignTokens['colors'] => {
-    const ink = solveAccessibleColorPair({ foreground: raw.ink, background: raw.surface, targetRatio: 4.5 });
-    const inkMuted = solveAccessibleColorPair({ foreground: raw.inkMuted, background: raw.surface, targetRatio: 4.5 });
-    const onPrimary = solveAccessibleColorPair({ foreground: raw.onPrimary, background: raw.primary, targetRatio: 4.5 });
+  const solveDirectionPalette = (
+    raw: DirectionDesignTokens['colors'],
+  ): DirectionDesignTokens['colors'] => {
+    const ink = solveAccessibleColorPair({
+      foreground: raw.ink,
+      background: raw.surface,
+      targetRatio: 4.5,
+    });
+    const inkMuted = solveAccessibleColorPair({
+      foreground: raw.inkMuted,
+      background: raw.surface,
+      targetRatio: 4.5,
+    });
+    const onPrimary = solveAccessibleColorPair({
+      foreground: raw.onPrimary,
+      background: raw.primary,
+      targetRatio: 4.5,
+    });
     return {
       ...raw,
       ink: ink.foreground,
@@ -1381,7 +1619,12 @@ export function generateThreeDirections(context: DirectionGenerationContext): Di
         desktop: { width: 1280, html: bundle.desktopHtml },
         mobile: { width: 390, html: bundle.mobileHtml },
       },
-      interactiveFeatures: ['viewport-switcher-1280-390', 'tab-navigation', 'item-selection-counter', 'live-toast-feedback'],
+      interactiveFeatures: [
+        'viewport-switcher-1280-390',
+        'tab-navigation',
+        'item-selection-counter',
+        'live-toast-feedback',
+      ],
       css: bundle.css,
       js: bundle.js,
     };
@@ -1501,14 +1744,19 @@ function extractCssFingerprint(candidate: DirectionCandidate): ParsedCssFingerpr
   const gridTemplates = [...cssText.matchAll(/grid-template-columns\s*:\s*([^;}\n]+)/gi)]
     .map((m) => m[1]!.replace(/\s+/g, ' ').trim())
     .sort();
-  const displayModes = [...cssText.matchAll(/display\s*:\s*(grid|flex|inline-flex|block)/gi)]
-    .map((m) => m[1]!.toLowerCase());
+  const displayModes = [...cssText.matchAll(/display\s*:\s*(grid|flex|inline-flex|block)/gi)].map(
+    (m) => m[1]!.toLowerCase(),
+  );
 
   const fallbackPadding = parsePx(cssText.match(/padding\s*:\s*(\d+(?:\.\d+)?px)/i)?.[1] ?? '');
-  const fallbackRadius = parsePx(cssText.match(/border-radius\s*:\s*(\d+(?:\.\d+)?px)/i)?.[1] ?? '');
+  const fallbackRadius = parsePx(
+    cssText.match(/border-radius\s*:\s*(\d+(?:\.\d+)?px)/i)?.[1] ?? '',
+  );
 
   return {
-    displayFont: getVar('--dir-font-display') || (cssText.match(/font-family\s*:\s*([^;}\n]+)/i)?.[1]?.trim() ?? ''),
+    displayFont:
+      getVar('--dir-font-display') ||
+      (cssText.match(/font-family\s*:\s*([^;}\n]+)/i)?.[1]?.trim() ?? ''),
     bodyFont: getVar('--dir-font-body'),
     h1FontSizePx: parsePx(h1FontMatch?.[1] ?? ''),
     bodyLineHeight: parseNum(bodyLhMatch?.[1] ?? ''),
@@ -1518,7 +1766,8 @@ function extractCssFingerprint(candidate: DirectionCandidate): ParsedCssFingerpr
     radiusMdPx: parsePx(getVar('--dir-radius-md')) ?? fallbackRadius,
     btnRadius: getVar('--dir-btn-radius'),
     borderWidthPx: parsePx(getVar('--dir-border-w')),
-    shadow: getVar('--dir-shadow') || (cssText.match(/box-shadow\s*:\s*([^;}\n]+)/i)?.[1]?.trim() ?? ''),
+    shadow:
+      getVar('--dir-shadow') || (cssText.match(/box-shadow\s*:\s*([^;}\n]+)/i)?.[1]?.trim() ?? ''),
     gridTemplates: [...new Set(gridTemplates)],
     displayModes: [...new Set(displayModes)].sort(),
     motionNormalMs: parseMs(getVar('--dir-motion-normal')),
@@ -1574,28 +1823,42 @@ export function validateDirectionDiversity(
       const typoDiff =
         (cssA.displayFont !== cssB.displayFont && Boolean(cssA.displayFont || cssB.displayFont)) ||
         (cssA.bodyFont !== cssB.bodyFont && Boolean(cssA.bodyFont || cssB.bodyFont)) ||
-        (cssA.h1FontSizePx !== null && cssB.h1FontSizePx !== null && Math.abs(cssA.h1FontSizePx - cssB.h1FontSizePx) >= 3) ||
-        (cssA.bodyLineHeight !== null && cssB.bodyLineHeight !== null && Math.abs(cssA.bodyLineHeight - cssB.bodyLineHeight) >= 0.1);
+        (cssA.h1FontSizePx !== null &&
+          cssB.h1FontSizePx !== null &&
+          Math.abs(cssA.h1FontSizePx - cssB.h1FontSizePx) >= 3) ||
+        (cssA.bodyLineHeight !== null &&
+          cssB.bodyLineHeight !== null &&
+          Math.abs(cssA.bodyLineHeight - cssB.bodyLineHeight) >= 0.1);
       (typoDiff ? changedAxes : unchangedAxes).push('typography');
 
       // 2. Spacing & density (parsed from actual CSS spacing declarations; rejects trivial 1-3px tweaks)
       const cardPadDiff =
-        cssA.cardPadPx !== null && cssB.cardPadPx !== null && Math.abs(cssA.cardPadPx - cssB.cardPadPx) >= 6;
+        cssA.cardPadPx !== null &&
+        cssB.cardPadPx !== null &&
+        Math.abs(cssA.cardPadPx - cssB.cardPadPx) >= 6;
       const sectionGapDiff =
-        cssA.sectionGapPx !== null && cssB.sectionGapPx !== null && Math.abs(cssA.sectionGapPx - cssB.sectionGapPx) >= 8;
+        cssA.sectionGapPx !== null &&
+        cssB.sectionGapPx !== null &&
+        Math.abs(cssA.sectionGapPx - cssB.sectionGapPx) >= 8;
       const gridGapDiff =
-        cssA.gridGapPx !== null && cssB.gridGapPx !== null && Math.abs(cssA.gridGapPx - cssB.gridGapPx) >= 6;
+        cssA.gridGapPx !== null &&
+        cssB.gridGapPx !== null &&
+        Math.abs(cssA.gridGapPx - cssB.gridGapPx) >= 6;
       const densityDiff = cardPadDiff || sectionGapDiff || gridGapDiff;
       (densityDiff ? changedAxes : unchangedAxes).push('density');
 
       // 3. Radius, border & elevation silhouette (parsed from actual CSS declarations)
       const radiusDiff =
-        cssA.radiusMdPx !== null && cssB.radiusMdPx !== null && Math.abs(cssA.radiusMdPx - cssB.radiusMdPx) >= 4;
+        cssA.radiusMdPx !== null &&
+        cssB.radiusMdPx !== null &&
+        Math.abs(cssA.radiusMdPx - cssB.radiusMdPx) >= 4;
       const shapeDiff =
         radiusDiff ||
         cssA.btnRadius !== cssB.btnRadius ||
         cssA.shadow !== cssB.shadow ||
-        (cssA.borderWidthPx !== null && cssB.borderWidthPx !== null && cssA.borderWidthPx !== cssB.borderWidthPx);
+        (cssA.borderWidthPx !== null &&
+          cssB.borderWidthPx !== null &&
+          cssA.borderWidthPx !== cssB.borderWidthPx);
       (shapeDiff ? changedAxes : unchangedAxes).push('shape-and-elevation');
 
       // 4. Layout grammar (parsed from ACTUAL HTML DOM skeleton + CSS grid-template-columns)
@@ -1612,7 +1875,9 @@ export function validateDirectionDiversity(
       const motionDiff =
         motionDurationDiff ||
         cssA.easing !== cssB.easing ||
-        (cssA.pressScale !== null && cssB.pressScale !== null && Math.abs(cssA.pressScale - cssB.pressScale) >= 0.015);
+        (cssA.pressScale !== null &&
+          cssB.pressScale !== null &&
+          Math.abs(cssA.pressScale - cssB.pressScale) >= 0.015);
       (motionDiff ? changedAxes : unchangedAxes).push('motion-dynamics');
 
       const structuralDistance = Number((changedAxes.length / 5).toFixed(2));
@@ -1621,7 +1886,8 @@ export function validateDirectionDiversity(
         a.tokens.colors.surface !== b.tokens.colors.surface ||
         cssA.primaryColor !== cssB.primaryColor ||
         cssA.surfaceColor !== cssB.surfaceColor;
-      const isColorOnlyClone = changedAxes.length <= 1 && (colorChanged || changedAxes.length === 0);
+      const isColorOnlyClone =
+        changedAxes.length <= 1 && (colorChanged || changedAxes.length === 0);
 
       if (isColorOnlyClone) {
         reasons.push(
@@ -1709,27 +1975,35 @@ export function remixDirections(
   // Rule conflict 1: Sharp editorial atmosphere vs heavy framed/pill silhouettes
   if (
     base.tokens.shape.radiusSmPx === 0 &&
-    (buttonSource.tokens.shape.buttonSilhouette === 'pill-tactile' || cardSource.tokens.shape.borderWidthPx >= 2)
+    (buttonSource.tokens.shape.buttonSilhouette === 'pill-tactile' ||
+      cardSource.tokens.shape.borderWidthPx >= 2)
   ) {
     conflictsDetected.push({
       code: 'SILHOUETTE_GEOMETRY_CLASH',
       severity: 'resolved',
       description: `Sharp editorial atmosphere from "${base.id}" clashed with tactile 2px/pill silhouettes from "${buttonSource.id}"/"${cardSource.id}".`,
-      resolution: 'Moderated card border width to 1px and harmonized button radius to balanced 8px so silhouettes cohere.',
+      resolution:
+        'Moderated card border width to 1px and harmonized button radius to balanced 8px so silhouettes cohere.',
     });
     tokens.shape.borderWidthPx = 1;
     tokens.shape.radiusSmPx = 4;
     tokens.shape.radiusMdPx = Math.min(tokens.shape.radiusMdPx, 10);
-    reconciliations.push('Harmonized corner radii and border stroke width across atmosphere, buttons, and cards.');
+    reconciliations.push(
+      'Harmonized corner radii and border stroke width across atmosphere, buttons, and cards.',
+    );
   }
 
   // Rule conflict 2: Dense layout paired with oversized airy typography
-  if (tokens.layout.grammar === 'compact-rail-split' && tokens.typography.headingScaleRatio >= 1.5) {
+  if (
+    tokens.layout.grammar === 'compact-rail-split' &&
+    tokens.typography.headingScaleRatio >= 1.5
+  ) {
     conflictsDetected.push({
       code: 'DENSITY_TYPOGRAPHY_CLASH',
       severity: 'resolved',
       description: `Compact rail layout from "${layoutSource.id}" clashed with large editorial heading ratio (${tokens.typography.headingScaleRatio}) from "${typoSource.id}".`,
-      resolution: 'Stepped heading scale ratio down to 1.32 and card padding to 18px to prevent headline crowding.',
+      resolution:
+        'Stepped heading scale ratio down to 1.32 and card padding to 18px to prevent headline crowding.',
     });
     tokens.typography.headingScaleRatio = 1.32;
     tokens.spacing.cardPaddingPx = 18;
@@ -1745,7 +2019,9 @@ export function remixDirections(
       easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       pressScale: 0.985,
     };
-    reconciliations.push('Moderated motion into restrained ease-out curve with minimal press scale.');
+    reconciliations.push(
+      'Moderated motion into restrained ease-out curve with minimal press scale.',
+    );
   } else if (selection.motionAdjustment === 'more-expressive') {
     tokens.motion = {
       dynamics: 'snappy-spring',
@@ -1754,7 +2030,9 @@ export function remixDirections(
       easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
       pressScale: 0.95,
     };
-    reconciliations.push('Increased tactile spring overshoot for more expressive interactive feedback.');
+    reconciliations.push(
+      'Increased tactile spring overshoot for more expressive interactive feedback.',
+    );
   }
 
   if (selection.densityAdjustment === 'more-airy') {
@@ -1869,103 +2147,424 @@ function setOrAddToken(
 const EMOTIONAL_CUE_RULES: readonly CueRule[] = [
   {
     id: 'too-ai-like',
-    pattern: /너무\s*ai|ai\s*같|ai가\s*만든|ai\s*스러운|그라데이션\s*(?:빼|제거|없애)|no\s*gradient|remove\s*gradient|anti-?slop|too\s*ai|ai-like|generic\s*ai|aiっぽい|ａｉっぽい|aiみたい|テンプレっぽい|量産型/i,
-    summary: 'Remove default AI SaaS clichés (purple gradients, excessive glow/blur, pill-card overuse) in favor of grounded ink/paper contrast and deliberate hierarchy.',
+    pattern:
+      /너무\s*ai|ai\s*같|ai가\s*만든|ai\s*스러운|그라데이션\s*(?:빼|제거|없애)|no\s*gradient|remove\s*gradient|anti-?slop|too\s*ai|ai-like|generic\s*ai|aiっぽい|ａｉっぽい|aiみたい|テンプレっぽい|量産型/i,
+    summary:
+      'Remove default AI SaaS clichés (purple gradients, excessive glow/blur, pill-card overuse) in favor of grounded ink/paper contrast and deliberate hierarchy.',
     apply: (tokens, deltas) => {
-      setOrAddToken(tokens, 'color.brand.primary', 'color', '#1D3557', 'Replace generic violet/indigo default with grounded deep ink blue', deltas.token, 'token');
-      setOrAddToken(tokens, 'color.surface.gradient', 'color', 'none', 'Remove ungrounded purple/glass decorative gradients', deltas.token, 'token');
-      setOrAddToken(tokens, 'radius.md', 'radius', '6px', 'Reduce overly bubbly card radius to intentional 6px', deltas.token, 'token');
-      setOrAddToken(tokens, 'layout.cardUsage', 'custom', 'hairline-sections-first', 'Replace repetitive boxed cards with structured hairline sections', deltas.layout, 'layout');
-      setOrAddToken(tokens, 'typography.font.display', 'typography', '"Fraunces", "Noto Serif KR", Georgia, serif', 'Swap default Inter-everywhere pairing for distinctive display/body contrast', deltas.typography, 'typography');
+      setOrAddToken(
+        tokens,
+        'color.brand.primary',
+        'color',
+        '#1D3557',
+        'Replace generic violet/indigo default with grounded deep ink blue',
+        deltas.token,
+        'token',
+      );
+      setOrAddToken(
+        tokens,
+        'color.surface.gradient',
+        'color',
+        'none',
+        'Remove ungrounded purple/glass decorative gradients',
+        deltas.token,
+        'token',
+      );
+      setOrAddToken(
+        tokens,
+        'radius.md',
+        'radius',
+        '6px',
+        'Reduce overly bubbly card radius to intentional 6px',
+        deltas.token,
+        'token',
+      );
+      setOrAddToken(
+        tokens,
+        'layout.cardUsage',
+        'custom',
+        'hairline-sections-first',
+        'Replace repetitive boxed cards with structured hairline sections',
+        deltas.layout,
+        'layout',
+      );
+      setOrAddToken(
+        tokens,
+        'typography.font.display',
+        'typography',
+        '"Fraunces", "Noto Serif KR", Georgia, serif',
+        'Swap default Inter-everywhere pairing for distinctive display/body contrast',
+        deltas.typography,
+        'typography',
+      );
     },
   },
   {
     id: 'more-japanese-service',
-    pattern: /일본\s*서비스|일본스럽|japanese\s*service|japan\s*style|日本の?サービス|日本っぽ|日本らしく|日本語サービス|国内サービス/i,
-    summary: 'Adopt Japanese service ergonomics: strict CJK line-breaking, warm clean neutrals, clear tax-included price/badge structure, and compact scannable detail density.',
+    pattern:
+      /일본\s*서비스|일본스럽|japanese\s*service|japan\s*style|日本の?サービス|日本っぽ|日本らしく|日本語サービス|国内サービス/i,
+    summary:
+      'Adopt Japanese service ergonomics: strict CJK line-breaking, warm clean neutrals, clear tax-included price/badge structure, and compact scannable detail density.',
     apply: (tokens, deltas) => {
-      setOrAddToken(tokens, 'typography.font.body', 'typography', '"Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif', 'Apply Japanese-native readability font stack', deltas.typography, 'typography');
-      setOrAddToken(tokens, 'typography.lineBreak', 'typography', 'strict', 'Enable Japanese kinsoku shori (line-break: strict)', deltas.typography, 'typography');
-      setOrAddToken(tokens, 'typography.lineHeight.body', 'typography', '1.7', 'Give Japanese kanji/kana comfortable vertical breathing room', deltas.typography, 'typography');
-      setOrAddToken(tokens, 'layout.density', 'spacing', 'balanced-informative', 'Organize specification, review, and pricing clarity cleanly', deltas.layout, 'layout');
-      setOrAddToken(tokens, 'color.surface.default', 'color', '#FAF9F7', 'Use calm warm-white ground common in high-trust Japanese retail/services', deltas.token, 'token');
+      setOrAddToken(
+        tokens,
+        'typography.font.body',
+        'typography',
+        '"Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif',
+        'Apply Japanese-native readability font stack',
+        deltas.typography,
+        'typography',
+      );
+      setOrAddToken(
+        tokens,
+        'typography.lineBreak',
+        'typography',
+        'strict',
+        'Enable Japanese kinsoku shori (line-break: strict)',
+        deltas.typography,
+        'typography',
+      );
+      setOrAddToken(
+        tokens,
+        'typography.lineHeight.body',
+        'typography',
+        '1.7',
+        'Give Japanese kanji/kana comfortable vertical breathing room',
+        deltas.typography,
+        'typography',
+      );
+      setOrAddToken(
+        tokens,
+        'layout.density',
+        'spacing',
+        'balanced-informative',
+        'Organize specification, review, and pricing clarity cleanly',
+        deltas.layout,
+        'layout',
+      );
+      setOrAddToken(
+        tokens,
+        'color.surface.default',
+        'color',
+        '#FAF9F7',
+        'Use calm warm-white ground common in high-trust Japanese retail/services',
+        deltas.token,
+        'token',
+      );
     },
   },
   {
     id: 'luxury-not-old',
-    pattern: /고급스럽지만\s*올드|고급.*모던|luxur.*not\s*old|modern\s*luxury|高級感.*古く(?:さ)?くな|古く(?:さ)?くな.*高級感|高級感|古くさくない|モダン.*ラグジュアリー/i,
-    summary: 'Achieve contemporary luxury through crisp ink-on-porcelain contrast, refined modern serif paired with clean sans, minimal 2-4px geometry, and quiet motion.',
+    pattern:
+      /고급스럽지만\s*올드|고급.*모던|luxur.*not\s*old|modern\s*luxury|高級感.*古く(?:さ)?くな|古く(?:さ)?くな.*高級感|高級感|古くさくない|モダン.*ラグジュアリー/i,
+    summary:
+      'Achieve contemporary luxury through crisp ink-on-porcelain contrast, refined modern serif paired with clean sans, minimal 2-4px geometry, and quiet motion.',
     apply: (tokens, deltas) => {
-      setOrAddToken(tokens, 'color.surface.default', 'color', '#FCFBF9', 'Use crisp warm porcelain rather than heavy dark gold/beige', deltas.token, 'token');
-      setOrAddToken(tokens, 'color.brand.primary', 'color', '#1A1A1A', 'Anchor luxury in architectural obsidian ink instead of dated ornate gold', deltas.token, 'token');
-      setOrAddToken(tokens, 'radius.md', 'radius', '2px', 'Architectural sharp edges communicate editorial modernity', deltas.token, 'token');
-      setOrAddToken(tokens, 'typography.font.display', 'typography', '"Plus Jakarta Sans", "Pretendard Variable", sans-serif', 'Keep display forms modern and geometric with generous tracking', deltas.typography, 'typography');
-      setOrAddToken(tokens, 'motion.duration.normal', 'motion', '280ms', 'Smooth, unhurried ease-out motion without sluggishness', deltas.motion, 'motion');
+      setOrAddToken(
+        tokens,
+        'color.surface.default',
+        'color',
+        '#FCFBF9',
+        'Use crisp warm porcelain rather than heavy dark gold/beige',
+        deltas.token,
+        'token',
+      );
+      setOrAddToken(
+        tokens,
+        'color.brand.primary',
+        'color',
+        '#1A1A1A',
+        'Anchor luxury in architectural obsidian ink instead of dated ornate gold',
+        deltas.token,
+        'token',
+      );
+      setOrAddToken(
+        tokens,
+        'radius.md',
+        'radius',
+        '2px',
+        'Architectural sharp edges communicate editorial modernity',
+        deltas.token,
+        'token',
+      );
+      setOrAddToken(
+        tokens,
+        'typography.font.display',
+        'typography',
+        '"Plus Jakarta Sans", "Pretendard Variable", sans-serif',
+        'Keep display forms modern and geometric with generous tracking',
+        deltas.typography,
+        'typography',
+      );
+      setOrAddToken(
+        tokens,
+        'motion.duration.normal',
+        'motion',
+        '280ms',
+        'Smooth, unhurried ease-out motion without sluggishness',
+        deltas.motion,
+        'motion',
+      );
     },
   },
   {
     id: 'snappy-tactile-interaction',
-    pattern: /쫀득|탄력|snappy|springy|tactile\s*interaction|もちもち|もちっと|ぷにっと|気持ちいい|心地よい(?:押し心地|操作感|動き)|弾力/i,
-    summary: 'Introduce tactile spring response with crisp press feedback (scale 0.96), snappy 130ms response, and slight overshoot easing.',
+    pattern:
+      /쫀득|탄력|snappy|springy|tactile\s*interaction|もちもち|もちっと|ぷにっと|気持ちいい|心地よい(?:押し心地|操作感|動き)|弾力/i,
+    summary:
+      'Introduce tactile spring response with crisp press feedback (scale 0.96), snappy 130ms response, and slight overshoot easing.',
     apply: (tokens, deltas) => {
-      setOrAddToken(tokens, 'motion.duration.fast', 'motion', '130ms', 'Tighten immediate micro-interaction latency', deltas.motion, 'motion');
-      setOrAddToken(tokens, 'motion.easing.emphasized', 'motion', 'cubic-bezier(0.34, 1.56, 0.64, 1)', 'Add calibrated spring overshoot for tactile "쫀득" feel', deltas.motion, 'motion');
-      setOrAddToken(tokens, 'motion.spring.stiffness', 'motion', '390', 'High-responsiveness spring stiffness', deltas.motion, 'motion');
-      setOrAddToken(tokens, 'motion.gesture.pressScale', 'motion', '0.96', 'Noticeable yet controlled active press compression', deltas.motion, 'motion');
+      setOrAddToken(
+        tokens,
+        'motion.duration.fast',
+        'motion',
+        '130ms',
+        'Tighten immediate micro-interaction latency',
+        deltas.motion,
+        'motion',
+      );
+      setOrAddToken(
+        tokens,
+        'motion.easing.emphasized',
+        'motion',
+        'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'Add calibrated spring overshoot for tactile "쫀득" feel',
+        deltas.motion,
+        'motion',
+      );
+      setOrAddToken(
+        tokens,
+        'motion.spring.stiffness',
+        'motion',
+        '390',
+        'High-responsiveness spring stiffness',
+        deltas.motion,
+        'motion',
+      );
+      setOrAddToken(
+        tokens,
+        'motion.gesture.pressScale',
+        'motion',
+        '0.96',
+        'Noticeable yet controlled active press compression',
+        deltas.motion,
+        'motion',
+      );
     },
   },
   {
     id: 'cramped-stuffy',
-    pattern: /답답|좁아|빡빡|cramped|stuffy|cluttered|窮屈|息苦しい|圧迫感|ごちゃごちゃ|余白が(?:少ない|足りない)/i,
-    summary: 'Relieve visual congestion by expanding section/card padding, increasing line-height, thinning borders, and clarifying typographic hierarchy.',
+    pattern:
+      /답답|좁아|빡빡|cramped|stuffy|cluttered|窮屈|息苦しい|圧迫感|ごちゃごちゃ|余白が(?:少ない|足りない)/i,
+    summary:
+      'Relieve visual congestion by expanding section/card padding, increasing line-height, thinning borders, and clarifying typographic hierarchy.',
     apply: (tokens, deltas) => {
-      setOrAddToken(tokens, 'space.cardPadding', 'spacing', '24px', 'Increase internal card breathing room', deltas.layout, 'layout');
-      setOrAddToken(tokens, 'space.sectionGap', 'spacing', '40px', 'Open vertical rhythm between major sections', deltas.layout, 'layout');
-      setOrAddToken(tokens, 'typography.lineHeight.body', 'typography', '1.72', 'Open body line-height to reduce visual density', deltas.typography, 'typography');
-      setOrAddToken(tokens, 'border.default', 'border', '1px solid rgba(15, 23, 42, 0.08)', 'Soften heavy box outlines that create visual clutter', deltas.token, 'token');
+      setOrAddToken(
+        tokens,
+        'space.cardPadding',
+        'spacing',
+        '24px',
+        'Increase internal card breathing room',
+        deltas.layout,
+        'layout',
+      );
+      setOrAddToken(
+        tokens,
+        'space.sectionGap',
+        'spacing',
+        '40px',
+        'Open vertical rhythm between major sections',
+        deltas.layout,
+        'layout',
+      );
+      setOrAddToken(
+        tokens,
+        'typography.lineHeight.body',
+        'typography',
+        '1.72',
+        'Open body line-height to reduce visual density',
+        deltas.typography,
+        'typography',
+      );
+      setOrAddToken(
+        tokens,
+        'border.default',
+        'border',
+        '1px solid rgba(15, 23, 42, 0.08)',
+        'Soften heavy box outlines that create visual clutter',
+        deltas.token,
+        'token',
+      );
     },
   },
   {
     id: 'too-startup-generic',
     pattern: /스타트업\s*느낌|startup\s*feel|too\s*startup|スタートアップ(?:感|っぽ|風|みたい)?/i,
-    summary: 'Move away from generic bright-blue/rounded startup templates toward composed institutional restraint, sharper structure, and mature color contrast.',
+    summary:
+      'Move away from generic bright-blue/rounded startup templates toward composed institutional restraint, sharper structure, and mature color contrast.',
     apply: (tokens, deltas) => {
-      setOrAddToken(tokens, 'color.brand.primary', 'color', '#18362F', 'Replace bright SaaS blue with mature deep pine', deltas.token, 'token');
-      setOrAddToken(tokens, 'radius.md', 'radius', '4px', 'Tighten overly playful rounded corners', deltas.token, 'token');
-      setOrAddToken(tokens, 'layout.heroStyle', 'custom', 'editorial-structured', 'Replace centered gradient hero + pill badges with structured editorial grid', deltas.layout, 'layout');
+      setOrAddToken(
+        tokens,
+        'color.brand.primary',
+        'color',
+        '#18362F',
+        'Replace bright SaaS blue with mature deep pine',
+        deltas.token,
+        'token',
+      );
+      setOrAddToken(
+        tokens,
+        'radius.md',
+        'radius',
+        '4px',
+        'Tighten overly playful rounded corners',
+        deltas.token,
+        'token',
+      );
+      setOrAddToken(
+        tokens,
+        'layout.heroStyle',
+        'custom',
+        'editorial-structured',
+        'Replace centered gradient hero + pill badges with structured editorial grid',
+        deltas.layout,
+        'layout',
+      );
     },
   },
   {
     id: 'cute-not-childish',
-    pattern: /귀엽지만\s*유치|cute.*not\s*childish|playful.*mature|(?:可愛い|かわいい).*(?:幼くな|子供っぽくな|子どもっぽくな)|(?:幼くな|子供っぽくな|子どもっぽくな).*(?:可愛い|かわいい)|大人(?:可愛い|かわいい)|幼くない/i,
-    summary: 'Balance warmth and charm with adult restraint: soft muted pastels on clean neutrals, subtle 10–12px rounding, clean typography, and gentle micro-springs.',
+    pattern:
+      /귀엽지만\s*유치|cute.*not\s*childish|playful.*mature|(?:可愛い|かわいい).*(?:幼くな|子供っぽくな|子どもっぽくな)|(?:幼くな|子供っぽくな|子どもっぽくな).*(?:可愛い|かわいい)|大人(?:可愛い|かわいい)|幼くない/i,
+    summary:
+      'Balance warmth and charm with adult restraint: soft muted pastels on clean neutrals, subtle 10–12px rounding, clean typography, and gentle micro-springs.',
     apply: (tokens, deltas) => {
-      setOrAddToken(tokens, 'color.accent', 'color', '#D48C84', 'Use desaturated terracotta-blush instead of neon candy pink', deltas.token, 'token');
-      setOrAddToken(tokens, 'color.surface.default', 'color', '#FDFBF7', 'Warm ivory backdrop grounds playful accents', deltas.token, 'token');
-      setOrAddToken(tokens, 'radius.md', 'radius', '12px', 'Friendly rounded corners without oversized cartoon pills', deltas.token, 'token');
-      setOrAddToken(tokens, 'motion.easing.standard', 'motion', 'cubic-bezier(0.25, 1.2, 0.5, 1)', 'Gentle buoyant motion without bouncy chaos', deltas.motion, 'motion');
+      setOrAddToken(
+        tokens,
+        'color.accent',
+        'color',
+        '#D48C84',
+        'Use desaturated terracotta-blush instead of neon candy pink',
+        deltas.token,
+        'token',
+      );
+      setOrAddToken(
+        tokens,
+        'color.surface.default',
+        'color',
+        '#FDFBF7',
+        'Warm ivory backdrop grounds playful accents',
+        deltas.token,
+        'token',
+      );
+      setOrAddToken(
+        tokens,
+        'radius.md',
+        'radius',
+        '12px',
+        'Friendly rounded corners without oversized cartoon pills',
+        deltas.token,
+        'token',
+      );
+      setOrAddToken(
+        tokens,
+        'motion.easing.standard',
+        'motion',
+        'cubic-bezier(0.25, 1.2, 0.5, 1)',
+        'Gentle buoyant motion without bouncy chaos',
+        deltas.motion,
+        'motion',
+      );
     },
   },
   {
     id: 'high-density-tabular',
-    pattern: /숫자\s*가독성|tabular|표\s*밀도|고밀도|데이터\s*밀도|테이블\s*밀도|dense\s*table|high\s*density|ledger\s*density|数字.*見やす|表.*密度/i,
-    summary: 'Optimize operational and financial tables with tabular-nums alignment, compact cell padding, high-density tabular rhythm, and clear monospace numeric rendering.',
+    pattern:
+      /숫자\s*가독성|tabular|표\s*밀도|고밀도|데이터\s*밀도|테이블\s*밀도|dense\s*table|high\s*density|ledger\s*density|数字.*見やす|表.*密度/i,
+    summary:
+      'Optimize operational and financial tables with tabular-nums alignment, compact cell padding, high-density tabular rhythm, and clear monospace numeric rendering.',
     apply: (tokens, deltas) => {
-      setOrAddToken(tokens, 'typography.fontVariantNumeric', 'typography', 'tabular-nums', 'Align numeric columns vertically for rapid ledger and settlement scanning', deltas.typography, 'typography');
-      setOrAddToken(tokens, 'space.tableCellPadding', 'spacing', '8px 12px', 'Tighten table cell padding for high-density operational scannability', deltas.layout, 'layout');
-      setOrAddToken(tokens, 'layout.density', 'spacing', 'high-density-tabular', 'Adopt high-density tabular layout grammar for dense data workflows', deltas.layout, 'layout');
-      setOrAddToken(tokens, 'typography.font.mono', 'typography', '"JetBrains Mono", "Pretendard Variable", monospace', 'Ensure crisp tabular numeric readability across Latin figures and Korean labels', deltas.typography, 'typography');
+      setOrAddToken(
+        tokens,
+        'typography.fontVariantNumeric',
+        'typography',
+        'tabular-nums',
+        'Align numeric columns vertically for rapid ledger and settlement scanning',
+        deltas.typography,
+        'typography',
+      );
+      setOrAddToken(
+        tokens,
+        'space.tableCellPadding',
+        'spacing',
+        '8px 12px',
+        'Tighten table cell padding for high-density operational scannability',
+        deltas.layout,
+        'layout',
+      );
+      setOrAddToken(
+        tokens,
+        'layout.density',
+        'spacing',
+        'high-density-tabular',
+        'Adopt high-density tabular layout grammar for dense data workflows',
+        deltas.layout,
+        'layout',
+      );
+      setOrAddToken(
+        tokens,
+        'typography.font.mono',
+        'typography',
+        '"JetBrains Mono", "Pretendard Variable", monospace',
+        'Ensure crisp tabular numeric readability across Latin figures and Korean labels',
+        deltas.typography,
+        'typography',
+      );
     },
   },
   {
     id: 'institutional-trust',
-    pattern: /신뢰감|차분한\s*신뢰|기관(?:급)?\s*신뢰|금융\s*신뢰|정산\s*신뢰|trustworthy|institutional\s*trust|calm\s*trust|信頼感/i,
-    summary: 'Establish calm institutional trust through composed deep-navy authority, glare-free neutral surfaces, crisp structural hairlines, and measured 180ms motion.',
+    pattern:
+      /신뢰감|차분한\s*신뢰|기관(?:급)?\s*신뢰|금융\s*신뢰|정산\s*신뢰|trustworthy|institutional\s*trust|calm\s*trust|信頼感/i,
+    summary:
+      'Establish calm institutional trust through composed deep-navy authority, glare-free neutral surfaces, crisp structural hairlines, and measured 180ms motion.',
     apply: (tokens, deltas) => {
-      setOrAddToken(tokens, 'color.brand.primary', 'color', '#0F3D5E', 'Anchor institutional trust in composed deep slate-navy', deltas.token, 'token');
-      setOrAddToken(tokens, 'color.surface.default', 'color', '#F8FAFC', 'Provide a calm, glare-free cool neutral surface for accountable workflows', deltas.token, 'token');
-      setOrAddToken(tokens, 'border.default', 'border', '1px solid rgba(15, 23, 42, 0.12)', 'Define crisp structural hairlines for financial and operational clarity', deltas.token, 'token');
-      setOrAddToken(tokens, 'motion.duration.normal', 'motion', '180ms', 'Use crisp, restrained motion timing to reinforce reliability', deltas.motion, 'motion');
+      setOrAddToken(
+        tokens,
+        'color.brand.primary',
+        'color',
+        '#0F3D5E',
+        'Anchor institutional trust in composed deep slate-navy',
+        deltas.token,
+        'token',
+      );
+      setOrAddToken(
+        tokens,
+        'color.surface.default',
+        'color',
+        '#F8FAFC',
+        'Provide a calm, glare-free cool neutral surface for accountable workflows',
+        deltas.token,
+        'token',
+      );
+      setOrAddToken(
+        tokens,
+        'border.default',
+        'border',
+        '1px solid rgba(15, 23, 42, 0.12)',
+        'Define crisp structural hairlines for financial and operational clarity',
+        deltas.token,
+        'token',
+      );
+      setOrAddToken(
+        tokens,
+        'motion.duration.normal',
+        'motion',
+        '180ms',
+        'Use crisp, restrained motion timing to reinforce reliability',
+        deltas.motion,
+        'motion',
+      );
     },
   },
 ];
@@ -1994,9 +2593,7 @@ export function interpretEmotionalFeedback(
     throw new Error('Emotional feedback must be non-empty.');
   }
 
-  const tokenMap = new Map<string, TokenEntry>(
-    spec.tokens.map((t) => [t.name, { ...t }]),
-  );
+  const tokenMap = new Map<string, TokenEntry>(spec.tokens.map((t) => [t.name, { ...t }]));
 
   const deltas = {
     token: [] as EmotionalDeltaItem[],
@@ -2022,9 +2619,33 @@ export function interpretEmotionalFeedback(
     rationale.push(
       `Interpreted subjective cue "${trimmed}" by calibrating surface contrast, spacing rhythm, and transition smoothness.`,
     );
-    setOrAddToken(tokenMap, 'space.cardPadding', 'spacing', '20px', 'Calibrate balanced spatial rhythm', deltas.layout, 'layout');
-    setOrAddToken(tokenMap, 'motion.duration.normal', 'motion', '220ms', 'Normalize transition cadence', deltas.motion, 'motion');
-    setOrAddToken(tokenMap, 'typography.lineHeight.body', 'typography', '1.62', 'Improve text readability', deltas.typography, 'typography');
+    setOrAddToken(
+      tokenMap,
+      'space.cardPadding',
+      'spacing',
+      '20px',
+      'Calibrate balanced spatial rhythm',
+      deltas.layout,
+      'layout',
+    );
+    setOrAddToken(
+      tokenMap,
+      'motion.duration.normal',
+      'motion',
+      '220ms',
+      'Normalize transition cadence',
+      deltas.motion,
+      'motion',
+    );
+    setOrAddToken(
+      tokenMap,
+      'typography.lineHeight.body',
+      'typography',
+      '1.62',
+      'Improve text readability',
+      deltas.typography,
+      'typography',
+    );
   }
 
   const updatedTokens = [...tokenMap.values()];
@@ -2041,8 +2662,15 @@ export function interpretEmotionalFeedback(
         title: `Emotional feedback refinement (${matchedCues.join(', ')})`,
         purpose: `Translate subjective feedback "${trimmed}" into measurable design token adjustments.`,
         chosen: rationale.join(' '),
-        alternatives: [{ option: 'Keep previous token baseline', rejectedReason: 'Did not address user emotional perception.' }],
-        impact: [...deltas.token, ...deltas.layout, ...deltas.motion, ...deltas.typography].map((d) => d.property),
+        alternatives: [
+          {
+            option: 'Keep previous token baseline',
+            rejectedReason: 'Did not address user emotional perception.',
+          },
+        ],
+        impact: [...deltas.token, ...deltas.layout, ...deltas.motion, ...deltas.typography].map(
+          (d) => d.property,
+        ),
         verificationStatus: 'stale',
         decidedAt: new Date().toISOString(),
       },
@@ -2051,7 +2679,10 @@ export function interpretEmotionalFeedback(
 
   const allDeltas = [...deltas.token, ...deltas.layout, ...deltas.motion, ...deltas.typography];
   const cssDiff = allDeltas
-    .map((d) => `- --${d.property.replace(/\./g, '-')}: ${d.before};\n+ --${d.property.replace(/\./g, '-')}: ${d.after};`)
+    .map(
+      (d) =>
+        `- --${d.property.replace(/\./g, '-')}: ${d.before};\n+ --${d.property.replace(/\./g, '-')}: ${d.after};`,
+    )
     .join('\n');
 
   return {

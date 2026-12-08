@@ -193,7 +193,8 @@ const DOMAIN_DETECTORS: ReadonlyArray<{ domain: DomainKind; pattern: RegExp }> =
   },
   {
     domain: 'fintech',
-    pattern: /금융|핀테크|주식|투자|송금|뱅킹|결제|은행|fintech|banking|trading|stock|wallet|金融|投資|決済/i,
+    pattern:
+      /금융|핀테크|주식|투자|송금|뱅킹|결제|은행|fintech|banking|trading|stock|wallet|金融|投資|決済/i,
   },
   {
     domain: 'game',
@@ -209,7 +210,8 @@ const DOMAIN_DETECTORS: ReadonlyArray<{ domain: DomainKind; pattern: RegExp }> =
   },
   {
     domain: 'commerce',
-    pattern: /커머스|쇼핑|중고거래|마켓|스토어|ecommerce|commerce|marketplace|shop|retail|フリマ|通販/i,
+    pattern:
+      /커머스|쇼핑|중고거래|마켓|스토어|ecommerce|commerce|marketplace|shop|retail|フリマ|通販/i,
   },
   {
     domain: 'healthcare',
@@ -264,9 +266,13 @@ function detectLocale(text: string): LocaleCode | undefined {
 }
 
 function extractAudience(text: string): string | undefined {
-  const koMatch = text.match(/([0-9]{2}대\s*[남녀여성]*|[가-힣A-Za-z0-9\s]{2,20}(?:대상|사용자|고객|유저|타깃))/);
+  const koMatch = text.match(
+    /([0-9]{2}대\s*[남녀여성]*|[가-힣A-Za-z0-9\s]{2,20}(?:대상|사용자|고객|유저|타깃))/,
+  );
   if (koMatch?.[1]) return koMatch[1].trim();
-  const enMatch = text.match(/(?:for|targeting)\s+([A-Za-z0-9\s,'-]{3,40}?)(?:\.|,|with|that|who|$)/i);
+  const enMatch = text.match(
+    /(?:for|targeting)\s+([A-Za-z0-9\s,'-]{3,40}?)(?:\.|,|with|that|who|$)/i,
+  );
   if (enMatch?.[1]) return enMatch[1].trim();
   return undefined;
 }
@@ -277,7 +283,8 @@ function extractSignals(input: string): ExtractedInputSignals {
   const audience = extractAudience(input);
 
   const constraints: string[] = [];
-  if (/데이터\s*밀도|high\s*density|dense|compact/i.test(input)) constraints.push('high-data-density');
+  if (/데이터\s*밀도|high\s*density|dense|compact/i.test(input))
+    constraints.push('high-data-density');
   if (/여백|airy|spacious|넉넉/i.test(input)) constraints.push('generous-whitespace');
   if (/다크\s*모드|dark\s*mode/i.test(input)) constraints.push('dark-mode');
   if (/react/i.test(input)) constraints.push('framework:react');
@@ -300,13 +307,17 @@ function extractSignals(input: string): ExtractedInputSignals {
   if (/figma\s*(파일|file|url|디자인)|https?:\/\/(?:www\.)?figma\.com/i.test(input)) {
     existingAssets.push('figma-file');
   }
-  if (/기존\s*(프로젝트\s*)?코드|기존\s*소스|existing\s*code|codebase|리포지토리|repo/i.test(input)) {
+  if (
+    /기존\s*(프로젝트\s*)?코드|기존\s*소스|existing\s*code|codebase|리포지토리|repo/i.test(input)
+  ) {
     existingAssets.push('existing-codebase');
   }
   if (/기존\s*토큰|token\s*file|tokens\.json|brand\s*pdf|가이드라인\s*pdf/i.test(input)) {
     existingAssets.push('existing-tokens-or-pdf');
   }
-  if (/운영\s*중인\s*디자인\s*시스템|기존\s*디자인\s*시스템|existing\s*design\s*system/i.test(input)) {
+  if (
+    /운영\s*중인\s*디자인\s*시스템|기존\s*디자인\s*시스템|existing\s*design\s*system/i.test(input)
+  ) {
     existingAssets.push('existing-design-system');
   }
 
@@ -324,8 +335,25 @@ function extractSignals(input: string): ExtractedInputSignals {
 
   const moodKeywords: string[] = [];
   const moodList = [
-    '예쁜', '고급', '친근', '미니멀', '모던', '따뜻', '귀엽', '세련', '신뢰', '감성',
-    'luxury', 'friendly', 'minimal', 'modern', 'playful', 'editorial', 'clean', 'bold', 'warm',
+    '예쁜',
+    '고급',
+    '친근',
+    '미니멀',
+    '모던',
+    '따뜻',
+    '귀엽',
+    '세련',
+    '신뢰',
+    '감성',
+    'luxury',
+    'friendly',
+    'minimal',
+    'modern',
+    'playful',
+    'editorial',
+    'clean',
+    'bold',
+    'warm',
   ];
   const lower = input.toLowerCase();
   for (const kw of moodList) {
@@ -333,7 +361,9 @@ function extractSignals(input: string): ExtractedInputSignals {
   }
 
   const requestedAutonomous =
-    /알아서|자율|자동으로|바로\s*(만들|생성)|autonomous|just\s*build|decide\s*for\s*me/i.test(input);
+    /알아서|자율|자동으로|바로\s*(만들|생성)|autonomous|just\s*build|decide\s*for\s*me/i.test(
+      input,
+    );
 
   return {
     domain,
@@ -423,7 +453,9 @@ export function classifyInputSpecificity(input: string): InputSpecificityClassif
   }
 
   // Level 1: Abstract request
-  reasons.push('Prompt is high-level/abstract without domain, references, or concrete constraints.');
+  reasons.push(
+    'Prompt is high-level/abstract without domain, references, or concrete constraints.',
+  );
   return {
     level: 1,
     category: 'abstract',
@@ -451,7 +483,13 @@ function buildTargetedQuestions(
       topic: 'domain',
       prompt: '어떤 서비스나 제품 영역을 위한 디자인 시스템인가요?',
       rationale: '도메인별 컴포넌트와 정보 밀도, UX Writing 원칙을 결정합니다.',
-      suggestedOptions: ['커머스/뷰티', '핀테크/금융', 'B2B SaaS', '범용 UI 라이브러리', '게임/엔터테인먼트'],
+      suggestedOptions: [
+        '커머스/뷰티',
+        '핀테크/금융',
+        'B2B SaaS',
+        '범용 UI 라이브러리',
+        '게임/엔터테인먼트',
+      ],
       required: true,
     });
   }
@@ -463,7 +501,11 @@ function buildTargetedQuestions(
       topic: 'audience',
       prompt: '주요 타깃 사용자와 핵심 서비스 시장(언어/문화권)은 어디인가요?',
       rationale: '언어별 타이포그래피, 줄바꿈, 통화 표기, 신뢰 요소를 맞춤 설계합니다.',
-      suggestedOptions: ['한국 모바일 사용자 (ko-KR)', '일본 소비자 시장 (ja-JP)', '글로벌/영어권 (en-US)'],
+      suggestedOptions: [
+        '한국 모바일 사용자 (ko-KR)',
+        '일본 소비자 시장 (ja-JP)',
+        '글로벌/영어권 (en-US)',
+      ],
       required: true,
     });
   }
@@ -474,7 +516,11 @@ function buildTargetedQuestions(
     topic: 'visual-direction',
     prompt: '원하는 시각적 분위기와 정보 밀도 방향을 선택해 주세요.',
     rationale: '3개 시각 방향 후보 생성의 출발축과 레이아웃 문법을 정합니다.',
-    suggestedOptions: ['Editorial Luxury (여유로운 여백)', 'Soft Minimal (균형 밀도)', 'High-Density Precision (컴팩트)'],
+    suggestedOptions: [
+      'Editorial Luxury (여유로운 여백)',
+      'Soft Minimal (균형 밀도)',
+      'High-Density Precision (컴팩트)',
+    ],
     required: true,
   });
 
@@ -507,7 +553,11 @@ function buildTargetedQuestions(
       topic: 'accessibility',
       prompt: '목표 접근성 수준과 다크 모드 지원 여부를 알려주세요.',
       rationale: '최소 대비 기준과 토큰 모드 구성을 확정합니다.',
-      suggestedOptions: ['WCAG AA + 라이트/다크 모드', 'WCAG AAA + 고대비 지원', 'WCAG AA + 라이트 우선'],
+      suggestedOptions: [
+        'WCAG AA + 라이트/다크 모드',
+        'WCAG AAA + 고대비 지원',
+        'WCAG AA + 라이트 우선',
+      ],
       required: false,
     });
   }
@@ -518,7 +568,11 @@ function buildTargetedQuestions(
     topic: 'brand',
     prompt: '기존 브랜드 자산(로고/컬러/톤)이 있나요, 아니면 시스템 고유 브랜드를 함께 생성할까요?',
     rationale: '기존 브랜드 우선 적용 또는 신규 브랜드 아이덴티티 생성을 결정합니다.',
-    suggestedOptions: ['고유 브랜드 함께 생성', '기존 브랜드 자산 유지', 'Headless(브랜드 장식 생략)'],
+    suggestedOptions: [
+      '고유 브랜드 함께 생성',
+      '기존 브랜드 자산 유지',
+      'Headless(브랜드 장식 생략)',
+    ],
     required: false,
   });
 
@@ -540,7 +594,11 @@ function buildTargetedQuestions(
         topic: 'operations',
         prompt: '생성 이후 운영 정책(버전 상속, Figma 연동, AI 에이전트 소비 규칙)을 포함할까요?',
         rationale: 'AI 매니페스트, 감사 규칙, 마이그레이션 정책 범위를 결정합니다.',
-        suggestedOptions: ['전체 운영 기능 활성화', '문서 사이트 + AI 매니페스트 중심', '경량 프로토타입 중심'],
+        suggestedOptions: [
+          '전체 운영 기능 활성화',
+          '문서 사이트 + AI 매니페스트 중심',
+          '경량 프로토타입 중심',
+        ],
         required: false,
         dependsOn: ['q-distribution'],
       },
@@ -654,7 +712,12 @@ export function extractExplicitBrandNameFromPrompt(prompt: string): string | und
     .find((group) => group !== undefined)
     ?.trim();
   const unquoted = text
-    .match(new RegExp(`${BRAND_LABEL}\\s*[:：]\\s*([\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M} ._+#&!'’・-]{0,40})`, 'iu'))?.[1]
+    .match(
+      new RegExp(
+        `${BRAND_LABEL}\\s*[:：]\\s*([\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M} ._+#&!'’・-]{0,40})`,
+        'iu',
+      ),
+    )?.[1]
     // The name ends at a sentence break ("Acme. Build…", not "St. Marks" or "J. Crew") or at " for …".
     ?.split(/(?<!\b(?:St|Dr|Mr|Mrs|Ms|\p{Lu}))\.\s|\sfor\s/u)[0]
     ?.replace(/[.\s]+$/, '');
@@ -670,7 +733,9 @@ export function createInterviewSession(
   options?: { locale?: LocaleCode; systemName?: string },
 ): InterviewSession {
   const classification = classifyInputSpecificity(input);
-  const explicitLocale = options?.locale?.trim() ? (options.locale.trim() as LocaleCode) : undefined;
+  const explicitLocale = options?.locale?.trim()
+    ? (options.locale.trim() as LocaleCode)
+    : undefined;
   const explicitSystemName = options?.systemName?.trim() || undefined;
   if (explicitLocale) {
     classification.signals.locale = explicitLocale;
@@ -736,9 +801,7 @@ export function answerInterviewQuestion(
   const questions = session.questions.map((q) =>
     q.id === questionId ? { ...q, answer: answer.trim() } : q,
   );
-  const requiredComplete = questions
-    .filter((q) => q.required)
-    .every((q) => Boolean(answers[q.id]));
+  const requiredComplete = questions.filter((q) => q.required).every((q) => Boolean(answers[q.id]));
 
   return {
     ...session,
@@ -756,7 +819,9 @@ export function finalizeInterviewToBrief(
   const { signals } = session.classification;
   const combined = `${session.input} ${Object.values(session.answers).join(' ')}`;
   const domain = signals.domain ?? detectDomain(combined) ?? 'universal';
-  const overrideLocale = overrides?.locale?.trim() ? (overrides.locale.trim() as LocaleCode) : undefined;
+  const overrideLocale = overrides?.locale?.trim()
+    ? (overrides.locale.trim() as LocaleCode)
+    : undefined;
   const locale = overrideLocale ?? signals.locale ?? detectLocale(combined) ?? 'en-US';
   const platforms = signals.platforms.length > 0 ? signals.platforms : ['web', 'mobile'];
   const name =
@@ -782,7 +847,11 @@ function inferReferenceType(source: string): ReferenceType {
   const lower = s.toLowerCase();
   if (/figma\.com\/(file|design|proto)/i.test(s)) return 'figma-url';
   if (/github\.com\/[^/\s]+\/[^/\s]+/i.test(s) || /^gh:/i.test(s)) return 'github-repo';
-  if (/^npm:/i.test(s) || /npmjs\.com\/package\//i.test(s) || /^@[a-z0-9-]+\/[a-z0-9-]+$/i.test(s)) {
+  if (
+    /^npm:/i.test(s) ||
+    /npmjs\.com\/package\//i.test(s) ||
+    /^@[a-z0-9-]+\/[a-z0-9-]+$/i.test(s)
+  ) {
     return 'npm-package';
   }
   if (/\.pdf$/i.test(lower) || /brand.*guide|가이드라인.*pdf/i.test(lower)) return 'brand-pdf';
@@ -790,7 +859,8 @@ function inferReferenceType(source: string): ReferenceType {
     return 'token-file';
   }
   if (/logo.*\.(svg|png|webp|jpg)$/i.test(lower) || /로고/i.test(lower)) return 'logo-image';
-  if (/mobile.*screen|ios.*screen|android.*screen|모바일\s*화면/i.test(lower)) return 'mobile-screen';
+  if (/mobile.*screen|ios.*screen|android.*screen|모바일\s*화면/i.test(lower))
+    return 'mobile-screen';
   if (/\.(png|jpg|jpeg|webp|gif)$/i.test(lower) || /screenshot|스크린샷/i.test(lower)) {
     return 'screenshot';
   }
@@ -822,7 +892,9 @@ function inferAspectsFromText(text: string): {
   const clauses = lower.split(/[.,;\n]+|하고|이며|하지만|그런데|\band\b|\bbut\b|\bwhile\b/i);
 
   for (const clause of clauses) {
-    const isExcludeClause = /(?:제외|유지|빼고|안\s*씀|except|exclude|without|keep our)/i.test(clause);
+    const isExcludeClause = /(?:제외|유지|빼고|안\s*씀|except|exclude|without|keep our)/i.test(
+      clause,
+    );
     for (const rule of rules) {
       if (rule.pattern.test(clause)) {
         if (isExcludeClause) {
@@ -847,8 +919,7 @@ export function parseReferences(
   refs: ReadonlyArray<string | RawReferenceInput>,
 ): ParsedReference[] {
   return refs.map((item, idx) => {
-    const raw: RawReferenceInput =
-      typeof item === 'string' ? { source: item } : item;
+    const raw: RawReferenceInput = typeof item === 'string' ? { source: item } : item;
 
     if (!raw.source || raw.source.trim().length === 0) {
       throw new Error(`Reference at index ${idx} must have a non-empty source.`);
@@ -860,7 +931,9 @@ export function parseReferences(
     const hintText = `${raw.source} ${raw.notes ?? ''} ${raw.label ?? ''}`;
     const inferred = inferAspectsFromText(hintText);
     const inferredAspects = !raw.aspects || raw.aspects.length === 0;
-    const aspects: ReferenceAspect[] = inferredAspects ? inferred.aspects : [...new Set(raw.aspects)];
+    const aspects: ReferenceAspect[] = inferredAspects
+      ? inferred.aspects
+      : [...new Set(raw.aspects)];
     const excludeAspects: Exclude<ReferenceAspect, 'all'>[] = raw.excludeAspects
       ? [...new Set(raw.excludeAspects)]
       : inferred.excludeAspects;
@@ -900,21 +973,37 @@ const LOCAL_MARKET_KNOWLEDGE: Record<string, DomainMarketProfile> = {
       {
         name: '@cosme Shopping',
         market: 'ja-JP',
-        designPatterns: ['Ranking badges', 'Detailed review breakdowns by skin type', 'Ingredient tags'],
+        designPatterns: [
+          'Ranking badges',
+          'Detailed review breakdowns by skin type',
+          'Ingredient tags',
+        ],
         strengths: ['High social proof density', 'Structured shade filtering'],
-        differentiationOpportunity: 'Elevate typography and editorial calm while preserving transparent review utility.',
+        differentiationOpportunity:
+          'Elevate typography and editorial calm while preserving transparent review utility.',
       },
       {
         name: 'ZOZOCOSME',
         market: 'ja-JP',
         designPatterns: ['Clean monochrome gallery chrome', 'Fast mobile swatch comparison'],
         strengths: ['Image-forward product grids', 'Minimal chrome distraction'],
-        differentiationOpportunity: 'Introduce warmer tactile brand storytelling and signature shade-matching flows.',
+        differentiationOpportunity:
+          'Introduce warmer tactile brand storytelling and signature shade-matching flows.',
       },
     ],
     libraries: [
-      { name: 'Radix Primitives', role: 'Accessible dialogs, popovers, and tabs', license: 'MIT', reason: 'Strong focus/keyboard management without imposing generic styles.' },
-      { name: 'CSS Custom Properties + Fluid Clamp', role: 'Token runtime and typography', license: 'Standard', reason: 'Zero-runtime overhead with reliable CJK fallback control.' },
+      {
+        name: 'Radix Primitives',
+        role: 'Accessible dialogs, popovers, and tabs',
+        license: 'MIT',
+        reason: 'Strong focus/keyboard management without imposing generic styles.',
+      },
+      {
+        name: 'CSS Custom Properties + Fluid Clamp',
+        role: 'Token runtime and typography',
+        license: 'Standard',
+        reason: 'Zero-runtime overhead with reliable CJK fallback control.',
+      },
     ],
     differentiators: [
       'Editorial gallery framing paired with structured shade/skin-type micro-cards',
@@ -934,21 +1023,41 @@ const LOCAL_MARKET_KNOWLEDGE: Record<string, DomainMarketProfile> = {
       {
         name: 'Shopify Polaris Storefront Patterns',
         market: 'en-US',
-        designPatterns: ['Sticky purchase drawer', 'Structured variant picker', 'Inline trust badges'],
+        designPatterns: [
+          'Sticky purchase drawer',
+          'Structured variant picker',
+          'Inline trust badges',
+        ],
         strengths: ['Fast checkout conversion', 'Predictable cart recovery'],
-        differentiationOpportunity: 'Craft editorial brand character and richer visual storytelling beyond standard templates.',
+        differentiationOpportunity:
+          'Craft editorial brand character and richer visual storytelling beyond standard templates.',
       },
       {
         name: 'SSENSE / Aesop Editorial Retail',
         market: 'en-US',
-        designPatterns: ['Generous whitespace', 'Editorial product plates', 'Quiet hairline metadata'],
+        designPatterns: [
+          'Generous whitespace',
+          'Editorial product plates',
+          'Quiet hairline metadata',
+        ],
         strengths: ['Memorable luxury identity', 'Focused product framing'],
-        differentiationOpportunity: 'Combine editorial calm with faster faceted filtering and accessible contrast.',
+        differentiationOpportunity:
+          'Combine editorial calm with faster faceted filtering and accessible contrast.',
       },
     ],
     libraries: [
-      { name: 'Radix Primitives', role: 'Accessible drawers, dialogs, and variant selectors', license: 'MIT', reason: 'Unstyled keyboard-accessible merchandising controls.' },
-      { name: 'CSS Custom Properties', role: 'Themeable storefront tokens', license: 'Standard', reason: 'Zero-runtime styling suited to fast LCP storefronts.' },
+      {
+        name: 'Radix Primitives',
+        role: 'Accessible drawers, dialogs, and variant selectors',
+        license: 'MIT',
+        reason: 'Unstyled keyboard-accessible merchandising controls.',
+      },
+      {
+        name: 'CSS Custom Properties',
+        role: 'Themeable storefront tokens',
+        license: 'Standard',
+        reason: 'Zero-runtime styling suited to fast LCP storefronts.',
+      },
     ],
     differentiators: [
       'Editorial product pacing paired with instant variant and stock clarity',
@@ -968,21 +1077,37 @@ const LOCAL_MARKET_KNOWLEDGE: Record<string, DomainMarketProfile> = {
       {
         name: 'Toss',
         market: 'ko-KR',
-        designPatterns: ['Progressive disclosure per step', 'Clear bottom CTA', 'Conversational Korean UX writing'],
+        designPatterns: [
+          'Progressive disclosure per step',
+          'Clear bottom CTA',
+          'Conversational Korean UX writing',
+        ],
         strengths: ['Low cognitive friction', 'High perceived speed'],
-        differentiationOpportunity: 'Differentiate through bespoke typography, calmer chromatic restraint, and clearer multi-account comparison.',
+        differentiationOpportunity:
+          'Differentiate through bespoke typography, calmer chromatic restraint, and clearer multi-account comparison.',
       },
       {
         name: 'KakaoBank',
         market: 'ko-KR',
         designPatterns: ['Card-based account overview', 'High-contrast status badges'],
         strengths: ['Friendly visual warmth', 'Predictable confirmation dialogs'],
-        differentiationOpportunity: 'Reduce repetitive card borders and introduce sharper typographic rhythm.',
+        differentiationOpportunity:
+          'Reduce repetitive card borders and introduce sharper typographic rhythm.',
       },
     ],
     libraries: [
-      { name: 'Radix Primitives', role: 'Accessible sheets, alerts, and numeric inputs', license: 'MIT', reason: 'Guaranteed ARIA semantics for critical financial actions.' },
-      { name: 'TanStack Table', role: 'Transaction history & portfolio grids', license: 'MIT', reason: 'Headless high-performance tabular control.' },
+      {
+        name: 'Radix Primitives',
+        role: 'Accessible sheets, alerts, and numeric inputs',
+        license: 'MIT',
+        reason: 'Guaranteed ARIA semantics for critical financial actions.',
+      },
+      {
+        name: 'TanStack Table',
+        role: 'Transaction history & portfolio grids',
+        license: 'MIT',
+        reason: 'Headless high-performance tabular control.',
+      },
     ],
     differentiators: [
       'Hairline ledger aesthetic with tabular numeral emphasis instead of heavy card wrappers',
@@ -1002,21 +1127,41 @@ const LOCAL_MARKET_KNOWLEDGE: Record<string, DomainMarketProfile> = {
       {
         name: 'Mercury',
         market: 'en-US',
-        designPatterns: ['Quiet hairline account ledgers', 'Tabular balance typography', 'Fast transfer command bar'],
+        designPatterns: [
+          'Quiet hairline account ledgers',
+          'Tabular balance typography',
+          'Fast transfer command bar',
+        ],
         strengths: ['Institutional calm', 'High scannability'],
-        differentiationOpportunity: 'Deliver richer multi-currency workflow templates and deeper accessibility parity.',
+        differentiationOpportunity:
+          'Deliver richer multi-currency workflow templates and deeper accessibility parity.',
       },
       {
         name: 'Wise',
         market: 'en-US',
-        designPatterns: ['Real-time fee calculator', 'Step-by-step transfer tracker', 'Plain-language transparency'],
+        designPatterns: [
+          'Real-time fee calculator',
+          'Step-by-step transfer tracker',
+          'Plain-language transparency',
+        ],
         strengths: ['Radical fee clarity', 'Trustworthy localization'],
-        differentiationOpportunity: 'Pair fee transparency with editorial wealth-management polish.',
+        differentiationOpportunity:
+          'Pair fee transparency with editorial wealth-management polish.',
       },
     ],
     libraries: [
-      { name: 'React Aria', role: 'Accessible number inputs, dialogs, and comboboxes', license: 'Apache-2.0', reason: 'Locale-aware numeric and currency formatting with strict ARIA.' },
-      { name: 'TanStack Table', role: 'Filterable account ledgers and statements', license: 'MIT', reason: 'Headless tabular architecture for large transaction histories.' },
+      {
+        name: 'React Aria',
+        role: 'Accessible number inputs, dialogs, and comboboxes',
+        license: 'Apache-2.0',
+        reason: 'Locale-aware numeric and currency formatting with strict ARIA.',
+      },
+      {
+        name: 'TanStack Table',
+        role: 'Filterable account ledgers and statements',
+        license: 'MIT',
+        reason: 'Headless tabular architecture for large transaction histories.',
+      },
     ],
     differentiators: [
       'Tabular-numeral ledger precision with zero decorative clutter',
@@ -1036,21 +1181,41 @@ const LOCAL_MARKET_KNOWLEDGE: Record<string, DomainMarketProfile> = {
       {
         name: 'One Medical',
         market: 'en-US',
-        designPatterns: ['Warm reassuring typography', 'Guided appointment booking', 'Clear visit summaries'],
+        designPatterns: [
+          'Warm reassuring typography',
+          'Guided appointment booking',
+          'Clear visit summaries',
+        ],
         strengths: ['Approachable patient tone', 'Low cognitive load'],
-        differentiationOpportunity: 'Combine patient warmth with stronger clinician data-density modes and WCAG AAA contrast.',
+        differentiationOpportunity:
+          'Combine patient warmth with stronger clinician data-density modes and WCAG AAA contrast.',
       },
       {
         name: 'Epic MyChart',
         market: 'en-US',
-        designPatterns: ['Structured lab range indicators', 'Medication refill lists', 'Care-team messaging'],
+        designPatterns: [
+          'Structured lab range indicators',
+          'Medication refill lists',
+          'Care-team messaging',
+        ],
         strengths: ['Comprehensive clinical coverage', 'Familiar patient records'],
-        differentiationOpportunity: 'Replace dense legacy menus with clear hierarchy, larger touch targets, and plain-language labs.',
+        differentiationOpportunity:
+          'Replace dense legacy menus with clear hierarchy, larger touch targets, and plain-language labs.',
       },
     ],
     libraries: [
-      { name: 'React Aria', role: 'WCAG AA/AAA forms, calendars, and alert dialogs', license: 'Apache-2.0', reason: 'Industry-leading screen reader and keyboard accessibility compliance.' },
-      { name: 'Radix Primitives', role: 'Accessible disclosures and patient care modals', license: 'MIT', reason: 'Reliable focus trapping and Escape handling for clinical alerts.' },
+      {
+        name: 'React Aria',
+        role: 'WCAG AA/AAA forms, calendars, and alert dialogs',
+        license: 'Apache-2.0',
+        reason: 'Industry-leading screen reader and keyboard accessibility compliance.',
+      },
+      {
+        name: 'Radix Primitives',
+        role: 'Accessible disclosures and patient care modals',
+        license: 'MIT',
+        reason: 'Reliable focus trapping and Escape handling for clinical alerts.',
+      },
     ],
     differentiators: [
       'Color + icon + text triple-encoded clinical status indicators (never color-only)',
@@ -1070,21 +1235,41 @@ const LOCAL_MARKET_KNOWLEDGE: Record<string, DomainMarketProfile> = {
       {
         name: 'Destiny 2 Director UI',
         market: 'en-US',
-        designPatterns: ['Spatial loadout grids', 'Clear power-level typography', 'Distinct rarity framing'],
+        designPatterns: [
+          'Spatial loadout grids',
+          'Clear power-level typography',
+          'Distinct rarity framing',
+        ],
         strengths: ['Fast gear comparison', 'Strong atmospheric cohesion'],
-        differentiationOpportunity: 'Deliver faster keyboard/gamepad navigation and cleaner WCAG contrast on dark HUDs.',
+        differentiationOpportunity:
+          'Deliver faster keyboard/gamepad navigation and cleaner WCAG contrast on dark HUDs.',
       },
       {
         name: 'Hades / Supergiant HUD',
         market: 'en-US',
-        designPatterns: ['Expressive ornate framing', 'Instant boon comparison cards', 'Snappy transitions'],
+        designPatterns: [
+          'Expressive ornate framing',
+          'Instant boon comparison cards',
+          'Snappy transitions',
+        ],
         strengths: ['Unmistakable art direction', 'Immediate combat readability'],
-        differentiationOpportunity: 'Systematize expressive framing into token-driven accessible components.',
+        differentiationOpportunity:
+          'Systematize expressive framing into token-driven accessible components.',
       },
     ],
     libraries: [
-      { name: 'CSS GPU Transform Tokens', role: '60fps compositor-only HUD motion', license: 'Standard', reason: 'Avoids layout thrash during real-time overlays.' },
-      { name: 'Radix Primitives', role: 'Accessible modal overlays and roving focus groups', license: 'MIT', reason: 'Solid focus management adaptable to gamepad/keyboard shortcuts.' },
+      {
+        name: 'CSS GPU Transform Tokens',
+        role: '60fps compositor-only HUD motion',
+        license: 'Standard',
+        reason: 'Avoids layout thrash during real-time overlays.',
+      },
+      {
+        name: 'Radix Primitives',
+        role: 'Accessible modal overlays and roving focus groups',
+        license: 'MIT',
+        reason: 'Solid focus management adaptable to gamepad/keyboard shortcuts.',
+      },
     ],
     differentiators: [
       'Tactile framed silhouettes with deliberate kinetic spring curves and reduced-motion fallbacks',
@@ -1104,21 +1289,41 @@ const LOCAL_MARKET_KNOWLEDGE: Record<string, DomainMarketProfile> = {
       {
         name: 'Khan Academy',
         market: 'en-US',
-        designPatterns: ['Mastery progress bars', 'Step-by-step practice hints', 'Clean distraction-free canvas'],
+        designPatterns: [
+          'Mastery progress bars',
+          'Step-by-step practice hints',
+          'Clean distraction-free canvas',
+        ],
         strengths: ['High reading clarity', 'Supportive error feedback'],
-        differentiationOpportunity: 'Elevate visual warmth and modular interactive exercise components.',
+        differentiationOpportunity:
+          'Elevate visual warmth and modular interactive exercise components.',
       },
       {
         name: 'Duolingo',
         market: 'en-US',
-        designPatterns: ['Tactile lesson checkpoints', 'Clear positive reinforcement', 'Focused single-prompt cards'],
+        designPatterns: [
+          'Tactile lesson checkpoints',
+          'Clear positive reinforcement',
+          'Focused single-prompt cards',
+        ],
         strengths: ['Strong habit formation', 'Immediate feedback clarity'],
-        differentiationOpportunity: 'Retain encouraging tactile clarity with mature typography suited to deeper study.',
+        differentiationOpportunity:
+          'Retain encouraging tactile clarity with mature typography suited to deeper study.',
       },
     ],
     libraries: [
-      { name: 'React Aria', role: 'Accessible quiz controls, progress bars, and keyboard menus', license: 'Apache-2.0', reason: 'Strong accessibility compliance for institutional education.' },
-      { name: 'Radix Primitives', role: 'Lesson dialogs, tooltips, and accordions', license: 'MIT', reason: 'Clean progressive disclosure for hints and syllabus sections.' },
+      {
+        name: 'React Aria',
+        role: 'Accessible quiz controls, progress bars, and keyboard menus',
+        license: 'Apache-2.0',
+        reason: 'Strong accessibility compliance for institutional education.',
+      },
+      {
+        name: 'Radix Primitives',
+        role: 'Lesson dialogs, tooltips, and accordions',
+        license: 'MIT',
+        reason: 'Clean progressive disclosure for hints and syllabus sections.',
+      },
     ],
     differentiators: [
       'Long-form reading ergonomics (60-72ch measure, generous line-height) paired with crisp quiz states',
@@ -1140,19 +1345,35 @@ const LOCAL_MARKET_KNOWLEDGE: Record<string, DomainMarketProfile> = {
         market: 'en-US',
         designPatterns: ['Category icon rail', 'Photo-first listing cards', 'Total-price toggle'],
         strengths: ['Intuitive visual discovery', 'Clean mobile date picker'],
-        differentiationOpportunity: 'Introduce calmer editorial curation and clearer multi-stop itinerary timelines.',
+        differentiationOpportunity:
+          'Introduce calmer editorial curation and clearer multi-stop itinerary timelines.',
       },
       {
         name: 'Booking.com / Rakuten Travel',
         market: 'en-US',
-        designPatterns: ['Dense filter sidebars', 'Cancellation policy badges', 'Verified guest ratings'],
+        designPatterns: [
+          'Dense filter sidebars',
+          'Cancellation policy badges',
+          'Verified guest ratings',
+        ],
         strengths: ['Comprehensive filtering', 'High booking confidence'],
-        differentiationOpportunity: 'Strip away urgency banner clutter in favor of transparent, calm pricing clarity.',
+        differentiationOpportunity:
+          'Strip away urgency banner clutter in favor of transparent, calm pricing clarity.',
       },
     ],
     libraries: [
-      { name: 'React Aria DatePicker', role: 'Accessible localized date-range calendars', license: 'Apache-2.0', reason: 'Handles international calendars, keyboard grids, and screen readers cleanly.' },
-      { name: 'Radix Primitives', role: 'Filter sheets, photo lightboxes, and popovers', license: 'MIT', reason: 'Smooth mobile/desktop overlay ergonomics.' },
+      {
+        name: 'React Aria DatePicker',
+        role: 'Accessible localized date-range calendars',
+        license: 'Apache-2.0',
+        reason: 'Handles international calendars, keyboard grids, and screen readers cleanly.',
+      },
+      {
+        name: 'Radix Primitives',
+        role: 'Filter sheets, photo lightboxes, and popovers',
+        license: 'MIT',
+        reason: 'Smooth mobile/desktop overlay ergonomics.',
+      },
     ],
     differentiators: [
       'Editorial destination framing paired with upfront taxes/fees and cancellation clarity',
@@ -1172,21 +1393,41 @@ const LOCAL_MARKET_KNOWLEDGE: Record<string, DomainMarketProfile> = {
       {
         name: 'Vercel Dashboard & Geist',
         market: 'en-US',
-        designPatterns: ['Monochrome hairline surfaces', 'Deployment log streams', 'Copyable CLI snippets'],
+        designPatterns: [
+          'Monochrome hairline surfaces',
+          'Deployment log streams',
+          'Copyable CLI snippets',
+        ],
         strengths: ['Crisp technical restraint', 'Fast visual scanning'],
-        differentiationOpportunity: 'Improve semantic color distinction for complex multi-service diagnostics.',
+        differentiationOpportunity:
+          'Improve semantic color distinction for complex multi-service diagnostics.',
       },
       {
         name: 'GitHub Primer',
         market: 'en-US',
-        designPatterns: ['Accessible diff views', 'Keyboard shortcut overlays', 'Dense metadata tables'],
+        designPatterns: [
+          'Accessible diff views',
+          'Keyboard shortcut overlays',
+          'Dense metadata tables',
+        ],
         strengths: ['Battle-tested accessibility', 'High information density'],
-        differentiationOpportunity: 'Deliver faster visual hierarchy and cohesive modern token primitives.',
+        differentiationOpportunity:
+          'Deliver faster visual hierarchy and cohesive modern token primitives.',
       },
     ],
     libraries: [
-      { name: 'Radix Primitives', role: 'Command dialogs, dropdown menus, and tabs', license: 'MIT', reason: 'Predictable keyboard navigation for developer workflows.' },
-      { name: 'TanStack Table', role: 'Log streams, metrics, and API key tables', license: 'MIT', reason: 'High-throughput virtualizable tabular UI.' },
+      {
+        name: 'Radix Primitives',
+        role: 'Command dialogs, dropdown menus, and tabs',
+        license: 'MIT',
+        reason: 'Predictable keyboard navigation for developer workflows.',
+      },
+      {
+        name: 'TanStack Table',
+        role: 'Log streams, metrics, and API key tables',
+        license: 'MIT',
+        reason: 'High-throughput virtualizable tabular UI.',
+      },
     ],
     differentiators: [
       'Monospace tabular precision paired with calibrated dark/light syntax-safe surfaces',
@@ -1208,19 +1449,34 @@ const LOCAL_MARKET_KNOWLEDGE: Record<string, DomainMarketProfile> = {
         market: 'en-US',
         designPatterns: ['Command palette', 'Subtle hairline dividers', 'Fast optimistic updates'],
         strengths: ['Precision spacing', 'Low visual noise'],
-        differentiationOpportunity: 'Provide richer domain workflow templates and clearer onboarding guidance for non-technical operators.',
+        differentiationOpportunity:
+          'Provide richer domain workflow templates and clearer onboarding guidance for non-technical operators.',
       },
       {
         name: 'Stripe Dashboard',
         market: 'en-US',
-        designPatterns: ['Structured metric cards', 'Tabular numeric alignment', 'Clear empty & error states'],
+        designPatterns: [
+          'Structured metric cards',
+          'Tabular numeric alignment',
+          'Clear empty & error states',
+        ],
         strengths: ['Information clarity', 'Trustworthy semantic color system'],
         differentiationOpportunity: 'Create a distinct brand voice and modular density controls.',
       },
     ],
     libraries: [
-      { name: 'Radix Primitives', role: 'Menus, dialogs, tooltips, comboboxes', license: 'MIT', reason: 'Battle-tested WAI-ARIA keyboard handling.' },
-      { name: 'React Aria', role: 'Complex data grid & date range interactions', license: 'Apache-2.0', reason: 'Enterprise internationalization and accessibility rigor.' },
+      {
+        name: 'Radix Primitives',
+        role: 'Menus, dialogs, tooltips, comboboxes',
+        license: 'MIT',
+        reason: 'Battle-tested WAI-ARIA keyboard handling.',
+      },
+      {
+        name: 'React Aria',
+        role: 'Complex data grid & date range interactions',
+        license: 'Apache-2.0',
+        reason: 'Enterprise internationalization and accessibility rigor.',
+      },
     ],
     differentiators: [
       'Configurable comfortable/compact density tokens without breaking grid rhythm',
@@ -1240,21 +1496,41 @@ const LOCAL_MARKET_KNOWLEDGE: Record<string, DomainMarketProfile> = {
       {
         name: 'Apple HIG Reference Patterns',
         market: 'en-US',
-        designPatterns: ['Clear spatial hierarchy', 'Restrained semantic color', 'Consistent tactile feedback'],
+        designPatterns: [
+          'Clear spatial hierarchy',
+          'Restrained semantic color',
+          'Consistent tactile feedback',
+        ],
         strengths: ['High legibility', 'Effortless predictability'],
-        differentiationOpportunity: 'Establish bespoke web typography and distinctive brand silhouette.',
+        differentiationOpportunity:
+          'Establish bespoke web typography and distinctive brand silhouette.',
       },
       {
         name: 'Radix + Tailwind Modern Web Systems',
         market: 'en-US',
-        designPatterns: ['Accessible headless primitives', 'Tokenized spacing/radius scales', 'Light/dark parity'],
+        designPatterns: [
+          'Accessible headless primitives',
+          'Tokenized spacing/radius scales',
+          'Light/dark parity',
+        ],
         strengths: ['Composable ownership', 'Strong accessibility baseline'],
-        differentiationOpportunity: 'Replace generic boilerplate visuals with domain-grounded art direction.',
+        differentiationOpportunity:
+          'Replace generic boilerplate visuals with domain-grounded art direction.',
       },
     ],
     libraries: [
-      { name: 'Radix Primitives', role: 'Accessible interactive overlays, tabs, and selects', license: 'MIT', reason: 'Clean WAI-ARIA primitives without visual lock-in.' },
-      { name: 'CSS Custom Properties', role: 'Portable light/dark design tokens', license: 'Standard', reason: 'Framework-agnostic token distribution.' },
+      {
+        name: 'Radix Primitives',
+        role: 'Accessible interactive overlays, tabs, and selects',
+        license: 'MIT',
+        reason: 'Clean WAI-ARIA primitives without visual lock-in.',
+      },
+      {
+        name: 'CSS Custom Properties',
+        role: 'Portable light/dark design tokens',
+        license: 'Standard',
+        reason: 'Framework-agnostic token distribution.',
+      },
     ],
     differentiators: [
       'Purpose-built visual grammar derived from the product brief rather than generic templates',
@@ -1307,7 +1583,8 @@ function buildBaseResearchReport(
   );
 
   const scorePattern = (entry: KnowledgePatternEntry): number => {
-    const haystack = `${entry.title} ${entry.summary} ${entry.guidance} ${entry.tags.join(' ')}`.toLowerCase();
+    const haystack =
+      `${entry.title} ${entry.summary} ${entry.guidance} ${entry.tags.join(' ')}`.toLowerCase();
     let hits = 0;
     for (const token of domainTokens) {
       if (haystack.includes(token)) hits += 1;
@@ -1388,7 +1665,8 @@ function mergeExternalResearch(
     if (fetched.summary) summarySuffix = ` External lookup: ${fetched.summary}`;
     if (Array.isArray(fetched.findings)) externalFindings.push(...fetched.findings);
     if (Array.isArray(fetched.competitors)) extraCompetitors.push(...fetched.competitors);
-    if (Array.isArray(fetched.differentiators)) extraDifferentiators.push(...fetched.differentiators);
+    if (Array.isArray(fetched.differentiators))
+      extraDifferentiators.push(...fetched.differentiators);
   }
 
   return {
@@ -1428,8 +1706,11 @@ export function researchDomain(
     if (options.offline) {
       return Promise.resolve(baseReport);
     }
-    const query = `${brief.domain} ${brief.locale} design system UX patterns ${brief.prompt.slice(0, 80)}`.trim();
-    return options.webFetcher(query).then((fetched) => mergeExternalResearch(baseReport, query, fetched));
+    const query =
+      `${brief.domain} ${brief.locale} design system UX patterns ${brief.prompt.slice(0, 80)}`.trim();
+    return options
+      .webFetcher(query)
+      .then((fetched) => mergeExternalResearch(baseReport, query, fetched));
   }
 
   return baseReport;

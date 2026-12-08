@@ -1,15 +1,15 @@
 import type { ChangeEvent } from './change-detector.js';
 import {
+  type ConsistencyCheckReport,
   checkConsistency,
   compareSemverOrString,
-  type ConsistencyCheckReport,
 } from './consistency-checker.js';
 import {
-  tryParseGraphUrn,
   type GraphEdge,
   type GraphNode,
   type GraphScope,
   type GraphUrn,
+  tryParseGraphUrn,
   type VerificationStatus,
 } from './contracts.js';
 import type { TripleGraphStore } from './graph-store.js';
@@ -86,8 +86,9 @@ export function getExplorerSummary(
   options?: { scope?: GraphScope; search?: string },
 ): GraphExplorerSummary {
   const searchLower = options?.search?.trim().toLowerCase();
-  const nodes = store.listNodes(options?.scope ? { scope: options.scope } : undefined).filter(
-    (node) => {
+  const nodes = store
+    .listNodes(options?.scope ? { scope: options.scope } : undefined)
+    .filter((node) => {
       if (!searchLower) return true;
       return (
         node.id.toLowerCase().includes(searchLower) ||
@@ -95,8 +96,7 @@ export function getExplorerSummary(
         node.title.toLowerCase().includes(searchLower) ||
         (node.summary ?? '').toLowerCase().includes(searchLower)
       );
-    },
-  );
+    });
 
   const statusCounts: Record<VerificationStatus, number> = {
     verified: 0,
@@ -170,9 +170,7 @@ export function filterNodesByStatus(
   scope?: GraphScope,
 ): GraphNode[] {
   const allowed = new Set(Array.isArray(statuses) ? statuses : [statuses]);
-  return store
-    .listNodes(scope ? { scope } : undefined)
-    .filter((node) => allowed.has(node.status));
+  return store.listNodes(scope ? { scope } : undefined).filter((node) => allowed.has(node.status));
 }
 
 export function getNodeDetails(
@@ -200,7 +198,10 @@ export function getNodeDetails(
   }
 
   const history: NodeHistoryEntry[] = changeHistory
-    .filter((evt) => evt.targetUrns.includes(urn) || (node.sourcePath && evt.sourcePath === node.sourcePath))
+    .filter(
+      (evt) =>
+        evt.targetUrns.includes(urn) || (node.sourcePath && evt.sourcePath === node.sourcePath),
+    )
     .map((evt) => ({
       timestamp: evt.timestamp,
       actor: evt.actor,
@@ -227,10 +228,8 @@ export function getNodeDetails(
   };
 }
 
-const UNVERIFIED_QUERY_REGEX =
-  /(검증되지\s*않|미검증|\bunverified\b|\bnot\s+verified\b)/i;
-const STALE_QUERY_REGEX =
-  /(오래된\s*(?:근거|검증|문서|노드|기능)|\bstale\b)/i;
+const UNVERIFIED_QUERY_REGEX = /(검증되지\s*않|미검증|\bunverified\b|\bnot\s+verified\b)/i;
+const STALE_QUERY_REGEX = /(오래된\s*(?:근거|검증|문서|노드|기능)|\bstale\b)/i;
 const FAILED_QUERY_REGEX =
   /(실패한\s*(?:검증|체크|테스트|노드|기능)|\bfailed\b|\bfailing(?:\s+checks?)?\b)/i;
 
@@ -304,12 +303,8 @@ function resolveCandidateNodes(
   const idMatch = query.match(/\b([QP]\d{1,2}|[UR]\d)\b/i);
   if (idMatch?.[1]) {
     const rawId = idMatch[1].toUpperCase();
-    const normalizedId = /^[QP]\d$/.test(rawId)
-      ? `${rawId[0]}0${rawId[1]}`
-      : rawId;
-    const byInterviewId = allNodes.filter(
-      (n) => n.slug.toUpperCase() === normalizedId,
-    );
+    const normalizedId = /^[QP]\d$/.test(rawId) ? `${rawId[0]}0${rawId[1]}` : rawId;
+    const byInterviewId = allNodes.filter((n) => n.slug.toUpperCase() === normalizedId);
     if (byInterviewId.length > 0) return byInterviewId;
   }
 
@@ -432,9 +427,7 @@ export function queryNaturalLanguage(
   if (intent === 'changes_since_version') {
     const versionMatch = query.match(/v?(\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)/i);
     const rawSinceVersion = context?.sinceVersion ?? versionMatch?.[1];
-    const sinceVersion = rawSinceVersion
-      ? rawSinceVersion.trim().replace(/^v/i, '')
-      : undefined;
+    const sinceVersion = rawSinceVersion ? rawSinceVersion.trim().replace(/^v/i, '') : undefined;
 
     const history = context?.changeHistory ?? [];
     let recordedBaselineTimestamp: string | undefined;
@@ -446,10 +439,7 @@ export function queryNaturalLanguage(
         for (const evt of history) {
           const evtVer = extractExplicitEventVersion(evt);
           if (evtVer && compareSemverOrString(evtVer, sinceVersion) === 0) {
-            if (
-              !recordedBaselineTimestamp ||
-              evt.timestamp > recordedBaselineTimestamp
-            ) {
+            if (!recordedBaselineTimestamp || evt.timestamp > recordedBaselineTimestamp) {
               recordedBaselineTimestamp = evt.timestamp;
             }
           }
@@ -489,9 +479,7 @@ export function queryNaturalLanguage(
 
     const matchedNodes =
       changedUrns.size > 0
-        ? [...changedUrns]
-            .map((u) => store.getNode(u))
-            .filter((n): n is GraphNode => Boolean(n))
+        ? [...changedUrns].map((u) => store.getNode(u)).filter((n): n is GraphNode => Boolean(n))
         : hasExplicitHistory
           ? []
           : store.listNodes().filter((n) => {
@@ -611,10 +599,7 @@ export function queryNaturalLanguage(
         );
 
     const decisionNodes = candidates.filter(
-      (n) =>
-        n.kind === 'DesignDecision' ||
-        n.kind === 'PolicyRule' ||
-        n.kind === 'UserDirective',
+      (n) => n.kind === 'DesignDecision' || n.kind === 'PolicyRule' || n.kind === 'UserDirective',
     );
     const selected = decisionNodes.length > 0 ? decisionNodes.slice(0, 5) : candidates.slice(0, 5);
 

@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
 import {
   applySelectiveUpdate,
   createInheritedSystem,
+  type DesignSystemSpec,
   FailureStore,
   formatGraphUrn,
   matchesOwnershipPattern,
@@ -11,17 +11,43 @@ import {
   resolveMergeConflict,
   resolvePropertyOwnership,
   TripleGraphStore,
-  type DesignSystemSpec,
 } from '@dss/core-graph';
+import { describe, expect, it } from 'vitest';
 
 describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', () => {
   it('auto-merges non-conflicting edits, flags Q28 concurrent edits and ownership violations, and resolves conflicts', () => {
     const store = new TripleGraphStore();
-    const buttonUrn = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'button', version: '1.0.0' });
-    const checkoutUrn = formatGraphUrn({ scope: 'design-system', kind: 'Template', slug: 'checkout', version: '1.0.0' });
+    const buttonUrn = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Component',
+      slug: 'button',
+      version: '1.0.0',
+    });
+    const checkoutUrn = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Template',
+      slug: 'checkout',
+      version: '1.0.0',
+    });
     store.upsertNodes([
-      { id: buttonUrn, scope: 'design-system', kind: 'Component', slug: 'button', version: '1.0.0', title: 'Button', status: 'verified' },
-      { id: checkoutUrn, scope: 'design-system', kind: 'Template', slug: 'checkout', version: '1.0.0', title: 'Checkout', status: 'verified' },
+      {
+        id: buttonUrn,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'button',
+        version: '1.0.0',
+        title: 'Button',
+        status: 'verified',
+      },
+      {
+        id: checkoutUrn,
+        scope: 'design-system',
+        kind: 'Template',
+        slug: 'checkout',
+        version: '1.0.0',
+        title: 'Checkout',
+        status: 'verified',
+      },
     ]);
     store.addEdge({ source: checkoutUrn, relation: 'depends_on', target: buttonUrn });
 
@@ -33,8 +59,16 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
         'tokens.spacing.md': '16px',
       },
       ownershipRules: [
-        { propertyPath: 'tokens.color.*', owner: 'figma', rationale: 'Design owns brand color palette' },
-        { propertyPath: 'components.*.behavior.*', owner: 'code', rationale: 'Engineering owns runtime interaction behavior' },
+        {
+          propertyPath: 'tokens.color.*',
+          owner: 'figma',
+          rationale: 'Design owns brand color palette',
+        },
+        {
+          propertyPath: 'components.*.behavior.*',
+          owner: 'code',
+          rationale: 'Engineering owns runtime interaction behavior',
+        },
         { propertyPath: 'components.button.radius', owner: 'shared' },
       ],
       graphStore: store,
@@ -42,28 +76,57 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
         // Non-conflicting edit by authorized channel
         {
           propertyPath: 'tokens.spacing.md',
-          change: { actor: 'studio-user', channel: 'studio', value: '14px', timestamp: '2026-12-06T11:00:00Z' },
+          change: {
+            actor: 'studio-user',
+            channel: 'studio',
+            value: '14px',
+            timestamp: '2026-12-06T11:00:00Z',
+          },
         },
         // Ownership violation: code edits figma-only token
         {
           propertyPath: 'tokens.color.brand',
-          change: { actor: 'dev-a', channel: 'code', value: '#ff0000', rationale: 'Quick hotfix', timestamp: '2026-12-06T11:01:00Z' },
+          change: {
+            actor: 'dev-a',
+            channel: 'code',
+            value: '#ff0000',
+            rationale: 'Quick hotfix',
+            timestamp: '2026-12-06T11:01:00Z',
+          },
         },
         // Classic Q28 3-way conflict on button radius (Studio 12px, Figma 16px, Code 8px)
         {
           propertyPath: 'components.button.radius',
           targetUrns: [buttonUrn],
-          change: { actor: 'studio-user', channel: 'studio', value: '12px', rationale: 'Balanced friendliness', timestamp: '2026-12-06T11:02:00Z' },
+          change: {
+            actor: 'studio-user',
+            channel: 'studio',
+            value: '12px',
+            rationale: 'Balanced friendliness',
+            timestamp: '2026-12-06T11:02:00Z',
+          },
         },
         {
           propertyPath: 'components.button.radius',
           targetUrns: [buttonUrn],
-          change: { actor: 'designer-b', channel: 'figma', value: '16px', rationale: 'Softer pill look', timestamp: '2026-12-06T11:03:00Z' },
+          change: {
+            actor: 'designer-b',
+            channel: 'figma',
+            value: '16px',
+            rationale: 'Softer pill look',
+            timestamp: '2026-12-06T11:03:00Z',
+          },
         },
         {
           propertyPath: 'components.button.radius',
           targetUrns: [buttonUrn],
-          change: { actor: 'dev-c', channel: 'code', value: '8px', rationale: 'Compact density', timestamp: '2026-12-06T11:04:00Z' },
+          change: {
+            actor: 'dev-c',
+            channel: 'code',
+            value: '8px',
+            rationale: 'Compact density',
+            timestamp: '2026-12-06T11:04:00Z',
+          },
         },
       ],
     });
@@ -112,29 +175,66 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     expect(matchesOwnershipPattern('tokens.color.*', 'tokens.color2.brand')).toBe(false);
 
     // Earlier * combined with trailing .*
-    expect(matchesOwnershipPattern('components.*.radius.*', 'components.button.radius.sm')).toBe(true);
-    expect(matchesOwnershipPattern('components.*.radius.*', 'components.button.radius.sm.hover')).toBe(true);
-    expect(matchesOwnershipPattern('components.*.radius.*', 'components.button.radius')).toBe(false);
-    expect(matchesOwnershipPattern('components.*.radius.*', 'components.button.radius.')).toBe(false);
-    expect(matchesOwnershipPattern('components.*.radius.*', 'components.nested.button.radius.sm')).toBe(false);
+    expect(matchesOwnershipPattern('components.*.radius.*', 'components.button.radius.sm')).toBe(
+      true,
+    );
+    expect(
+      matchesOwnershipPattern('components.*.radius.*', 'components.button.radius.sm.hover'),
+    ).toBe(true);
+    expect(matchesOwnershipPattern('components.*.radius.*', 'components.button.radius')).toBe(
+      false,
+    );
+    expect(matchesOwnershipPattern('components.*.radius.*', 'components.button.radius.')).toBe(
+      false,
+    );
+    expect(
+      matchesOwnershipPattern('components.*.radius.*', 'components.nested.button.radius.sm'),
+    ).toBe(false);
     expect(matchesOwnershipPattern('components.*.radius.*', 'components..radius.sm')).toBe(false);
 
-    expect(matchesOwnershipPattern('components.*.behavior.*', 'components.button.behavior.loading')).toBe(true);
-    expect(matchesOwnershipPattern('components.*.props.*', 'components.input.props.disabled')).toBe(true);
+    expect(
+      matchesOwnershipPattern('components.*.behavior.*', 'components.button.behavior.loading'),
+    ).toBe(true);
+    expect(matchesOwnershipPattern('components.*.props.*', 'components.input.props.disabled')).toBe(
+      true,
+    );
 
     // Multi-wildcard without trailing .*
-    expect(matchesOwnershipPattern('components.*.states.*.color', 'components.button.states.hover.color')).toBe(true);
-    expect(matchesOwnershipPattern('components.*.states.*.color', 'components.input.states.focus.color')).toBe(true);
-    expect(matchesOwnershipPattern('components.*.states.*.color', 'components.button.states.hover.color.alpha')).toBe(false);
-    expect(matchesOwnershipPattern('components.*.states.*.color', 'components.button.states.color')).toBe(false);
-    expect(matchesOwnershipPattern('components.*.states.*.color', 'components.nested.button.states.hover.color')).toBe(false);
+    expect(
+      matchesOwnershipPattern(
+        'components.*.states.*.color',
+        'components.button.states.hover.color',
+      ),
+    ).toBe(true);
+    expect(
+      matchesOwnershipPattern('components.*.states.*.color', 'components.input.states.focus.color'),
+    ).toBe(true);
+    expect(
+      matchesOwnershipPattern(
+        'components.*.states.*.color',
+        'components.button.states.hover.color.alpha',
+      ),
+    ).toBe(false);
+    expect(
+      matchesOwnershipPattern('components.*.states.*.color', 'components.button.states.color'),
+    ).toBe(false);
+    expect(
+      matchesOwnershipPattern(
+        'components.*.states.*.color',
+        'components.nested.button.states.hover.color',
+      ),
+    ).toBe(false);
 
     // Leading wildcard + trailing .* and escaped regex metacharacters
     expect(matchesOwnershipPattern('*.color.*', 'tokens.color.brand')).toBe(true);
     expect(matchesOwnershipPattern('*.color.*', 'tokens.color.brand.500')).toBe(true);
     expect(matchesOwnershipPattern('*.color.*', 'a.b.color.brand')).toBe(false);
-    expect(matchesOwnershipPattern('components.btn[0].radius.*', 'components.btn[0].radius.sm')).toBe(true);
-    expect(matchesOwnershipPattern('components.btn[0].radius.*', 'components.btn0.radius.sm')).toBe(false);
+    expect(
+      matchesOwnershipPattern('components.btn[0].radius.*', 'components.btn[0].radius.sm'),
+    ).toBe(true);
+    expect(matchesOwnershipPattern('components.btn[0].radius.*', 'components.btn0.radius.sm')).toBe(
+      false,
+    );
     expect(matchesOwnershipPattern('', 'tokens.color.brand')).toBe(false);
     expect(matchesOwnershipPattern('tokens.color.*', '')).toBe(false);
 
@@ -152,8 +252,12 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     expect(resolvePropertyOwnership('components.button.radius.sm', rules).owner).toBe('code');
     expect(resolvePropertyOwnership('components.a.radius.sm', rules).owner).toBe('studio');
     expect(resolvePropertyOwnership('components.card.radius.sm', rules).owner).toBe('figma');
-    expect(resolvePropertyOwnership('components.card.states.hover.color', rules).owner).toBe('figma');
-    expect(resolvePropertyOwnership('components.card.states.hover.opacity', rules).owner).toBe('code');
+    expect(resolvePropertyOwnership('components.card.states.hover.color', rules).owner).toBe(
+      'figma',
+    );
+    expect(resolvePropertyOwnership('components.card.states.hover.opacity', rules).owner).toBe(
+      'code',
+    );
     expect(resolvePropertyOwnership('tokens.spacing.md', rules).owner).toBe('shared');
   });
 
@@ -166,30 +270,62 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
         'components.button.states.hover.opacity': '0.9',
       },
       ownershipRules: [
-        { propertyPath: 'components.*.behavior.*', owner: 'code', rationale: 'Engineering owns interaction behavior' },
-        { propertyPath: 'components.*.radius.*', owner: 'figma', rationale: 'Design owns corner radius scale' },
-        { propertyPath: 'components.*.states.*.color', owner: 'figma', rationale: 'Design owns state colors' },
+        {
+          propertyPath: 'components.*.behavior.*',
+          owner: 'code',
+          rationale: 'Engineering owns interaction behavior',
+        },
+        {
+          propertyPath: 'components.*.radius.*',
+          owner: 'figma',
+          rationale: 'Design owns corner radius scale',
+        },
+        {
+          propertyPath: 'components.*.states.*.color',
+          owner: 'figma',
+          rationale: 'Design owns state colors',
+        },
       ],
       proposals: [
         // Unauthorized Figma edit on code-owned components.*.behavior.*
         {
           propertyPath: 'components.button.behavior.loading',
-          change: { actor: 'designer-a', channel: 'figma', value: 'skeleton', timestamp: '2026-12-06T12:00:00Z' },
+          change: {
+            actor: 'designer-a',
+            channel: 'figma',
+            value: 'skeleton',
+            timestamp: '2026-12-06T12:00:00Z',
+          },
         },
         // Authorized Figma edit on figma-owned components.*.radius.*
         {
           propertyPath: 'components.card.radius.sm',
-          change: { actor: 'designer-a', channel: 'figma', value: '8px', timestamp: '2026-12-06T12:01:00Z' },
+          change: {
+            actor: 'designer-a',
+            channel: 'figma',
+            value: '8px',
+            timestamp: '2026-12-06T12:01:00Z',
+          },
         },
         // Unauthorized code edit on figma-owned components.*.states.*.color
         {
           propertyPath: 'components.button.states.hover.color',
-          change: { actor: 'dev-b', channel: 'code', value: '#112233', timestamp: '2026-12-06T12:02:00Z' },
+          change: {
+            actor: 'dev-b',
+            channel: 'code',
+            value: '#112233',
+            timestamp: '2026-12-06T12:02:00Z',
+          },
         },
         // Unmatched property falls back to shared and auto-merges
         {
           propertyPath: 'components.button.states.hover.opacity',
-          change: { actor: 'dev-b', channel: 'code', value: '0.85', timestamp: '2026-12-06T12:03:00Z' },
+          change: {
+            actor: 'dev-b',
+            channel: 'code',
+            value: '0.85',
+            timestamp: '2026-12-06T12:03:00Z',
+          },
         },
       ],
     });
@@ -225,11 +361,21 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       proposals: [
         {
           propertyPath: 'components.card.radius.sm',
-          change: { actor: 'designer-a', channel: 'figma', value: '10px', timestamp: '2026-12-06T12:04:00Z' },
+          change: {
+            actor: 'designer-a',
+            channel: 'figma',
+            value: '10px',
+            timestamp: '2026-12-06T12:04:00Z',
+          },
         },
         {
           propertyPath: 'components.card.radius.sm',
-          change: { actor: 'dev-b', channel: 'code', value: '4px', timestamp: '2026-12-06T12:05:00Z' },
+          change: {
+            actor: 'dev-b',
+            channel: 'code',
+            value: '4px',
+            timestamp: '2026-12-06T12:05:00Z',
+          },
         },
       ],
     });
@@ -247,8 +393,20 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       knowledgeVersion: '2026.12.0',
       principles: ['Clarity first'],
       tokens: [
-        { id: 'color.primary', name: 'Primary', category: 'color', tier: 'semantic', value: '#0055ff' },
-        { id: 'radius.button', name: 'Button Radius', category: 'radius', tier: 'component', value: '8px' },
+        {
+          id: 'color.primary',
+          name: 'Primary',
+          category: 'color',
+          tier: 'semantic',
+          value: '#0055ff',
+        },
+        {
+          id: 'radius.button',
+          name: 'Button Radius',
+          category: 'radius',
+          tier: 'component',
+          value: '8px',
+        },
       ],
       components: [
         {
@@ -270,9 +428,27 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       version: '2.0.0',
       knowledgeVersion: '2027.01.0',
       tokens: [
-        { id: 'color.primary', name: 'Primary', category: 'color', tier: 'semantic', value: '#0033cc' },
-        { id: 'radius.button', name: 'Button Radius', category: 'radius', tier: 'component', value: '12px' },
-        { id: 'spacing.xl', name: 'XL Spacing', category: 'spacing', tier: 'primitive', value: '32px' },
+        {
+          id: 'color.primary',
+          name: 'Primary',
+          category: 'color',
+          tier: 'semantic',
+          value: '#0033cc',
+        },
+        {
+          id: 'radius.button',
+          name: 'Button Radius',
+          category: 'radius',
+          tier: 'component',
+          value: '12px',
+        },
+        {
+          id: 'spacing.xl',
+          name: 'XL Spacing',
+          category: 'spacing',
+          tier: 'primitive',
+          value: '32px',
+        },
       ],
       components: baseV1.components,
     };
@@ -322,7 +498,9 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     expect(selective.preservedOverrides).toContain('tokens.color.primary');
     expect(selective.updatedChild.policy.pinnedVersion).toBe('1.0.0');
     expect(selective.effectiveSpec.tokens.find((t) => t.id === 'spacing.xl')?.value).toBe('32px');
-    expect(selective.effectiveSpec.tokens.find((t) => t.id === 'color.primary')?.value).toBe('#ff3366');
+    expect(selective.effectiveSpec.tokens.find((t) => t.id === 'color.primary')?.value).toBe(
+      '#ff3366',
+    );
     expect(selective.effectiveSpec.tokens.find((t) => t.id === 'radius.button')?.value).toBe('8px');
   });
 
@@ -533,14 +711,7 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       branch: 'feature/unrelated',
     });
     expect(react19Eval.newlyEligible.map((e) => e.record.id).sort()).toEqual(
-      [
-        notEn.id,
-        neqOp.id,
-        unlessEn.id,
-        koreanNeg.id,
-        koreanExclude.id,
-        koreanWillNot.id,
-      ].sort(),
+      [notEn.id, neqOp.id, unlessEn.id, koreanNeg.id, koreanExclude.id, koreanWillNot.id].sort(),
     );
     expect(react19Eval.stillBlocked.map((r) => r.id)).toEqual([unreferencedEnv.id]);
 
@@ -587,12 +758,16 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     // 1. Only one side of AND matches (node=22, react=18) -> BOTH records MUST remain blocked
     const partialAnd = store.evaluateRetryConditions({ node: '22', react: '18', safari: '16' });
     expect(partialAnd.newlyEligible).toHaveLength(0);
-    expect(partialAnd.stillBlocked.map((r) => r.id).sort()).toEqual([andOnly.id, andOrCombo.id].sort());
+    expect(partialAnd.stillBlocked.map((r) => r.id).sort()).toEqual(
+      [andOnly.id, andOrCombo.id].sort(),
+    );
 
     // 2. Omitting the second AND key (react missing) -> BOTH records MUST remain blocked
     const missingKeyAnd = store.evaluateRetryConditions({ node: '22', safari: '16' });
     expect(missingKeyAnd.newlyEligible).toHaveLength(0);
-    expect(missingKeyAnd.stillBlocked.map((r) => r.id).sort()).toEqual([andOnly.id, andOrCombo.id].sort());
+    expect(missingKeyAnd.stillBlocked.map((r) => r.id).sort()).toEqual(
+      [andOnly.id, andOrCombo.id].sort(),
+    );
 
     // 3. Changing react to a non-matching value (17 instead of 19) -> BOTH remain blocked
     const wrongValueAnd = store.evaluateRetryConditions({ node: '22', react: '17', safari: '16' });
@@ -675,9 +850,27 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       version: '1.0.0',
       principles: ['Accessible'],
       tokens: [
-        { id: 'color.primary', name: 'Primary', category: 'color', tier: 'semantic', value: '#0055ff' },
-        { id: 'color.accent', name: 'Accent', category: 'color', tier: 'semantic', value: '#00aa88' },
-        { id: 'radius.button', name: 'Button Radius', category: 'radius', tier: 'component', value: '8px' },
+        {
+          id: 'color.primary',
+          name: 'Primary',
+          category: 'color',
+          tier: 'semantic',
+          value: '#0055ff',
+        },
+        {
+          id: 'color.accent',
+          name: 'Accent',
+          category: 'color',
+          tier: 'semantic',
+          value: '#00aa88',
+        },
+        {
+          id: 'radius.button',
+          name: 'Button Radius',
+          category: 'radius',
+          tier: 'component',
+          value: '8px',
+        },
       ],
       components: [
         {
@@ -701,11 +894,35 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       ...baseV1,
       version: '2.0.0',
       tokens: [
-        { id: 'color.primary', name: 'Primary', category: 'color', tier: 'semantic', value: '#0033cc' },
+        {
+          id: 'color.primary',
+          name: 'Primary',
+          category: 'color',
+          tier: 'semantic',
+          value: '#0033cc',
+        },
         // color.accent REMOVED (breaking because localComponents references it!)
-        { id: 'radius.button', name: 'Button Radius', category: 'radius', tier: 'component', value: '14px' },
-        { id: 'spacing.xl', name: 'XL Spacing', category: 'spacing', tier: 'primitive', value: '32px' },
-        { id: 'spacing.xxl', name: 'XXL Spacing', category: 'spacing', tier: 'primitive', value: '48px' },
+        {
+          id: 'radius.button',
+          name: 'Button Radius',
+          category: 'radius',
+          tier: 'component',
+          value: '14px',
+        },
+        {
+          id: 'spacing.xl',
+          name: 'XL Spacing',
+          category: 'spacing',
+          tier: 'primitive',
+          value: '32px',
+        },
+        {
+          id: 'spacing.xxl',
+          name: 'XXL Spacing',
+          category: 'spacing',
+          tier: 'primitive',
+          value: '48px',
+        },
       ],
       components: [
         {
@@ -746,27 +963,18 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
 
     // 1. Without approval, breaking changes are BLOCKED even if included
     const blocked = applySelectiveUpdate(baseV1, baseV2, child, {
-      includePaths: [
-        'tokens.color.accent',
-        'components.button',
-        'tokens.spacing.xl',
-      ],
+      includePaths: ['tokens.color.accent', 'components.button', 'tokens.spacing.xl'],
       advancePinnedVersion: false,
     });
     expect(blocked.blockedBreaking.map((c) => c.path).sort()).toEqual([
       'components.button',
       'tokens.color.accent',
     ]);
-    expect(blocked.pendingApprovalPaths).toEqual([
-      'components.button',
-      'tokens.color.accent',
-    ]);
+    expect(blocked.pendingApprovalPaths).toEqual(['components.button', 'tokens.color.accent']);
     expect(blocked.appliedPaths).toEqual(['tokens.spacing.xl']);
     expect(blocked.effectiveSpec.tokens.find((t) => t.id === 'color.accent')).toBeDefined();
     expect(
-      blocked.effectiveSpec.components
-        .find((c) => c.id === 'button')
-        ?.props.map((p) => p.name),
+      blocked.effectiveSpec.components.find((c) => c.id === 'button')?.props.map((p) => p.name),
     ).toContain('size');
 
     // Persisted selective adoption with advancePinnedVersion: false survives future resolveEffectiveSpec(baseV1, updatedChild)
@@ -815,10 +1023,7 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     });
     expect(fullyApproved.blockedBreaking).toEqual([]);
     expect(fullyApproved.pendingApprovalPaths).toEqual([]);
-    expect(fullyApproved.appliedPaths).toEqual([
-      'components.button',
-      'tokens.color.accent',
-    ]);
+    expect(fullyApproved.appliedPaths).toEqual(['components.button', 'tokens.color.accent']);
     expect(fullyApproved.effectiveSpec.tokens.find((t) => t.id === 'color.accent')).toBeUndefined();
   });
 
@@ -894,11 +1099,13 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       retryCondition: 'react > 18.2.0 and node <= 22.10.0',
       environmentContext: { react: '18.2.0', node: '23.0.0' },
     });
-    expect(store2.evaluateRetryConditions({ react: '18.10.0', node: '22.11.0' }).newlyEligible).toHaveLength(
-      0,
-    );
     expect(
-      store2.evaluateRetryConditions({ react: '18.10.0', node: '22.10.0' }).newlyEligible.map((e) => e.record.id),
+      store2.evaluateRetryConditions({ react: '18.10.0', node: '22.11.0' }).newlyEligible,
+    ).toHaveLength(0);
+    expect(
+      store2
+        .evaluateRetryConditions({ react: '18.10.0', node: '22.10.0' })
+        .newlyEligible.map((e) => e.record.id),
     ).toEqual([numericGt.id]);
   });
 
@@ -967,9 +1174,11 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       environmentContext: { react: '18.0.0' },
     });
     // 19.0.0-beta.1 < 19.0.0 per SemVer 2.0 §11.3
-    expect(storePre.evaluateRetryConditions({ react: '19.0.0-beta.1' }).newlyEligible.map((e) => e.record.id)).toEqual([
-      preNotGte.id,
-    ]);
+    expect(
+      storePre
+        .evaluateRetryConditions({ react: '19.0.0-beta.1' })
+        .newlyEligible.map((e) => e.record.id),
+    ).toEqual([preNotGte.id]);
 
     const storePre2 = new FailureStore();
     const preNotGte2 = storePre2.recordFailure({
@@ -1006,7 +1215,9 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       environmentContext: { react: '18', node: '20' },
     });
     expect(
-      storeOr.evaluateRetryConditions({ react: '18', node: '22.0.0' }).newlyEligible.map((e) => e.record.id),
+      storeOr
+        .evaluateRetryConditions({ react: '18', node: '22.0.0' })
+        .newlyEligible.map((e) => e.record.id),
     ).toEqual([orOnly.id]);
   });
 
@@ -1044,7 +1255,9 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     // while status = done DOES unlock not (status = not-started)
     const wrongEval = store.evaluateRetryConditions({ status: 'done', 'do-not-track': '0' });
     expect(wrongEval.newlyEligible.map((e) => e.record.id)).toEqual([negatedHyphenRec.id]);
-    expect(wrongEval.stillBlocked.map((r) => r.id).sort()).toEqual([statusRec.id, dntRec.id].sort());
+    expect(wrongEval.stillBlocked.map((r) => r.id).sort()).toEqual(
+      [statusRec.id, dntRec.id].sort(),
+    );
 
     // Exact hyphenated values MUST unlock both records
     const matchEval = store.evaluateRetryConditions({ status: 'not-started', 'do-not-track': '1' });

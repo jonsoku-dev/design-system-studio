@@ -1,18 +1,18 @@
 import {
   analyzeImpact,
-  ChangeDetector,
-  formatGraphUrn,
-  hashContent,
-  invalidateEvidence,
-  TripleGraphStore,
   type BenchmarkSourceSummary,
+  ChangeDetector,
   type ChangeEvent,
   type DecisionRationale,
+  formatGraphUrn,
   type GraphDocument,
   type GraphNode,
   type GraphUrn,
+  hashContent,
+  invalidateEvidence,
   type KnowledgeCatalog,
   type KnowledgePatternEntry,
+  TripleGraphStore,
 } from '@dss/core-graph';
 import { buildCrossComparisonReport } from './cross-compare.js';
 import { scanKnowledgeForLeaks } from './knowledge-publisher.js';
@@ -122,9 +122,7 @@ function diffComponent(
     ...diffStringSets(prev.ariaAttributes, next.ariaAttributes, 'aria'),
     ...diffStringSets(prev.keyboardInteractions, next.keyboardInteractions, 'keyboard'),
   ];
-  const behaviorChanges = [
-    ...diffStringSets(prev.stateHooks, next.stateHooks, 'stateHook'),
-  ];
+  const behaviorChanges = [...diffStringSets(prev.stateHooks, next.stateHooks, 'stateHook')];
   if (prev.supportsLoading !== next.supportsLoading) {
     behaviorChanges.push(
       `loading support changed (${String(prev.supportsLoading)} -> ${String(next.supportsLoading)})`,
@@ -135,11 +133,7 @@ function diffComponent(
       `polymorphic composition changed (${String(prev.supportsAsChildOrPolymorphic)} -> ${String(next.supportsAsChildOrPolymorphic)})`,
     );
   }
-  const stylingChanges = diffStringSets(
-    prev.stylingMechanisms,
-    next.stylingMechanisms,
-    'styling',
-  );
+  const stylingChanges = diffStringSets(prev.stylingMechanisms, next.stylingMechanisms, 'styling');
 
   if (
     apiChanges.length === 0 &&
@@ -169,15 +163,10 @@ export function diffLibraryAnalyses(
   const licenseChanged =
     previous.license.spdxId !== current.license.spdxId ||
     previous.redistributable !== current.redistributable;
-  const redistributionDowngraded =
-    previous.redistributable && !current.redistributable;
+  const redistributionDowngraded = previous.redistributable && !current.redistributable;
 
-  const prevComps = new Map(
-    previous.components.map((c) => [c.canonicalName.toLowerCase(), c]),
-  );
-  const nextComps = new Map(
-    current.components.map((c) => [c.canonicalName.toLowerCase(), c]),
-  );
+  const prevComps = new Map(previous.components.map((c) => [c.canonicalName.toLowerCase(), c]));
+  const nextComps = new Map(current.components.map((c) => [c.canonicalName.toLowerCase(), c]));
 
   const componentDiffs: ComponentDiffEntry[] = [];
   const conflicts: string[] = [];
@@ -225,9 +214,7 @@ export function diffLibraryAnalyses(
     );
   }
 
-  const changedComponentNames = new Set(
-    componentDiffs.map((d) => d.componentName.toLowerCase()),
-  );
+  const changedComponentNames = new Set(componentDiffs.map((d) => d.componentName.toLowerCase()));
 
   const affectedPatternIds = existingPatterns
     .filter((pattern) => {
@@ -280,10 +267,7 @@ export function planKnowledgeUpdate(params: {
   const prevBySource = new Map(params.previousAnalyses.map((a) => [a.sourceId, a]));
   const currBySource = new Map(params.currentAnalyses.map((a) => [a.sourceId, a]));
 
-  const allPatterns = [
-    ...params.previousCatalog.patterns,
-    ...params.previousCatalog.antiPatterns,
-  ];
+  const allPatterns = [...params.previousCatalog.patterns, ...params.previousCatalog.antiPatterns];
   const detector = new ChangeDetector();
   const changedSources: LibraryUpdateDiff[] = [];
   const unchangedSources: string[] = [];
@@ -418,9 +402,7 @@ export function planKnowledgeUpdate(params: {
     params.bump ??
     (allConflicts.length > 0
       ? 'minor'
-      : changedSources.some((s) =>
-            s.componentDiffs.some((d) => d.changeKind === 'added'),
-          )
+      : changedSources.some((s) => s.componentDiffs.some((d) => d.changeKind === 'added'))
         ? 'minor'
         : 'patch');
 
@@ -440,19 +422,13 @@ export function planKnowledgeUpdate(params: {
     flaggedPatternUrns: [...flaggedPatternUrns].sort((a, b) => a.localeCompare(b)),
     flaggedPatternIds,
     unaffectedPatternIds,
-    invalidatedEvidenceUrns: [...invalidatedEvidenceUrns].sort((a, b) =>
-      a.localeCompare(b),
-    ),
+    invalidatedEvidenceUrns: [...invalidatedEvidenceUrns].sort((a, b) => a.localeCompare(b)),
     conflicts: allConflicts,
     requiresRevalidation: changedSources.length > 0,
   };
 }
 
-function decisionSourceMatchesId(
-  sourceRef: string,
-  sourceId: string,
-  repoOrUrl?: string,
-): boolean {
+function decisionSourceMatchesId(sourceRef: string, sourceId: string, repoOrUrl?: string): boolean {
   const ref = sourceRef.trim();
   if (!ref) return false;
   if (ref === sourceId || ref.startsWith(`${sourceId}@`)) return true;
@@ -509,9 +485,7 @@ function pruneComparisonsForDowngradedSources(
   // If full currentAnalyses are provided and cover all sources, build fresh comparisons
   // with downgraded sources removed from cells and recommendations.
   if (currentAnalyses && currentAnalyses.length > 0) {
-    const filteredAnalyses = currentAnalyses.filter(
-      (a) => !downgradedSourceIds.has(a.sourceId),
-    );
+    const filteredAnalyses = currentAnalyses.filter((a) => !downgradedSourceIds.has(a.sourceId));
     return buildCrossComparisonReport(filteredAnalyses, {
       version: newVersion,
       now: () => timestamp,
@@ -519,14 +493,10 @@ function pruneComparisonsForDowngradedSources(
   }
 
   const comparisons = previousComparisons.comparisons.map((comp) => {
-    const libraries = comp.libraries.filter(
-      (cell) => !downgradedSourceIds.has(cell.sourceId),
-    );
+    const libraries = comp.libraries.filter((cell) => !downgradedSourceIds.has(cell.sourceId));
     const purposeRecommendations = comp.purposeRecommendations.map((rec) => ({
       ...rec,
-      recommendedSources: rec.recommendedSources.filter(
-        (sid) => !downgradedSourceIds.has(sid),
-      ),
+      recommendedSources: rec.recommendedSources.filter((sid) => !downgradedSourceIds.has(sid)),
     }));
     const supported = libraries.filter((c) => c.supported);
     const supportedNames = supported.map((c) => c.libraryName).join(', ') || 'None';
@@ -561,9 +531,7 @@ function pruneComparisonsForDowngradedSources(
 
   const overallRecommendations = previousComparisons.overallRecommendations.map((rec) => ({
     ...rec,
-    recommendedSources: rec.recommendedSources.filter(
-      (sid) => !downgradedSourceIds.has(sid),
-    ),
+    recommendedSources: rec.recommendedSources.filter((sid) => !downgradedSourceIds.has(sid)),
   }));
 
   return {
@@ -590,12 +558,8 @@ export function applySelectiveRevalidation(params: {
   const flaggedSet = new Set(params.plan.flaggedPatternIds);
   const revalidatedSet = new Set(params.revalidatedPatternIds ?? []);
 
-  const currBySource = new Map(
-    (params.currentAnalyses ?? []).map((a) => [a.sourceId, a]),
-  );
-  const diffBySource = new Map(
-    params.plan.changedSources.map((s) => [s.sourceId, s]),
-  );
+  const currBySource = new Map((params.currentAnalyses ?? []).map((a) => [a.sourceId, a]));
+  const diffBySource = new Map(params.plan.changedSources.map((s) => [s.sourceId, s]));
 
   // Determine sources whose license downgraded to redistributable: false
   const downgradedSources = new Map<string, { repoOrUrl?: string }>();
@@ -676,9 +640,7 @@ export function applySelectiveRevalidation(params: {
   const downgradedSourceUrns = new Set<GraphUrn>();
   for (const node of nextStore.listNodes({ scope: 'knowledge', kind: 'BenchmarkSource' })) {
     const srcId =
-      typeof node.metadata?.['sourceId'] === 'string'
-        ? node.metadata['sourceId']
-        : node.slug;
+      typeof node.metadata?.['sourceId'] === 'string' ? node.metadata['sourceId'] : node.slug;
     if (nonRedistributableSourceIds.has(srcId)) {
       downgradedSourceUrns.add(node.id);
       const curr = currBySource.get(srcId);
@@ -700,9 +662,7 @@ export function applySelectiveRevalidation(params: {
   }
 
   // Prune existing patterns & anti-patterns derived from non-redistributable/downgraded sources
-  const pruneAndUpdatePattern = (
-    entry: KnowledgePatternEntry,
-  ): KnowledgePatternEntry | null => {
+  const pruneAndUpdatePattern = (entry: KnowledgePatternEntry): KnowledgePatternEntry | null => {
     const remainingSourceIds = entry.sourceIds.filter(
       (sid) => !nonRedistributableSourceIds.has(sid),
     );
@@ -755,8 +715,7 @@ export function applySelectiveRevalidation(params: {
       }
     }
 
-    const isFlagged =
-      flaggedSet.has(node.slug) || params.plan.flaggedPatternUrns.includes(node.id);
+    const isFlagged = flaggedSet.has(node.slug) || params.plan.flaggedPatternUrns.includes(node.id);
     const nextStatus = isFlagged
       ? revalidatedSet.has(node.slug)
         ? 'verified'
@@ -792,9 +751,7 @@ export function applySelectiveRevalidation(params: {
   const sourceUrnById = new Map<string, GraphUrn>();
   for (const node of nextStore.listNodes({ scope: 'knowledge', kind: 'BenchmarkSource' })) {
     const sid =
-      typeof node.metadata?.['sourceId'] === 'string'
-        ? node.metadata['sourceId']
-        : node.slug;
+      typeof node.metadata?.['sourceId'] === 'string' ? node.metadata['sourceId'] : node.slug;
     sourceUrnById.set(sid, node.id);
   }
 
@@ -820,9 +777,7 @@ export function applySelectiveRevalidation(params: {
         redistributable: lib.redistributable,
         visibility: lib.visibility,
         analyzedAt: lib.analyzedAt,
-        componentsAnalyzed: lib.redistributable
-          ? lib.components.map((c) => c.canonicalName)
-          : [],
+        componentsAnalyzed: lib.redistributable ? lib.components.map((c) => c.canonicalName) : [],
         summary: lib.summary,
         urn: sourceUrn,
       });
@@ -837,7 +792,11 @@ export function applySelectiveRevalidation(params: {
         status: 'verified',
         sourcePath: `docs/benchmarks/libraries/${lib.slug}.md`,
         sha256: hashContent(`${lib.sourceId}:${lib.commitSha}:${lib.license.spdxId}`),
-        tags: [lib.category, lib.license.spdxId, lib.redistributable ? 'redistributable' : 'restricted'],
+        tags: [
+          lib.category,
+          lib.license.spdxId,
+          lib.redistributable ? 'redistributable' : 'restricted',
+        ],
         metadata: {
           sourceId: lib.sourceId,
           repoOrUrl: lib.repoOrUrl,
@@ -847,9 +806,7 @@ export function applySelectiveRevalidation(params: {
           licenseClassification: lib.license.classification,
           redistributable: lib.redistributable,
           visibility: lib.visibility,
-          componentsAnalyzed: lib.redistributable
-            ? lib.components.map((c) => c.canonicalName)
-            : [],
+          componentsAnalyzed: lib.redistributable ? lib.components.map((c) => c.canonicalName) : [],
         },
         createdAt: lib.analyzedAt,
         updatedAt: lib.analyzedAt,
@@ -953,9 +910,7 @@ export function applySelectiveRevalidation(params: {
   }
 
   updatedSources.sort((a, b) => a.id.localeCompare(b.id));
-  const updatedPatterns = [...keptPatternMap.values()].sort((a, b) =>
-    a.id.localeCompare(b.id),
-  );
+  const updatedPatterns = [...keptPatternMap.values()].sort((a, b) => a.id.localeCompare(b.id));
   const updatedAntiPatterns = [...keptAntiPatternMap.values()].sort((a, b) =>
     a.id.localeCompare(b.id),
   );

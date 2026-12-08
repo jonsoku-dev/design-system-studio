@@ -126,9 +126,7 @@ function loadCommittedReceipts(runId) {
 
   const lines = committedMd.split(/\r?\n/);
   const hasPassVerdict = lines.some((line) => line.trim() === '- **Verdict**: `PASS`');
-  const hasMatchingRunId = lines.some(
-    (line) => line.trim() === `- **Orca Run ID**: \`${runId}\``,
-  );
+  const hasMatchingRunId = lines.some((line) => line.trim() === `- **Orca Run ID**: \`${runId}\``);
   if (!hasPassVerdict || !hasMatchingRunId) {
     return verified;
   }
@@ -276,8 +274,10 @@ function main() {
             runWorkerModelConfirmed &&
             (() => {
               const ownerId = readPayload?.result?.projection?.resource?.ownerDispatchId;
-              const owner = typeof ownerId === 'string' ? workerByDispatchId.get(ownerId) : undefined;
-              if (!owner || isLikelyReviewWorker(owner, taskTitleById.get(owner.taskId))) return false;
+              const owner =
+                typeof ownerId === 'string' ? workerByDispatchId.get(ownerId) : undefined;
+              if (!owner || isLikelyReviewWorker(owner, taskTitleById.get(owner.taskId)))
+                return false;
               const ownerAgent = typeof owner.agent === 'string' ? owner.agent.trim() : '';
               return ownerAgent ? ownerAgent === DEFAULT_WORKER_MODEL : owner.liveness === 'exited';
             })()
@@ -387,7 +387,9 @@ function main() {
 
   const markdown = `${renderGovernanceAuditMarkdown(report)}\n${renderUserApprovedExceptions()}`;
   if (/\/Users\//i.test(markdown)) {
-    throw new Error('Leak guard failed: generated GOVERNANCE_AUDIT.md contains a raw /Users/ path.');
+    throw new Error(
+      'Leak guard failed: generated GOVERNANCE_AUDIT.md contains a raw /Users/ path.',
+    );
   }
 
   mkdirSync(path.dirname(opts.outMd), { recursive: true });
@@ -396,7 +398,9 @@ function main() {
   if (opts.reportJson) {
     const jsonText = `${JSON.stringify(report, null, 2)}\n`;
     if (/\/Users\//i.test(jsonText)) {
-      throw new Error('Leak guard failed: generated governance JSON report contains a raw /Users/ path.');
+      throw new Error(
+        'Leak guard failed: generated governance JSON report contains a raw /Users/ path.',
+      );
     }
     mkdirSync(path.dirname(opts.reportJson), { recursive: true });
     writeFileSync(opts.reportJson, jsonText, 'utf8');

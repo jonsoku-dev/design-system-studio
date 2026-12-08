@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import {
-  isGraphUrn,
   type DesignSystemDimensions,
   type DesignSystemSpec,
   type GraphUrn,
   type InheritedSystemRecord,
+  isGraphUrn,
 } from '@dss/core-graph';
 
 export const COMMON_SPEC_SCHEMA_V1 = 'dss-common-spec-v1' as const;
@@ -208,7 +208,14 @@ export function validateCommonSpecEnvelope(raw: unknown): CommonSpecValidationRe
   if (!isRecord(raw)) {
     return {
       valid: false,
-      errors: [{ path: '$', code: 'INVALID_TYPE', message: 'Envelope must be an object.', severity: 'error' }],
+      errors: [
+        {
+          path: '$',
+          code: 'INVALID_TYPE',
+          message: 'Envelope must be an object.',
+          severity: 'error',
+        },
+      ],
       warnings,
       checksumMatches: false,
     };
@@ -610,7 +617,8 @@ export class CommonSpecDiscoveryIndex {
       schema: COMMON_SPEC_SCHEMA_V1,
       entries: this.listEntries(),
       envelopes: [...this.envelopes.values()].sort(
-        (a, b) => a.spec.id.localeCompare(b.spec.id) || a.spec.version.localeCompare(b.spec.version),
+        (a, b) =>
+          a.spec.id.localeCompare(b.spec.id) || a.spec.version.localeCompare(b.spec.version),
       ),
     };
   }
@@ -623,8 +631,15 @@ export class CommonSpecDiscoveryIndex {
     const entryByKey = new Map<string, CommonSpecDiscoveryEntry>();
     if (Array.isArray(raw['entries'])) {
       for (const item of raw['entries']) {
-        if (isRecord(item) && typeof item['id'] === 'string' && typeof item['version'] === 'string') {
-          entryByKey.set(`${item['id']}@${item['version']}`, item as unknown as CommonSpecDiscoveryEntry);
+        if (
+          isRecord(item) &&
+          typeof item['id'] === 'string' &&
+          typeof item['version'] === 'string'
+        ) {
+          entryByKey.set(
+            `${item['id']}@${item['version']}`,
+            item as unknown as CommonSpecDiscoveryEntry,
+          );
         }
       }
     }

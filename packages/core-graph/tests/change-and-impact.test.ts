@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import {
   analyzeImpact,
   ChangeDetector,
@@ -9,34 +8,182 @@ import {
   TripleGraphStore,
   updateVerificationStatus,
 } from '@dss/core-graph';
+import { describe, expect, it } from 'vitest';
 
 describe('ChangeDetector (Q53) and ImpactEngine (Q54)', () => {
   function createPrimaryColorGraph() {
     const store = new TripleGraphStore();
-    const primaryColor = formatGraphUrn({ scope: 'design-system', kind: 'DesignToken', slug: 'color.primary', version: '1.0.0' });
-    const button = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'button', version: '1.0.0' });
-    const checkbox = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'checkbox', version: '1.0.0' });
-    const link = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'link', version: '1.0.0' });
-    const loginScreen = formatGraphUrn({ scope: 'design-system', kind: 'Template', slug: 'login-screen', version: '1.0.0' });
-    const checkoutScreen = formatGraphUrn({ scope: 'design-system', kind: 'Template', slug: 'checkout-screen', version: '1.0.0' });
-    const colorGuide = formatGraphUrn({ scope: 'project', kind: 'Documentation', slug: 'color-guide', version: '1.0.0' });
-    const contrastTest = formatGraphUrn({ scope: 'project', kind: 'TestCase', slug: 'contrast-check', version: '1.0.0' });
-    const visualTest = formatGraphUrn({ scope: 'project', kind: 'TestCase', slug: 'visual-regression-button', version: '1.0.0' });
-    const contrastEvidence = formatGraphUrn({ scope: 'project', kind: 'VerificationEvidence', slug: 'ev-contrast', version: '1.0.0' });
-    const unrelatedTest = formatGraphUrn({ scope: 'project', kind: 'TestCase', slug: 'date-picker-test', version: '1.0.0' });
+    const primaryColor = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'DesignToken',
+      slug: 'color.primary',
+      version: '1.0.0',
+    });
+    const button = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Component',
+      slug: 'button',
+      version: '1.0.0',
+    });
+    const checkbox = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Component',
+      slug: 'checkbox',
+      version: '1.0.0',
+    });
+    const link = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Component',
+      slug: 'link',
+      version: '1.0.0',
+    });
+    const loginScreen = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Template',
+      slug: 'login-screen',
+      version: '1.0.0',
+    });
+    const checkoutScreen = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Template',
+      slug: 'checkout-screen',
+      version: '1.0.0',
+    });
+    const colorGuide = formatGraphUrn({
+      scope: 'project',
+      kind: 'Documentation',
+      slug: 'color-guide',
+      version: '1.0.0',
+    });
+    const contrastTest = formatGraphUrn({
+      scope: 'project',
+      kind: 'TestCase',
+      slug: 'contrast-check',
+      version: '1.0.0',
+    });
+    const visualTest = formatGraphUrn({
+      scope: 'project',
+      kind: 'TestCase',
+      slug: 'visual-regression-button',
+      version: '1.0.0',
+    });
+    const contrastEvidence = formatGraphUrn({
+      scope: 'project',
+      kind: 'VerificationEvidence',
+      slug: 'ev-contrast',
+      version: '1.0.0',
+    });
+    const unrelatedTest = formatGraphUrn({
+      scope: 'project',
+      kind: 'TestCase',
+      slug: 'date-picker-test',
+      version: '1.0.0',
+    });
 
     store.upsertNodes([
-      { id: primaryColor, scope: 'design-system', kind: 'DesignToken', slug: 'color.primary', version: '1.0.0', title: 'Primary Color', status: 'verified', sourcePath: 'tokens/color.json' },
-      { id: button, scope: 'design-system', kind: 'Component', slug: 'button', version: '1.0.0', title: 'Button', status: 'verified' },
-      { id: checkbox, scope: 'design-system', kind: 'Component', slug: 'checkbox', version: '1.0.0', title: 'Checkbox', status: 'verified' },
-      { id: link, scope: 'design-system', kind: 'Component', slug: 'link', version: '1.0.0', title: 'Link', status: 'verified' },
-      { id: loginScreen, scope: 'design-system', kind: 'Template', slug: 'login-screen', version: '1.0.0', title: 'Login Screen', status: 'verified', tags: ['screen'] },
-      { id: checkoutScreen, scope: 'design-system', kind: 'Template', slug: 'checkout-screen', version: '1.0.0', title: 'Checkout Screen', status: 'verified', tags: ['screen'] },
-      { id: colorGuide, scope: 'project', kind: 'Documentation', slug: 'color-guide', version: '1.0.0', title: 'Color Guide', status: 'verified', sourcePath: 'docs/color-guide.md' },
-      { id: contrastTest, scope: 'project', kind: 'TestCase', slug: 'contrast-check', version: '1.0.0', title: 'Contrast Check', status: 'verified' },
-      { id: visualTest, scope: 'project', kind: 'TestCase', slug: 'visual-regression-button', version: '1.0.0', title: 'Visual Regression Button', status: 'verified' },
-      { id: contrastEvidence, scope: 'project', kind: 'VerificationEvidence', slug: 'ev-contrast', version: '1.0.0', title: 'Contrast Evidence', status: 'verified' },
-      { id: unrelatedTest, scope: 'project', kind: 'TestCase', slug: 'date-picker-test', version: '1.0.0', title: 'DatePicker Test', status: 'verified' },
+      {
+        id: primaryColor,
+        scope: 'design-system',
+        kind: 'DesignToken',
+        slug: 'color.primary',
+        version: '1.0.0',
+        title: 'Primary Color',
+        status: 'verified',
+        sourcePath: 'tokens/color.json',
+      },
+      {
+        id: button,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'button',
+        version: '1.0.0',
+        title: 'Button',
+        status: 'verified',
+      },
+      {
+        id: checkbox,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'checkbox',
+        version: '1.0.0',
+        title: 'Checkbox',
+        status: 'verified',
+      },
+      {
+        id: link,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'link',
+        version: '1.0.0',
+        title: 'Link',
+        status: 'verified',
+      },
+      {
+        id: loginScreen,
+        scope: 'design-system',
+        kind: 'Template',
+        slug: 'login-screen',
+        version: '1.0.0',
+        title: 'Login Screen',
+        status: 'verified',
+        tags: ['screen'],
+      },
+      {
+        id: checkoutScreen,
+        scope: 'design-system',
+        kind: 'Template',
+        slug: 'checkout-screen',
+        version: '1.0.0',
+        title: 'Checkout Screen',
+        status: 'verified',
+        tags: ['screen'],
+      },
+      {
+        id: colorGuide,
+        scope: 'project',
+        kind: 'Documentation',
+        slug: 'color-guide',
+        version: '1.0.0',
+        title: 'Color Guide',
+        status: 'verified',
+        sourcePath: 'docs/color-guide.md',
+      },
+      {
+        id: contrastTest,
+        scope: 'project',
+        kind: 'TestCase',
+        slug: 'contrast-check',
+        version: '1.0.0',
+        title: 'Contrast Check',
+        status: 'verified',
+      },
+      {
+        id: visualTest,
+        scope: 'project',
+        kind: 'TestCase',
+        slug: 'visual-regression-button',
+        version: '1.0.0',
+        title: 'Visual Regression Button',
+        status: 'verified',
+      },
+      {
+        id: contrastEvidence,
+        scope: 'project',
+        kind: 'VerificationEvidence',
+        slug: 'ev-contrast',
+        version: '1.0.0',
+        title: 'Contrast Evidence',
+        status: 'verified',
+      },
+      {
+        id: unrelatedTest,
+        scope: 'project',
+        kind: 'TestCase',
+        slug: 'date-picker-test',
+        version: '1.0.0',
+        title: 'DatePicker Test',
+        status: 'verified',
+      },
     ]);
 
     store.addEdges([
@@ -130,7 +277,12 @@ describe('ChangeDetector (Q53) and ImpactEngine (Q54)', () => {
     expect(report.missedEvents.length).toBeGreaterThanOrEqual(5);
     expect(report.missedEvents.every((e) => e.offline === true)).toBe(true);
     expect(report.divergedTargets.map((d) => d.channel)).toEqual(
-      expect.arrayContaining(['source-file', 'requirement-event', 'external-library', 'figma-readback']),
+      expect.arrayContaining([
+        'source-file',
+        'requirement-event',
+        'external-library',
+        'figma-readback',
+      ]),
     );
     expect(report.affectedUrns).toContain(primaryColor);
   });
@@ -317,22 +469,118 @@ describe('ChangeDetector (Q53) and ImpactEngine (Q54)', () => {
 
   it('reports only distinct downstream external systems and allows superseding/clearing invalidates edges', () => {
     const store = new TripleGraphStore();
-    const req = formatGraphUrn({ scope: 'project', kind: 'Requirement', slug: 'req-brand', version: '1.0.0' });
-    const baseToken = formatGraphUrn({ scope: 'design-system', kind: 'DesignToken', slug: 'color.base', version: '1.0.0' });
-    const localButton = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'local-button', version: '1.0.0' });
-    const extAppSpec = formatGraphUrn({ scope: 'design-system', kind: 'Specification', slug: 'consumer-app-spec', version: '1.0.0' });
-    const extAppButton = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'consumer-app-button', version: '1.0.0' });
-    const extAdminSpec = formatGraphUrn({ scope: 'design-system', kind: 'Specification', slug: 'admin-app-spec', version: '1.0.0' });
-    const evUrn = formatGraphUrn({ scope: 'project', kind: 'VerificationEvidence', slug: 'ev-brand', version: '1.0.0' });
+    const req = formatGraphUrn({
+      scope: 'project',
+      kind: 'Requirement',
+      slug: 'req-brand',
+      version: '1.0.0',
+    });
+    const baseToken = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'DesignToken',
+      slug: 'color.base',
+      version: '1.0.0',
+    });
+    const localButton = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Component',
+      slug: 'local-button',
+      version: '1.0.0',
+    });
+    const extAppSpec = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Specification',
+      slug: 'consumer-app-spec',
+      version: '1.0.0',
+    });
+    const extAppButton = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Component',
+      slug: 'consumer-app-button',
+      version: '1.0.0',
+    });
+    const extAdminSpec = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Specification',
+      slug: 'admin-app-spec',
+      version: '1.0.0',
+    });
+    const evUrn = formatGraphUrn({
+      scope: 'project',
+      kind: 'VerificationEvidence',
+      slug: 'ev-brand',
+      version: '1.0.0',
+    });
 
     store.upsertNodes([
-      { id: req, scope: 'project', kind: 'Requirement', slug: 'req-brand', version: '1.0.0', title: 'Brand Req', status: 'verified' },
-      { id: baseToken, scope: 'design-system', kind: 'DesignToken', slug: 'color.base', version: '1.0.0', title: 'Base Color', status: 'verified', metadata: { systemId: 'core-ds' } },
-      { id: localButton, scope: 'design-system', kind: 'Component', slug: 'local-button', version: '1.0.0', title: 'Local Button', status: 'verified', metadata: { systemId: 'core-ds' } },
-      { id: extAppSpec, scope: 'design-system', kind: 'Specification', slug: 'consumer-app-spec', version: '1.0.0', title: 'Consumer App DS', status: 'verified', metadata: { externalProject: true, systemId: 'consumer-app' } },
-      { id: extAppButton, scope: 'design-system', kind: 'Component', slug: 'consumer-app-button', version: '1.0.0', title: 'Consumer App Button', status: 'verified', metadata: { externalProject: true, systemId: 'consumer-app' } },
-      { id: extAdminSpec, scope: 'design-system', kind: 'Specification', slug: 'admin-app-spec', version: '1.0.0', title: 'Admin App DS', status: 'verified', metadata: { externalProject: true, systemId: 'admin-app' } },
-      { id: evUrn, scope: 'project', kind: 'VerificationEvidence', slug: 'ev-brand', version: '1.0.0', title: 'Brand Evidence', status: 'verified' },
+      {
+        id: req,
+        scope: 'project',
+        kind: 'Requirement',
+        slug: 'req-brand',
+        version: '1.0.0',
+        title: 'Brand Req',
+        status: 'verified',
+      },
+      {
+        id: baseToken,
+        scope: 'design-system',
+        kind: 'DesignToken',
+        slug: 'color.base',
+        version: '1.0.0',
+        title: 'Base Color',
+        status: 'verified',
+        metadata: { systemId: 'core-ds' },
+      },
+      {
+        id: localButton,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'local-button',
+        version: '1.0.0',
+        title: 'Local Button',
+        status: 'verified',
+        metadata: { systemId: 'core-ds' },
+      },
+      {
+        id: extAppSpec,
+        scope: 'design-system',
+        kind: 'Specification',
+        slug: 'consumer-app-spec',
+        version: '1.0.0',
+        title: 'Consumer App DS',
+        status: 'verified',
+        metadata: { externalProject: true, systemId: 'consumer-app' },
+      },
+      {
+        id: extAppButton,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'consumer-app-button',
+        version: '1.0.0',
+        title: 'Consumer App Button',
+        status: 'verified',
+        metadata: { externalProject: true, systemId: 'consumer-app' },
+      },
+      {
+        id: extAdminSpec,
+        scope: 'design-system',
+        kind: 'Specification',
+        slug: 'admin-app-spec',
+        version: '1.0.0',
+        title: 'Admin App DS',
+        status: 'verified',
+        metadata: { externalProject: true, systemId: 'admin-app' },
+      },
+      {
+        id: evUrn,
+        scope: 'project',
+        kind: 'VerificationEvidence',
+        slug: 'ev-brand',
+        version: '1.0.0',
+        title: 'Brand Evidence',
+        status: 'verified',
+      },
     ]);
 
     store.addEdges([

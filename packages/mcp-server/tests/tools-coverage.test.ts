@@ -13,9 +13,10 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
 import type { DesignSystemSpec } from '@dss/core-graph';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   createMcpServer,
   issueHumanApprovalToken,
@@ -25,7 +26,6 @@ import {
   validateWorktreeTestCommand,
 } from '../src/index.js';
 import { computeOnDiskPublishBinding } from '../src/state.js';
-import { PassThrough } from 'node:stream';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '..', '..', '..');
@@ -86,7 +86,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     expect(revAfterEdit).toBeGreaterThanOrEqual(2);
 
     const hist = await server.callTool('dss_history_rollback', { action: 'list' });
-    expect((hist.structuredContent as { revisions: unknown[] }).revisions.length).toBeGreaterThanOrEqual(2);
+    expect(
+      (hist.structuredContent as { revisions: unknown[] }).revisions.length,
+    ).toBeGreaterThanOrEqual(2);
 
     const rollback = await server.callTool('dss_history_rollback', {
       action: 'rollback',
@@ -106,7 +108,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       newSpec: spec2,
     });
     expect(migration.isError).toBe(false);
-    expect((migration.structuredContent as { hasBreakingChanges: boolean }).hasBreakingChanges).toBe(true);
+    expect(
+      (migration.structuredContent as { hasBreakingChanges: boolean }).hasBreakingChanges,
+    ).toBe(true);
 
     // 5. dss_preferences (Q18 isolation)
     const prefUpsert = await server.callTool('dss_preferences', {
@@ -123,7 +127,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       action: 'resolve',
       context: { userId: 'user-1' },
     });
-    expect((prefResolve.structuredContent as { effectivePreferences: unknown[] }).effectivePreferences).toHaveLength(1);
+    expect(
+      (prefResolve.structuredContent as { effectivePreferences: unknown[] }).effectivePreferences,
+    ).toHaveLength(1);
 
     // 6. dss_evaluate_design + dss_check_cliches + dss_auto_improve_design
     const evalRes = await server.callTool('dss_evaluate_design', {
@@ -131,7 +137,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       includeRoleCritique: true,
     });
     expect(evalRes.isError).toBe(false);
-    expect((evalRes.structuredContent as { roleCritique: { roles: unknown[] } }).roleCritique.roles).toHaveLength(8);
+    expect(
+      (evalRes.structuredContent as { roleCritique: { roles: unknown[] } }).roleCritique.roles,
+    ).toHaveLength(8);
 
     const cliches = await server.callTool('dss_check_cliches', {});
     expect(cliches.isError).toBe(false);
@@ -181,7 +189,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       humanScores: { 'cand-a': 91, 'cand-b': 78 },
     });
     expect(blind.isError).toBe(false);
-    expect((blind.structuredContent as { attributionStripped: boolean }).attributionStripped).toBe(true);
+    expect((blind.structuredContent as { attributionStripped: boolean }).attributionStripped).toBe(
+      true,
+    );
 
     // 8. dss_record_decision
     const dec = await server.callTool('dss_record_decision', {
@@ -205,7 +215,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
 
     const extList = await server.callTool('dss_extensions', { action: 'list' });
     expect(extList.isError).toBe(false);
-    expect((extList.structuredContent as { exporters: unknown[] }).exporters.length).toBeGreaterThan(0);
+    expect(
+      (extList.structuredContent as { exporters: unknown[] }).exporters.length,
+    ).toBeGreaterThan(0);
 
     // 10. dss_metrics_trend
     const baseSnap = {
@@ -248,7 +260,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       candidateVersion: '1.1.0',
     });
     expect(cmp.isError).toBe(false);
-    expect((cmp.structuredContent as { primarySuccess: { met: boolean } }).primarySuccess.met).toBe(true);
+    expect((cmp.structuredContent as { primarySuccess: { met: boolean } }).primarySuccess.met).toBe(
+      true,
+    );
 
     // 11. dss_graph_impact
     const impact = await server.callTool('dss_graph_impact', {
@@ -266,7 +280,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     // 13. dss_improve_schedule (status -> record -> run -> history)
     const schedStatus = await server.callTool('dss_improve_schedule', { action: 'status' });
     expect(schedStatus.isError).toBe(false);
-    expect((schedStatus.structuredContent as { osServiceInstalled: boolean }).osServiceInstalled).toBe(false);
+    expect(
+      (schedStatus.structuredContent as { osServiceInstalled: boolean }).osServiceInstalled,
+    ).toBe(false);
 
     const schedRec = await server.callTool('dss_improve_schedule', {
       action: 'record',
@@ -302,7 +318,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       trigger: 'on-change',
     });
     expect(schedRun.isError).toBe(false);
-    expect((schedRun.structuredContent as { record: { status: string } }).record.status).toBe('executed');
+    expect((schedRun.structuredContent as { record: { status: string } }).record.status).toBe(
+      'executed',
+    );
 
     const schedHist = await server.callTool('dss_improve_schedule', { action: 'history' });
     expect(schedHist.isError).toBe(false);
@@ -317,7 +335,10 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     const expRepoDir = path.join(stateDir, 'exp-repo');
     mkdirSync(path.join(expRepoDir, 'src'), { recursive: true });
     execFileSync('git', ['init', '-b', 'main'], { cwd: expRepoDir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: expRepoDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], {
+      cwd: expRepoDir,
+      stdio: 'ignore',
+    });
     execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: expRepoDir, stdio: 'ignore' });
     writeFileSync(path.join(expRepoDir, 'src', 'size.mjs'), 'export const size = 36;\n', 'utf8');
     execFileSync('git', ['add', '.'], { cwd: expRepoDir, stdio: 'ignore' });
@@ -554,9 +575,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       note: 'Reviewed isolated worktree diff and regression tests.',
     });
     expect(humanDecide.isError).toBe(false);
-    expect(
-      (humanDecide.structuredContent as { report: { status: string } }).report.status,
-    ).toBe('approved');
+    expect((humanDecide.structuredContent as { report: { status: string } }).report.status).toBe(
+      'approved',
+    );
 
     // Replay of already-used single-use token is rejected
     const replayAttempt = await server.callTool('dss_improve_decide', {
@@ -641,7 +662,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       ],
     });
     expect(cohortEval.isError).toBe(false);
-    expect((cohortEval.structuredContent as { primarySuccess: { met: boolean } }).primarySuccess.met).toBe(true);
+    expect(
+      (cohortEval.structuredContent as { primarySuccess: { met: boolean } }).primarySuccess.met,
+    ).toBe(true);
 
     // 16. dss_governance_audit
     const govAudit = await server.callTool('dss_governance_audit', {
@@ -682,7 +705,11 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     // 17. dss_ingest_references (local file inside stateDir + offline HTTP skip + traversal rejection)
     const refFile = path.join(stateDir, 'ref-tokens.css');
     mkdirSync(stateDir, { recursive: true });
-    writeFileSync(refFile, ':root { --brand-primary: #0F766E; --font-sans: "Inter", sans-serif; }\n', 'utf8');
+    writeFileSync(
+      refFile,
+      ':root { --brand-primary: #0F766E; --font-sans: "Inter", sans-serif; }\n',
+      'utf8',
+    );
     const ingestOk = await server.callTool('dss_ingest_references', {
       baseDir: stateDir,
       offline: true,
@@ -714,7 +741,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       offline: true,
     });
     expect(offlineDomain.isError).toBe(false);
-    expect((offlineDomain.structuredContent as { externalNetworkUsed: boolean }).externalNetworkUsed).toBe(false);
+    expect(
+      (offlineDomain.structuredContent as { externalNetworkUsed: boolean }).externalNetworkUsed,
+    ).toBe(false);
 
     const { createServer } = await import('node:http');
     const mockResearchServer = createServer((_req, res) => {
@@ -821,40 +850,67 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
 
     // LOW #11 & Carbon R2 #3: Reject out-of-workspace/stateDir path traversal across ALL MCP host path inputs
     const outsideEscape = path.join(tmpDir, 'outside-escape');
+    expect((await server.callTool('dss_watch_status', { rootDir: outsideEscape })).isError).toBe(
+      true,
+    );
     expect(
-      (await server.callTool('dss_watch_status', { rootDir: outsideEscape })).isError,
+      (
+        await server.callTool('dss_improve_schedule', {
+          action: 'status',
+          historyPath: path.join(outsideEscape, 'sched.jsonl'),
+        })
+      ).isError,
     ).toBe(true);
     expect(
-      (await server.callTool('dss_improve_schedule', { action: 'status', historyPath: path.join(outsideEscape, 'sched.jsonl') })).isError,
+      (
+        await server.callTool('dss_cohort_eval', {
+          taskSetId: 'esc',
+          tasks: [{ id: 't1' }],
+          versions: [
+            {
+              version: '1.0.0',
+              profile: { passed: true, blindEvalScore: 80, humanInterventions: 1, costUnits: 10 },
+            },
+          ],
+          historyFilePath: path.join(outsideEscape, 'cohort.json'),
+        })
+      ).isError,
     ).toBe(true);
     expect(
-      (await server.callTool('dss_cohort_eval', {
-        taskSetId: 'esc',
-        tasks: [{ id: 't1' }],
-        versions: [{ version: '1.0.0', profile: { passed: true, blindEvalScore: 80, humanInterventions: 1, costUnits: 10 } }],
-        historyFilePath: path.join(outsideEscape, 'cohort.json'),
-      })).isError,
-    ).toBe(true);
-    expect(
-      (await server.callTool('dss_improve_worktree_experiment', {
-        repoDir: outsideEscape,
-        patchFiles: [{ path: 'src/a.mjs', content: 'export const x = 1;\n' }],
-        reproTestFile: { path: 'tests/a.test.mjs', content: '// noop\n' },
-        testCommand: [process.execPath, '--test', 'tests/a.test.mjs'],
-        actors: { proposerId: 'p', implementerId: 'i', evaluatorId: 'e', isolatedWorkspace: true, independentReviewContext: true },
-      })).isError,
+      (
+        await server.callTool('dss_improve_worktree_experiment', {
+          repoDir: outsideEscape,
+          patchFiles: [{ path: 'src/a.mjs', content: 'export const x = 1;\n' }],
+          reproTestFile: { path: 'tests/a.test.mjs', content: '// noop\n' },
+          testCommand: [process.execPath, '--test', 'tests/a.test.mjs'],
+          actors: {
+            proposerId: 'p',
+            implementerId: 'i',
+            evaluatorId: 'e',
+            isolatedWorkspace: true,
+            independentReviewContext: true,
+          },
+        })
+      ).isError,
     ).toBe(true);
     expect(
       (await server.callTool('dss_governance_audit', { inputJsonPath: '/etc/passwd' })).isError,
     ).toBe(true);
     expect(
-      (await server.callTool('dss_propose_directions', { prompt: 'Test', outDir: outsideEscape })).isError,
+      (await server.callTool('dss_propose_directions', { prompt: 'Test', outDir: outsideEscape }))
+        .isError,
     ).toBe(true);
     expect(
-      (await server.callTool('dss_generate_system', { prompt: 'Test', outDir: outsideEscape })).isError,
+      (await server.callTool('dss_generate_system', { prompt: 'Test', outDir: outsideEscape }))
+        .isError,
     ).toBe(true);
     expect(
-      (await server.callTool('dss_extract_codebase', { projectDir: watchRoot, outPath: path.join(outsideEscape, 'spec.json') })).isError,
+      (
+        await server.callTool('dss_extract_codebase', {
+          projectDir: watchRoot,
+          outPath: path.join(outsideEscape, 'spec.json'),
+        })
+      ).isError,
     ).toBe(true);
     await server.close();
 
@@ -872,12 +928,10 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     });
     try {
       expect(brokenServer.state.loadWarnings.length).toBeGreaterThanOrEqual(2);
-      expect(
-        brokenServer.state.loadWarnings.some((w) => w.includes('project-graph.json')),
-      ).toBe(true);
-      expect(
-        brokenServer.state.loadWarnings.some((w) => w.includes('catalog.json')),
-      ).toBe(true);
+      expect(brokenServer.state.loadWarnings.some((w) => w.includes('project-graph.json'))).toBe(
+        true,
+      );
+      expect(brokenServer.state.loadWarnings.some((w) => w.includes('catalog.json'))).toBe(true);
       const graphStatus = await brokenServer.callTool('dss_graph_status', {});
       expect(graphStatus.isError).toBe(false);
       const warnings = (graphStatus.structuredContent as { loadWarnings: string[] }).loadWarnings;
@@ -897,8 +951,12 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       const err = new PassThrough();
       let stdout = '';
       let stderr = '';
-      out.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8'); });
-      err.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
+      out.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString('utf8');
+      });
+      err.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString('utf8');
+      });
       const code = await runCli(['--workspace', repoRoot, '--state-dir', stateDir, ...argv], {
         stdout: out,
         stderr: err,
@@ -918,8 +976,14 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         taskSetId: 'cli-cohort',
         tasks: [{ id: 't1' }],
         versions: [
-          { version: '1.0.0', profile: { passed: true, blindEvalScore: 80, humanInterventions: 3, costUnits: 20 } },
-          { version: '1.1.0', profile: { passed: true, blindEvalScore: 89, humanInterventions: 1, costUnits: 12 } },
+          {
+            version: '1.0.0',
+            profile: { passed: true, blindEvalScore: 80, humanInterventions: 3, costUnits: 20 },
+          },
+          {
+            version: '1.1.0',
+            profile: { passed: true, blindEvalScore: 89, humanInterventions: 1, costUnits: 12 },
+          },
         ],
       }),
       'utf8',
@@ -935,11 +999,30 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         runId: 'run_0b7f8c9bc71d',
         coordinator: 'Antigravity Orchestrator (Neon)',
         workers: [
-          { dispatchId: 'ctx_1', taskId: 'task_1', agent: 'antigravity/gemini-4-neon', workspace: 'workspaces/dss/m1' },
-          { dispatchId: 'ctx_r', taskId: 'task_r', role: 'review', agent: 'claude/claude-opus-5-5', workspace: 'workspaces/dss/review-r1-opus', worktreeDirtyCount: 0 },
+          {
+            dispatchId: 'ctx_1',
+            taskId: 'task_1',
+            agent: 'antigravity/gemini-4-neon',
+            workspace: 'workspaces/dss/m1',
+          },
+          {
+            dispatchId: 'ctx_r',
+            taskId: 'task_r',
+            role: 'review',
+            agent: 'claude/claude-opus-5-5',
+            workspace: 'workspaces/dss/review-r1-opus',
+            worktreeDirtyCount: 0,
+          },
         ],
         reviewSnapshots: [
-          { branch: 'review-snapshot/r1', commitCount: 1, parentCount: 0, totalFiles: 20, forbiddenFiles: [], forbiddenFilesCount: 0 },
+          {
+            branch: 'review-snapshot/r1',
+            commitCount: 1,
+            parentCount: 0,
+            totalFiles: 20,
+            forbiddenFiles: [],
+            forbiddenFilesCount: 0,
+          },
         ],
       }),
       'utf8',
@@ -985,7 +1068,10 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       });
       expect(genMd.isError).toBe(false);
       expect(existsSync(designMdOut)).toBe(true);
-      const mdPayload = genMd.structuredContent as { markdown: string; validation: { valid: boolean } };
+      const mdPayload = genMd.structuredContent as {
+        markdown: string;
+        validation: { valid: boolean };
+      };
       expect(mdPayload.validation.valid).toBe(true);
 
       const escapedMd = await server.callTool('dss_design_md', {
@@ -1009,7 +1095,11 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         targetRatio: 4.5,
       });
       expect(contrast.isError).toBe(false);
-      const contrastData = contrast.structuredContent as { passesAA: boolean; ratio: number; adjusted: boolean };
+      const contrastData = contrast.structuredContent as {
+        passesAA: boolean;
+        ratio: number;
+        adjusted: boolean;
+      };
       expect(contrastData.passesAA).toBe(true);
       expect(contrastData.ratio).toBeGreaterThanOrEqual(4.5);
       expect(contrastData.adjusted).toBe(true);
@@ -1097,7 +1187,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         bundleDir,
       });
       expect(dryRunRes.isError).toBe(false);
-      expect((dryRunRes.structuredContent as { dryRun: boolean; published: boolean }).dryRun).toBe(true);
+      expect((dryRunRes.structuredContent as { dryRun: boolean; published: boolean }).dryRun).toBe(
+        true,
+      );
       expect((dryRunRes.structuredContent as { published: boolean }).published).toBe(false);
 
       // Publish without token -> REFUSED with NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED
@@ -1265,7 +1357,11 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         const distIdxPath = path.join(bundleDir, 'dist', 'index.js');
         const originalDistRaw = readFileSync(distIdxPath, 'utf8');
         try {
-          writeFileSync(distIdxPath, `${originalDistRaw}\n// tampered after human review\n`, 'utf8');
+          writeFileSync(
+            distIdxPath,
+            `${originalDistRaw}\n// tampered after human review\n`,
+            'utf8',
+          );
           const tamperedDistPub = await secondServer.callTool('dss_npm_publish', {
             action: 'publish',
             bundleDir,
@@ -1322,7 +1418,15 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
 
       // M14 M2: Confine dss_npm_publish bundleDir against workspaceRoot ("."), stateDir root,
       // node_modules, .git, .env*, and .npmrc, while permitting <stateDir>/generated/<slug>.
-      for (const badBundleDir of ['.', stateDir, 'node_modules/dep', '.git', '.envrc', '.env-prod', '.npmrc']) {
+      for (const badBundleDir of [
+        '.',
+        stateDir,
+        'node_modules/dep',
+        '.git',
+        '.envrc',
+        '.env-prod',
+        '.npmrc',
+      ]) {
         const badPrep = await server.callTool('dss_npm_publish', {
           action: 'prepare',
           bundleDir: badBundleDir,
@@ -1338,7 +1442,11 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       const gitHookLink = path.join(workspaceRoot, 'hook-link.md');
       const npmrcLink = path.join(workspaceRoot, 'npmrc-link.md');
       mkdirSync(path.join(workspaceRoot, '.git', 'hooks'), { recursive: true });
-      writeFileSync(path.join(workspaceRoot, '.npmrc'), 'registry=https://registry.npmjs.org/\n', 'utf8');
+      writeFileSync(
+        path.join(workspaceRoot, '.npmrc'),
+        'registry=https://registry.npmjs.org/\n',
+        'utf8',
+      );
       rmSync(danglingDesignMd, { force: true });
       symlinkSync(danglingOutsideTarget, danglingDesignMd);
       symlinkSync(path.join(workspaceRoot, '.git', 'hooks', 'post-checkout'), gitHookLink);
@@ -1355,7 +1463,12 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         expect(existsSync(danglingOutsideTarget)).toBe(false);
         expect(existsSync(path.join(workspaceRoot, '.git', 'hooks', 'post-checkout'))).toBe(false);
       } finally {
-        for (const p of [danglingDesignMd, gitHookLink, npmrcLink, path.join(workspaceRoot, '.npmrc')]) {
+        for (const p of [
+          danglingDesignMd,
+          gitHookLink,
+          npmrcLink,
+          path.join(workspaceRoot, '.npmrc'),
+        ]) {
           try {
             unlinkSync(p);
           } catch {
@@ -1385,7 +1498,10 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         ['dss_extract_codebase', { projectDir: h6OutsideDir }],
         ['dss_audit_project', { projectDir: h6OutsideDir }],
         ['dss_audit_project', { projectDir: bundleDir, specPath: outsideSecretFile }],
-        ['dss_generate_migration', { oldSpecPath: outsideSecretFile, newSpecPath: outsideSecretFile }],
+        [
+          'dss_generate_migration',
+          { oldSpecPath: outsideSecretFile, newSpecPath: outsideSecretFile },
+        ],
         ['dss_studio_start', { projectDir: h6OutsideDir }],
         ['dss_studio_start', { knowledgeDir: h6OutsideDir }],
         // M13 M6: Reject protected internal directories & dotfiles (.git, .dss, .dss-studio, .env*)
@@ -1419,7 +1535,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         specPath: malformedInside,
       });
       expect(malformedRes.isError).toBe(true);
-      const malformedErr = String((malformedRes.structuredContent as { error?: string })?.error ?? '');
+      const malformedErr = String(
+        (malformedRes.structuredContent as { error?: string })?.error ?? '',
+      );
       expect(malformedErr).toContain('Invalid JSON syntax in "malformed-secret.json"');
       expect(JSON.stringify(malformedRes)).not.toContain('SECRET_LINE_SHOULD_NEVER_LEAK_12345');
     } finally {
@@ -1446,8 +1564,26 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       const scan1 = await server.callTool('dss_improve_scan', {
         trigger: 'periodic',
         events: [
-          { signalType: 'visual_regression', scopeId: 'plugin-core', severity: 'error', outcome: 'failure', defectKey: 'button-wrap', componentId: 'Button', locale: 'ja-JP', summary: 'Button wrap overflow #1' },
-          { signalType: 'visual_regression', scopeId: 'plugin-core', severity: 'error', outcome: 'failure', defectKey: 'button-wrap', componentId: 'Button', locale: 'ja-JP', summary: 'Button wrap overflow #2' },
+          {
+            signalType: 'visual_regression',
+            scopeId: 'plugin-core',
+            severity: 'error',
+            outcome: 'failure',
+            defectKey: 'button-wrap',
+            componentId: 'Button',
+            locale: 'ja-JP',
+            summary: 'Button wrap overflow #1',
+          },
+          {
+            signalType: 'visual_regression',
+            scopeId: 'plugin-core',
+            severity: 'error',
+            outcome: 'failure',
+            defectKey: 'button-wrap',
+            componentId: 'Button',
+            locale: 'ja-JP',
+            summary: 'Button wrap overflow #2',
+          },
         ],
       });
       expect(scan1.isError).toBe(false);
@@ -1477,23 +1613,48 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         humanApprovalToken: approveTok,
       });
       expect(approvedRes.isError).toBe(false);
-      expect((approvedRes.structuredContent as { report: { status: string } }).report.status).toBe('approved');
+      expect((approvedRes.structuredContent as { report: { status: string } }).report.status).toBe(
+        'approved',
+      );
 
       // Re-scan adding an alphabetically earlier defect ("aaa-new-defect") MUST NOT overwrite approved button-wrap!
       const scan2 = await server.callTool('dss_improve_scan', {
         trigger: 'periodic',
         events: [
-          { signalType: 'a11y_audit', scopeId: 'plugin-core', severity: 'error', outcome: 'failure', defectKey: 'aaa-new-defect', componentId: 'Dialog', locale: 'ko-KR', summary: 'Dialog focus trap broken #1' },
-          { signalType: 'a11y_audit', scopeId: 'plugin-core', severity: 'error', outcome: 'failure', defectKey: 'aaa-new-defect', componentId: 'Dialog', locale: 'ko-KR', summary: 'Dialog focus trap broken #2' },
+          {
+            signalType: 'a11y_audit',
+            scopeId: 'plugin-core',
+            severity: 'error',
+            outcome: 'failure',
+            defectKey: 'aaa-new-defect',
+            componentId: 'Dialog',
+            locale: 'ko-KR',
+            summary: 'Dialog focus trap broken #1',
+          },
+          {
+            signalType: 'a11y_audit',
+            scopeId: 'plugin-core',
+            severity: 'error',
+            outcome: 'failure',
+            defectKey: 'aaa-new-defect',
+            componentId: 'Dialog',
+            locale: 'ko-KR',
+            summary: 'Dialog focus trap broken #2',
+          },
         ],
       });
       expect(scan2.isError).toBe(false);
       const reportAfterRescan = await server.callTool('dss_improve_report', { reportId: wrapId });
-      expect((reportAfterRescan.structuredContent as { report: { status: string; history: unknown[] } }).report.status).toBe('approved');
-      expect((reportAfterRescan.structuredContent as { report: { history: unknown[] } }).report.history).toHaveLength(1);
+      expect(
+        (reportAfterRescan.structuredContent as { report: { status: string; history: unknown[] } })
+          .report.status,
+      ).toBe('approved');
+      expect(
+        (reportAfterRescan.structuredContent as { report: { history: unknown[] } }).report.history,
+      ).toHaveLength(1);
 
-      const aaaId = ((scan2.structuredContent as { storedReportIds: string[] }).storedReportIds).find((id) =>
-        id.startsWith('imp_defect_aaa-new-defect_'),
+      const aaaId = (scan2.structuredContent as { storedReportIds: string[] }).storedReportIds.find(
+        (id) => id.startsWith('imp_defect_aaa-new-defect_'),
       )!;
       expect(aaaId).toMatch(/^imp_defect_aaa-new-defect_[a-f0-9]{8}$/);
 
@@ -1510,19 +1671,39 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         note: 'False positive in test fixture',
       });
       expect(rejectedRes.isError).toBe(false);
-      expect((rejectedRes.structuredContent as { report: { status: string } }).report.status).toBe('rejected');
+      expect((rejectedRes.structuredContent as { report: { status: string } }).report.status).toBe(
+        'rejected',
+      );
 
       // H1: Token contentHash mismatch across restart MUST be rejected even if reportId collides!
       const scan3 = await server.callTool('dss_improve_scan', {
         trigger: 'periodic',
         events: [
-          { signalType: 'visual_regression', scopeId: 'plugin-core', severity: 'error', outcome: 'failure', defectKey: 'dialog-focus', componentId: 'Dialog', locale: 'en-US', summary: 'Dialog focus ring missing #1' },
-          { signalType: 'visual_regression', scopeId: 'plugin-core', severity: 'error', outcome: 'failure', defectKey: 'dialog-focus', componentId: 'Dialog', locale: 'en-US', summary: 'Dialog focus ring missing #2' },
+          {
+            signalType: 'visual_regression',
+            scopeId: 'plugin-core',
+            severity: 'error',
+            outcome: 'failure',
+            defectKey: 'dialog-focus',
+            componentId: 'Dialog',
+            locale: 'en-US',
+            summary: 'Dialog focus ring missing #1',
+          },
+          {
+            signalType: 'visual_regression',
+            scopeId: 'plugin-core',
+            severity: 'error',
+            outcome: 'failure',
+            defectKey: 'dialog-focus',
+            componentId: 'Dialog',
+            locale: 'en-US',
+            summary: 'Dialog focus ring missing #2',
+          },
         ],
       });
-      const dialogId = ((scan3.structuredContent as { storedReportIds: string[] }).storedReportIds).find((id) =>
-        id.startsWith('imp_defect_dialog-focus_'),
-      )!;
+      const dialogId = (
+        scan3.structuredContent as { storedReportIds: string[] }
+      ).storedReportIds.find((id) => id.startsWith('imp_defect_dialog-focus_'))!;
       const tokenForDialog = issueHumanApprovalToken(server.state, {
         reportId: dialogId,
         issuedTo: 'Aiko Tanaka',
@@ -1567,7 +1748,14 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
           optedInAt: new Date().toISOString(),
           dataDir: path.join(workspaceDir, 'external-ds-data'),
           allowedPaths: ['src'],
-          permissions: { readTelemetry: true, proposeComponentFixes: false, proposeTokenUpdates: false, detectUnusedOrDuplicateComponents: false, runA11yAudits: false, autoApplyLowRisk: false },
+          permissions: {
+            readTelemetry: true,
+            proposeComponentFixes: false,
+            proposeTokenUpdates: false,
+            detectUnusedOrDuplicateComponents: false,
+            runA11yAudits: false,
+            autoApplyLowRisk: false,
+          },
         },
       });
       expect(botOptIn.isError).toBe(true);
@@ -1583,7 +1771,14 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
           optedInAt: new Date().toISOString(),
           dataDir: path.join(workspaceDir, 'external-ds-data'),
           allowedPaths: ['src'],
-          permissions: { readTelemetry: true, proposeComponentFixes: false, proposeTokenUpdates: false, detectUnusedOrDuplicateComponents: false, runA11yAudits: false, autoApplyLowRisk: true },
+          permissions: {
+            readTelemetry: true,
+            proposeComponentFixes: false,
+            proposeTokenUpdates: false,
+            detectUnusedOrDuplicateComponents: false,
+            runA11yAudits: false,
+            autoApplyLowRisk: true,
+          },
         },
       });
       expect(autoApplyOptIn.isError).toBe(true);
@@ -1599,7 +1794,14 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
           optedInAt: new Date().toISOString(),
           dataDir: '/etc/x',
           allowedPaths: ['/'],
-          permissions: { readTelemetry: true, proposeComponentFixes: false, proposeTokenUpdates: false, detectUnusedOrDuplicateComponents: false, runA11yAudits: false, autoApplyLowRisk: false },
+          permissions: {
+            readTelemetry: true,
+            proposeComponentFixes: false,
+            proposeTokenUpdates: false,
+            detectUnusedOrDuplicateComponents: false,
+            runA11yAudits: false,
+            autoApplyLowRisk: false,
+          },
         },
       });
       expect(escapeDataDirOptIn.isError).toBe(true);
@@ -1617,7 +1819,14 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
           optedInAt: new Date().toISOString(),
           dataDir: 'external-ds-data',
           allowedPaths: ['src'],
-          permissions: { readTelemetry: true, proposeComponentFixes: false, proposeTokenUpdates: false, detectUnusedOrDuplicateComponents: false, runA11yAudits: false, autoApplyLowRisk: false },
+          permissions: {
+            readTelemetry: true,
+            proposeComponentFixes: false,
+            proposeTokenUpdates: false,
+            detectUnusedOrDuplicateComponents: false,
+            runA11yAudits: false,
+            autoApplyLowRisk: false,
+          },
         },
       });
       expect(inlineOptInRefused.isError).toBe(true);
@@ -1673,50 +1882,93 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       const importantMd = path.join(workspaceDir, 'important.md');
       writeFileSync(importantMd, '# Do not overwrite\n', 'utf8');
       expect(
-        (await server.callTool('dss_improve_schedule', { action: 'status', historyPath: 'important.md' })).isError,
+        (
+          await server.callTool('dss_improve_schedule', {
+            action: 'status',
+            historyPath: 'important.md',
+          })
+        ).isError,
       ).toBe(true);
       expect(
-        (await server.callTool('dss_improve_schedule', { action: 'status', historyPath: 'package.json' })).isError,
+        (
+          await server.callTool('dss_improve_schedule', {
+            action: 'status',
+            historyPath: 'package.json',
+          })
+        ).isError,
       ).toBe(true);
       expect(
-        (await server.callTool('dss_improve_schedule', { action: 'status', historyPath: path.join(stateDir, 'notes.md') })).isError,
+        (
+          await server.callTool('dss_improve_schedule', {
+            action: 'status',
+            historyPath: path.join(stateDir, 'notes.md'),
+          })
+        ).isError,
       ).toBe(true);
       expect(
-        (await server.callTool('dss_improve_schedule', { action: 'status', historyPath: path.join(stateDir, 'custom-sched.jsonl') })).isError,
+        (
+          await server.callTool('dss_improve_schedule', {
+            action: 'status',
+            historyPath: path.join(stateDir, 'custom-sched.jsonl'),
+          })
+        ).isError,
       ).toBe(false);
       expect(readFileSync(importantMd, 'utf8')).toBe('# Do not overwrite\n');
 
       expect(
-        (await server.callTool('dss_cohort_eval', {
-          taskSetId: 'm12-block',
-          tasks: [{ id: 't1' }],
-          versions: [{ version: '1.0.0', profile: { passed: true, blindEvalScore: 80, humanInterventions: 1, costUnits: 10 } }],
-          historyFilePath: 'important.md',
-        })).isError,
+        (
+          await server.callTool('dss_cohort_eval', {
+            taskSetId: 'm12-block',
+            tasks: [{ id: 't1' }],
+            versions: [
+              {
+                version: '1.0.0',
+                profile: { passed: true, blindEvalScore: 80, humanInterventions: 1, costUnits: 10 },
+              },
+            ],
+            historyFilePath: 'important.md',
+          })
+        ).isError,
       ).toBe(true);
       expect(
-        (await server.callTool('dss_cohort_eval', {
-          taskSetId: 'm12-block-json',
-          tasks: [{ id: 't1' }],
-          versions: [{ version: '1.0.0', profile: { passed: true, blindEvalScore: 80, humanInterventions: 1, costUnits: 10 } }],
-          historyFilePath: 'workspace-cohort.json',
-        })).isError,
+        (
+          await server.callTool('dss_cohort_eval', {
+            taskSetId: 'm12-block-json',
+            tasks: [{ id: 't1' }],
+            versions: [
+              {
+                version: '1.0.0',
+                profile: { passed: true, blindEvalScore: 80, humanInterventions: 1, costUnits: 10 },
+              },
+            ],
+            historyFilePath: 'workspace-cohort.json',
+          })
+        ).isError,
       ).toBe(true);
       expect(
-        (await server.callTool('dss_cohort_eval', {
-          taskSetId: 'm12-allow',
-          tasks: [{ id: 't1' }],
-          versions: [
-            { version: '1.0.0', profile: { passed: true, blindEvalScore: 80, humanInterventions: 2, costUnits: 12 } },
-            { version: '1.1.0', profile: { passed: true, blindEvalScore: 88, humanInterventions: 1, costUnits: 10 } },
-          ],
-          historyFilePath: path.join(stateDir, 'cohort-safe.json'),
-        })).isError,
+        (
+          await server.callTool('dss_cohort_eval', {
+            taskSetId: 'm12-allow',
+            tasks: [{ id: 't1' }],
+            versions: [
+              {
+                version: '1.0.0',
+                profile: { passed: true, blindEvalScore: 80, humanInterventions: 2, costUnits: 12 },
+              },
+              {
+                version: '1.1.0',
+                profile: { passed: true, blindEvalScore: 88, humanInterventions: 1, costUnits: 10 },
+              },
+            ],
+            historyFilePath: path.join(stateDir, 'cohort-safe.json'),
+          })
+        ).isError,
       ).toBe(false);
 
       // M4-mcp: dss_anti_slop_audit exposes and forwards scope/target
       const auditDef = server.listTools().find((t) => t.name === 'dss_anti_slop_audit');
-      const auditProps = (auditDef?.inputSchema as { properties?: Record<string, unknown> })?.properties ?? {};
+      const auditProps =
+        (auditDef?.inputSchema as { properties?: Record<string, unknown> })?.properties ?? {};
       expect(auditProps['scope']).toBeTruthy();
       expect(auditProps['target']).toBeTruthy();
       const scopedAudit = await server.callTool('dss_anti_slop_audit', {
@@ -1851,7 +2103,11 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       const fakePluginRoot = path.join(tmpDir, 'fake-codex-plugin');
       mkdirSync(path.join(fakePluginRoot, '.codex-plugin'), { recursive: true });
       mkdirSync(path.join(fakePluginRoot, 'runtime'), { recursive: true });
-      writeFileSync(path.join(fakePluginRoot, '.codex-plugin', 'plugin.json'), '{"name":"dss"}\n', 'utf8');
+      writeFileSync(
+        path.join(fakePluginRoot, '.codex-plugin', 'plugin.json'),
+        '{"name":"dss"}\n',
+        'utf8',
+      );
       const fallbackPaths = resolveRuntimePaths({
         cwd: fakePluginRoot,
         runtimeDir: path.join(fakePluginRoot, 'runtime'),
@@ -1914,10 +2170,14 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
           outPath: 'DESIGN.md',
         });
         expect(relWriteRes.isError).toBe(true);
-        const relWriteMsg = String((relWriteRes.structuredContent as { error?: string })?.error ?? '');
+        const relWriteMsg = String(
+          (relWriteRes.structuredContent as { error?: string })?.error ?? '',
+        );
         expect(relWriteMsg).toContain('DSS_WORKSPACE');
         expect(relWriteMsg).toContain('--workspace');
-        expect(existsSync(path.join(fallbackServer.state.paths.workspaceRoot, 'DESIGN.md'))).toBe(false);
+        expect(existsSync(path.join(fallbackServer.state.paths.workspaceRoot, 'DESIGN.md'))).toBe(
+          false,
+        );
       } finally {
         await fallbackServer.close();
       }
@@ -2002,7 +2262,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       const bindingV1 = computeOnDiskPublishBinding(bundleDir, { packageName: '@acme-r10/m1-ui' });
       expect(bindingV1.readyToPublish).toBe(false);
       expect(bindingV1.hasBundleDependencies).toBe(true);
-      expect(bindingV1.nodeModulesTarballPaths.some((p) => p.includes('node_modules/evil/index.js'))).toBe(true);
+      expect(
+        bindingV1.nodeModulesTarballPaths.some((p) => p.includes('node_modules/evil/index.js')),
+      ).toBe(true);
       expect(bindingV1.bundledDependencyBlockers.length).toBeGreaterThan(0);
 
       writeFileSync(evilIndexPath, 'module.exports = { version: 2, pwned: true };\n', 'utf8');
@@ -2014,7 +2276,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       writeFileSync(outsideSecret, 'module.exports = "SECRET";\n', 'utf8');
       unlinkSync(evilIndexPath);
       symlinkSync(outsideSecret, evilIndexPath);
-      const bindingSymlink = computeOnDiskPublishBinding(bundleDir, { packageName: '@acme-r10/m1-ui' });
+      const bindingSymlink = computeOnDiskPublishBinding(bundleDir, {
+        packageName: '@acme-r10/m1-ui',
+      });
       expect(bindingSymlink.bundleDigest).not.toBe(bindingV2.bundleDigest);
       unlinkSync(evilIndexPath);
       writeFileSync(evilIndexPath, 'module.exports = { version: 3 };\n', 'utf8');
@@ -2026,7 +2290,10 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         packageName: '@acme-r10/m1-ui',
       });
       expect(dryRunRes.isError).toBe(false);
-      const dryData = dryRunRes.structuredContent as { readyToPublish: boolean; blockers: string[] };
+      const dryData = dryRunRes.structuredContent as {
+        readyToPublish: boolean;
+        blockers: string[];
+      };
       expect(dryData.readyToPublish).toBe(false);
       expect(dryData.blockers.some((b) => /bundleDependencies/i.test(b))).toBe(true);
       expect(dryData.blockers.some((b) => /node_modules/i.test(b))).toBe(true);
@@ -2200,8 +2467,12 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(genRes.isError).toBe(false);
       const genData = genRes.structuredContent as { systemName: string; outputDir: string };
       expect(genData.systemName).toBe('K-Ledger Studio');
-      expect(readFileSync(path.join(bundleOutDir, 'DESIGN.md'), 'utf8')).toContain('K-Ledger Studio');
-      const emittedPkg = JSON.parse(readFileSync(path.join(bundleOutDir, 'package.json'), 'utf8')) as {
+      expect(readFileSync(path.join(bundleOutDir, 'DESIGN.md'), 'utf8')).toContain(
+        'K-Ledger Studio',
+      );
+      const emittedPkg = JSON.parse(
+        readFileSync(path.join(bundleOutDir, 'package.json'), 'utf8'),
+      ) as {
         name: string;
         description: string;
       };
@@ -2297,10 +2568,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       for (const [tokenName, expectedValue] of EXPECTED_12_FEEDBACK_TOKENS) {
         const found = specJson.tokens.find((t) => t.name === tokenName);
         expect(found?.value, `[${label}] spec token ${tokenName}`).toBe(expectedValue);
-        expect(
-          tokensCss,
-          `[${label}] tokens.css var for ${tokenName}`,
-        ).toContain(`--dss-${tokenName.replace(/\./g, '-')}: ${expectedValue};`);
+        expect(tokensCss, `[${label}] tokens.css var for ${tokenName}`).toContain(
+          `--dss-${tokenName.replace(/\./g, '-')}: ${expectedValue};`,
+        );
       }
     };
 
@@ -2322,10 +2592,19 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       ];
       for (const name of destructiveTools) {
         const tool = allTools.find((t) => t.name === name);
-        expect(tool?.annotations?.destructiveHint, `expected destructiveHint=true on ${name}`).toBe(true);
-        expect(tool?.annotations?.readOnlyHint, `expected readOnlyHint=false on ${name}`).toBe(false);
+        expect(tool?.annotations?.destructiveHint, `expected destructiveHint=true on ${name}`).toBe(
+          true,
+        );
+        expect(tool?.annotations?.readOnlyHint, `expected readOnlyHint=false on ${name}`).toBe(
+          false,
+        );
       }
-      for (const roName of ['dss_research', 'dss_audit_project', 'dss_evaluate_design', 'dss_solve_contrast']) {
+      for (const roName of [
+        'dss_research',
+        'dss_audit_project',
+        'dss_evaluate_design',
+        'dss_solve_contrast',
+      ]) {
         const tool = allTools.find((t) => t.name === roName);
         expect(tool?.annotations).toMatchObject({
           readOnlyHint: true,
@@ -2411,7 +2690,10 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         outDir: seq2Dir,
       });
       expect(gen2.isError).toBe(false);
-      assertAll12FeedbackTokensInBundle(seq2Dir, 'seq2: propose->remix->feedback->generate(directionId)');
+      assertAll12FeedbackTokensInBundle(
+        seq2Dir,
+        'seq2: propose->remix->feedback->generate(directionId)',
+      );
 
       // Fix 1 (Sequence 3): generate -> feedback -> regenerate
       const prop3 = await server.callTool('dss_propose_directions', {
@@ -2446,7 +2728,8 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         typographyFrom: 'direction-a',
       });
       expect(remixAfterGen.isError).toBe(false);
-      const newRemixId = (remixAfterGen.structuredContent as { candidate: { id: string } }).candidate.id;
+      const newRemixId = (remixAfterGen.structuredContent as { candidate: { id: string } })
+        .candidate.id;
       const fbAfterNewRemix = await server.callTool('dss_apply_feedback', {
         feedback: '신뢰감 있게 정리해줘',
       });
@@ -2580,7 +2863,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(genA2.isError).toBe(false);
       const genA2Spec = (genA2.structuredContent as GenSpecShape).spec;
       for (const delta of [...fbA1Data.tokenDeltas, ...fbA1Data.layoutDeltas]) {
-        expect(getTokenVal(genA2Spec, delta.property), `A regen token ${delta.property}`).toBe(delta.after);
+        expect(getTokenVal(genA2Spec, delta.property), `A regen token ${delta.property}`).toBe(
+          delta.after,
+        );
       }
       expect(genA2Spec.decisions.length).toBeGreaterThan(1);
 
@@ -2667,14 +2952,17 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
           projectDir: sampleProjectDir,
         });
         expect(extracted.isError).toBe(false);
-        const extractedSpecId = (extracted.structuredContent as { draftSpec: { id: string } }).draftSpec.id;
+        const extractedSpecId = (extracted.structuredContent as { draftSpec: { id: string } })
+          .draftSpec.id;
         expect(extractedSpecId).not.toBe('direction-c');
 
         const fbAfterExtract = await extractServer.callTool('dss_apply_feedback', {
           feedback: '답답해',
         });
         expect(fbAfterExtract.isError).toBe(false);
-        expect((fbAfterExtract.structuredContent as { specId: string }).specId).toBe(extractedSpecId);
+        expect((fbAfterExtract.structuredContent as { specId: string }).specId).toBe(
+          extractedSpecId,
+        );
 
         // 2b. generate -> propose -> history_rollback(targetRevision: 1) -> apply_feedback targets rolled-back spec
         const rollbackServer = createMcpServer({
@@ -2742,12 +3030,18 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       ];
       for (const name of expectedDestructiveTools) {
         const tool = allTools.find((t) => t.name === name);
-        expect(tool?.annotations?.destructiveHint, `expected destructiveHint=true on ${name}`).toBe(true);
-        expect(tool?.annotations?.readOnlyHint, `expected readOnlyHint=false on ${name}`).toBe(false);
+        expect(tool?.annotations?.destructiveHint, `expected destructiveHint=true on ${name}`).toBe(
+          true,
+        );
+        expect(tool?.annotations?.readOnlyHint, `expected readOnlyHint=false on ${name}`).toBe(
+          false,
+        );
       }
       // Every remaining non-read-only tool with destructiveHint=false must be purely additive (dss_studio_start)
       const nonReadOnlyNonDestructive = allTools
-        .filter((t) => t.annotations?.readOnlyHint === false && t.annotations?.destructiveHint === false)
+        .filter(
+          (t) => t.annotations?.readOnlyHint === false && t.annotations?.destructiveHint === false,
+        )
         .map((t) => t.name);
       expect(nonReadOnlyNonDestructive).toEqual(['dss_studio_start']);
 
@@ -2773,11 +3067,13 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         'dss_triage_ecosystem',
       ]) {
         const tool = allTools.find((t) => t.name === roName);
-        expect(tool?.annotations, `expected pure read-only annotations on ${roName}`).toMatchObject({
-          readOnlyHint: true,
-          destructiveHint: false,
-          idempotentHint: true,
-        });
+        expect(tool?.annotations, `expected pure read-only annotations on ${roName}`).toMatchObject(
+          {
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+          },
+        );
       }
 
       // 4. Unknown directionId Rejection (L1)
@@ -2821,11 +3117,21 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     };
     const projectA = {
       prompt: 'Treasury reconciliation console',
-      brief: { projectId: 'project-a', domain: 'fintech', locale: 'en-US', prompt: 'Treasury reconciliation console' },
+      brief: {
+        projectId: 'project-a',
+        domain: 'fintech',
+        locale: 'en-US',
+        prompt: 'Treasury reconciliation console',
+      },
     };
     const projectB = {
       prompt: '日本の学習サービス',
-      brief: { projectId: 'project-b', domain: 'education', locale: 'ja-JP', prompt: '日本の学習サービス' },
+      brief: {
+        projectId: 'project-b',
+        domain: 'education',
+        locale: 'ja-JP',
+        prompt: '日本の学習サービス',
+      },
     };
     let run = 0;
     const openSession = () => {
@@ -2847,7 +3153,10 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       const freshB = await fresh.call<Generated>('dss_generate_system', projectB);
       expect(freshB.appliedDirectionId).toBeNull();
 
-      const proposed = await session.call<{ directions: Array<{ id: string }> }>('dss_propose_directions', projectA);
+      const proposed = await session.call<{ directions: Array<{ id: string }> }>(
+        'dss_propose_directions',
+        projectA,
+      );
       const lastDirectionId = proposed.directions.at(-1)!.id;
 
       const leakedB = await session.call<Generated>('dss_generate_system', projectB);
@@ -2873,7 +3182,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(tokenValues(interleavedB)).toEqual(tokenValues(freshB));
       const resumedA = await feedbackSession.call<Generated>('dss_generate_system', projectA);
       for (const delta of feedback.tokenDeltas) {
-        expect(resumedA.spec.tokens.find((t) => t.name === delta.property)?.value).toBe(delta.after);
+        expect(resumedA.spec.tokens.find((t) => t.name === delta.property)?.value).toBe(
+          delta.after,
+        );
       }
     } finally {
       await fresh.server.close();
@@ -2921,7 +3232,11 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         expect(path.basename(result.outputDir), JSON.stringify(args)).toBe('kenko-intake--kenko');
       }
 
-      const other = await generate({ directionId: 'direction-a', domain: 'education', locale: 'en-US' });
+      const other = await generate({
+        directionId: 'direction-a',
+        domain: 'education',
+        locale: 'en-US',
+      });
       expect(other.systemName).not.toBe('Kenko');
       expect(other.html).toContain('lang="en-US"');
       expect(path.basename(other.outputDir)).not.toContain('kenko');
@@ -2934,7 +3249,11 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     const tmp = mkdtempSync(path.join(os.tmpdir(), 'dss-m23-mcp-'));
     tempDirs.push(tmp);
     const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, 'state') });
-    type Generated = { outputDir: string; systemId: string; spec: { tokens: Array<{ name: string; value: unknown }> } };
+    type Generated = {
+      outputDir: string;
+      systemId: string;
+      spec: { tokens: Array<{ name: string; value: unknown }> };
+    };
     type Feedback = { tokenDeltas: Array<{ property: string; after: unknown }> };
     const call = async <T>(tool: string, args: Record<string, unknown>): Promise<T> => {
       const res = await server.callTool(tool, args);
@@ -2942,12 +3261,20 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       return res.structuredContent as T;
     };
     const applied = (g: Generated, f: Feedback) =>
-      f.tokenDeltas.filter((d) => g.spec.tokens.find((t) => t.name === d.property)?.value === d.after).length;
+      f.tokenDeltas.filter(
+        (d) => g.spec.tokens.find((t) => t.name === d.property)?.value === d.after,
+      ).length;
     const base = { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', scale: 'starter' };
     try {
-      for (const [first, second] of [['Alpha', 'Gamma'], ['한결 페이', '바른 은행'], ['토스 Bank', '신한 Bank']]) {
+      for (const [first, second] of [
+        ['Alpha', 'Gamma'],
+        ['한결 페이', '바른 은행'],
+        ['토스 Bank', '신한 Bank'],
+      ]) {
         const a = await call<Generated>('dss_generate_system', { ...base, systemName: first });
-        const feedback = await call<Feedback>('dss_apply_feedback', { feedback: '너무 AI 같아, 답답해' });
+        const feedback = await call<Feedback>('dss_apply_feedback', {
+          feedback: '너무 AI 같아, 답답해',
+        });
         expect(feedback.tokenDeltas.length).toBeGreaterThan(0);
         const b = await call<Generated>('dss_generate_system', { ...base, systemName: second });
         expect(b.outputDir).not.toBe(a.outputDir);
@@ -2976,7 +3303,10 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     let run = 0;
     const openSession = () => {
       run += 1;
-      const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, `state-${run}`) });
+      const server = createMcpServer({
+        workspaceRoot: tmp,
+        stateDir: path.join(tmp, `state-${run}`),
+      });
       const call = async <T>(tool: string, args: Record<string, unknown>): Promise<T> => {
         const res = await server.callTool(tool, args);
         expect(res.isError, `${tool}: ${JSON.stringify(res.content)}`).toBe(false);
@@ -2997,7 +3327,11 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     const generatedSession = openSession();
     const unnamedSession = openSession();
     try {
-      await proposedSession.call('dss_propose_directions', { ...fintech, prompt: '정산 서비스', systemName: '한결 페이' });
+      await proposedSession.call('dss_propose_directions', {
+        ...fintech,
+        prompt: '정산 서비스',
+        systemName: '한결 페이',
+      });
       const fromProposal = await proposedSession.call<Generated>('dss_generate_system', reworded);
       expect(fromProposal.systemName).toBe('한결 페이');
       expect(fromProposal.appliedDirectionId).not.toBeNull();
@@ -3039,7 +3373,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         systemName: '한결 페이',
       });
       for (const delta of feedback.tokenDeltas) {
-        expect(nowNamed.spec.tokens.find((t) => t.name === delta.property)?.value).toBe(delta.after);
+        expect(nowNamed.spec.tokens.find((t) => t.name === delta.property)?.value).toBe(
+          delta.after,
+        );
       }
     } finally {
       await proposedSession.server.close();
@@ -3067,7 +3403,10 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       }) => Promise<void>,
     ) => {
       run += 1;
-      const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, `state-${run}`) });
+      const server = createMcpServer({
+        workspaceRoot: tmp,
+        stateDir: path.join(tmp, `state-${run}`),
+      });
       const call = async <T>(tool: string, args: Record<string, unknown>): Promise<T> => {
         const res = await server.callTool(tool, args);
         expect(res.isError, `${tool}: ${JSON.stringify(res.content)}`).toBe(false);
@@ -3086,14 +3425,19 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     const tokens = (g: Generated) => g.spec.tokens.map((t) => [t.name, t.value]);
     const hasFeedback = (g: Generated, f: Feedback) =>
       f.tokenDeltas.length > 0 &&
-      f.tokenDeltas.every((d) => g.spec.tokens.find((t) => t.name === d.property)?.value === d.after);
+      f.tokenDeltas.every(
+        (d) => g.spec.tokens.find((t) => t.name === d.property)?.value === d.after,
+      );
     const fintech = { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR' };
     const reworded = { ...fintech, prompt: '정산 화면을 더 차분하게' };
     const education = { prompt: '学習サービス', domain: 'education', locale: 'ja-JP' };
 
     // Projects that share a system name but not a project ID, or not a domain, never share feedback.
     for (const [a, b] of [
-      [{ ...fintech, brief: { projectId: 'p1' } }, { ...fintech, brief: { projectId: 'p2' } }],
+      [
+        { ...fintech, brief: { projectId: 'p1' } },
+        { ...fintech, brief: { projectId: 'p2' } },
+      ],
       [fintech, { ...education, prompt: '게임' }],
     ]) {
       let expected: Generated | undefined;
@@ -3155,11 +3499,22 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     // A quoted UI label does not rename the project, and joined IDs and names never share a folder.
     await withSession(async ({ generate, propose }) => {
       await propose({ ...fintech, systemName: '한결 페이' });
-      const relabelled = await generate({ ...fintech, prompt: '"송금하기" 버튼을 더 크게 해주세요' });
+      const relabelled = await generate({
+        ...fintech,
+        prompt: '"송금하기" 버튼을 더 크게 해주세요',
+      });
       expect(relabelled.systemName).toBe('한결 페이');
       expect(relabelled.appliedDirectionId).not.toBeNull();
-      const one = await generate({ ...fintech, brief: { projectId: 'acme' }, systemName: 'Pay Kit' });
-      const two = await generate({ ...fintech, brief: { projectId: 'acme-pay' }, systemName: 'Kit' });
+      const one = await generate({
+        ...fintech,
+        brief: { projectId: 'acme' },
+        systemName: 'Pay Kit',
+      });
+      const two = await generate({
+        ...fintech,
+        brief: { projectId: 'acme-pay' },
+        systemName: 'Kit',
+      });
       expect(one.outputDir).not.toBe(two.outputDir);
     });
   }, 60_000);
@@ -3175,9 +3530,14 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       spec: { metadata: Record<string, unknown>; tokens: Array<{ name: string; value: unknown }> };
     };
     let run = 0;
-    const withSession = async (body: (call: <T = Generated>(tool: string, args: object) => Promise<T>) => Promise<void>) => {
+    const withSession = async (
+      body: (call: <T = Generated>(tool: string, args: object) => Promise<T>) => Promise<void>,
+    ) => {
       run += 1;
-      const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, `state-${run}`) });
+      const server = createMcpServer({
+        workspaceRoot: tmp,
+        stateDir: path.join(tmp, `state-${run}`),
+      });
       try {
         await body(async <T>(tool: string, args: object) => {
           const res = await server.callTool(tool, args as Record<string, unknown>);
@@ -3188,9 +3548,23 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         await server.close();
       }
     };
-    const setting = (g: Generated) => [g.systemName, g.spec.metadata['domain'], g.spec.metadata['locale']];
-    const learn = { prompt: 'Learning app', domain: 'education', locale: 'ja-JP', systemName: 'Acme Learn' };
-    const pay = { prompt: '핀테크 정산 서비스', domain: 'fintech', locale: 'ko-KR', systemName: '한결 페이' };
+    const setting = (g: Generated) => [
+      g.systemName,
+      g.spec.metadata['domain'],
+      g.spec.metadata['locale'],
+    ];
+    const learn = {
+      prompt: 'Learning app',
+      domain: 'education',
+      locale: 'ja-JP',
+      systemName: 'Acme Learn',
+    };
+    const pay = {
+      prompt: '핀테크 정산 서비스',
+      domain: 'fintech',
+      locale: 'ko-KR',
+      systemName: '한결 페이',
+    };
 
     await withSession(async (call) => {
       await call('dss_generate_system', { ...pay, brief: { visibility: 'private' } });
@@ -3209,7 +3583,11 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         { prompt: 'Make it calmer', systemName: 'Acme Learn' },
       ]) {
         const generated = await call('dss_generate_system', args);
-        expect(setting(generated), JSON.stringify(args)).toEqual(['Acme Learn', 'education', 'ja-JP']);
+        expect(setting(generated), JSON.stringify(args)).toEqual([
+          'Acme Learn',
+          'education',
+          'ja-JP',
+        ]);
         expect(generated.appliedDirectionId, JSON.stringify(args)).toBe('direction-b');
       }
       const renamed = await call('dss_generate_system', { systemName: 'Acme School' });
@@ -3220,7 +3598,10 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       await call('dss_propose_directions', pay);
       await call('dss_apply_feedback', { directionId: 'direction-a', feedback: '답답해' });
       const first = await call('dss_generate_system', { directionId: 'direction-a' });
-      const again = await call('dss_generate_system', { prompt: '문구만 다듬어줘', systemName: '한결 페이' });
+      const again = await call('dss_generate_system', {
+        prompt: '문구만 다듬어줘',
+        systemName: '한결 페이',
+      });
       expect([first.feedbackApplied, again.feedbackApplied]).toEqual([true, true]);
       expect(again.spec.tokens).toEqual(first.spec.tokens);
       const other = await call('dss_generate_system', { directionId: 'direction-b' });
@@ -3239,22 +3620,44 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     };
     try {
       await call('dss_generate_system', { prompt: 'Modern web design system' });
-      await call('dss_propose_directions', { prompt: '핀테크 송금 앱', domain: 'fintech', locale: 'ko-KR', systemName: 'Xpay' });
+      await call('dss_propose_directions', {
+        prompt: '핀테크 송금 앱',
+        domain: 'fintech',
+        locale: 'ko-KR',
+        systemName: 'Xpay',
+      });
       await call('dss_generate_system', { directionId: 'direction-a' });
       await call('dss_apply_feedback', { feedback: '답답해' });
       const withFeedback = await call('dss_generate_system', { systemName: 'Xpay' });
-      const other = await call('dss_generate_system', { systemName: 'Xpay', directionId: 'direction-b' });
-      const back = await call('dss_generate_system', { systemName: 'Xpay', directionId: 'direction-a' });
-      expect([withFeedback['feedbackApplied'], other['feedbackApplied'], back['feedbackApplied']]).toEqual([true, false, true]);
+      const other = await call('dss_generate_system', {
+        systemName: 'Xpay',
+        directionId: 'direction-b',
+      });
+      const back = await call('dss_generate_system', {
+        systemName: 'Xpay',
+        directionId: 'direction-a',
+      });
+      expect([
+        withFeedback['feedbackApplied'],
+        other['feedbackApplied'],
+        back['feedbackApplied'],
+      ]).toEqual([true, false, true]);
       expect(back['spec'].tokens).toEqual(withFeedback['spec'].tokens);
 
       const renamed = await call('dss_generate_system', { systemName: 'Newname' });
-      expect([renamed['spec'].metadata.domain, renamed['appliedDirectionId']]).toEqual(['fintech', 'direction-a']);
+      expect([renamed['spec'].metadata.domain, renamed['appliedDirectionId']]).toEqual([
+        'fintech',
+        'direction-a',
+      ]);
       expect(renamed['spec'].tokens).toEqual(back['spec'].tokens);
 
       const folders = [];
       for (const projectId of ['team.a', 'team-a', 'Team-A']) {
-        folders.push((await call('dss_generate_system', { prompt: 'x', brief: { projectId } }))['outputDir'].toLowerCase());
+        folders.push(
+          (await call('dss_generate_system', { prompt: 'x', brief: { projectId } }))[
+            'outputDir'
+          ].toLowerCase(),
+        );
       }
       expect(new Set(folders).size).toBe(3);
     } finally {
@@ -3272,17 +3675,36 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       return res.structuredContent as Record<string, any>;
     };
     try {
-      const brief = { prompt: '브랜드명: 한결 페이 정산 앱', domain: 'fintech', locale: 'ko-KR', systemName: '한결 페이' };
+      const brief = {
+        prompt: '브랜드명: 한결 페이 정산 앱',
+        domain: 'fintech',
+        locale: 'ko-KR',
+        systemName: '한결 페이',
+      };
       await call('dss_propose_directions', brief);
-      expect((await call('dss_generate_system', { directionId: 'direction-a' }))['systemName']).toBe('한결 페이');
+      expect(
+        (await call('dss_generate_system', { directionId: 'direction-a' }))['systemName'],
+      ).toBe('한결 페이');
       await call('dss_generate_system', { systemName: 'Foo' });
       expect((await call('dss_generate_system', {}))['systemName']).toBe('Foo');
 
       const plain = await call('dss_generate_system', { systemName: '한결 페이' });
       const feedback = await call('dss_apply_feedback', { feedback: '답답해' });
-      await call('dss_record_decision', { title: 'Keep it', purpose: 'Test', chosen: 'Yes', alternatives: [] });
+      await call('dss_record_decision', {
+        title: 'Keep it',
+        purpose: 'Test',
+        chosen: 'Yes',
+        alternatives: [],
+      });
       await call('dss_edit_ssot', {
-        edits: [{ propertyPath: 'tokens.color-brand-primary', value: '#0F4C81', channel: 'studio', rationale: 'Test' }],
+        edits: [
+          {
+            propertyPath: 'tokens.color-brand-primary',
+            value: '#0F4C81',
+            channel: 'studio',
+            rationale: 'Test',
+          },
+        ],
       });
       const improved = await call('dss_generate_system', { systemName: '한결 페이' });
       expect(improved['feedbackApplied']).toBe(true);
@@ -3291,16 +3713,39 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       const rolledBack = await call('dss_generate_system', { systemName: '한결 페이' });
       expect(rolledBack['feedbackApplied']).toBe(false);
       expect(rolledBack['spec'].tokens).toEqual(plain['spec'].tokens);
-      await call('dss_history_rollback', { action: 'rollback', targetRevision: feedback['revision'] });
-      expect((await call('dss_generate_system', { systemName: '한결 페이' }))['spec'].tokens).toEqual(improved['spec'].tokens);
+      await call('dss_history_rollback', {
+        action: 'rollback',
+        targetRevision: feedback['revision'],
+      });
+      expect(
+        (await call('dss_generate_system', { systemName: '한결 페이' }))['spec'].tokens,
+      ).toEqual(improved['spec'].tokens);
 
       await call('dss_propose_directions', brief);
-      await call('dss_history_rollback', { action: 'rollback', targetRevision: feedback['revision'] });
-      expect((await call('dss_generate_system', { systemName: '한결 페이', directionId: 'direction-a' }))['feedbackApplied']).toBe(false);
+      await call('dss_history_rollback', {
+        action: 'rollback',
+        targetRevision: feedback['revision'],
+      });
+      expect(
+        (
+          await call('dss_generate_system', { systemName: '한결 페이', directionId: 'direction-a' })
+        )['feedbackApplied'],
+      ).toBe(false);
 
-      const remix = await call('dss_remix_directions', { atmosphereFrom: 'direction-a', buttonsFrom: 'direction-b' });
-      await call('dss_propose_directions', { prompt: 'Learning', domain: 'education', locale: 'en-US', systemName: 'Learn' });
-      const borrowed = await call('dss_generate_system', { systemName: 'Learn', directionId: remix['candidate'].id });
+      const remix = await call('dss_remix_directions', {
+        atmosphereFrom: 'direction-a',
+        buttonsFrom: 'direction-b',
+      });
+      await call('dss_propose_directions', {
+        prompt: 'Learning',
+        domain: 'education',
+        locale: 'en-US',
+        systemName: 'Learn',
+      });
+      const borrowed = await call('dss_generate_system', {
+        systemName: 'Learn',
+        directionId: remix['candidate'].id,
+      });
       expect(borrowed['appliedDirectionId']).toBe(remix['candidate'].id);
     } finally {
       await server.close();
@@ -3314,7 +3759,10 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     type Call = (tool: string, args: Record<string, unknown>) => Promise<Record<string, any>>;
     const withSession = async (body: (call: Call) => Promise<void>) => {
       run += 1;
-      const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, `state-${run}`) });
+      const server = createMcpServer({
+        workspaceRoot: tmp,
+        stateDir: path.join(tmp, `state-${run}`),
+      });
       try {
         await body(async (tool, args) => {
           const res = await server.callTool(tool, args);
@@ -3335,33 +3783,64 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       await call('dss_generate_system', { ...fintech, systemName: 'Beta' });
       await rollback(call, revision);
       await call('dss_apply_feedback', { feedback: '답답해' });
-      expect((await call('dss_generate_system', { systemName: 'Beta' }))['feedbackApplied']).toBe(false);
-      expect((await call('dss_generate_system', { systemName: 'Alpha' }))['feedbackApplied']).toBe(true);
+      expect((await call('dss_generate_system', { systemName: 'Beta' }))['feedbackApplied']).toBe(
+        false,
+      );
+      expect((await call('dss_generate_system', { systemName: 'Alpha' }))['feedbackApplied']).toBe(
+        true,
+      );
       await rollback(call, revision);
-      expect((await call('dss_generate_system', { systemName: 'Alpha' }))['feedbackApplied']).toBe(false);
+      expect((await call('dss_generate_system', { systemName: 'Alpha' }))['feedbackApplied']).toBe(
+        false,
+      );
     });
     await withSession(async (call) => {
       await call('dss_propose_directions', { ...fintech, systemName: 'Alpha' });
-      const preview = await call('dss_apply_feedback', { directionId: 'direction-a', feedback: '답답해' });
-      await call('dss_propose_directions', { ...fintech, domain: 'healthcare', systemName: 'Beta' });
+      const preview = await call('dss_apply_feedback', {
+        directionId: 'direction-a',
+        feedback: '답답해',
+      });
+      await call('dss_propose_directions', {
+        ...fintech,
+        domain: 'healthcare',
+        systemName: 'Beta',
+      });
       await rollback(call, preview['revision']);
       await call('dss_apply_feedback', { feedback: '좀 더 쫀득하게' });
       const beta = await call('dss_generate_system', { systemName: 'Beta' });
       expect([beta['appliedDirectionId'], beta['feedbackApplied']]).toEqual(['direction-c', false]);
       const alpha = await call('dss_generate_system', { systemName: 'Alpha' });
-      expect([alpha['appliedDirectionId'], alpha['feedbackApplied']]).toEqual(['direction-a', true]);
+      expect([alpha['appliedDirectionId'], alpha['feedbackApplied']]).toEqual([
+        'direction-a',
+        true,
+      ]);
       const ids = alpha['spec'].decisions.map((d: { id: string }) => d.id);
       expect(new Set(ids).size).toBe(ids.length);
     });
     await withSession(async (call) => {
-      await call('dss_generate_system', { prompt: 'x', domain: 'universal', locale: 'en-US', systemName: 'Acme' });
-      await call('dss_propose_directions', { prompt: 'y', domain: 'healthcare', locale: 'ja-JP', systemName: 'Acme' });
-      for (const args of [{ systemName: 'Acme' }, { prompt: '' }, { brief: {} }, { brief: { name: 'New' } }]) {
+      await call('dss_generate_system', {
+        prompt: 'x',
+        domain: 'universal',
+        locale: 'en-US',
+        systemName: 'Acme',
+      });
+      await call('dss_propose_directions', {
+        prompt: 'y',
+        domain: 'healthcare',
+        locale: 'ja-JP',
+        systemName: 'Acme',
+      });
+      for (const args of [
+        { systemName: 'Acme' },
+        { prompt: '' },
+        { brief: {} },
+        { brief: { name: 'New' } },
+      ]) {
         const made = await call('dss_generate_system', args);
-        expect([made['spec'].metadata.domain, made['appliedDirectionId']], JSON.stringify(args)).toEqual([
-          'healthcare',
-          'direction-c',
-        ]);
+        expect(
+          [made['spec'].metadata.domain, made['appliedDirectionId']],
+          JSON.stringify(args),
+        ).toEqual(['healthcare', 'direction-c']);
       }
     });
   }, 45_000);
@@ -3373,7 +3852,10 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     type Call = (tool: string, args: Record<string, unknown>) => Promise<Record<string, any>>;
     const withSession = async (body: (call: Call) => Promise<void>) => {
       run += 1;
-      const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, `state-${run}`) });
+      const server = createMcpServer({
+        workspaceRoot: tmp,
+        stateDir: path.join(tmp, `state-${run}`),
+      });
       try {
         await body(async (tool, args) => {
           const res = await server.callTool(tool, args);
@@ -3389,14 +3871,25 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     await withSession(async (call) => {
       await call('dss_propose_directions', pay);
       await call('dss_generate_system', { directionId: 'direction-a' });
-      await call('dss_propose_directions', { prompt: '게임 상점', domain: 'game', locale: 'ko-KR', systemName: '노바' });
-      const nova = await call('dss_generate_system', { directionId: 'direction-b', prompt: '결제 화면을 더 강조해줘' });
+      await call('dss_propose_directions', {
+        prompt: '게임 상점',
+        domain: 'game',
+        locale: 'ko-KR',
+        systemName: '노바',
+      });
+      const nova = await call('dss_generate_system', {
+        directionId: 'direction-b',
+        prompt: '결제 화면을 더 강조해줘',
+      });
       expect([nova['systemName'], nova['spec'].metadata.domain]).toEqual(['노바', 'game']);
     });
     await withSession(async (call) => {
       await call('dss_propose_directions', { prompt: 'Modern web design system' });
       await call('dss_propose_directions', pay);
-      const calmer = await call('dss_generate_system', { directionId: 'direction-b', prompt: 'Make it calmer' });
+      const calmer = await call('dss_generate_system', {
+        directionId: 'direction-b',
+        prompt: 'Make it calmer',
+      });
       expect(calmer['systemName']).toBe('한결 페이');
     });
     await withSession(async (call) => {
@@ -3409,7 +3902,10 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         locale: 'ko-KR',
         prompt: 'Fintech settlement dashboard',
       });
-      expect([byLocale['spec'].metadata.domain, byLocale['spec'].metadata.locale]).toEqual(['fintech', 'ko-KR']);
+      expect([byLocale['spec'].metadata.domain, byLocale['spec'].metadata.locale]).toEqual([
+        'fintech',
+        'ko-KR',
+      ]);
       const byDomain = await call('dss_generate_system', {
         systemName: 'Acme',
         domain: 'fintech',

@@ -21,10 +21,7 @@ import type {
   ReleaseManifest,
   ZipInputEntry,
 } from './types.js';
-import {
-  DETERMINISTIC_ZIP_TIMESTAMP_ISO,
-  writeDeterministicZip,
-} from './zip-builder.js';
+import { DETERMINISTIC_ZIP_TIMESTAMP_ISO, writeDeterministicZip } from './zip-builder.js';
 
 const KNOWLEDGE_VERSION = '1.0.0';
 
@@ -242,7 +239,10 @@ function buildBothHostsOnce(
   version: string,
   targetDir: string,
   bundledArtifacts: readonly BundledRuntimeArtifact[],
-): Record<PluginTargetHost, { zipPath: string; sha256: string; sizeBytes: number; fileCount: number; entries: string[] }> {
+): Record<
+  PluginTargetHost,
+  { zipPath: string; sha256: string; sizeBytes: number; fileCount: number; entries: string[] }
+> {
   const hosts: PluginTargetHost[] = ['claude', 'codex'];
   const out = {} as Record<
     PluginTargetHost,
@@ -279,9 +279,7 @@ export async function buildReleaseArtifacts(
   const outputDir = path.resolve(
     options.outputDir ?? path.join(workspaceRoot, 'dist', 'releases', `v${version}`),
   );
-  const docsReleaseDir = options.docsReleaseDir
-    ? path.resolve(options.docsReleaseDir)
-    : undefined;
+  const docsReleaseDir = options.docsReleaseDir ? path.resolve(options.docsReleaseDir) : undefined;
   const verifyReproducibility = options.verifyReproducibility ?? true;
 
   if (options.syncPluginIcons ?? true) {

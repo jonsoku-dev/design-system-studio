@@ -3,8 +3,8 @@ import path from 'node:path';
 import readline from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import type { FigmaPermissionPolicy } from '@dss/integrations';
-import { createMcpServer, MCP_SERVER_NAME, MCP_SERVER_VERSION, runMcpStdio } from './server.js';
 import type { StudioModuleLoader } from './runtime-paths.js';
+import { createMcpServer, MCP_SERVER_NAME, MCP_SERVER_VERSION, runMcpStdio } from './server.js';
 import {
   isDisallowedHumanApprovalActor,
   isNonHumanPublishActor,
@@ -129,8 +129,7 @@ export interface RunCliOptions {
 
 function isInteractiveTtyPair(input: Readable, output: Writable): boolean {
   return Boolean(
-    (input as { isTTY?: boolean }).isTTY === true &&
-      (output as { isTTY?: boolean }).isTTY === true,
+    (input as { isTTY?: boolean }).isTTY === true && (output as { isTTY?: boolean }).isTTY === true,
   );
 }
 
@@ -242,7 +241,10 @@ export async function runCli(
           knowledgeDir,
         });
         if (res.isError) {
-          writeJson(stderr, res.structuredContent ?? { error: res.content[0]?.text ?? 'Tool error' });
+          writeJson(
+            stderr,
+            res.structuredContent ?? { error: res.content[0]?.text ?? 'Tool error' },
+          );
           return 1;
         }
         // Single-line JSON output so child process launchers can parse the readiness line immediately
@@ -354,7 +356,10 @@ export async function runCli(
             strictImplementedDocs: getBoolFlag(flags, 'strict'),
           });
         }
-        writeOut(stderr, `Error: unknown graph subcommand "${sub}". Use status|query|impact|consistency.`);
+        writeOut(
+          stderr,
+          `Error: unknown graph subcommand "${sub}". Use status|query|impact|consistency.`,
+        );
         return 1;
       }
 
@@ -385,7 +390,10 @@ export async function runCli(
             notes: getStringFlag(flags, 'notes'),
           });
         }
-        writeOut(stderr, `Error: unknown benchmark subcommand "${sub}". Use list|compare|register.`);
+        writeOut(
+          stderr,
+          `Error: unknown benchmark subcommand "${sub}". Use list|compare|register.`,
+        );
         return 1;
       }
 
@@ -446,7 +454,8 @@ export async function runCli(
           const decidedBy = getStringFlag(flags, 'decided-by')?.trim() ?? '';
           let humanApprovalToken = getStringFlag(flags, 'human-token');
           const isTty =
-            options.isInteractiveTty ?? isInteractiveTtyPair(options.stdin ?? process.stdin, stdout);
+            options.isInteractiveTty ??
+            isInteractiveTtyPair(options.stdin ?? process.stdin, stdout);
           if (
             !humanApprovalToken &&
             nextStatus &&
@@ -485,7 +494,10 @@ export async function runCli(
             candidateVersion: getStringFlag(flags, 'candidate-version'),
           });
         }
-        writeOut(stderr, `Error: unknown improve subcommand "${sub}". Use scan|report|decide|metrics.`);
+        writeOut(
+          stderr,
+          `Error: unknown improve subcommand "${sub}". Use scan|report|decide|metrics.`,
+        );
         return 1;
       }
 
@@ -524,7 +536,8 @@ export async function runCli(
           versions: versionsRaw ? (JSON.parse(versionsRaw) as unknown[]) : filePayload['versions'],
           tasks: tasksRaw ? (JSON.parse(tasksRaw) as unknown[]) : filePayload['tasks'],
           historyFilePath: getStringFlag(flags, 'history-file') ?? filePayload['historyFilePath'],
-          qualityTolerance: getNumberFlag(flags, 'quality-tolerance') ?? filePayload['qualityTolerance'],
+          qualityTolerance:
+            getNumberFlag(flags, 'quality-tolerance') ?? filePayload['qualityTolerance'],
         });
       }
 
@@ -567,7 +580,9 @@ export async function runCli(
             target: getStringFlag(flags, 'target'),
             mode: getStringFlag(flags, 'mode') ?? 'after',
             strict: getBoolFlag(flags, 'strict'),
-            evidence: evidenceRaw ? (JSON.parse(evidenceRaw) as Record<string, unknown>) : undefined,
+            evidence: evidenceRaw
+              ? (JSON.parse(evidenceRaw) as Record<string, unknown>)
+              : undefined,
             waivers: waiversRaw ? (JSON.parse(waiversRaw) as unknown[]) : undefined,
           });
         }
@@ -655,7 +670,8 @@ export async function runCli(
 
           if (allowPublicPrivateOverride) {
             const isTty =
-              options.isInteractiveTty ?? isInteractiveTtyPair(options.stdin ?? process.stdin, stdout);
+              options.isInteractiveTty ??
+              isInteractiveTtyPair(options.stdin ?? process.stdin, stdout);
             if (
               !confirmationToken &&
               userExplicitlyApproved &&
@@ -734,7 +750,8 @@ export async function runCli(
           // Accept ONLY either a pre-issued single-use --confirmation-token persisted in stateDir
           // OR true interactive human TTY confirmation (with a valid human approvedBy).
           const isTty =
-            options.isInteractiveTty ?? isInteractiveTtyPair(options.stdin ?? process.stdin, stdout);
+            options.isInteractiveTty ??
+            isInteractiveTtyPair(options.stdin ?? process.stdin, stdout);
           if (
             !confirmationToken &&
             !dryRun &&
@@ -778,12 +795,18 @@ export async function runCli(
             confirmationToken,
           });
         }
-        writeOut(stderr, `Error: unknown npm-publish subcommand "${sub}". Use prepare|dry-run|publish.`);
+        writeOut(
+          stderr,
+          `Error: unknown npm-publish subcommand "${sub}". Use prepare|dry-run|publish.`,
+        );
         return 1;
       }
 
       default:
-        writeOut(stderr, `Error: unknown command "${command}". Run "help" to see available commands.`);
+        writeOut(
+          stderr,
+          `Error: unknown command "${command}". Run "help" to see available commands.`,
+        );
         return 1;
     }
   } finally {

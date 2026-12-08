@@ -156,9 +156,7 @@ function classifyWorkerRole(worker: OrcaWorkerReceipt): 'worker' | 'review' {
   return 'worker';
 }
 
-export function auditOrcaRunGovernance(
-  input: OrcaGovernanceAuditInput,
-): OrcaGovernanceAuditReport {
+export function auditOrcaRunGovernance(input: OrcaGovernanceAuditInput): OrcaGovernanceAuditReport {
   const auditedAt = input.auditedAt ?? new Date().toISOString();
   const expectedWorkerModel = input.expectedWorkerModel ?? DEFAULT_WORKER_MODEL;
   const expectedReviewModel = input.expectedReviewModel ?? DEFAULT_REVIEW_MODEL;
@@ -222,7 +220,7 @@ export function auditOrcaRunGovernance(
         agent !== expectedWorkerModel &&
         allowedSupplementalReviewModels.has(agent);
       const isAllowedReviewModel = isPrimaryReviewModel || isSupplementalReviewModel;
-      const dirtyCount = raw.worktreeDirtyCount ?? (raw.worktreeStatusShort?.length ?? 0);
+      const dirtyCount = raw.worktreeDirtyCount ?? raw.worktreeStatusShort?.length ?? 0;
       const isCleanWorktree =
         raw.worktreeDirtyCount !== undefined
           ? raw.worktreeDirtyCount === 0
@@ -287,14 +285,10 @@ export function auditOrcaRunGovernance(
     agent !== expectedWorkerModel &&
     allowedSupplementalReviewModels.has(agent);
 
-  const hasPrimaryNonAntigravityReviewer = reviewWorkers.some((w) =>
-    isPrimaryReviewAgent(w.agent),
-  );
+  const hasPrimaryNonAntigravityReviewer = reviewWorkers.some((w) => isPrimaryReviewAgent(w.agent));
   const allReviewersUseAllowedModels =
     reviewWorkers.length > 0 &&
-    reviewWorkers.every(
-      (w) => isPrimaryReviewAgent(w.agent) || isSupplementalReviewAgent(w.agent),
-    );
+    reviewWorkers.every((w) => isPrimaryReviewAgent(w.agent) || isSupplementalReviewAgent(w.agent));
   const distinctNonAntigravityModel =
     hasPrimaryNonAntigravityReviewer && allReviewersUseAllowedModels;
   const reviewWorktreeClean =

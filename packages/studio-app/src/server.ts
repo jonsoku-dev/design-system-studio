@@ -1,14 +1,9 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import {
-  createServer,
-  type IncomingMessage,
-  type Server,
-  type ServerResponse,
-} from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { URL } from 'node:url';
-import type { ChannelChangeInput } from '@dss/core-graph';
 import { PrivacyIsolationError } from '@dss/benchmark-pipeline';
+import type { ChannelChangeInput } from '@dss/core-graph';
 import {
   ReferencePathTraversalError,
   ReferenceSizeLimitError,
@@ -16,14 +11,14 @@ import {
 } from '@dss/design-intelligence';
 import { ExtensionConflictError, PermissionDeniedError } from '@dss/integrations';
 import {
+  type CohortMetricsSnapshot,
   ExternalProjectNotOptedInError,
   InvalidApprovalTransitionError,
+  isTelemetrySignalType,
   ScopeIsolationError,
   ScopePermissionDeniedError,
   SeparationOfPowersError,
   TELEMETRY_SIGNAL_TYPES,
-  isTelemetrySignalType,
-  type CohortMetricsSnapshot,
 } from '@dss/self-improvement';
 import { StudioStateStore } from './state-store.js';
 import type {
@@ -92,9 +87,7 @@ function safeTokenEquals(provided: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-async function readJsonBody<T extends Record<string, unknown>>(
-  req: IncomingMessage,
-): Promise<T> {
+async function readJsonBody<T extends Record<string, unknown>>(req: IncomingMessage): Promise<T> {
   const chunks: Buffer[] = [];
   let total = 0;
 
@@ -245,10 +238,8 @@ export async function startStudioServer(
   options: StudioServerOptions & { allowNonLoopback?: boolean },
 ): Promise<StudioServerHandle> {
   const host = options.host ?? '127.0.0.1';
-  const formattedHost =
-    host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
-  const listenHost =
-    host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
+  const formattedHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+  const listenHost = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
   const normalizedRequestedHost = host.trim().toLowerCase();
   if (!options.allowNonLoopback && !LOOPBACK_HOSTS.has(normalizedRequestedHost)) {
     throw new Error(
@@ -300,11 +291,7 @@ export async function startStudioServer(
   const registerAllowedLoopbackPort = (port: number): void => {
     allowedHosts.clear();
     allowedOrigins.clear();
-    const candidates = new Set<string>([
-      `127.0.0.1:${port}`,
-      `localhost:${port}`,
-      `[::1]:${port}`,
-    ]);
+    const candidates = new Set<string>([`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`]);
     const normalizedHost = host.trim().toLowerCase();
     if (normalizedHost) {
       const hostWithBrackets =
@@ -321,10 +308,7 @@ export async function startStudioServer(
 
   const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-  const assertStudioSessionAuth = (
-    req: IncomingMessage,
-    pathname: string,
-  ): void => {
+  const assertStudioSessionAuth = (req: IncomingMessage, pathname: string): void => {
     const rawSessionHeader = req.headers['x-dss-studio-session'];
     const headerVal = Array.isArray(rawSessionHeader)
       ? (rawSessionHeader[0] ?? '').trim()
@@ -387,18 +371,15 @@ export async function startStudioServer(
     const rawOrigin = req.headers.origin;
     let hasValidSameOrigin = false;
     if (rawOrigin !== undefined) {
-      const originVal = Array.isArray(rawOrigin) ? rawOrigin[0] ?? '' : rawOrigin;
+      const originVal = Array.isArray(rawOrigin) ? (rawOrigin[0] ?? '') : rawOrigin;
       if (!allowedOrigins.has(originVal.trim().toLowerCase())) {
-        throw new HttpBoundaryError(
-          403,
-          `Forbidden cross-origin Origin header "${originVal}".`,
-        );
+        throw new HttpBoundaryError(403, `Forbidden cross-origin Origin header "${originVal}".`);
       }
       hasValidSameOrigin = true;
     } else if (STATE_CHANGING_METHODS.has(method)) {
       const rawReferer = req.headers.referer;
       if (rawReferer !== undefined) {
-        const refererVal = Array.isArray(rawReferer) ? rawReferer[0] ?? '' : rawReferer;
+        const refererVal = Array.isArray(rawReferer) ? (rawReferer[0] ?? '') : rawReferer;
         let refererOrigin = '';
         try {
           refererOrigin = new URL(refererVal).origin.toLowerCase();

@@ -1,11 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  CohortMetricsTracker,
-  compareCohortMetrics,
   type CohortComparisonReport,
-  type CohortMetricValues,
   type CohortMetricsSnapshot,
+  CohortMetricsTracker,
+  type CohortMetricValues,
+  compareCohortMetrics,
 } from './cohort-metrics.js';
 
 export interface CohortTaskOutcome {
@@ -141,7 +141,13 @@ function normalizeOutcome(
       : 0;
   const requirementSatisfaction =
     partial.requirementSatisfaction !== undefined
-      ? assertFiniteNumber(partial.requirementSatisfaction, 'requirementSatisfaction', context, 0, 1)
+      ? assertFiniteNumber(
+          partial.requirementSatisfaction,
+          'requirementSatisfaction',
+          context,
+          0,
+          1,
+        )
       : passed
         ? 1
         : 0;
@@ -178,9 +184,7 @@ function normalizeOutcome(
   };
 }
 
-function aggregateVersionMetrics(
-  records: readonly CohortTaskExecutionRecord[],
-): {
+function aggregateVersionMetrics(records: readonly CohortTaskExecutionRecord[]): {
   metrics: CohortMetricValues;
   taskPassRate: number;
   avgA11yScore: number;
@@ -191,8 +195,7 @@ function aggregateVersionMetrics(
   const sum = (fn: (o: Required<CohortTaskOutcome>) => number): number =>
     records.reduce((acc, rec) => acc + fn(rec.outcome), 0);
 
-  const avg = (fn: (o: Required<CohortTaskOutcome>) => number): number =>
-    roundMetric(sum(fn) / n);
+  const avg = (fn: (o: Required<CohortTaskOutcome>) => number): number => roundMetric(sum(fn) / n);
 
   const metrics: CohortMetricValues = {
     blindEvalScore: avg((o) => o.blindEvalScore),
@@ -296,9 +299,7 @@ export async function runMultiVersionCohortEvaluation(
       version: versionSpec.version,
       taskSetId: options.taskSetId,
       taskCount: options.tasks.length,
-      recordedAt:
-        versionSpec.recordedAt ??
-        new Date(Date.now() + vi).toISOString(),
+      recordedAt: versionSpec.recordedAt ?? new Date(Date.now() + vi).toISOString(),
       metrics: aggregated.metrics,
       notes: versionSpec.notes ?? versionSpec.label,
     };
@@ -332,13 +333,9 @@ export async function runMultiVersionCohortEvaluation(
     );
   }
 
-  const overallComparison = compareCohortMetrics(
-    snapshots[0]!,
-    snapshots[snapshots.length - 1]!,
-    {
-      qualityTolerance: options.qualityTolerance,
-    },
-  );
+  const overallComparison = compareCohortMetrics(snapshots[0]!, snapshots[snapshots.length - 1]!, {
+    qualityTolerance: options.qualityTolerance,
+  });
 
   return {
     ...overallComparison,

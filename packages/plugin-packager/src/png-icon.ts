@@ -97,9 +97,7 @@ export interface DeterministicIconOptions {
  * Generates a deterministic 512x512 RGBA PNG geometric icon for Design System Studio
  * using only Node built-in `node:zlib` (zero external image dependencies).
  */
-export function generateDeterministicPluginIconPng(
-  options: DeterministicIconOptions = {},
-): Buffer {
+export function generateDeterministicPluginIconPng(options: DeterministicIconOptions = {}): Buffer {
   const size = options.size ?? 512;
   const accent = options.accent ?? 'claude';
   const rowStride = 1 + size * 4;
@@ -207,7 +205,12 @@ export function generateDeterministicPluginIconPng(
           }
           if (dNode < node.r + 1.0) {
             const fillCov = Math.max(0, Math.min(1, (node.r + 1.0 - dNode) / 2.0));
-            pixel = blendPixel(pixel, [node.fill[0], node.fill[1], node.fill[2], clampByte(fillCov * 255)]);
+            pixel = blendPixel(pixel, [
+              node.fill[0],
+              node.fill[1],
+              node.fill[2],
+              clampByte(fillCov * 255),
+            ]);
           }
           const innerDot = node.r * 0.38;
           if (dNode < innerDot + 1.0) {

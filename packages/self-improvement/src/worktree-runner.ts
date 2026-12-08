@@ -16,15 +16,15 @@ import os from 'node:os';
 import path from 'node:path';
 import type { GraphUrn } from '@dss/core-graph';
 import {
-  buildApprovalReport,
   type ApprovalReport,
+  buildApprovalReport,
   type CodeDiffSummary,
 } from './approval-report.js';
 import {
   assertNoGovernanceTampering,
   assertSeparationOfPowers,
-  GovernanceTamperError,
   type GovernanceActorRecord,
+  GovernanceTamperError,
 } from './governance.js';
 import type { CrossLocaleCheckRow, ProactiveDefectFinding } from './loop.js';
 
@@ -126,11 +126,13 @@ const PROTECTED_WORKTREE_BUILD_PATTERNS: ReadonlyArray<{ pattern: RegExp; reason
   },
   {
     pattern: /(^|\/)tsconfig[^/]*\.json$/i,
-    reason: 'TypeScript configuration (tsconfig*.json) cannot be modified by isolated worktree experiments.',
+    reason:
+      'TypeScript configuration (tsconfig*.json) cannot be modified by isolated worktree experiments.',
   },
   {
     pattern: /(^|\/)vitest\.config[^/]*$/i,
-    reason: 'Test runner configuration (vitest.config*) cannot be modified by isolated worktree experiments.',
+    reason:
+      'Test runner configuration (vitest.config*) cannot be modified by isolated worktree experiments.',
   },
   {
     pattern: /(^|\/)(\.cargo(\/|$)|cargo[^/]*)$/i,
@@ -138,7 +140,8 @@ const PROTECTED_WORKTREE_BUILD_PATTERNS: ReadonlyArray<{ pattern: RegExp; reason
   },
   {
     pattern: /(^|\/)\.git[^/]*(\/|$)/i,
-    reason: 'Git metadata and configuration (.git*) cannot be modified by isolated worktree experiments.',
+    reason:
+      'Git metadata and configuration (.git*) cannot be modified by isolated worktree experiments.',
   },
 ];
 
@@ -517,7 +520,9 @@ function collectRepoGitConfigNeutralizationEntries(
       const rawKey = newlineIdx === -1 ? entry : entry.slice(0, newlineIdx);
       if (!rawKey) continue;
 
-      const remoteMatch = /^remote\.(.+)\.(uploadpack|receivepack|proxy|vcs|promisor)$/i.exec(rawKey);
+      const remoteMatch = /^remote\.(.+)\.(uploadpack|receivepack|proxy|vcs|promisor)$/i.exec(
+        rawKey,
+      );
       if (remoteMatch?.[1]) {
         const name = remoteMatch[1];
         overrides.set(`remote.${name}.uploadpack`, '');
@@ -748,7 +753,8 @@ function assertWorktreeGitFileUnmodified(
         {
           surface: 'path',
           value: '.git',
-          reason: 'Worktree .git metadata replaced with symlink/directory during test execution (H1 tamper guard).',
+          reason:
+            'Worktree .git metadata replaced with symlink/directory during test execution (H1 tamper guard).',
         },
       ],
     );
@@ -837,11 +843,14 @@ function collectObservedWorktreeDirtyPaths(worktreeDir: string, repoRoot?: strin
   };
 
   // git status --porcelain -z -uall reports all modified, deleted, renamed, copied, and untracked files
-  const porcelainZ = runHardenedGit(['status', '--porcelain', '-z', '-uall', '--ignore-submodules=all'], {
-    cwd: worktreeDir,
-    repoRoot,
-    stdio: 'pipe',
-  });
+  const porcelainZ = runHardenedGit(
+    ['status', '--porcelain', '-z', '-uall', '--ignore-submodules=all'],
+    {
+      cwd: worktreeDir,
+      repoRoot,
+      stdio: 'pipe',
+    },
+  );
   const tokens = porcelainZ.split('\0');
   for (let i = 0; i < tokens.length; i += 1) {
     const entry = tokens[i];
@@ -860,7 +869,14 @@ function collectObservedWorktreeDirtyPaths(worktreeDir: string, repoRoot?: strin
   // Also check git diff --no-ext-diff --no-textconv --ignore-submodules=all --name-only (unstaged & staged) as defense in depth
   for (const diffArgs of [
     ['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all', '--name-only'],
-    ['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all', '--cached', '--name-only'],
+    [
+      'diff',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--ignore-submodules=all',
+      '--cached',
+      '--name-only',
+    ],
   ]) {
     const diffOut = runHardenedGit(diffArgs, {
       cwd: worktreeDir,
@@ -993,11 +1009,9 @@ export function runIsolatedWorktreeExperiment(
         timeout: options.timeoutMs ?? 30_000,
         env: execEnv,
       });
-      exitCode =
-        typeof spawnRes.status === 'number' ? spawnRes.status : spawnRes.error ? 1 : 1;
+      exitCode = typeof spawnRes.status === 'number' ? spawnRes.status : spawnRes.error ? 1 : 1;
       stdout = spawnRes.stdout ?? '';
-      stderr =
-        (spawnRes.stderr ?? '') + (spawnRes.error ? `\n${spawnRes.error.message}` : '');
+      stderr = (spawnRes.stderr ?? '') + (spawnRes.error ? `\n${spawnRes.error.message}` : '');
       passed = exitCode === 0 && !spawnRes.error;
       syntaxValidated = passed;
     }
@@ -1014,8 +1028,8 @@ export function runIsolatedWorktreeExperiment(
     // H1: Pure-Node recursive diff of all files in tmpWorktree against pre-test snapshot
     const postFilesSnapshot = captureWorktreeFilesSnapshot(realWorktree);
     const pureNodeDirtyPaths = diffWorktreeFilesSnapshot(preFilesSnapshot, postFilesSnapshot);
-    const preGitObservedPaths = [...new Set([...touchedPaths, ...pureNodeDirtyPaths])].sort((a, b) =>
-      a.localeCompare(b),
+    const preGitObservedPaths = [...new Set([...touchedPaths, ...pureNodeDirtyPaths])].sort(
+      (a, b) => a.localeCompare(b),
     );
     assertNoProtectedWorktreeBuildPaths(preGitObservedPaths);
     assertNoGovernanceTampering({
@@ -1025,9 +1039,9 @@ export function runIsolatedWorktreeExperiment(
 
     // Defense in depth: after .git integrity and pure-Node tamper checks pass, collect hardened git status/diff
     const gitDirtyPaths = collectObservedWorktreeDirtyPaths(tmpWorktree, repoDir);
-    const observedTouchedPaths = [
-      ...new Set([...preGitObservedPaths, ...gitDirtyPaths]),
-    ].sort((a, b) => a.localeCompare(b));
+    const observedTouchedPaths = [...new Set([...preGitObservedPaths, ...gitDirtyPaths])].sort(
+      (a, b) => a.localeCompare(b),
+    );
     assertNoProtectedWorktreeBuildPaths(observedTouchedPaths);
     assertNoGovernanceTampering({
       touchedPaths: observedTouchedPaths,
@@ -1062,17 +1076,23 @@ export function runIsolatedWorktreeExperiment(
       // Best effort for untracked files
     }
 
-    const gitDiff = runHardenedGit(['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all'], {
-      cwd: tmpWorktree,
-      repoRoot: repoDir,
-      stdio: 'pipe',
-    });
+    const gitDiff = runHardenedGit(
+      ['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all'],
+      {
+        cwd: tmpWorktree,
+        repoRoot: repoDir,
+        stdio: 'pipe',
+      },
+    );
 
-    const numstat = runHardenedGit(['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all', '--numstat'], {
-      cwd: tmpWorktree,
-      repoRoot: repoDir,
-      stdio: 'pipe',
-    });
+    const numstat = runHardenedGit(
+      ['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all', '--numstat'],
+      {
+        cwd: tmpWorktree,
+        repoRoot: repoDir,
+        stdio: 'pipe',
+      },
+    );
 
     const diffSummary = parseNumstat(numstat, observedTouchedPaths);
     const locales = options.localesToCheck ?? DEFAULT_LOCALES;
@@ -1151,7 +1171,9 @@ export function runIsolatedWorktreeExperiment(
           'DRY-RUN ONLY: reproduction test was NOT executed; run local sandboxed test execution before human approval.',
           ...(syntaxValidated
             ? []
-            : ['Dry-run syntax validation failed; resolve syntax errors before running sandboxed tests.']),
+            : [
+                'Dry-run syntax validation failed; resolve syntax errors before running sandboxed tests.',
+              ]),
           'Cross-locale regression checks were skipped in dry-run mode and remain unverified.',
           'Requires human review/approval before merging outside isolated worktree (Q61/Q62).',
         ]

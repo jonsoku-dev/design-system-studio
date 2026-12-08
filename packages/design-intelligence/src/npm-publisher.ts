@@ -1,6 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { DesignSystemSpec } from '@dss/core-graph';
@@ -71,9 +80,7 @@ export function ensureSafeWriteRootDir(rootDir: string): string {
         );
       }
       if (!st.isDirectory()) {
-        throw new Error(
-          `Refusing to create directory over non-directory path: "${buildCursor}".`,
-        );
+        throw new Error(`Refusing to create directory over non-directory path: "${buildCursor}".`);
       }
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
@@ -156,9 +163,7 @@ export function assertSafeRegularWriteTarget(
     }
     const realProbe = realpathSync(probe);
     if (!isPathInsideCanonicalRoot(canonicalRoot, realProbe)) {
-      throw new Error(
-        `Resolved path "${realProbe}" escapes canonical root "${canonicalRoot}".`,
-      );
+      throw new Error(`Resolved path "${realProbe}" escapes canonical root "${canonicalRoot}".`);
     }
   }
 
@@ -167,9 +172,7 @@ export function assertSafeRegularWriteTarget(
   if (existsSync(parentDir)) {
     const realParent = realpathSync(parentDir);
     if (!isPathInsideCanonicalRoot(canonicalRoot, realParent)) {
-      throw new Error(
-        `Resolved parent "${realParent}" escapes canonical root "${canonicalRoot}".`,
-      );
+      throw new Error(`Resolved parent "${realParent}" escapes canonical root "${canonicalRoot}".`);
     }
   }
   return canonicalTarget;
@@ -659,7 +662,8 @@ const SECRET_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }> = [
   },
   {
     label: 'Credentialed database URL',
-    regex: /(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?):\/\/[^/\s:@]+:[^@\s]+@[^\s]+/i,
+    regex:
+      /(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?):\/\/[^/\s:@]+:[^@\s]+@[^\s]+/i,
   },
   { label: 'AWS access key', regex: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/ },
   { label: 'Azure Storage account key', regex: /\bAccountKey=[A-Za-z0-9+/=]{16,}/ },
@@ -1044,18 +1048,19 @@ function readBundleSpec(bundleDir: string): DesignSystemSpec | null {
 const FALLBACK_ALWAYS_IGNORED_DIRS = new Set(['.git', 'node_modules']);
 const FALLBACK_ALWAYS_IGNORED_FILES = new Set(['.DS_Store', 'Thumbs.db']);
 
-function listFilesRecursive(
-  dir: string,
-  baseDir: string,
-  skipDefaultIgnored = false,
-): string[] {
+function listFilesRecursive(dir: string, baseDir: string, skipDefaultIgnored = false): string[] {
   if (!existsSync(dir)) return [];
   const results: string[] = [];
-  const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
   for (const entry of entries) {
     if (skipDefaultIgnored) {
       if (entry.isDirectory() && FALLBACK_ALWAYS_IGNORED_DIRS.has(entry.name)) continue;
-      if (entry.isFile() && (FALLBACK_ALWAYS_IGNORED_FILES.has(entry.name) || entry.name.endsWith('.tgz'))) {
+      if (
+        entry.isFile() &&
+        (FALLBACK_ALWAYS_IGNORED_FILES.has(entry.name) || entry.name.endsWith('.tgz'))
+      ) {
         continue;
       }
     }
@@ -1193,7 +1198,9 @@ function tryNpmPackDryRunFiles(bundleDir: string): string[] | null {
     const first = parsed[0] as { files?: Array<{ path?: unknown }> } | undefined;
     if (!first || !Array.isArray(first.files)) return null;
     const paths = first.files
-      .map((entry) => (typeof entry?.path === 'string' ? entry.path.replace(/\\/g, '/').replace(/^\.\//, '') : ''))
+      .map((entry) =>
+        typeof entry?.path === 'string' ? entry.path.replace(/\\/g, '/').replace(/^\.\//, '') : '',
+      )
       .filter((p) => p.length > 0);
     return [...new Set(paths)].sort((a, b) => a.localeCompare(b));
   } catch {
@@ -1464,7 +1471,10 @@ function compileComponentsWithTypeScript(
     lib: ['lib.es2022.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'],
   };
 
-  const host = ts.createCompilerHost(compilerOptions) as Record<string, (...args: unknown[]) => unknown>;
+  const host = ts.createCompilerHost(compilerOptions) as Record<
+    string,
+    (...args: unknown[]) => unknown
+  >;
   const origFileExists = host['fileExists']?.bind(host);
   const origReadFile = host['readFile']?.bind(host);
   const origGetSourceFile = host['getSourceFile']?.bind(host);
@@ -1484,7 +1494,11 @@ function compileComponentsWithTypeScript(
     if (!isAllowedCompilerReadPath(f)) return undefined;
     return origReadFile ? origReadFile(fileName) : undefined;
   };
-  host['getSourceFile'] = (fileName: unknown, languageVersion: unknown, ...rest: unknown[]): unknown => {
+  host['getSourceFile'] = (
+    fileName: unknown,
+    languageVersion: unknown,
+    ...rest: unknown[]
+  ): unknown => {
     const f = String(fileName);
     if (!hasLocalReactTypes && f === shimVirtualPath) {
       return ts.createSourceFile(shimVirtualPath, AMBIENT_REACT_SHIM_DTS, languageVersion);
@@ -1554,7 +1568,11 @@ export function prepareNpmPackage(
     throw new Error(`Bundle directory does not exist: "${absDir}".`);
   }
   const safetyScan = scanBundleTreeForSafety(absDir);
-  if (safetyScan.absDirIsSymlink || safetyScan.scanFailed || safetyScan.symlinkRelPaths.length > 0) {
+  if (
+    safetyScan.absDirIsSymlink ||
+    safetyScan.scanFailed ||
+    safetyScan.symlinkRelPaths.length > 0
+  ) {
     const details =
       safetyScan.symlinkRelPaths.length > 0
         ? `symbolic link(s) detected: ${safetyScan.symlinkRelPaths.join(', ')}`
@@ -1705,7 +1723,11 @@ export function prepareNpmPackage(
       'Compilation skipped (skipCompile: true); run "npm run build" (with TypeScript or esbuild) before publishing.',
     );
   } else if (componentFiles.length > 0) {
-    const tsCompile = compileComponentsWithTypeScript(absDir, componentFiles, options.compilerResolver);
+    const tsCompile = compileComponentsWithTypeScript(
+      absDir,
+      componentFiles,
+      options.compilerResolver,
+    );
     if (tsCompile.ok) {
       compiled = true;
       compiledFiles = tsCompile.compiledFiles;
@@ -1721,7 +1743,11 @@ export function prepareNpmPackage(
       );
     } else {
       diagnostics = tsCompile.diagnostics;
-      const esbuildMod = tryLoadCompiler<EsbuildApiLike>('esbuild', absDir, options.compilerResolver);
+      const esbuildMod = tryLoadCompiler<EsbuildApiLike>(
+        'esbuild',
+        absDir,
+        options.compilerResolver,
+      );
       compiled = false;
       compiledFiles = [];
       compilerUsed = 'none-compiler-required';
@@ -2004,7 +2030,9 @@ export function planNpmPublish(
   }
 
   const manifestPackageName =
-    typeof pkg?.['name'] === 'string' && pkg['name'].trim().length > 0 ? pkg['name'].trim() : undefined;
+    typeof pkg?.['name'] === 'string' && pkg['name'].trim().length > 0
+      ? pkg['name'].trim()
+      : undefined;
   const requestedPackageName = options.packageName?.trim() || undefined;
   if (manifestPackageName && requestedPackageName && requestedPackageName !== manifestPackageName) {
     blockers.push(
@@ -2018,7 +2046,11 @@ export function planNpmPublish(
   const version =
     (typeof pkg?.['version'] === 'string' ? pkg['version'] : undefined) ?? spec?.version ?? '1.0.0';
 
-  const specVisibility = spec?.metadata?.['visibility'] as 'public' | 'personal' | 'private' | undefined;
+  const specVisibility = spec?.metadata?.['visibility'] as
+    | 'public'
+    | 'personal'
+    | 'private'
+    | undefined;
   let hasBundleDependencies = false;
   let hasBundledDependencies = false;
   if (pkg) {
@@ -2035,7 +2067,9 @@ export function planNpmPublish(
   const rawPublishConfig = pkg?.['publishConfig'];
   if (
     rawPublishConfig !== undefined &&
-    (typeof rawPublishConfig !== 'object' || rawPublishConfig === null || Array.isArray(rawPublishConfig))
+    (typeof rawPublishConfig !== 'object' ||
+      rawPublishConfig === null ||
+      Array.isArray(rawPublishConfig))
   ) {
     blockers.push('package.json publishConfig must be a plain object with allowlisted keys only.');
   }
@@ -2057,7 +2091,8 @@ export function planNpmPublish(
     }
   }
   const pkgRegistry =
-    typeof pkgPublishConfig?.['registry'] === 'string' && pkgPublishConfig['registry'].trim().length > 0
+    typeof pkgPublishConfig?.['registry'] === 'string' &&
+    pkgPublishConfig['registry'].trim().length > 0
       ? pkgPublishConfig['registry'].trim()
       : undefined;
   const requestedRegistry =
@@ -2102,7 +2137,8 @@ export function planNpmPublish(
     persistedVisibility === 'private' && options.allowPublicPrivateOverride !== true
       ? 'private'
       : (options.visibility ?? persistedVisibility);
-  const defaultAccess: 'public' | 'restricted' = effectiveVisibility === 'private' ? 'restricted' : 'public';
+  const defaultAccess: 'public' | 'restricted' =
+    effectiveVisibility === 'private' ? 'restricted' : 'public';
   const requestedAccess = options.access ?? defaultAccess;
   const access: 'public' | 'restricted' =
     effectiveVisibility === 'private' && options.allowPublicPrivateOverride !== true
@@ -2139,10 +2175,15 @@ export function planNpmPublish(
       'Source-to-dist verification failed: components/ directory is missing or contains no .ts/.tsx source files; cannot verify dist/ artifacts.',
     );
   } else {
-    const tsCheck = compileComponentsWithTypeScript(absDir, componentFiles, options.compilerResolver, {
-      emit: true,
-      captureInMemory: true,
-    });
+    const tsCheck = compileComponentsWithTypeScript(
+      absDir,
+      componentFiles,
+      options.compilerResolver,
+      {
+        emit: true,
+        captureInMemory: true,
+      },
+    );
     if (!tsCheck.compilerFound) {
       blockers.push(
         'TypeScript compiler (tsc) could not be resolved to verify component types and dist/ build integrity; install TypeScript before publishing.',
@@ -2215,7 +2256,11 @@ export function planNpmPublish(
         );
         return;
       }
-      declaredEntrypointTargets.push({ fieldLabel: `"${fieldLabel}"`, rawTarget, normalized: norm });
+      declaredEntrypointTargets.push({
+        fieldLabel: `"${fieldLabel}"`,
+        rawTarget,
+        normalized: norm,
+      });
     };
 
     checkCodeOrTypeEntry('main', pkg['main']);
@@ -2232,7 +2277,9 @@ export function planNpmPublish(
           checkCodeOrTypeEntry(`bin.${binName}`, binTarget);
         }
       } else {
-        blockers.push('Entrypoint validation failed: package.json "bin" must be a string or object map.');
+        blockers.push(
+          'Entrypoint validation failed: package.json "bin" must be a string or object map.',
+        );
       }
     }
 
@@ -2330,7 +2377,9 @@ export function planNpmPublish(
   const safetyScan = scanBundleTreeForSafety(absDir);
   const { symlinkRelPaths, npmrcRelPaths, rootDotfileRelPaths } = safetyScan;
   if (safetyScan.scanFailed) {
-    blockers.push('Unable to scan bundle directory for symbolic links and .npmrc files safely; verify bundle contents before publishing.');
+    blockers.push(
+      'Unable to scan bundle directory for symbolic links and .npmrc files safely; verify bundle contents before publishing.',
+    );
   }
   if (safetyScan.absDirIsSymlink) {
     blockers.push(
@@ -2498,9 +2547,7 @@ export function planNpmPublish(
 
   const scopeSlashIdx = packageName.indexOf('/');
   const packageScope =
-    packageName.startsWith('@') && scopeSlashIdx > 1
-      ? packageName.slice(0, scopeSlashIdx)
-      : null;
+    packageName.startsWith('@') && scopeSlashIdx > 1 ? packageName.slice(0, scopeSlashIdx) : null;
   const manualCommand = packageScope
     ? `npm publish --access ${access} --ignore-scripts --registry ${registry} --${packageScope}:registry=${registry}`
     : `npm publish --access ${access} --ignore-scripts --registry ${registry}`;
@@ -2521,7 +2568,11 @@ export function planNpmPublish(
   };
 }
 
-function defaultNpmCommandRunner(command: string, args: string[], cwd: string): NpmPublishCommandResult {
+function defaultNpmCommandRunner(
+  command: string,
+  args: string[],
+  cwd: string,
+): NpmPublishCommandResult {
   try {
     const stdout = execFileSync(command, args, {
       cwd,
@@ -2571,7 +2622,9 @@ export function executeNpmPublish(
 
   const approver = (options.approvedBy ?? '').trim();
   if (!approver) {
-    gateBlockers.push('Publish refused: options.approvedBy must identify a non-empty human operator.');
+    gateBlockers.push(
+      'Publish refused: options.approvedBy must identify a non-empty human operator.',
+    );
   } else if (isNonHumanApproverId(approver)) {
     gateBlockers.push(
       `Publish refused: AI/automation actor "${approver}" cannot approve npm publication; human operator confirmation is required.`,
@@ -2586,9 +2639,13 @@ export function executeNpmPublish(
     );
   }
   if (!token || token.length < 6) {
-    gateBlockers.push('Publish refused: non-empty human confirmationToken (>= 6 chars) is required.');
+    gateBlockers.push(
+      'Publish refused: non-empty human confirmationToken (>= 6 chars) is required.',
+    );
   } else if (expectedToken.length >= 6 && !timingSafeTokenMatch(token, expectedToken)) {
-    gateBlockers.push('Publish refused: confirmationToken does not match expectedConfirmationToken.');
+    gateBlockers.push(
+      'Publish refused: confirmationToken does not match expectedConfirmationToken.',
+    );
   }
 
   if (gateBlockers.length > 0) {

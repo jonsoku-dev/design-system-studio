@@ -5,7 +5,11 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import type { ZipArchiveEntry, ZipBuildResult, ZipInputEntry } from './types.js';
 
 export const DETERMINISTIC_ZIP_TIMESTAMP_ISO = '2026-12-08T00:00:00Z';
-const [year, month, day] = DETERMINISTIC_ZIP_TIMESTAMP_ISO.slice(0, 10).split('-').map(Number) as [number, number, number];
+const [year, month, day] = DETERMINISTIC_ZIP_TIMESTAMP_ISO.slice(0, 10).split('-').map(Number) as [
+  number,
+  number,
+  number,
+];
 export const DETERMINISTIC_DOS_DATE = ((year - 1980) << 9) | (month << 5) | day;
 // DOS time for 00:00:00
 export const DETERMINISTIC_DOS_TIME = 0x0000;

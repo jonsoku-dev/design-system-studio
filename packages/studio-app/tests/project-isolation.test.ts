@@ -1,8 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
 import type { DomainKind, LocaleCode } from '@dss/design-intelligence';
+import { afterAll, describe, expect, it } from 'vitest';
 import { StudioStateStore } from '../src/index.js';
 
 const root = mkdtempSync(path.join(os.tmpdir(), 'dss-studio-isolation-'));
@@ -11,8 +11,19 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 type Brief = { prompt?: string; domain?: DomainKind; locale?: LocaleCode; brandName?: string };
 /** `full` introduces a project. `short` is the least a later call has to say to mean the same project. */
 const PROJECTS: Array<{ full: Brief & { prompt: string }; short: Brief }> = [
-  { full: { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', brandName: '한결 페이' }, short: { brandName: '한결 페이' } },
-  { full: { prompt: '브랜드명: 바른 은행 정산 앱', domain: 'fintech', locale: 'ko-KR', brandName: '바른 은행' }, short: { brandName: '바른 은행' } },
+  {
+    full: { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', brandName: '한결 페이' },
+    short: { brandName: '한결 페이' },
+  },
+  {
+    full: {
+      prompt: '브랜드명: 바른 은행 정산 앱',
+      domain: 'fintech',
+      locale: 'ko-KR',
+      brandName: '바른 은행',
+    },
+    short: { brandName: '바른 은행' },
+  },
   {
     full: { prompt: 'Learning', domain: 'education', locale: 'en-US', brandName: 'Acme' },
     short: { brandName: 'Acme', domain: 'education' },
@@ -21,10 +32,28 @@ const PROJECTS: Array<{ full: Brief & { prompt: string }; short: Brief }> = [
     full: { prompt: 'Settlement', domain: 'fintech', locale: 'en-US', brandName: 'Acme' },
     short: { brandName: 'Acme', domain: 'fintech' },
   },
-  { full: { prompt: '学習サービス', domain: 'education', locale: 'ja-JP' }, short: { domain: 'education', locale: 'ja-JP' } },
-  { full: { prompt: 'Modern web design system', domain: 'universal', locale: 'en-US' }, short: { domain: 'universal', locale: 'en-US' } },
+  {
+    full: { prompt: '学習サービス', domain: 'education', locale: 'ja-JP' },
+    short: { domain: 'education', locale: 'ja-JP' },
+  },
+  {
+    full: { prompt: 'Modern web design system', domain: 'universal', locale: 'en-US' },
+    short: { domain: 'universal', locale: 'en-US' },
+  },
 ];
-const ACTIONS = ['generate', 'propose', 'generateDirection', 'remix', 'pickDirection', 'promptDirection', 'feedback', 'undoFeedback', 'undoAfterPropose', 'audit', 'restart'] as const;
+const ACTIONS = [
+  'generate',
+  'propose',
+  'generateDirection',
+  'remix',
+  'pickDirection',
+  'promptDirection',
+  'feedback',
+  'undoFeedback',
+  'undoAfterPropose',
+  'audit',
+  'restart',
+] as const;
 const FORMS = ['full', 'short', 'reworded'] as const;
 type Step = { project: number; action: (typeof ACTIONS)[number]; form: (typeof FORMS)[number] };
 
@@ -49,7 +78,12 @@ function runWorkspace(steps: Step[]): Map<number, unknown[]> {
       store.close();
       store = open();
     }
-    if (action === 'propose' || action === 'generateDirection' || action === 'remix' || action === 'promptDirection') {
+    if (
+      action === 'propose' ||
+      action === 'generateDirection' ||
+      action === 'remix' ||
+      action === 'promptDirection'
+    ) {
       store.generateDirections(isFull ? full : reworded);
       proposed.add(index);
     }
@@ -61,17 +95,27 @@ function runWorkspace(steps: Step[]): Map<number, unknown[]> {
         store.generateDirections(isFull ? full : reworded);
         proposed.add(index);
       }
-      const picksDirection = action === 'generateDirection' || (action === 'pickDirection' && proposed.has(index));
+      const picksDirection =
+        action === 'generateDirection' || (action === 'pickDirection' && proposed.has(index));
       const { outputDir, spec } = store.generateSystem({
-        ...(action === 'promptDirection' ? { prompt: '결제 화면을 더 강조해줘', directionId: 'direction-b' } : brief),
+        ...(action === 'promptDirection'
+          ? { prompt: '결제 화면을 더 강조해줘', directionId: 'direction-b' }
+          : brief),
         scale: 'starter',
-        ...(picksDirection ? { directionId: action === 'pickDirection' ? 'direction-b' : 'direction-c' } : {}),
+        ...(picksDirection
+          ? { directionId: action === 'pickDirection' ? 'direction-b' : 'direction-c' }
+          : {}),
       });
       results.set(index, [
         ...(results.get(index) ?? []),
-        { name: spec.name, folder: path.relative(projectDir, outputDir), tokens: spec.tokens.map((t) => [t.name, t.value]) },
+        {
+          name: spec.name,
+          folder: path.relative(projectDir, outputDir),
+          tokens: spec.tokens.map((t) => [t.name, t.value]),
+        },
       ]);
-      if (action === 'feedback' || action === 'undoFeedback') store.applyEmotionalFeedback({ feedback: '답답해' });
+      if (action === 'feedback' || action === 'undoFeedback')
+        store.applyEmotionalFeedback({ feedback: '답답해' });
       if (action === 'undoFeedback') store.undoSsot();
       if (action === 'undoAfterPropose') {
         store.applyEmotionalFeedback({ feedback: '답답해' });
@@ -101,7 +145,14 @@ function randomSteps(seed: number): Step[] {
     action: ACTIONS[next(ACTIONS.length)]!,
     form: FORMS[next(FORMS.length)]!,
   }));
-  return [...steps, ...PROJECTS.map((_, index) => ({ project: index, action: 'generate' as const, form: 'short' as const }))];
+  return [
+    ...steps,
+    ...PROJECTS.map((_, index) => ({
+      project: index,
+      action: 'generate' as const,
+      form: 'short' as const,
+    })),
+  ];
 }
 
 describe('Studio project isolation', () => {
@@ -112,7 +163,10 @@ describe('Studio project isolation', () => {
       const shared = runWorkspace(steps);
       for (const index of shared.keys()) {
         const alone = runWorkspace(steps.filter((step) => step.project === index));
-        expect(shared.get(index), `seed ${seed}, project ${index}: ${JSON.stringify(steps)}`).toEqual(alone.get(index));
+        expect(
+          shared.get(index),
+          `seed ${seed}, project ${index}: ${JSON.stringify(steps)}`,
+        ).toEqual(alone.get(index));
       }
     }
   }, 600_000);

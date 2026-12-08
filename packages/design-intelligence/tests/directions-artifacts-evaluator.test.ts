@@ -1,12 +1,21 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { FailureStore, formatGraphUrn, TripleGraphStore } from '@dss/core-graph';
 import { transform as esbuildTransform } from 'esbuild';
 import { afterEach, describe, expect, it } from 'vitest';
-import { FailureStore, TripleGraphStore, formatGraphUrn } from '@dss/core-graph';
 import {
   auditProjectAgainstSystem,
   checkStructuralSimilarity,
+  type DirectionCandidate,
   detectAiCliches,
   evaluateDesignSystem,
   evaluateMissingComponentRequest,
@@ -15,6 +24,7 @@ import {
   generateMigrationGuide,
   generateThreeDirections,
   interpretEmotionalFeedback,
+  type ProjectBrief,
   recordDecisionRationale,
   recordFailureToStore,
   remixDirections,
@@ -23,8 +33,6 @@ import {
   runRoleCritique,
   updateDecisionRationale,
   validateDirectionDiversity,
-  type DirectionCandidate,
-  type ProjectBrief,
 } from '../src/index.js';
 
 const tempDirs: string[] = [];
@@ -118,7 +126,10 @@ describe('directions, diversity validation, remix, and emotional feedback (Q15-Q
     const outDir = makeTempDir('dss-feedback-');
     const bundle = generateDesignSystemBundle({ brief: BEAUTY_JP_BRIEF }, outDir);
 
-    const res1 = interpretEmotionalFeedback('너무 AI 같아. 좀 더 쫀득한 인터랙션이고 답답해.', bundle.spec);
+    const res1 = interpretEmotionalFeedback(
+      '너무 AI 같아. 좀 더 쫀득한 인터랙션이고 답답해.',
+      bundle.spec,
+    );
     expect(res1.matchedCues).toEqual(
       expect.arrayContaining(['too-ai-like', 'snappy-tactile-interaction', 'cramped-stuffy']),
     );
@@ -128,27 +139,50 @@ describe('directions, diversity validation, remix, and emotional feedback (Q15-Q
     expect(res1.beforeAfterPreview.cssDiff).toContain('+ --');
     expect(res1.updatedSpec.decisions.length).toBe(bundle.spec.decisions.length + 1);
 
-    const res2 = interpretEmotionalFeedback('좀 더 일본 서비스스럽게, 고급스럽지만 올드하지 않게', bundle.spec);
+    const res2 = interpretEmotionalFeedback(
+      '좀 더 일본 서비스스럽게, 고급스럽지만 올드하지 않게',
+      bundle.spec,
+    );
     expect(res2.matchedCues).toEqual(
       expect.arrayContaining(['more-japanese-service', 'luxury-not-old']),
     );
-    expect(res2.typographyDeltas.some((d) => d.property === 'typography.lineBreak' && d.after === 'strict')).toBe(true);
+    expect(
+      res2.typographyDeltas.some(
+        (d) => d.property === 'typography.lineBreak' && d.after === 'strict',
+      ),
+    ).toBe(true);
 
-    const res3 = interpretEmotionalFeedback('스타트업 느낌 줄이고 귀엽지만 유치하지 않게', bundle.spec);
+    const res3 = interpretEmotionalFeedback(
+      '스타트업 느낌 줄이고 귀엽지만 유치하지 않게',
+      bundle.spec,
+    );
     expect(res3.matchedCues).toEqual(
       expect.arrayContaining(['too-startup-generic', 'cute-not-childish']),
     );
 
     // R1 regression: expanded Japanese emotional feedback cues
-    const jp1 = interpretEmotionalFeedback('高級感があるけど古くさくない感じで、AIっぽい雰囲気は避けて', bundle.spec);
+    const jp1 = interpretEmotionalFeedback(
+      '高級感があるけど古くさくない感じで、AIっぽい雰囲気は避けて',
+      bundle.spec,
+    );
     expect(jp1.matchedCues).toEqual(expect.arrayContaining(['luxury-not-old', 'too-ai-like']));
 
-    const jp2 = interpretEmotionalFeedback('日本サービスらしく、もちもちした操作感にして。今は窮屈で息苦しい', bundle.spec);
+    const jp2 = interpretEmotionalFeedback(
+      '日本サービスらしく、もちもちした操作感にして。今は窮屈で息苦しい',
+      bundle.spec,
+    );
     expect(jp2.matchedCues).toEqual(
-      expect.arrayContaining(['more-japanese-service', 'snappy-tactile-interaction', 'cramped-stuffy']),
+      expect.arrayContaining([
+        'more-japanese-service',
+        'snappy-tactile-interaction',
+        'cramped-stuffy',
+      ]),
     );
 
-    const jp3 = interpretEmotionalFeedback('スタートアップっぽさを抑えて、かわいいけど幼くないトーンに', bundle.spec);
+    const jp3 = interpretEmotionalFeedback(
+      'スタートアップっぽさを抑えて、かわいいけど幼くないトーンに',
+      bundle.spec,
+    );
     expect(jp3.matchedCues).toEqual(
       expect.arrayContaining(['too-startup-generic', 'cute-not-childish']),
     );
@@ -222,9 +256,18 @@ describe('directions, diversity validation, remix, and emotional feedback (Q15-Q
       id: 'direction-spoofed-labels',
       tokens: {
         ...structuredClone(base.tokens),
-        typography: { ...base.tokens.typography, displayFont: '"Fake Serif", serif', headingScaleRatio: 1.9 },
+        typography: {
+          ...base.tokens.typography,
+          displayFont: '"Fake Serif", serif',
+          headingScaleRatio: 1.9,
+        },
         spacing: { ...base.tokens.spacing, density: 'dense', cardPaddingPx: 8 },
-        shape: { ...base.tokens.shape, elevation: 'tactile-framed', buttonSilhouette: 'pill-tactile', radiusMdPx: 20 },
+        shape: {
+          ...base.tokens.shape,
+          elevation: 'tactile-framed',
+          buttonSilhouette: 'pill-tactile',
+          radiusMdPx: 20,
+        },
         layout: { ...base.tokens.layout, grammar: 'compact-rail-split', desktopColumns: 4 },
         motion: { ...base.tokens.motion, dynamics: 'snappy-spring', durationNormalMs: 90 },
       },
@@ -286,9 +329,15 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     expect(existsSync(path.join(outDir, 'registry.json'))).toBe(false);
 
     // Validate DTCG JSON structure
-    const dtcg = JSON.parse(readFileSync(path.join(outDir, 'tokens/tokens.dtcg.json'), 'utf8')) as Record<string, unknown>;
+    const dtcg = JSON.parse(
+      readFileSync(path.join(outDir, 'tokens/tokens.dtcg.json'), 'utf8'),
+    ) as Record<string, unknown>;
     expect(dtcg['$schema']).toBeTruthy();
-    expect((dtcg['color'] as Record<string, Record<string, Record<string, unknown>>>)['brand']?.['primary']?.['$value']).toBeTruthy();
+    expect(
+      (dtcg['color'] as Record<string, Record<string, Record<string, unknown>>>)['brand']?.[
+        'primary'
+      ]?.['$value'],
+    ).toBeTruthy();
 
     // Validate CSS tokens + light/dark + reduced-motion + clamp + tabular-nums
     const css = readFileSync(path.join(outDir, 'tokens/tokens.css'), 'utf8');
@@ -354,9 +403,15 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     expect(existsSync(path.join(registryDir, 'registry.json'))).toBe(true);
     expect(existsSync(path.join(registryDir, 'package.json'))).toBe(false);
     expect(existsSync(path.join(registryDir, 'SOURCE_COPY_USAGE.md'))).toBe(false);
-    const registryJson = JSON.parse(readFileSync(path.join(registryDir, 'registry.json'), 'utf8')) as {
+    const registryJson = JSON.parse(
+      readFileSync(path.join(registryDir, 'registry.json'), 'utf8'),
+    ) as {
       $schema: string;
-      items: Array<{ name: string; dependencies: string[]; files: Array<{ path: string; target: string }> }>;
+      items: Array<{
+        name: string;
+        dependencies: string[];
+        files: Array<{ path: string; target: string }>;
+      }>;
     };
     expect(registryJson.$schema).toContain('registry.json');
     expect(registryJson.items.length).toBeGreaterThan(5);
@@ -377,13 +432,20 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
 
     // Validate Q27 missing component resolution
     const composeDecision = evaluateMissingComponentRequest(
-      { name: 'DateRangeFilter', description: 'Search and filter date range using input and dialog' },
+      {
+        name: 'DateRangeFilter',
+        description: 'Search and filter date range using input and dialog',
+      },
       report.spec,
     );
     expect(composeDecision.strategy).toBe('compose-existing');
 
     const additionDecision = evaluateMissingComponentRequest(
-      { name: 'VirtualTryOnStage', description: 'Camera shade try-on widget', reusableAcrossProjects: true },
+      {
+        name: 'VirtualTryOnStage',
+        description: 'Camera shade try-on widget',
+        reusableAcrossProjects: true,
+      },
       report.spec,
     );
     expect(additionDecision.strategy).toBe('propose-system-addition');
@@ -395,13 +457,24 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     const koDir = makeTempDir('dss-comp-ko-');
     const enDir = makeTempDir('dss-comp-en-');
 
-    generateDesignSystemBundle({ brief: BEAUTY_JP_BRIEF, distribution: 'package', styleMode: 'styled' }, jpDir);
     generateDesignSystemBundle(
-      { brief: { ...BEAUTY_JP_BRIEF, locale: 'ko-KR' }, distribution: 'source-copy', styleMode: 'styled' },
+      { brief: BEAUTY_JP_BRIEF, distribution: 'package', styleMode: 'styled' },
+      jpDir,
+    );
+    generateDesignSystemBundle(
+      {
+        brief: { ...BEAUTY_JP_BRIEF, locale: 'ko-KR' },
+        distribution: 'source-copy',
+        styleMode: 'styled',
+      },
       koDir,
     );
     generateDesignSystemBundle(
-      { brief: { ...BEAUTY_JP_BRIEF, locale: 'en-US' }, distribution: 'registry', styleMode: 'headless' },
+      {
+        brief: { ...BEAUTY_JP_BRIEF, locale: 'en-US' },
+        distribution: 'registry',
+        styleMode: 'headless',
+      },
       enDir,
     );
 
@@ -459,7 +532,14 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     expect(enCardHeadlessTsx).toContain('<Component');
 
     // Every generated component compiles cleanly as valid TSX
-    for (const tsx of [dialogTsx, tabsTsx, selectTsx, jpButtonTsx, koButtonTsx, enCardHeadlessTsx]) {
+    for (const tsx of [
+      dialogTsx,
+      tabsTsx,
+      selectTsx,
+      jpButtonTsx,
+      koButtonTsx,
+      enCardHeadlessTsx,
+    ]) {
       const compiled = await esbuildTransform(tsx, { loader: 'tsx', format: 'esm' });
       expect(compiled.code.length).toBeGreaterThan(50);
     }
@@ -538,9 +618,9 @@ export function CustomWidget() {
     const outsideTarget = path.join(outsideDir, 'escaped-design.md');
     symlinkSync(outsideTarget, path.join(outDir, 'DESIGN.md'));
 
-    expect(() =>
-      generateDesignSystemBundle({ brief: BEAUTY_JP_BRIEF }, outDir),
-    ).toThrow(/symlink/i);
+    expect(() => generateDesignSystemBundle({ brief: BEAUTY_JP_BRIEF }, outDir)).toThrow(
+      /symlink/i,
+    );
     expect(existsSync(outsideTarget)).toBe(false);
   });
 });
@@ -573,7 +653,13 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       '<html><body><div>Unaccessible experimental art</div></body></html>',
       'experimental',
       {
-        customPriorityOrder: ['originality', 'visual_craft', 'brand_identity', 'service_purpose', 'accessibility_usability'],
+        customPriorityOrder: [
+          'originality',
+          'visual_craft',
+          'brand_identity',
+          'service_purpose',
+          'accessibility_usability',
+        ],
       },
     );
     expect(experimentalEval.a11yFloorViolated).toBe(true);
@@ -600,7 +686,9 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     expect(missingColorsEval.dimensions.accessibility.score).toBeLessThanOrEqual(55);
     expect(missingColorsEval.a11yFloorViolated).toBe(true);
     expect(missingColorsEval.passed).toBe(false);
-    expect(missingColorsEval.dimensions.accessibility.issues.join(' ')).toContain('Missing required');
+    expect(missingColorsEval.dimensions.accessibility.issues.join(' ')).toContain(
+      'Missing required',
+    );
   });
 
   it('evaluates AI clichés contextually (unjustified in fintech vs justified in game)', () => {
@@ -637,7 +725,10 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     expect(cleanReport.findings.some((f) => f.id === 'cliche-badge-spam')).toBe(false);
 
     // 8 decorative badges/pills outside <tbody> still trigger cliche-badge-spam
-    const outsideBadges = Array.from({ length: 8 }, (_, idx) => `<span class="${idx % 2 === 0 ? 'badge' : 'pill'}">Tag ${idx}</span>`).join('');
+    const outsideBadges = Array.from(
+      { length: 8 },
+      (_, idx) => `<span class="${idx % 2 === 0 ? 'badge' : 'pill'}">Tag ${idx}</span>`,
+    ).join('');
     const outsideSpamHtml = `<main><section>${outsideBadges}</section></main>`;
     const outsideSpamReport = detectAiCliches(bundle.spec, outsideSpamHtml, { domain: 'fintech' });
     expect(outsideSpamReport.findings.some((f) => f.id === 'cliche-badge-spam')).toBe(true);
@@ -647,7 +738,9 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       return `<tr><td>TX-${idx + 1}</td><td><span class="badge">Settled</span><span class="pill">VIP</span></td></tr>`;
     }).join('\n');
     const doubleRowSpamHtml = `<main><table><tbody>${doubleBadgeRows}</tbody></table></main>`;
-    const doubleRowSpamReport = detectAiCliches(bundle.spec, doubleRowSpamHtml, { domain: 'fintech' });
+    const doubleRowSpamReport = detectAiCliches(bundle.spec, doubleRowSpamHtml, {
+      domain: 'fintech',
+    });
     expect(doubleRowSpamReport.findings.some((f) => f.id === 'cliche-badge-spam')).toBe(true);
   });
 
@@ -740,7 +833,8 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     const improved = runAutoImprovementLoop(
       {
         spec: degradedSpec,
-        renderedHtml: '<html><head><style>body{background:linear-gradient(purple, violet);}</style></head><body><div>Draft</div></body></html>',
+        renderedHtml:
+          '<html><head><style>body{background:linear-gradient(purple, violet);}</style></head><body><div>Draft</div></body></html>',
       },
       { purpose: 'beauty-commerce', qualityTarget: 85, maxIterations: 3 },
     );
@@ -751,7 +845,10 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     const rollbackRun = runAutoImprovementLoop(
       {
         spec: bundle.spec,
-        renderedHtml: desktopHtml.replace('</style>', ':focus-visible { outline: 2px solid #000; } @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; } }</style>'),
+        renderedHtml: desktopHtml.replace(
+          '</style>',
+          ':focus-visible { outline: 2px solid #000; } @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; } }</style>',
+        ),
       },
       {
         purpose: 'beauty-commerce',
@@ -890,7 +987,12 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     const brandedSpec = structuredClone(bundle.spec);
     brandedSpec.id = 'acme-bank';
     brandedSpec.name = 'Acme Bank';
-    brandedSpec.urn = formatGraphUrn({ scope: 'design-system', kind: 'Specification', slug: 'acme-bank', version: '1.0.0' });
+    brandedSpec.urn = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Specification',
+      slug: 'acme-bank',
+      version: '1.0.0',
+    });
     brandedSpec.description = 'Acme Bank proprietary confidential philosophy';
     brandedSpec.extends = { baseSystemId: 'acme-core-v1', pinnedVersion: '1.0.0' };
     brandedSpec.tokens.push({
@@ -953,7 +1055,8 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
         initialRequest: '일본 뷰티 커머스 디자인 시스템',
         rejectedSummary: 'Draft v1 with rounded blue startup cards',
         userFeedback: '이건 디자인 시스템이라기보다 shadcn 테마 같은데?',
-        revisedDecision: 'Switched to editorial serif + warm porcelain palette and tailored ShadeSwatch component',
+        revisedDecision:
+          'Switched to editorial serif + warm porcelain palette and tailored ShadeSwatch component',
         reevaluationResult: 'Score improved from 71 to 90',
         category: 'general-defect',
         targetUrns: [targetUrn],
@@ -1054,8 +1157,20 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     expect(() =>
       runBlindComparison(
         [
-          { id: 'v1', sourceAttribution: 'A', viewport: '1280x800', spec: bundle.spec, renderedHtml: '<main><p>Same</p></main>' },
-          { id: 'v2', sourceAttribution: 'B', viewport: '1280x800', spec: bundle.spec, renderedHtml: '<main><p>Same</p></main>' },
+          {
+            id: 'v1',
+            sourceAttribution: 'A',
+            viewport: '1280x800',
+            spec: bundle.spec,
+            renderedHtml: '<main><p>Same</p></main>',
+          },
+          {
+            id: 'v2',
+            sourceAttribution: 'B',
+            viewport: '1280x800',
+            spec: bundle.spec,
+            renderedHtml: '<main><p>Same</p></main>',
+          },
         ],
         [
           {
@@ -1072,8 +1187,20 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       expect(() =>
         runBlindComparison(
           [
-            { id: 'v1', sourceAttribution: 'A', viewport: '1280x800', spec: bundle.spec, renderedHtml: '<main><p>Same</p></main>' },
-            { id: 'v2', sourceAttribution: 'B', viewport: '1280x800', spec: bundle.spec, renderedHtml: '<main><p>Same</p></main>' },
+            {
+              id: 'v1',
+              sourceAttribution: 'A',
+              viewport: '1280x800',
+              spec: bundle.spec,
+              renderedHtml: '<main><p>Same</p></main>',
+            },
+            {
+              id: 'v2',
+              sourceAttribution: 'B',
+              viewport: '1280x800',
+              spec: bundle.spec,
+              renderedHtml: '<main><p>Same</p></main>',
+            },
           ],
           [{ id: 'bad-score', evaluatorType: 'ai', scoreCandidate: () => ({ score: badScore }) }],
         ),
@@ -1311,7 +1438,11 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       ...baseSpec,
       id: 'zenith-ui',
       name: 'Zenith UI',
-      principles: ['Ｚｅｎｉｔｈ precision', 'Ze\u200Dni\uFEFFth clarity', '&#x5A;enith &amp; team'],
+      principles: [
+        'Ｚｅｎｉｔｈ precision',
+        'Ze\u200Dni\uFEFFth clarity',
+        '&#x5A;enith &amp; team',
+      ],
     };
 
     runBlindComparison(
@@ -1338,7 +1469,9 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
           id: 'r6-l5-verifier',
           evaluatorType: 'ai',
           scoreCandidate: (view) => {
-            const combined = `${view.renderedHtml}\n${JSON.stringify(view.spec)}`.normalize('NFKC').toLowerCase();
+            const combined = `${view.renderedHtml}\n${JSON.stringify(view.spec)}`
+              .normalize('NFKC')
+              .toLowerCase();
             expect(combined).not.toContain('acme');
             expect(combined).not.toContain('zenith');
             expect(view.renderedHtml).not.toContain('&#65;');
@@ -1404,7 +1537,9 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
           id: 'm14-l4-verifier',
           evaluatorType: 'ai',
           scoreCandidate: (view) => {
-            const combined = `${view.renderedHtml}\n${JSON.stringify(view.spec)}`.normalize('NFKC').toLowerCase();
+            const combined = `${view.renderedHtml}\n${JSON.stringify(view.spec)}`
+              .normalize('NFKC')
+              .toLowerCase();
             expect(combined).not.toContain('acme');
             expect(combined).not.toContain('zenith');
             expect(view.renderedHtml).not.toContain('&shy;');
@@ -1441,9 +1576,27 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       description: remixed.candidate.summary,
       principles: ['Intentional hierarchy'],
       tokens: [
-        { id: 'color-brand-primary', name: 'color.brand.primary', category: 'color', tier: 'semantic', value: remixed.candidate.tokens.colors.primary },
-        { id: 'color-surface-default', name: 'color.surface.default', category: 'color', tier: 'semantic', value: remixed.candidate.tokens.colors.surface },
-        { id: 'radius-md', name: 'radius.md', category: 'radius', tier: 'semantic', value: `${remixed.candidate.tokens.shape.radiusMdPx}px` },
+        {
+          id: 'color-brand-primary',
+          name: 'color.brand.primary',
+          category: 'color',
+          tier: 'semantic',
+          value: remixed.candidate.tokens.colors.primary,
+        },
+        {
+          id: 'color-surface-default',
+          name: 'color.surface.default',
+          category: 'color',
+          tier: 'semantic',
+          value: remixed.candidate.tokens.colors.surface,
+        },
+        {
+          id: 'radius-md',
+          name: 'radius.md',
+          category: 'radius',
+          tier: 'semantic',
+          value: `${remixed.candidate.tokens.shape.radiusMdPx}px`,
+        },
       ],
       components: [],
       decisions: [],

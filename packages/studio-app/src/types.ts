@@ -1,4 +1,10 @@
 import type {
+  CrossComparisonReport,
+  CustomBenchmarkEntry,
+  CustomBenchmarkSourceKind,
+  LicenseInspectionResult,
+} from '@dss/benchmark-pipeline';
+import type {
   BenchmarkSourceSummary,
   ComponentSpec,
   DesignSystemSpec,
@@ -12,12 +18,6 @@ import type {
   TokenEntry,
   VerificationStatus,
 } from '@dss/core-graph';
-import type {
-  CrossComparisonReport,
-  CustomBenchmarkEntry,
-  CustomBenchmarkSourceKind,
-  LicenseInspectionResult,
-} from '@dss/benchmark-pipeline';
 import type {
   AntiSlopAuditReport,
   ComponentScale,
@@ -302,7 +302,13 @@ export interface SsotEditInput {
     id: string;
     description?: string;
     addVariant?: { name: string; values: string[]; defaultValue?: string };
-    updateProp?: { name: string; type?: string; defaultValue?: unknown; required?: boolean; description?: string };
+    updateProp?: {
+      name: string;
+      type?: string;
+      defaultValue?: unknown;
+      required?: boolean;
+      description?: string;
+    };
     updateState?: { name: string; description?: string; tokenOverrides?: Record<string, string> };
   };
   addComponent?: ComponentSpec;

@@ -34,7 +34,8 @@ function stats(samples) {
     median: median(sorted),
     min: sorted[0],
     max: sorted[sorted.length - 1],
-    spreadPct: median(sorted) > 0 ? ((sorted[sorted.length - 1] - sorted[0]) / median(sorted)) * 100 : 0,
+    spreadPct:
+      median(sorted) > 0 ? ((sorted[sorted.length - 1] - sorted[0]) / median(sorted)) * 100 : 0,
   };
 }
 
@@ -49,10 +50,14 @@ function stripEngine(result) {
 
 function assertParity(caseName, workload, jsRes, rustRes) {
   if (jsRes.engine !== 'js-fallback') {
-    throw new Error(`[PARITY FAIL] ${caseName} (${workload}): expected js-fallback, got ${jsRes.engine}`);
+    throw new Error(
+      `[PARITY FAIL] ${caseName} (${workload}): expected js-fallback, got ${jsRes.engine}`,
+    );
   }
   if (rustRes.engine !== 'rust') {
-    throw new Error(`[PARITY FAIL] ${caseName} (${workload}): expected rust, got ${rustRes.engine}`);
+    throw new Error(
+      `[PARITY FAIL] ${caseName} (${workload}): expected rust, got ${rustRes.engine}`,
+    );
   }
 
   const jsJson = JSON.stringify(stripEngine(jsRes));
@@ -171,8 +176,16 @@ function runParityGate(tempRoot) {
     path.join(primaryDir, 'binary.png'),
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x2f, 0x55, 0x73]),
   );
-  writeFileSync(path.join(primaryDir, 'node_modules/pkg/skip.ts'), 'const x = "/Users/skip";\n', 'utf8');
-  writeFileSync(path.join(primaryDir, 'target/release/skip.txt'), 'const x = "/home/skip";\n', 'utf8');
+  writeFileSync(
+    path.join(primaryDir, 'node_modules/pkg/skip.ts'),
+    'const x = "/Users/skip";\n',
+    'utf8',
+  );
+  writeFileSync(
+    path.join(primaryDir, 'target/release/skip.txt'),
+    'const x = "/home/skip";\n',
+    'utf8',
+  );
 
   cases.push({ name: 'primary-edge-corpus', dir: primaryDir, allowedHex: ['#ffffff', '000000'] });
 
@@ -197,7 +210,11 @@ function runParityGate(tempRoot) {
     `${'export const line = "디자인 시스템 벤치마크 데이터 / テスト";\n'.repeat(1600)}`,
     'utf8',
   );
-  writeFileSync(path.join(holdoutDir, 'skip-me/ignored.ts'), 'const x = "#ff0000"; // /Users/no\n', 'utf8');
+  writeFileSync(
+    path.join(holdoutDir, 'skip-me/ignored.ts'),
+    'const x = "#ff0000"; // /Users/no\n',
+    'utf8',
+  );
 
   cases.push({
     name: 'holdout-crlf-streaming-custom-exclude',
@@ -244,7 +261,9 @@ function runParityGate(tempRoot) {
     );
   }
 
-  console.log(`Parity gate PASSED: ${totalChecks}/${totalChecks} replay comparisons matched 100%.\n`);
+  console.log(
+    `Parity gate PASSED: ${totalChecks}/${totalChecks} replay comparisons matched 100%.\n`,
+  );
   return totalChecks;
 }
 
@@ -290,7 +309,9 @@ function generateSyntheticTree(rootDir, fileCount) {
           `/* Design system stylesheet ${idx} */`,
           fillerLines.replaceAll('//', '/*').replaceAll('\n', ' */\n') + ' */',
           `.module-${m}-item-${idx} {`,
-          hasViolation ? `  border-radius: 12px;\n  color: #3b82f6;` : `  border-radius: var(--dss-radius-md);\n  color: var(--dss-color-ink);`,
+          hasViolation
+            ? `  border-radius: 12px;\n  color: #3b82f6;`
+            : `  border-radius: var(--dss-radius-md);\n  color: var(--dss-color-ink);`,
           `}`,
         ].join('\n');
       } else if (mod === 3) {
@@ -301,7 +322,10 @@ function generateSyntheticTree(rootDir, fileCount) {
             module: m,
             tokens: ['color.brand.primary', 'radius.md', 'space.4'],
             description: `Generated benchmark artifact ${idx} with realistic metadata payload.`,
-            notes: Array.from({ length: 24 }, (_, k) => `spec-row-${idx}-${k}: verified design governance rule`),
+            notes: Array.from(
+              { length: 24 },
+              (_, k) => `spec-row-${idx}-${k}: verified design governance rule`,
+            ),
           },
           null,
           2,
@@ -401,7 +425,7 @@ function runWorkloadBenchmark(label, targetDir, rounds, workloadName, runner) {
 function printBenchmarkTable(title, results) {
   console.log(`--- ${title} ---`);
   console.log(
-    '| Workload | Items | JS-A med (min..max) | JS-A\' med (min..max) | A/A Noise | Rust med (min..max) | Speedup | Verdict |',
+    "| Workload | Items | JS-A med (min..max) | JS-A' med (min..max) | A/A Noise | Rust med (min..max) | Speedup | Verdict |",
   );
   console.log('|---|---:|---:|---:|---:|---:|---:|---|');
   for (const r of results) {
@@ -439,7 +463,9 @@ function main() {
     runParityGate(tempRoot);
 
     // 2. A/A Noise-Controlled Benchmark on realistic 2,500-file React/CSS/JSON tree
-    console.log('=== 2. A/A Noise-Controlled Benchmark (2,500-file React/CSS/JSON tree, 7 rounds) ===');
+    console.log(
+      '=== 2. A/A Noise-Controlled Benchmark (2,500-file React/CSS/JSON tree, 7 rounds) ===',
+    );
     const largeTreeDir = path.join(tempRoot, 'bench-2500');
     const largeMeta = generateSyntheticTree(largeTreeDir, 2500);
     console.log(
@@ -485,7 +511,12 @@ function main() {
     printBenchmarkTable('Small 20-File Control (7 interleaved rounds)', smallResults);
 
     // 4. Optional read-only real-world benchmark against sibling .benchmark-workspace (if present)
-    const siblingBenchmarkWs = path.resolve(REPO_ROOT, '..', 'm2-benchmarks', '.benchmark-workspace');
+    const siblingBenchmarkWs = path.resolve(
+      REPO_ROOT,
+      '..',
+      'm2-benchmarks',
+      '.benchmark-workspace',
+    );
     const realTarget = existsSync(path.join(siblingBenchmarkWs, 'headlessui'))
       ? path.join(siblingBenchmarkWs, 'headlessui')
       : existsSync(siblingBenchmarkWs)
@@ -512,7 +543,10 @@ function main() {
           }),
         ),
       ];
-      printBenchmarkTable(`Real-World Read-Only Corpus: ${displayLabel} (5 interleaved rounds)`, realResults);
+      printBenchmarkTable(
+        `Real-World Read-Only Corpus: ${displayLabel} (5 interleaved rounds)`,
+        realResults,
+      );
     }
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });

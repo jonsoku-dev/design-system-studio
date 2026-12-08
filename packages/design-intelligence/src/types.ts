@@ -20,12 +20,7 @@ export type DomainKind =
   | 'universal'
   | (string & {});
 
-export type ComponentScale =
-  | 'starter'
-  | 'standard'
-  | 'professional'
-  | 'enterprise'
-  | 'adaptive';
+export type ComponentScale = 'starter' | 'standard' | 'professional' | 'enterprise' | 'adaptive';
 
 export interface ExistingBrandInput {
   name: string;

@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
 import {
   assertNoGovernanceTampering,
   assertPrivacySafeExport,
@@ -12,11 +11,12 @@ import {
   isNonHumanApproverId,
   listActionPolicies,
   PrivacyViolationError,
-  scrubSensitiveText,
   SeparationOfPowersError,
+  scrubSensitiveText,
   TELEMETRY_SIGNAL_TYPES,
   TelemetryStore,
 } from '@dss/self-improvement';
+import { describe, expect, it } from 'vitest';
 
 describe('Telemetry Store & Privacy Isolation (Q58)', () => {
   it('records all 15 Q58 signal types, persists JSONL/JSON locally, and strips raw chat/private/credentials from shared exports', () => {
@@ -535,9 +535,9 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       'AGENTS.md',
       'CLAUDE.md',
     ]) {
-      expect(() =>
-        assertNoGovernanceTampering({ touchedPaths: [protectedPath] }),
-      ).toThrow(GovernanceTamperError);
+      expect(() => assertNoGovernanceTampering({ touchedPaths: [protectedPath] })).toThrow(
+        GovernanceTamperError,
+      );
     }
   });
 });
@@ -622,7 +622,9 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       'packages/design-intelligence/../../packages/self-improvement/src/loop.ts',
     ];
     for (const p of blockedPaths) {
-      expect(() => assertNoGovernanceTampering({ touchedPaths: [p] })).toThrow(GovernanceTamperError);
+      expect(() => assertNoGovernanceTampering({ touchedPaths: [p] })).toThrow(
+        GovernanceTamperError,
+      );
     }
   });
 

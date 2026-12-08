@@ -5,7 +5,9 @@ import { spawnSync } from 'node:child_process';
 const run = (command, args) => {
   const { status } = spawnSync(command, args, { stdio: 'inherit' });
   if (status !== 0) {
-    console.error(`\n[release] "${command} ${args.join(' ')}" failed. Nothing was committed or tagged.`);
+    console.error(
+      `\n[release] "${command} ${args.join(' ')}" failed. Nothing was committed or tagged.`,
+    );
     process.exit(status ?? 1);
   }
 };
@@ -23,6 +25,7 @@ if (read(['branch', '--show-current']) !== 'main' || read(['status', '--porcelai
 
 // The archives and documents contain the new version, so they are built and verified before the commit and the tag.
 run('pnpm', ['exec', 'commit-and-tag-version', '--skip.commit', '--skip.tag', ...options]);
-for (const script of ['build', 'typecheck', 'graph:sync', 'verify:all', 'graph:check']) run('pnpm', ['run', script]);
+for (const script of ['build', 'typecheck', 'graph:sync', 'verify:all', 'graph:check'])
+  run('pnpm', ['run', script]);
 run('git', ['add', '--all']);
 run('pnpm', ['exec', 'commit-and-tag-version', '--skip.bump', '--skip.changelog', '--commit-all']);

@@ -1,10 +1,10 @@
 import type { DesignSystemSpec } from '@dss/core-graph';
 import {
   CommonSpecDiscoveryIndex,
-  validateCommonSpecEnvelope,
   type CommonSpecDiscoveryQuery,
   type CommonSpecEnvelope,
   type CommonSpecValidationIssue,
+  validateCommonSpecEnvelope,
 } from './common-spec.js';
 
 export type ExtensionKind = 'type' | 'style' | 'validator' | 'exporter' | 'consumer';
@@ -72,7 +72,11 @@ export interface ExtensionLifecycleHooks {
   onUnregister?: (extension: AnyExtension) => void;
   onSpecLoaded?: (envelope: CommonSpecEnvelope) => void;
   onBeforeExport?: (exporterId: string, envelope: CommonSpecEnvelope) => void;
-  onAfterExport?: (exporterId: string, envelope: CommonSpecEnvelope, artifacts: ExportArtifact[]) => void;
+  onAfterExport?: (
+    exporterId: string,
+    envelope: CommonSpecEnvelope,
+    artifacts: ExportArtifact[],
+  ) => void;
 }
 
 export class ExtensionConflictError extends Error {
@@ -165,10 +169,7 @@ export class ExtensionRegistry {
     };
   }
 
-  private assertValidAndUnique<T extends AnyExtension>(
-    store: Map<string, T>,
-    ext: T,
-  ): void {
+  private assertValidAndUnique<T extends AnyExtension>(store: Map<string, T>, ext: T): void {
     if (!EXTENSION_ID_PATTERN.test(ext.id)) {
       throw new Error(`Invalid extension id "${ext.id}".`);
     }
@@ -353,7 +354,9 @@ export class ExtensionRegistry {
       try {
         hook.onBeforeExport?.(exporterId, cloneFrozenEnvelope(envelope));
       } catch (error) {
-        diagnostics.push(makePluginErrorDiagnostic('exporter', `${exporterId}:onBeforeExport`, error));
+        diagnostics.push(
+          makePluginErrorDiagnostic('exporter', `${exporterId}:onBeforeExport`, error),
+        );
       }
     }
 
@@ -379,7 +382,9 @@ export class ExtensionRegistry {
       try {
         hook.onAfterExport?.(exporterId, cloneFrozenEnvelope(envelope), artifacts);
       } catch (error) {
-        diagnostics.push(makePluginErrorDiagnostic('exporter', `${exporterId}:onAfterExport`, error));
+        diagnostics.push(
+          makePluginErrorDiagnostic('exporter', `${exporterId}:onAfterExport`, error),
+        );
       }
     }
 
@@ -448,7 +453,8 @@ function toCssVarName(tokenId: string): string {
   return `--dss-${tokenId.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()}`;
 }
 
-const UNSAFE_CSS_URL_RE = /url\s*\(\s*(['"]?)\s*(?:javascript:|vbscript:|data:|file:|https?:|\/\/)/i;
+const UNSAFE_CSS_URL_RE =
+  /url\s*\(\s*(['"]?)\s*(?:javascript:|vbscript:|data:|file:|https?:|\/\/)/i;
 const CSS_EXPRESSION_RE = /expression\s*\(/i;
 const CSS_CLOSE_STYLE_RE = /<\/\s*style/i;
 
@@ -501,7 +507,10 @@ export function sanitizeCssValue(rawValue: string): string {
 
   // Strip unsafe url(...) including nested parentheses (e.g. url(javascript:alert(1)))
   sanitized = stripBalancedFunctionCall(sanitized, /url\s*\(/gi, (fullMatch, inner) => {
-    const trimmedInner = inner.trim().replace(/^['"]|['"]$/g, '').trim();
+    const trimmedInner = inner
+      .trim()
+      .replace(/^['"]|['"]$/g, '')
+      .trim();
     return (
       UNSAFE_CSS_URL_RE.test(fullMatch) ||
       /^(?:javascript:|vbscript:|data:|file:|https?:|\/\/)/i.test(trimmedInner) ||
@@ -690,9 +699,11 @@ export function registerExternalWebStarterAdapter(
 }
 
 /** @deprecated Use `ExternalWebStarterAdapter` instead. Kept for backwards compatibility. */
-export { ExternalWebStarterAdapter as LineStarterWebAdapter };
 /** @deprecated Use `ExternalWebStarterAdapter` instead. Kept for backwards compatibility. */
-export { ExternalWebStarterAdapter as ExternalWebAdapter };
+export {
+  ExternalWebStarterAdapter as LineStarterWebAdapter,
+  ExternalWebStarterAdapter as ExternalWebAdapter,
+};
 
 /** @deprecated Use `registerExternalWebStarterAdapter` instead. Kept for backwards compatibility. */
 export function registerLineStarterWebAdapter(

@@ -91,19 +91,23 @@ const SENSITIVE_KEY_PATTERNS: Array<{
   reason: PrivacyViolation['reason'];
 }> = [
   {
-    regex: /(raw[_-]?chat|chat[_-]?transcript|conversation[_-]?transcript|user[_-]?prompt[_-]?raw|raw[_-]?messages)/i,
+    regex:
+      /(raw[_-]?chat|chat[_-]?transcript|conversation[_-]?transcript|user[_-]?prompt[_-]?raw|raw[_-]?messages)/i,
     reason: 'RAW_CHAT_TRANSCRIPT',
   },
   {
-    regex: /(company[_-]?private|internal[_-]?repo|private[_-]?file|confidential|proprietary[_-]?source)/i,
+    regex:
+      /(company[_-]?private|internal[_-]?repo|private[_-]?file|confidential|proprietary[_-]?source)/i,
     reason: 'COMPANY_PRIVATE_DATA',
   },
   {
-    regex: /(api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?token|secret|password|passwd|db[_-]?pass|database[_-]?url|authorization|private[_-]?key|figma[_-]?token|bearer|auth[_-]?token)/i,
+    regex:
+      /(api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?token|secret|password|passwd|db[_-]?pass|database[_-]?url|authorization|private[_-]?key|figma[_-]?token|bearer|auth[_-]?token)/i,
     reason: 'CREDENTIAL_LEAK',
   },
   {
-    regex: /(user[_-]?email|email[_-]?address|phone[_-]?number|mobile[_-]?number|social[_-]?security|\bssn\b)/i,
+    regex:
+      /(user[_-]?email|email[_-]?address|phone[_-]?number|mobile[_-]?number|social[_-]?security|\bssn\b)/i,
     reason: 'PII_DETECTED',
   },
 ];
@@ -136,8 +140,7 @@ const CREDENTIAL_VALUE_PATTERNS: RegExp[] = [
   /\bAWS_SESSION_TOKEN\b/,
 ];
 
-const EMAIL_PATTERN =
-  /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?=$|[^A-Za-z0-9.-]|_)/;
+const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?=$|[^A-Za-z0-9.-]|_)/;
 const PHONE_PATTERN =
   /(?:(?:\+|00)\d{1,3}[\s.\u2011\u2013-]\(?\d{1,4}\)?[\s.\u2011\u2013-]\d{3,4}[\s.\u2011\u2013-]\d{4}\b|(?<![A-Za-z0-9_+])\+[1-9]\d{9,14}\b|(?:(?:\+|00)\d{1,3}[\s.\u2011\u2013-]?|\b1[\s.\u2011\u2013-])?(?:\(\d{2,4}\)|\b0\d{1,3}|\b[2-9]\d{2})[\s.\u2011\u2013-]\d{3,4}[\s.\u2011\u2013-]\d{4}\b|\b010\d{8}\b)/;
 // Covers Korean resident (1-4) AND foreigner registration (5-8) numbers with hyphen, space, non-breaking hyphen, or en-dash (M7/L4/M14 M4)
@@ -219,9 +222,18 @@ function scrubPaymentCardNumbers(value: string): string {
 
 const PII_VALUE_PATTERNS: Array<{ test: (value: string) => boolean; detail: string }> = [
   { test: (v) => EMAIL_PATTERN.test(v), detail: 'String contains an email address (PII).' },
-  { test: (v) => containsKoreanRrn(v), detail: 'String contains a Korean resident registration number (PII).' },
-  { test: (v) => containsLuhnCardNumber(v), detail: 'String contains a payment card number (PII).' },
-  { test: (v) => LOCAL_MACHINE_PATH_PATTERN.test(v), detail: 'String contains a local user machine path (PII).' },
+  {
+    test: (v) => containsKoreanRrn(v),
+    detail: 'String contains a Korean resident registration number (PII).',
+  },
+  {
+    test: (v) => containsLuhnCardNumber(v),
+    detail: 'String contains a payment card number (PII).',
+  },
+  {
+    test: (v) => LOCAL_MACHINE_PATH_PATTERN.test(v),
+    detail: 'String contains a local user machine path (PII).',
+  },
   { test: (v) => PHONE_PATTERN.test(v), detail: 'String contains a phone number (PII).' },
 ];
 
@@ -238,7 +250,10 @@ export function scrubSensitiveText(value: string): string {
     const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
     scrubbed = scrubbed.replace(new RegExp(pattern.source, flags), '[REDACTED_SECRET]');
   }
-  scrubbed = scrubbed.replace(new RegExp(LOCAL_MACHINE_PATH_PATTERN.source, 'g'), '[REDACTED_PATH]');
+  scrubbed = scrubbed.replace(
+    new RegExp(LOCAL_MACHINE_PATH_PATTERN.source, 'g'),
+    '[REDACTED_PATH]',
+  );
   scrubbed = scrubKoreanRrns(scrubbed);
   scrubbed = scrubPaymentCardNumbers(scrubbed);
   scrubbed = scrubbed.replace(new RegExp(EMAIL_PATTERN.source, 'g'), '[REDACTED_EMAIL]');

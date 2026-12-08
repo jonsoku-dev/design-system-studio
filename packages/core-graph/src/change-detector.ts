@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { isGraphUrn, type GraphUrn } from './contracts.js';
+import { type GraphUrn, isGraphUrn } from './contracts.js';
 import type { TripleGraphStore } from './graph-store.js';
 
 export type ChangeChannel =
@@ -40,11 +40,7 @@ export interface SnapshotState {
   remoteRevisions?: Record<string, string>;
 }
 
-export type OfflineDivergenceStatus =
-  | 'local_only'
-  | 'remote_only'
-  | 'conflict'
-  | 'synced';
+export type OfflineDivergenceStatus = 'local_only' | 'remote_only' | 'conflict' | 'synced';
 
 export interface OfflineDivergenceEntry {
   target: string;
@@ -120,9 +116,7 @@ export function captureFileSnapshot(
   return hashes;
 }
 
-export function captureGraphNodeFingerprints(
-  store: TripleGraphStore,
-): Record<string, string> {
+export function captureGraphNodeFingerprints(store: TripleGraphStore): Record<string, string> {
   const fingerprints: Record<string, string> = {};
   for (const node of store.listNodes()) {
     const payload = JSON.stringify({
@@ -219,8 +213,7 @@ export class ChangeDetector {
       const matchesNodeIdentity =
         node.slug === remoteKey ||
         node.title === remoteKey ||
-        (suffix.length > 0 &&
-          (node.slug === suffix || node.sourcePath === suffix)) ||
+        (suffix.length > 0 && (node.slug === suffix || node.sourcePath === suffix)) ||
         (node.tags ?? []).includes(remoteKey);
 
       if (matchesMetadata || matchesNodeIdentity) {
@@ -289,10 +282,7 @@ export class ChangeDetector {
   ): ChangeEvent[] {
     const actor = options?.actor ?? 'file-watcher';
     const timestamp = options?.timestamp ?? new Date().toISOString();
-    const allPaths = new Set([
-      ...Object.keys(previousHashes),
-      ...Object.keys(currentHashes),
-    ]);
+    const allPaths = new Set([...Object.keys(previousHashes), ...Object.keys(currentHashes)]);
     const events: ChangeEvent[] = [];
 
     for (const filePath of [...allPaths].sort()) {
@@ -300,9 +290,7 @@ export class ChangeDetector {
       const curr = currentHashes[filePath];
       if (prev === curr) continue;
 
-      const channel: ChangeChannel = isDocumentationPath(filePath)
-        ? 'doc-edit'
-        : 'source-file';
+      const channel: ChangeChannel = isDocumentationPath(filePath) ? 'doc-edit' : 'source-file';
 
       if (prev === undefined && curr !== undefined) {
         events.push(
@@ -426,11 +414,7 @@ export class ChangeDetector {
       }
 
       const kind: ChangeKind =
-        statusCode === 'A'
-          ? 'added'
-          : statusCode === 'D'
-            ? 'deleted'
-            : 'modified';
+        statusCode === 'A' ? 'added' : statusCode === 'D' ? 'deleted' : 'modified';
       events.push(
         this.recordEvent(
           {
@@ -563,9 +547,7 @@ export class ChangeDetector {
       ...Object.keys(remote.fileHashes),
     ]);
     for (const filePath of [...allFiles].sort()) {
-      const channel: ChangeChannel = isDocumentationPath(filePath)
-        ? 'doc-edit'
-        : 'source-file';
+      const channel: ChangeChannel = isDocumentationPath(filePath) ? 'doc-edit' : 'source-file';
       recordTriWay({
         target: filePath,
         channel,
@@ -659,11 +641,7 @@ export class ChangeDetector {
           ? queued.metadata['remoteKey']
           : undefined;
       const inferredUrns = remoteKeyMeta
-        ? this.resolveUrnsForRemoteKey(
-            options?.store,
-            remoteKeyMeta,
-            options?.remoteKeyToUrns,
-          )
+        ? this.resolveUrnsForRemoteKey(options?.store, remoteKeyMeta, options?.remoteKeyToUrns)
         : [];
       const evt = this.recordEvent(
         {
@@ -680,8 +658,7 @@ export class ChangeDetector {
         if (entry.status !== 'local_only') continue;
         const pathMatch = evt.sourcePath !== undefined && evt.sourcePath === entry.target;
         const urnMatch =
-          evt.targetUrns.length > 0 &&
-          evt.targetUrns.some((u) => entry.targetUrns.includes(u));
+          evt.targetUrns.length > 0 && evt.targetUrns.some((u) => entry.targetUrns.includes(u));
         if (pathMatch || urnMatch) {
           entry.status = 'conflict';
           entry.remote = evt.afterHash ?? evt.id;
@@ -734,16 +711,12 @@ export class ChangeDetector {
     const divergedTargets: OfflineDivergenceEntry[] = [];
     const conflicts: OfflineDivergenceEntry[] = [];
 
-    const fileEvents = this.detectFileChanges(
-      lastSynced.fileHashes,
-      current.fileHashes,
-      {
-        actor: 'offline-reconciler',
-        timestamp: reconciledAt,
-        offline: true,
-        store: options?.store,
-      },
-    );
+    const fileEvents = this.detectFileChanges(lastSynced.fileHashes, current.fileHashes, {
+      actor: 'offline-reconciler',
+      timestamp: reconciledAt,
+      offline: true,
+      store: options?.store,
+    });
     for (const evt of fileEvents) {
       missedEvents.push(evt);
       if (evt.sourcePath) {
@@ -830,7 +803,9 @@ export class ChangeDetector {
 
     const prevRevs = lastSynced.remoteRevisions ?? {};
     const currRevs = current.remoteRevisions ?? {};
-    for (const remoteKey of [...new Set([...Object.keys(prevRevs), ...Object.keys(currRevs)])].sort()) {
+    for (const remoteKey of [
+      ...new Set([...Object.keys(prevRevs), ...Object.keys(currRevs)]),
+    ].sort()) {
       const prev = prevRevs[remoteKey];
       const curr = currRevs[remoteKey];
       if (prev === curr) continue;
@@ -875,11 +850,7 @@ export class ChangeDetector {
           ? queued.metadata['remoteKey']
           : undefined;
       const inferredUrns = remoteKeyMeta
-        ? this.resolveUrnsForRemoteKey(
-            options?.store,
-            remoteKeyMeta,
-            options?.remoteKeyToUrns,
-          )
+        ? this.resolveUrnsForRemoteKey(options?.store, remoteKeyMeta, options?.remoteKeyToUrns)
         : [];
       const evt = this.recordEvent(
         {
@@ -896,8 +867,7 @@ export class ChangeDetector {
         if (entry.status !== 'local_only') continue;
         const pathMatch = evt.sourcePath !== undefined && evt.sourcePath === entry.target;
         const urnMatch =
-          evt.targetUrns.length > 0 &&
-          evt.targetUrns.some((u) => entry.targetUrns.includes(u));
+          evt.targetUrns.length > 0 && evt.targetUrns.some((u) => entry.targetUrns.includes(u));
         if (pathMatch || urnMatch) {
           entry.status = 'conflict';
           entry.remote = evt.afterHash ?? evt.id;

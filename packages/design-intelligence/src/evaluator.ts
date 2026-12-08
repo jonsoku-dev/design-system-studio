@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import {
-  formatGraphUrn,
   type DecisionAlternative,
   type DecisionRationale,
   type DesignSystemSpec,
   type FailureCategory,
   type FailureRecordEntry,
   type FailureStore,
+  formatGraphUrn,
   type GraphScope,
   type GraphUrn,
   type KnowledgeVisibility,
@@ -14,7 +14,12 @@ import {
   type VerificationStatus,
 } from '@dss/core-graph';
 import { countBadgesBeyondRowStatus } from './anti-slop.js';
-import { calculateContrastRatio, deterministicHash, getTokenStringValue, slugify } from './types.js';
+import {
+  calculateContrastRatio,
+  deterministicHash,
+  getTokenStringValue,
+  slugify,
+} from './types.js';
 
 export const EVALUATION_DIMENSIONS = [
   'visualHierarchy',
@@ -269,10 +274,7 @@ export interface BrowserRenderMetrics {
 
 export interface BrowserVerifiedImprovementConfig
   extends Omit<AutoImprovementConfig, 'refineStep'> {
-  browserProbe: (
-    state: AutoImprovementState,
-    iteration: number,
-  ) => Promise<BrowserRenderMetrics>;
+  browserProbe: (state: AutoImprovementState, iteration: number) => Promise<BrowserRenderMetrics>;
   refineStep?: (
     current: AutoImprovementState,
     evaluation: DesignSystemEvaluationReport,
@@ -285,8 +287,7 @@ export interface BrowserImprovementIterationSnapshot extends ImprovementIteratio
   browserMetrics: BrowserRenderMetrics;
 }
 
-export interface BrowserVerifiedImprovementResult
-  extends Omit<AutoImprovementResult, 'history'> {
+export interface BrowserVerifiedImprovementResult extends Omit<AutoImprovementResult, 'history'> {
   initialBrowserMetrics: BrowserRenderMetrics;
   bestBrowserMetrics: BrowserRenderMetrics;
   history: BrowserImprovementIterationSnapshot[];
@@ -474,7 +475,8 @@ export function evaluateDesignSystem(
   const hasNav = /<nav[\s>]/i.test(renderedHtml);
   const hasViewport = /meta[^>]+name=["']viewport["']/i.test(renderedHtml);
   const hasFocusStyle = /focus-visible|:focus/i.test(renderedHtml);
-  const hasReducedMotion = /prefers-reduced-motion/i.test(renderedHtml) ||
+  const hasReducedMotion =
+    /prefers-reduced-motion/i.test(renderedHtml) ||
     spec.tokens.some((t) => t.category === 'motion');
   const hasAria = /aria-|role=/i.test(renderedHtml);
   const hasTabular = /tabular-nums|data-numeric/i.test(renderedHtml);
@@ -491,14 +493,17 @@ export function evaluateDesignSystem(
 
   const missingBodyColorTokens = !surfaceHex || !inkHex;
   const missingPrimaryColorTokens = !primaryHex || !onPrimaryHex;
-  const primaryContrast = primaryHex && onPrimaryHex ? calculateContrastRatio(primaryHex, onPrimaryHex) : null;
+  const primaryContrast =
+    primaryHex && onPrimaryHex ? calculateContrastRatio(primaryHex, onPrimaryHex) : null;
   const bodyContrast = surfaceHex && inkHex ? calculateContrastRatio(surfaceHex, inkHex) : null;
 
   const colorTokens = spec.tokens.filter((t) => t.category === 'color');
   const spacingTokens = spec.tokens.filter((t) => t.category === 'spacing');
   const typoTokens = spec.tokens.filter((t) => t.category === 'typography');
   const motionTokens = spec.tokens.filter((t) => t.category === 'motion');
-  const accessibleComponents = spec.components.filter((c) => Boolean(c.accessibility?.role || c.accessibility?.keyboard?.length));
+  const accessibleComponents = spec.components.filter((c) =>
+    Boolean(c.accessibility?.role || c.accessibility?.keyboard?.length),
+  );
 
   const clicheReport = detectAiCliches(spec, renderedHtml, {
     domain: purpose,
@@ -522,26 +527,61 @@ export function evaluateDesignSystem(
   let vhScore = 62;
   const vhEvidence: string[] = [];
   const vhIssues: string[] = [];
-  if (hasH1) { vhScore += 14; vhEvidence.push('Primary <h1> landmark heading present.'); } else { vhIssues.push('Missing <h1> primary heading.'); }
-  if (hasH2) { vhScore += 10; vhEvidence.push('Secondary <h2> section hierarchy present.'); } else { vhIssues.push('Missing <h2> secondary heading level.'); }
-  if (hasMain && hasHeader) { vhScore += 10; vhEvidence.push('Semantic header/main structure separates chrome from content.'); }
-  if (spec.tokens.some((t) => t.name.includes('surface.elevated'))) { vhScore += 4; }
+  if (hasH1) {
+    vhScore += 14;
+    vhEvidence.push('Primary <h1> landmark heading present.');
+  } else {
+    vhIssues.push('Missing <h1> primary heading.');
+  }
+  if (hasH2) {
+    vhScore += 10;
+    vhEvidence.push('Secondary <h2> section hierarchy present.');
+  } else {
+    vhIssues.push('Missing <h2> secondary heading level.');
+  }
+  if (hasMain && hasHeader) {
+    vhScore += 10;
+    vhEvidence.push('Semantic header/main structure separates chrome from content.');
+  }
+  if (spec.tokens.some((t) => t.name.includes('surface.elevated'))) {
+    vhScore += 4;
+  }
 
   // 2. Typography
   let typoScore = 58;
   const typoEvidence: string[] = [];
   const typoIssues: string[] = [];
-  if (typoTokens.length >= 2) { typoScore += 18; typoEvidence.push(`${typoTokens.length} typography tokens defined.`); } else { typoIssues.push('Define distinct display and body typography tokens.'); }
-  if (hasTabular) { typoScore += 10; typoEvidence.push('Tabular numerals applied to numeric/price figures.'); }
-  if (/line-height/i.test(renderedHtml) || spec.tokens.some((t) => t.name.includes('lineHeight'))) { typoScore += 10; typoEvidence.push('Explicit line-height cadence configured.'); } else { typoIssues.push('Missing explicit line-height token/rule.'); }
+  if (typoTokens.length >= 2) {
+    typoScore += 18;
+    typoEvidence.push(`${typoTokens.length} typography tokens defined.`);
+  } else {
+    typoIssues.push('Define distinct display and body typography tokens.');
+  }
+  if (hasTabular) {
+    typoScore += 10;
+    typoEvidence.push('Tabular numerals applied to numeric/price figures.');
+  }
+  if (/line-height/i.test(renderedHtml) || spec.tokens.some((t) => t.name.includes('lineHeight'))) {
+    typoScore += 10;
+    typoEvidence.push('Explicit line-height cadence configured.');
+  } else {
+    typoIssues.push('Missing explicit line-height token/rule.');
+  }
 
   // 3. Color
   let colorScore = 55;
   const colorEvidence: string[] = [];
   const colorIssues: string[] = [];
-  if (colorTokens.length >= 6) { colorScore += 15; colorEvidence.push(`${colorTokens.length} semantic color tokens.`); } else { colorIssues.push('Insufficient semantic color token coverage.'); }
+  if (colorTokens.length >= 6) {
+    colorScore += 15;
+    colorEvidence.push(`${colorTokens.length} semantic color tokens.`);
+  } else {
+    colorIssues.push('Insufficient semantic color token coverage.');
+  }
   if (missingBodyColorTokens) {
-    colorIssues.push('Missing required body text/ink or surface/background color tokens (color.ink.primary, color.surface.default).');
+    colorIssues.push(
+      'Missing required body text/ink or surface/background color tokens (color.ink.primary, color.surface.default).',
+    );
   } else if (bodyContrast?.passesAA) {
     colorScore += 16;
     colorEvidence.push(`Body contrast ${bodyContrast.ratio}:1 passes WCAG AA.`);
@@ -549,69 +589,146 @@ export function evaluateDesignSystem(
     colorIssues.push(`Body contrast (${bodyContrast?.ratio ?? 'invalid'}:1) below WCAG AA 4.5:1.`);
   }
   if (missingPrimaryColorTokens) {
-    colorIssues.push('Missing required primary action color tokens (color.brand.primary, color.brand.onPrimary).');
+    colorIssues.push(
+      'Missing required primary action color tokens (color.brand.primary, color.brand.onPrimary).',
+    );
   } else if (primaryContrast?.passesAA) {
     colorScore += 14;
     colorEvidence.push(`Primary button contrast ${primaryContrast.ratio}:1 passes WCAG AA.`);
   } else {
-    colorIssues.push(`Primary contrast (${primaryContrast?.ratio ?? 'invalid'}:1) below WCAG AA 4.5:1.`);
+    colorIssues.push(
+      `Primary contrast (${primaryContrast?.ratio ?? 'invalid'}:1) below WCAG AA 4.5:1.`,
+    );
   }
 
   // 4. Composition
   let compScore = 64;
   const compEvidence: string[] = [];
   const compIssues: string[] = [];
-  if (spacingTokens.length >= 4) { compScore += 16; compEvidence.push(`${spacingTokens.length} spacing scale tokens.`); } else { compIssues.push('Expand spacing tokens to establish rhythm.'); }
-  if (/display:\s*grid|display:\s*flex/i.test(renderedHtml)) { compScore += 12; compEvidence.push('Responsive CSS grid/flex composition detected.'); }
-  if (hasViewport) { compScore += 8; compEvidence.push('Responsive viewport meta configured.'); } else { compIssues.push('Missing viewport meta tag.'); }
+  if (spacingTokens.length >= 4) {
+    compScore += 16;
+    compEvidence.push(`${spacingTokens.length} spacing scale tokens.`);
+  } else {
+    compIssues.push('Expand spacing tokens to establish rhythm.');
+  }
+  if (/display:\s*grid|display:\s*flex/i.test(renderedHtml)) {
+    compScore += 12;
+    compEvidence.push('Responsive CSS grid/flex composition detected.');
+  }
+  if (hasViewport) {
+    compScore += 8;
+    compEvidence.push('Responsive viewport meta configured.');
+  } else {
+    compIssues.push('Missing viewport meta tag.');
+  }
 
   // 5. Interaction
   let interScore = 60;
   const interEvidence: string[] = [];
   const interIssues: string[] = [];
-  if (/<button[\s>]/i.test(renderedHtml)) { interScore += 14; interEvidence.push('Native semantic <button> controls used.'); } else { interIssues.push('No native <button> interactive controls found.'); }
-  if (hasFocusStyle) { interScore += 14; interEvidence.push('Visible keyboard focus styles defined.'); } else { interIssues.push('Missing :focus-visible keyboard focus styling.'); }
-  if (spec.components.some((c) => c.states.length >= 3)) { interScore += 12; interEvidence.push('Multi-state component specifications defined.'); }
+  if (/<button[\s>]/i.test(renderedHtml)) {
+    interScore += 14;
+    interEvidence.push('Native semantic <button> controls used.');
+  } else {
+    interIssues.push('No native <button> interactive controls found.');
+  }
+  if (hasFocusStyle) {
+    interScore += 14;
+    interEvidence.push('Visible keyboard focus styles defined.');
+  } else {
+    interIssues.push('Missing :focus-visible keyboard focus styling.');
+  }
+  if (spec.components.some((c) => c.states.length >= 3)) {
+    interScore += 12;
+    interEvidence.push('Multi-state component specifications defined.');
+  }
 
   // 6. Motion
   let motionScore = 58;
   const motionEvidence: string[] = [];
   const motionIssues: string[] = [];
-  if (motionTokens.length >= 2) { motionScore += 20; motionEvidence.push(`${motionTokens.length} motion tokens defined.`); } else { motionIssues.push('Add duration and easing motion tokens.'); }
-  if (/prefers-reduced-motion/i.test(renderedHtml)) { motionScore += 18; motionEvidence.push('prefers-reduced-motion media query present in rendered CSS.'); } else { motionIssues.push('Rendered CSS missing @media (prefers-reduced-motion: reduce).'); }
+  if (motionTokens.length >= 2) {
+    motionScore += 20;
+    motionEvidence.push(`${motionTokens.length} motion tokens defined.`);
+  } else {
+    motionIssues.push('Add duration and easing motion tokens.');
+  }
+  if (/prefers-reduced-motion/i.test(renderedHtml)) {
+    motionScore += 18;
+    motionEvidence.push('prefers-reduced-motion media query present in rendered CSS.');
+  } else {
+    motionIssues.push('Rendered CSS missing @media (prefers-reduced-motion: reduce).');
+  }
 
   // 7. Consistency
   let consScore = 62;
   const consEvidence: string[] = [];
   const consIssues: string[] = [];
-  if (spec.tokens.length >= 12) { consScore += 16; consEvidence.push(`${spec.tokens.length} structured tokens.`); }
-  if (spec.components.length >= 5) { consScore += 14; consEvidence.push(`${spec.components.length} governed components.`); }
-  if (/var\(--/i.test(renderedHtml)) { consScore += 8; consEvidence.push('Rendered output consumes CSS custom properties.'); } else { consIssues.push('Rendered HTML/CSS should consume token CSS custom properties.'); }
+  if (spec.tokens.length >= 12) {
+    consScore += 16;
+    consEvidence.push(`${spec.tokens.length} structured tokens.`);
+  }
+  if (spec.components.length >= 5) {
+    consScore += 14;
+    consEvidence.push(`${spec.components.length} governed components.`);
+  }
+  if (/var\(--/i.test(renderedHtml)) {
+    consScore += 8;
+    consEvidence.push('Rendered output consumes CSS custom properties.');
+  } else {
+    consIssues.push('Rendered HTML/CSS should consume token CSS custom properties.');
+  }
 
   // 8. Accessibility (Critical floor!)
   let a11yScore = 40;
   const a11yEvidence: string[] = [];
   const a11yIssues: string[] = [];
   if (missingBodyColorTokens) {
-    a11yIssues.push('Missing required body text/ink or background/surface color tokens; WCAG AA contrast check failed.');
+    a11yIssues.push(
+      'Missing required body text/ink or background/surface color tokens; WCAG AA contrast check failed.',
+    );
   } else if (bodyContrast?.passesAA) {
     a11yScore += 18;
     a11yEvidence.push(`Body text contrast ${bodyContrast.ratio}:1 >= 4.5:1.`);
   } else {
-    a11yIssues.push(`Body text contrast (${bodyContrast?.ratio ?? 'invalid'}:1) fails mandatory WCAG AA (4.5:1).`);
+    a11yIssues.push(
+      `Body text contrast (${bodyContrast?.ratio ?? 'invalid'}:1) fails mandatory WCAG AA (4.5:1).`,
+    );
   }
   if (missingPrimaryColorTokens) {
-    a11yIssues.push('Missing required primary action color tokens (color.brand.primary, color.brand.onPrimary); WCAG AA contrast check failed.');
+    a11yIssues.push(
+      'Missing required primary action color tokens (color.brand.primary, color.brand.onPrimary); WCAG AA contrast check failed.',
+    );
   } else if (primaryContrast?.passesAA) {
     a11yScore += 14;
     a11yEvidence.push(`Primary action contrast ${primaryContrast.ratio}:1 >= 4.5:1.`);
   } else {
-    a11yIssues.push(`Primary action contrast (${primaryContrast?.ratio ?? 'invalid'}:1) fails mandatory WCAG AA (4.5:1).`);
+    a11yIssues.push(
+      `Primary action contrast (${primaryContrast?.ratio ?? 'invalid'}:1) fails mandatory WCAG AA (4.5:1).`,
+    );
   }
-  if (hasMain && (hasHeader || hasNav)) { a11yScore += 10; a11yEvidence.push('Semantic landmarks (<main>, <header>/<nav>) present.'); } else { a11yIssues.push('Missing semantic HTML landmarks (<main>, <header>).'); }
-  if (hasAria) { a11yScore += 8; a11yEvidence.push('ARIA roles/attributes wired.'); } else { a11yIssues.push('Missing ARIA labels/roles on interactive regions.'); }
-  if (hasFocusStyle) { a11yScore += 6; a11yEvidence.push('Keyboard focus ring present.'); } else { a11yIssues.push('Missing visible keyboard focus indicator.'); }
-  if (hasLangAttr && hasReducedMotion) { a11yScore += 4; a11yEvidence.push('Document lang and reduced-motion safeguards present.'); }
+  if (hasMain && (hasHeader || hasNav)) {
+    a11yScore += 10;
+    a11yEvidence.push('Semantic landmarks (<main>, <header>/<nav>) present.');
+  } else {
+    a11yIssues.push('Missing semantic HTML landmarks (<main>, <header>).');
+  }
+  if (hasAria) {
+    a11yScore += 8;
+    a11yEvidence.push('ARIA roles/attributes wired.');
+  } else {
+    a11yIssues.push('Missing ARIA labels/roles on interactive regions.');
+  }
+  if (hasFocusStyle) {
+    a11yScore += 6;
+    a11yEvidence.push('Keyboard focus ring present.');
+  } else {
+    a11yIssues.push('Missing visible keyboard focus indicator.');
+  }
+  if (hasLangAttr && hasReducedMotion) {
+    a11yScore += 4;
+    a11yEvidence.push('Document lang and reduced-motion safeguards present.');
+  }
 
   const bodyContrastFailed = missingBodyColorTokens || !bodyContrast?.passesAA;
   const primaryContrastFailed = missingPrimaryColorTokens || !primaryContrast?.passesAA;
@@ -626,9 +743,20 @@ export function evaluateDesignSystem(
   let brandScore = 60;
   const brandEvidence: string[] = [];
   const brandIssues: string[] = [];
-  if (spec.principles.length >= 2) { brandScore += 16; brandEvidence.push(`${spec.principles.length} explicit design principles.`); } else { brandIssues.push('Add concrete brand design principles.'); }
-  if (spec.description && spec.description.length > 20) { brandScore += 12; brandEvidence.push('Brand philosophy articulated.'); }
-  if (spec.metadata?.['identityAnchorHash']) { brandScore += 10; brandEvidence.push('Identity anchor hash preserved for cross-revision consistency.'); }
+  if (spec.principles.length >= 2) {
+    brandScore += 16;
+    brandEvidence.push(`${spec.principles.length} explicit design principles.`);
+  } else {
+    brandIssues.push('Add concrete brand design principles.');
+  }
+  if (spec.description && spec.description.length > 20) {
+    brandScore += 12;
+    brandEvidence.push('Brand philosophy articulated.');
+  }
+  if (spec.metadata?.['identityAnchorHash']) {
+    brandScore += 10;
+    brandEvidence.push('Identity anchor hash preserved for cross-revision consistency.');
+  }
 
   // 10. Originality
   let origScore = 88 - clicheReport.unjustifiedCount * 14;
@@ -641,15 +769,27 @@ export function evaluateDesignSystem(
       origIssues.push(`Unjustified cliché (${f.pattern}): ${f.evidence}`);
     }
   }
-  if (spec.decisions.length >= 1) { origScore += 6; origEvidence.push('Design decisions carry explicit rationale.'); }
+  if (spec.decisions.length >= 1) {
+    origScore += 6;
+    origEvidence.push('Design decisions carry explicit rationale.');
+  }
 
   // 11. Usability
   let useScore = 60;
   const useEvidence: string[] = [];
   const useIssues: string[] = [];
-  if (hasViewport) { useScore += 12; useEvidence.push('Mobile/desktop viewport responsiveness declared.'); }
-  if (accessibleComponents.length >= 3) { useScore += 14; useEvidence.push(`${accessibleComponents.length} components define keyboard/role ergonomics.`); }
-  if (/min-height:\s*4[4-9]px|min-height:\s*5\dpx/i.test(renderedHtml) || htmlLower.includes('padding:')) {
+  if (hasViewport) {
+    useScore += 12;
+    useEvidence.push('Mobile/desktop viewport responsiveness declared.');
+  }
+  if (accessibleComponents.length >= 3) {
+    useScore += 14;
+    useEvidence.push(`${accessibleComponents.length} components define keyboard/role ergonomics.`);
+  }
+  if (
+    /min-height:\s*4[4-9]px|min-height:\s*5\dpx/i.test(renderedHtml) ||
+    htmlLower.includes('padding:')
+  ) {
     useScore += 10;
     useEvidence.push('Comfortable touch target sizing present.');
   }
@@ -658,9 +798,20 @@ export function evaluateDesignSystem(
   let craftScore = 62;
   const craftEvidence: string[] = [];
   const craftIssues: string[] = [];
-  if (spec.decisions.length >= 1) { craftScore += 12; craftEvidence.push(`${spec.decisions.length} documented decision rationales.`); }
-  if (spec.tokens.some((t) => Boolean(t.modes?.['dark']))) { craftScore += 14; craftEvidence.push('Light and dark mode token parity defined.'); } else { craftIssues.push('Add dark mode token definitions for full polish.'); }
-  if (hasTabular && hasFocusStyle) { craftScore += 10; craftEvidence.push('Fine details (tabular numerals + focus rings) verified.'); }
+  if (spec.decisions.length >= 1) {
+    craftScore += 12;
+    craftEvidence.push(`${spec.decisions.length} documented decision rationales.`);
+  }
+  if (spec.tokens.some((t) => Boolean(t.modes?.['dark']))) {
+    craftScore += 14;
+    craftEvidence.push('Light and dark mode token parity defined.');
+  } else {
+    craftIssues.push('Add dark mode token definitions for full polish.');
+  }
+  if (hasTabular && hasFocusStyle) {
+    craftScore += 10;
+    craftEvidence.push('Fine details (tabular numerals + focus rings) verified.');
+  }
 
   const dimensions: Record<EvaluationDimension, DimensionEvaluation> = {
     visualHierarchy: makeDim('visualHierarchy', vhScore, vhEvidence, vhIssues),
@@ -687,9 +838,7 @@ export function evaluateDesignSystem(
 
   // Non-bypassable Q30 accessibility minimum floor (even for experimental projects!)
   const a11yFloorViolated =
-    missingBodyColorTokens ||
-    mandatoryContrastFailed ||
-    dimensions.accessibility.score < a11yFloor;
+    missingBodyColorTokens || mandatoryContrastFailed || dimensions.accessibility.score < a11yFloor;
   const blockingIssues: string[] = [];
   if (a11yFloorViolated) {
     blockingIssues.push(
@@ -724,17 +873,25 @@ export function detectAiCliches(
   const styles = (context.styleIds ?? []).map((s) => s.toLowerCase());
   const requested = (context.explicitlyRequestedEffects ?? []).map((s) => s.toLowerCase());
 
-  const isGameOrSciFi = domain === 'game' || styles.includes('game') || styles.includes('experimental');
+  const isGameOrSciFi =
+    domain === 'game' || styles.includes('game') || styles.includes('experimental');
   const isDecorative = styles.includes('decorative') || requested.includes('glassmorphism');
 
   const findings: AiClicheFinding[] = [];
 
   // 1. Ungrounded purple gradient
   const hasPurpleGradient =
-    /linear-gradient\([^)]*(?:#(?:7c3aed|8b5cf6|a855f7|6366f1|9333ea)|purple|violet|indigo)/i.test(renderedHtml) ||
-    spec.tokens.some((t) => /linear-gradient.*(?:purple|violet|7c3aed|8b5cf6|6366f1)/i.test(String(t.value)));
+    /linear-gradient\([^)]*(?:#(?:7c3aed|8b5cf6|a855f7|6366f1|9333ea)|purple|violet|indigo)/i.test(
+      renderedHtml,
+    ) ||
+    spec.tokens.some((t) =>
+      /linear-gradient.*(?:purple|violet|7c3aed|8b5cf6|6366f1)/i.test(String(t.value)),
+    );
   if (hasPurpleGradient) {
-    const justified = isGameOrSciFi || requested.includes('purple-gradient') || /^#(?:7c3aed|6d28d9)/i.test(context.brandPrimaryColor ?? '');
+    const justified =
+      isGameOrSciFi ||
+      requested.includes('purple-gradient') ||
+      /^#(?:7c3aed|6d28d9)/i.test(context.brandPrimaryColor ?? '');
     findings.push({
       id: 'cliche-purple-gradient',
       pattern: 'ungrounded-purple-gradient',
@@ -745,7 +902,8 @@ export function detectAiCliches(
       justificationNote: justified
         ? 'Justified by explicit game/sci-fi domain or brand primary palette.'
         : 'Purple-violet gradients have no grounding in the project brand or domain.',
-      remediation: 'Replace decorative purple gradients with grounded surface neutrals and intentional brand accent color.',
+      remediation:
+        'Replace decorative purple gradients with grounded surface neutrals and intentional brand accent color.',
     });
   }
 
@@ -763,12 +921,15 @@ export function detectAiCliches(
       justificationNote: justified
         ? 'Justified by decorative/platform/HUD surface style.'
         : 'Glassmorphism reduces contrast and adds GPU blur overhead without functional justification.',
-      remediation: 'Use solid elevated surfaces with calibrated hairline borders or subtle shadows.',
+      remediation:
+        'Use solid elevated surfaces with calibrated hairline borders or subtle shadows.',
     });
   }
 
   // 3. Excessive border radius
-  const radiusMatches = [...renderedHtml.matchAll(/border-radius\s*:\s*(\d+)px/gi)].map((m) => Number(m[1]));
+  const radiusMatches = [...renderedHtml.matchAll(/border-radius\s*:\s*(\d+)px/gi)].map((m) =>
+    Number(m[1]),
+  );
   const radiusTokens = spec.tokens
     .filter((t) => t.category === 'radius' && !t.name.includes('pill'))
     .map((t) => parseFloat(String(t.value)))
@@ -786,7 +947,8 @@ export function detectAiCliches(
       justificationNote: justified
         ? 'Explicitly requested playful/decorative surface geometry.'
         : 'Excessive corner rounding softens visual hierarchy and makes surfaces feel like generic AI templates.',
-      remediation: 'Tighten container radius into a disciplined 2px–14px scale matched to brand geometry.',
+      remediation:
+        'Tighten container radius into a disciplined 2px–14px scale matched to brand geometry.',
     });
   }
 
@@ -804,7 +966,8 @@ export function detectAiCliches(
       justificationNote: justified
         ? 'Product catalog grids naturally present discrete item cards.'
         : 'Wrapping every block in identical cards flattens visual hierarchy.',
-      remediation: 'Use hairline dividers, asymmetric sections, and typographic grouping instead of boxing every element.',
+      remediation:
+        'Use hairline dividers, asymmetric sections, and typographic grouping instead of boxing every element.',
     });
   }
 
@@ -822,12 +985,16 @@ export function detectAiCliches(
       justificationNote: justified
         ? 'Intentional brutalist or game HUD framing.'
         : 'Heavy borders around every component add visual clutter.',
-      remediation: 'Reserve 2px strokes for focus rings or active states; use 1px subtle hairlines elsewhere.',
+      remediation:
+        'Reserve 2px strokes for focus rings or active states; use 1px subtle hairlines elsewhere.',
     });
   }
 
   // 6. Badge / pill spam (allow 1 status badge per <tr> inside <tbody>; count excess per row + all badges outside <tbody>)
-  const badgeSpamCount = countBadgesBeyondRowStatus(renderedHtml, /class=["'][^"']*\b(?:badge|pill|chip)\b/i);
+  const badgeSpamCount = countBadgesBeyondRowStatus(
+    renderedHtml,
+    /class=["'][^"']*\b(?:badge|pill|chip)\b/i,
+  );
 
   if (badgeSpamCount >= 8) {
     findings.push({
@@ -838,7 +1005,8 @@ export function detectAiCliches(
       severity: 'warning',
       evidence: `Detected ${badgeSpamCount} badge/pill/chip elements competing for attention.`,
       justificationNote: 'Excessive pills dilute status emphasis.',
-      remediation: 'Keep at most 1–2 meaningful status badges per section and use plain muted metadata for the rest.',
+      remediation:
+        'Keep at most 1–2 meaningful status badges per section and use plain muted metadata for the rest.',
     });
   }
 
@@ -855,7 +1023,8 @@ export function detectAiCliches(
       justificationNote: justified
         ? 'Requested campaign bento showcase.'
         : 'Template hero + bento pairing is an overused AI landing page pattern.',
-      remediation: 'Derive layout grammar directly from the service workflow and primary user task.',
+      remediation:
+        'Derive layout grammar directly from the service workflow and primary user task.',
     });
   }
 
@@ -874,7 +1043,8 @@ export function detectAiCliches(
       justificationNote: justified
         ? 'Explicitly requested single-family Inter system.'
         : 'Using unmodified Inter for both display and body removes typographic personality.',
-      remediation: 'Pair a brand-expressive display face with a calibrated body and locale fallback stack.',
+      remediation:
+        'Pair a brand-expressive display face with a calibrated body and locale fallback stack.',
     });
   }
 
@@ -915,7 +1085,10 @@ export function checkStructuralSimilarity(
     if (target.id === candidate.id) continue;
 
     // Visibility boundary check (Q33 + Q18)
-    const targetVisibility = target.visibility ?? (target.spec.metadata?.['visibility'] as KnowledgeVisibility | undefined) ?? 'public';
+    const targetVisibility =
+      target.visibility ??
+      (target.spec.metadata?.['visibility'] as KnowledgeVisibility | undefined) ??
+      'public';
     if (targetVisibility === 'private') {
       const sameOrg =
         Boolean(scopeOptions.requestingOrganizationId) &&
@@ -934,7 +1107,10 @@ export function checkStructuralSimilarity(
     const compIntersection = [...candCompSet].filter((c) => targCompSet.has(c)).length;
     const compUnion = new Set([...candCompSet, ...targCompSet]).size || 1;
     const monochromeSilhouette = Number(
-      (0.55 * numericProximity(candRadius, targRadius, 16) + 0.45 * (compIntersection / compUnion)).toFixed(2),
+      (
+        0.55 * numericProximity(candRadius, targRadius, 16) +
+        0.45 * (compIntersection / compUnion)
+      ).toFixed(2),
     );
 
     // 2. Typography system
@@ -952,12 +1128,17 @@ export function checkStructuralSimilarity(
     const candGap = getMetric(candidate.spec, 'space.sectionGap', 32);
     const targGap = getMetric(target.spec, 'space.sectionGap', 32);
     const density = Number(
-      (0.5 * numericProximity(candPad, targPad, 20) + 0.5 * numericProximity(candGap, targGap, 28)).toFixed(2),
+      (
+        0.5 * numericProximity(candPad, targPad, 20) +
+        0.5 * numericProximity(candGap, targGap, 28)
+      ).toFixed(2),
     );
 
     // 4. Layout grammar
-    const candLayout = candidate.layoutGrammar ?? String(candidate.spec.metadata?.['layoutGrammar'] ?? 'modular');
-    const targLayout = target.layoutGrammar ?? String(target.spec.metadata?.['layoutGrammar'] ?? 'modular');
+    const candLayout =
+      candidate.layoutGrammar ?? String(candidate.spec.metadata?.['layoutGrammar'] ?? 'modular');
+    const targLayout =
+      target.layoutGrammar ?? String(target.spec.metadata?.['layoutGrammar'] ?? 'modular');
     const layoutGrammar = candLayout === targLayout ? 1 : 0.2;
 
     // 5. Motion signature
@@ -966,12 +1147,17 @@ export function checkStructuralSimilarity(
     const candEase = getTokenStringValue(candidate.spec, 'motion.easing.standard') ?? '';
     const targEase = getTokenStringValue(target.spec, 'motion.easing.standard') ?? '';
     const motion = Number(
-      (0.5 * numericProximity(candMotion, targMotion, 220) + (candEase === targEase ? 0.5 : 0)).toFixed(2),
+      (
+        0.5 * numericProximity(candMotion, targMotion, 220) +
+        (candEase === targEase ? 0.5 : 0)
+      ).toFixed(2),
     );
 
     // 6. Graphics / icon style
-    const candGfx = candidate.graphicStyle ?? String(candidate.spec.metadata?.['graphicStyle'] ?? 'default');
-    const targGfx = target.graphicStyle ?? String(target.spec.metadata?.['graphicStyle'] ?? 'default');
+    const candGfx =
+      candidate.graphicStyle ?? String(candidate.spec.metadata?.['graphicStyle'] ?? 'default');
+    const targGfx =
+      target.graphicStyle ?? String(target.spec.metadata?.['graphicStyle'] ?? 'default');
     const graphics = candGfx === targGfx ? 1 : 0.25;
 
     const overallSimilarity = Number(
@@ -986,8 +1172,7 @@ export function checkStructuralSimilarity(
     );
 
     const sameBrandFamily =
-      Boolean(candidate.brandFamilyId) &&
-      candidate.brandFamilyId === target.brandFamilyId;
+      Boolean(candidate.brandFamilyId) && candidate.brandFamilyId === target.brandFamilyId;
 
     const classification: SimilarityComparisonEntry['classification'] =
       overallSimilarity >= threshold
@@ -1000,15 +1185,21 @@ export function checkStructuralSimilarity(
     const differentiationProposals: string[] = [];
     if (typography >= 0.6) {
       causes.push('Identical display/body typography pairing');
-      differentiationProposals.push('Introduce a distinct display typeface and typographic scale ratio.');
+      differentiationProposals.push(
+        'Introduce a distinct display typeface and typographic scale ratio.',
+      );
     }
     if (layoutGrammar >= 0.8) {
       causes.push(`Shared layout grammar (${candLayout})`);
-      differentiationProposals.push('Shift grid rhythm or hero/navigation composition to reflect unique service tasks.');
+      differentiationProposals.push(
+        'Shift grid rhythm or hero/navigation composition to reflect unique service tasks.',
+      );
     }
     if (monochromeSilhouette >= 0.8) {
       causes.push('Near-identical monochrome component silhouette (radius and component shape)');
-      differentiationProposals.push('Differentiate corner radius scale, elevation model, and button/card silhouette.');
+      differentiationProposals.push(
+        'Differentiate corner radius scale, elevation model, and button/card silhouette.',
+      );
     }
     if (density >= 0.85) {
       causes.push('Matching spacing density');
@@ -1031,7 +1222,9 @@ export function checkStructuralSimilarity(
       causes,
       differentiationProposals:
         classification === 'intentional-brand-family'
-          ? ['Retain shared brand family DNA; differentiate only where sub-product workflow requires it.']
+          ? [
+              'Retain shared brand family DNA; differentiate only where sub-product workflow requires it.',
+            ]
           : differentiationProposals,
     });
   }
@@ -1049,7 +1242,11 @@ export function recordDecisionRationale(input: RecordDecisionRationaleInput): De
   if (!input.title.trim() || !input.purpose.trim() || !input.chosen.trim()) {
     throw new Error('Decision rationale requires non-empty title, purpose, and chosen fields.');
   }
-  const id = input.id?.trim() || `decision-${slugify(input.title)}-${deterministicHash(input.title + input.chosen).toString(16).slice(0, 6)}`;
+  const id =
+    input.id?.trim() ||
+    `decision-${slugify(input.title)}-${deterministicHash(input.title + input.chosen)
+      .toString(16)
+      .slice(0, 6)}`;
   const decidedAt = new Date().toISOString();
   const decisionUrn =
     input.decisionUrn ??
@@ -1082,7 +1279,19 @@ export function recordDecisionRationale(input: RecordDecisionRationaleInput): De
 
 export function updateDecisionRationale(
   existing: DecisionRationale,
-  patch: Partial<Pick<DecisionRationale, 'title' | 'purpose' | 'chosen' | 'alternatives' | 'impact' | 'verificationStatus' | 'sources' | 'author'>>,
+  patch: Partial<
+    Pick<
+      DecisionRationale,
+      | 'title'
+      | 'purpose'
+      | 'chosen'
+      | 'alternatives'
+      | 'impact'
+      | 'verificationStatus'
+      | 'sources'
+      | 'author'
+    >
+  >,
 ): DecisionRationale {
   return {
     ...existing,
@@ -1098,7 +1307,10 @@ export function updateDecisionRationale(
 export function runRoleCritique(
   spec: DesignSystemSpec,
   renderedHtml: string,
-  options: { purpose?: EvaluationPurpose; executionMode?: RoleCritiqueReport['executionMode'] } = {},
+  options: {
+    purpose?: EvaluationPurpose;
+    executionMode?: RoleCritiqueReport['executionMode'];
+  } = {},
 ): RoleCritiqueReport {
   const purpose = options.purpose ?? String(spec.metadata?.['domain'] ?? 'universal');
   const executionMode = options.executionMode ?? 'independent';
@@ -1114,24 +1326,43 @@ export function runRoleCritique(
     {
       role: 'Design Director',
       focus: 'Strategic direction, coherence, and alignment with service purpose',
-      score: Math.round((d.visualHierarchy.score + d.consistency.score + d.brandIdentity.score) / 3),
-      verdict: verdictFor(Math.round((d.visualHierarchy.score + d.consistency.score + d.brandIdentity.score) / 3)),
+      score: Math.round(
+        (d.visualHierarchy.score + d.consistency.score + d.brandIdentity.score) / 3,
+      ),
+      verdict: verdictFor(
+        Math.round((d.visualHierarchy.score + d.consistency.score + d.brandIdentity.score) / 3),
+      ),
       findings: [...d.visualHierarchy.evidence, ...d.consistency.issues],
-      recommendations: d.consistency.issues.length > 0 ? d.consistency.issues : ['Maintain current directional coherence across templates.'],
+      recommendations:
+        d.consistency.issues.length > 0
+          ? d.consistency.issues
+          : ['Maintain current directional coherence across templates.'],
     },
     {
       role: 'Visual Designer',
       focus: 'Typography, color harmony, composition, and visual craft',
-      score: Math.round((d.typography.score + d.color.score + d.composition.score + d.craftsmanship.score) / 4),
-      verdict: verdictFor(Math.round((d.typography.score + d.color.score + d.composition.score + d.craftsmanship.score) / 4)),
+      score: Math.round(
+        (d.typography.score + d.color.score + d.composition.score + d.craftsmanship.score) / 4,
+      ),
+      verdict: verdictFor(
+        Math.round(
+          (d.typography.score + d.color.score + d.composition.score + d.craftsmanship.score) / 4,
+        ),
+      ),
       findings: [...d.typography.evidence, ...d.color.issues, ...d.composition.issues],
-      recommendations: [...d.typography.issues, ...d.color.issues, ...d.craftsmanship.issues].slice(0, 4),
+      recommendations: [...d.typography.issues, ...d.color.issues, ...d.craftsmanship.issues].slice(
+        0,
+        4,
+      ),
     },
     {
       role: 'Design Engineer',
-      focus: 'Token architecture, implementation feasibility, motion performance, and CSS variables',
+      focus:
+        'Token architecture, implementation feasibility, motion performance, and CSS variables',
       score: Math.round((d.consistency.score + d.motion.score + d.interaction.score) / 3),
-      verdict: verdictFor(Math.round((d.consistency.score + d.motion.score + d.interaction.score) / 3)),
+      verdict: verdictFor(
+        Math.round((d.consistency.score + d.motion.score + d.interaction.score) / 3),
+      ),
       findings: [...d.motion.evidence, ...d.interaction.issues, ...d.motion.issues],
       recommendations: [...d.motion.issues, ...d.consistency.issues],
     },
@@ -1141,7 +1372,10 @@ export function runRoleCritique(
       score: Math.round((d.usability.score + d.interaction.score) / 2),
       verdict: verdictFor(Math.round((d.usability.score + d.interaction.score) / 2)),
       findings: [...d.usability.evidence, ...d.usability.issues],
-      recommendations: d.usability.issues.length > 0 ? d.usability.issues : ['Verify touch targets and error recovery flows on real viewports.'],
+      recommendations:
+        d.usability.issues.length > 0
+          ? d.usability.issues
+          : ['Verify touch targets and error recovery flows on real viewports.'],
     },
     {
       role: 'Accessibility Reviewer',
@@ -1149,7 +1383,10 @@ export function runRoleCritique(
       score: d.accessibility.score,
       verdict: verdictFor(d.accessibility.score, evalReport.a11yFloorViolated),
       findings: [...d.accessibility.evidence, ...d.accessibility.issues],
-      recommendations: d.accessibility.issues.length > 0 ? d.accessibility.issues : ['Accessibility floor met; maintain contrast on new variants.'],
+      recommendations:
+        d.accessibility.issues.length > 0
+          ? d.accessibility.issues
+          : ['Accessibility floor met; maintain contrast on new variants.'],
     },
     {
       role: 'Brand Reviewer',
@@ -1157,16 +1394,22 @@ export function runRoleCritique(
       score: d.brandIdentity.score,
       verdict: verdictFor(d.brandIdentity.score),
       findings: [...d.brandIdentity.evidence, ...d.brandIdentity.issues],
-      recommendations: d.brandIdentity.issues.length > 0 ? d.brandIdentity.issues : ['Brand identity anchor preserved cleanly.'],
+      recommendations:
+        d.brandIdentity.issues.length > 0
+          ? d.brandIdentity.issues
+          : ['Brand identity anchor preserved cleanly.'],
     },
     {
       role: 'Critic',
       focus: 'Unjustified AI clichés, visual uniformity, and structural blind spots',
       score: d.originality.score,
       verdict: verdictFor(d.originality.score, cliches.unjustifiedCount >= 3),
-      findings: cliches.findings.length > 0
-        ? cliches.findings.map((f) => `${f.pattern} (${f.justified ? 'justified' : 'unjustified'}): ${f.evidence}`)
-        : ['No AI clichés flagged.'],
+      findings:
+        cliches.findings.length > 0
+          ? cliches.findings.map(
+              (f) => `${f.pattern} (${f.justified ? 'justified' : 'unjustified'}): ${f.evidence}`,
+            )
+          : ['No AI clichés flagged.'],
       recommendations: cliches.findings.filter((f) => !f.justified).map((f) => f.remediation),
     },
     {
@@ -1175,14 +1418,19 @@ export function runRoleCritique(
       score: Math.round(evalReport.overallScore),
       verdict: evalReport.passed ? 'approve' : evalReport.a11yFloorViolated ? 'reject' : 'revise',
       findings: [evalReport.summary, ...evalReport.blockingIssues],
-      recommendations: evalReport.blockingIssues.length > 0 ? evalReport.blockingIssues : ['Ready for blind comparison and user review.'],
+      recommendations:
+        evalReport.blockingIssues.length > 0
+          ? evalReport.blockingIssues
+          : ['Ready for blind comparison and user review.'],
     },
   ];
 
   const averageScore = Number(
     (roles.reduce((sum, r) => sum + r.score, 0) / roles.length).toFixed(2),
   );
-  const overallVerdict: RoleCritiqueReport['overallVerdict'] = roles.some((r) => r.verdict === 'reject')
+  const overallVerdict: RoleCritiqueReport['overallVerdict'] = roles.some(
+    (r) => r.verdict === 'reject',
+  )
     ? 'reject'
     : roles.some((r) => r.verdict === 'revise')
       ? 'revise'
@@ -1235,7 +1483,11 @@ function defaultDeterministicRefiner(
 
   // Ensure typography & motion tokens
   if (evaluation.dimensions.typography.score < 85) {
-    upsertToken('typography.font.display', 'typography', '"Plus Jakarta Sans", system-ui, sans-serif');
+    upsertToken(
+      'typography.font.display',
+      'typography',
+      '"Plus Jakarta Sans", system-ui, sans-serif',
+    );
     upsertToken('typography.font.body', 'typography', '"IBM Plex Sans", system-ui, sans-serif');
     upsertToken('typography.lineHeight.body', 'typography', '1.6');
   }
@@ -1256,7 +1508,10 @@ function defaultDeterministicRefiner(
     html = html.replace(/<html\b/i, '<html lang="en"');
   }
   if (!/name=["']viewport["']/i.test(html) && /<\/head>/i.test(html)) {
-    html = html.replace(/<\/head>/i, '  <meta name="viewport" content="width=device-width, initial-scale=1" />\n</head>');
+    html = html.replace(
+      /<\/head>/i,
+      '  <meta name="viewport" content="width=device-width, initial-scale=1" />\n</head>',
+    );
   }
   if (!/prefers-reduced-motion/i.test(html) && /<\/style>/i.test(html)) {
     html = html.replace(
@@ -1265,17 +1520,26 @@ function defaultDeterministicRefiner(
     );
   }
   if (!/<main[\s>]/i.test(html) && /<body[^>]*>/i.test(html)) {
-    html = html.replace(/<body([^>]*)>/i, '<body$1><header role="banner"><nav aria-label="Primary"></nav></header><main>');
+    html = html.replace(
+      /<body([^>]*)>/i,
+      '<body$1><header role="banner"><nav aria-label="Primary"></nav></header><main>',
+    );
     html = html.replace(/<\/body>/i, '</main></body>');
   }
   if (!/<h1[\s>]/i.test(html) && /<main>/i.test(html)) {
     html = html.replace(/<main>/i, `<main><h1>${current.spec.name}</h1><h2>Overview</h2>`);
   }
   if (!/<button[\s>]/i.test(html) && /<\/main>/i.test(html)) {
-    html = html.replace(/<\/main>/i, '<button type="button" style="min-height:44px;padding:10px 16px;" data-numeric="true">Continue</button></main>');
+    html = html.replace(
+      /<\/main>/i,
+      '<button type="button" style="min-height:44px;padding:10px 16px;" data-numeric="true">Continue</button></main>',
+    );
   }
   // Remove unjustified purple gradients & glass blur
-  html = html.replace(/linear-gradient\([^)]*(?:purple|violet|7c3aed|8b5cf6|6366f1)[^)]*\)/gi, 'var(--dss-color-surface-default)');
+  html = html.replace(
+    /linear-gradient\([^)]*(?:purple|violet|7c3aed|8b5cf6|6366f1)[^)]*\)/gi,
+    'var(--dss-color-surface-default)',
+  );
   html = html.replace(/backdrop-filter\s*:\s*blur\([^)]*\);?/gi, '');
 
   const nextSpec: DesignSystemSpec = {
@@ -1291,9 +1555,13 @@ function defaultDeterministicRefiner(
         : [
             recordDecisionRationale({
               title: 'Automated accessibility and token refinement',
-              purpose: 'Resolve evaluation gaps and enforce WCAG AA contrast and reduced-motion compliance.',
-              chosen: 'Updated contrast tokens, semantic landmarks, focus rings, and reduced-motion rules.',
-              alternatives: [{ option: 'Keep initial draft', rejectedReason: 'Failed quality/a11y threshold.' }],
+              purpose:
+                'Resolve evaluation gaps and enforce WCAG AA contrast and reduced-motion compliance.',
+              chosen:
+                'Updated contrast tokens, semantic landmarks, focus rings, and reduced-motion rules.',
+              alternatives: [
+                { option: 'Keep initial draft', rejectedReason: 'Failed quality/a11y threshold.' },
+              ],
               impact: ['color', 'accessibility', 'motion'],
               verificationStatus: 'verified',
             }),
@@ -1327,7 +1595,11 @@ export function runAutoImprovementLoop(
     spec: structuredClone(initialState.spec),
     renderedHtml: initialState.renderedHtml,
   };
-  const initialEval = evaluateDesignSystem(currentState.spec, currentState.renderedHtml, config.purpose);
+  const initialEval = evaluateDesignSystem(
+    currentState.spec,
+    currentState.renderedHtml,
+    config.purpose,
+  );
   let bestState: AutoImprovementState = {
     spec: structuredClone(currentState.spec),
     renderedHtml: currentState.renderedHtml,
@@ -1385,7 +1657,11 @@ export function runAutoImprovementLoop(
     totalCostUnits += costPerIteration;
 
     const candidateState = refineStep(currentState, bestEval, iter);
-    const candidateEval = evaluateDesignSystem(candidateState.spec, candidateState.renderedHtml, config.purpose);
+    const candidateEval = evaluateDesignSystem(
+      candidateState.spec,
+      candidateState.renderedHtml,
+      config.purpose,
+    );
     const delta = Number((candidateEval.overallScore - prevScore).toFixed(2));
     const elapsedNow = Date.now() - startTime;
 
@@ -1475,18 +1751,66 @@ export function applyBrowserMetricsToEvaluation(
   metrics: BrowserRenderMetrics,
 ): DesignSystemEvaluationReport {
   const dimensions: Record<EvaluationDimension, DimensionEvaluation> = {
-    visualHierarchy: { ...baseEval.dimensions.visualHierarchy, evidence: [...baseEval.dimensions.visualHierarchy.evidence], issues: [...baseEval.dimensions.visualHierarchy.issues] },
-    typography: { ...baseEval.dimensions.typography, evidence: [...baseEval.dimensions.typography.evidence], issues: [...baseEval.dimensions.typography.issues] },
-    color: { ...baseEval.dimensions.color, evidence: [...baseEval.dimensions.color.evidence], issues: [...baseEval.dimensions.color.issues] },
-    composition: { ...baseEval.dimensions.composition, evidence: [...baseEval.dimensions.composition.evidence], issues: [...baseEval.dimensions.composition.issues] },
-    interaction: { ...baseEval.dimensions.interaction, evidence: [...baseEval.dimensions.interaction.evidence], issues: [...baseEval.dimensions.interaction.issues] },
-    motion: { ...baseEval.dimensions.motion, evidence: [...baseEval.dimensions.motion.evidence], issues: [...baseEval.dimensions.motion.issues] },
-    consistency: { ...baseEval.dimensions.consistency, evidence: [...baseEval.dimensions.consistency.evidence], issues: [...baseEval.dimensions.consistency.issues] },
-    accessibility: { ...baseEval.dimensions.accessibility, evidence: [...baseEval.dimensions.accessibility.evidence], issues: [...baseEval.dimensions.accessibility.issues] },
-    brandIdentity: { ...baseEval.dimensions.brandIdentity, evidence: [...baseEval.dimensions.brandIdentity.evidence], issues: [...baseEval.dimensions.brandIdentity.issues] },
-    originality: { ...baseEval.dimensions.originality, evidence: [...baseEval.dimensions.originality.evidence], issues: [...baseEval.dimensions.originality.issues] },
-    usability: { ...baseEval.dimensions.usability, evidence: [...baseEval.dimensions.usability.evidence], issues: [...baseEval.dimensions.usability.issues] },
-    craftsmanship: { ...baseEval.dimensions.craftsmanship, evidence: [...baseEval.dimensions.craftsmanship.evidence], issues: [...baseEval.dimensions.craftsmanship.issues] },
+    visualHierarchy: {
+      ...baseEval.dimensions.visualHierarchy,
+      evidence: [...baseEval.dimensions.visualHierarchy.evidence],
+      issues: [...baseEval.dimensions.visualHierarchy.issues],
+    },
+    typography: {
+      ...baseEval.dimensions.typography,
+      evidence: [...baseEval.dimensions.typography.evidence],
+      issues: [...baseEval.dimensions.typography.issues],
+    },
+    color: {
+      ...baseEval.dimensions.color,
+      evidence: [...baseEval.dimensions.color.evidence],
+      issues: [...baseEval.dimensions.color.issues],
+    },
+    composition: {
+      ...baseEval.dimensions.composition,
+      evidence: [...baseEval.dimensions.composition.evidence],
+      issues: [...baseEval.dimensions.composition.issues],
+    },
+    interaction: {
+      ...baseEval.dimensions.interaction,
+      evidence: [...baseEval.dimensions.interaction.evidence],
+      issues: [...baseEval.dimensions.interaction.issues],
+    },
+    motion: {
+      ...baseEval.dimensions.motion,
+      evidence: [...baseEval.dimensions.motion.evidence],
+      issues: [...baseEval.dimensions.motion.issues],
+    },
+    consistency: {
+      ...baseEval.dimensions.consistency,
+      evidence: [...baseEval.dimensions.consistency.evidence],
+      issues: [...baseEval.dimensions.consistency.issues],
+    },
+    accessibility: {
+      ...baseEval.dimensions.accessibility,
+      evidence: [...baseEval.dimensions.accessibility.evidence],
+      issues: [...baseEval.dimensions.accessibility.issues],
+    },
+    brandIdentity: {
+      ...baseEval.dimensions.brandIdentity,
+      evidence: [...baseEval.dimensions.brandIdentity.evidence],
+      issues: [...baseEval.dimensions.brandIdentity.issues],
+    },
+    originality: {
+      ...baseEval.dimensions.originality,
+      evidence: [...baseEval.dimensions.originality.evidence],
+      issues: [...baseEval.dimensions.originality.issues],
+    },
+    usability: {
+      ...baseEval.dimensions.usability,
+      evidence: [...baseEval.dimensions.usability.evidence],
+      issues: [...baseEval.dimensions.usability.issues],
+    },
+    craftsmanship: {
+      ...baseEval.dimensions.craftsmanship,
+      evidence: [...baseEval.dimensions.craftsmanship.evidence],
+      issues: [...baseEval.dimensions.craftsmanship.issues],
+    },
   };
 
   const blockingIssues = [...baseEval.blockingIssues];
@@ -1495,13 +1819,19 @@ export function applyBrowserMetricsToEvaluation(
   if (metrics.contrastViolations > 0) {
     browserA11yViolation = true;
     const penalty = Math.min(45, metrics.contrastViolations * 18);
-    dimensions.accessibility.score = clampScore(Math.min(dimensions.accessibility.score - penalty, 60));
-    dimensions.color.score = clampScore(dimensions.color.score - Math.min(25, metrics.contrastViolations * 10));
+    dimensions.accessibility.score = clampScore(
+      Math.min(dimensions.accessibility.score - penalty, 60),
+    );
+    dimensions.color.score = clampScore(
+      dimensions.color.score - Math.min(25, metrics.contrastViolations * 10),
+    );
     const msg = `Browser probe detected ${metrics.contrastViolations} rendered contrast violation(s) at ${metrics.viewport}.`;
     dimensions.accessibility.issues.push(msg);
     blockingIssues.push(msg);
   } else {
-    dimensions.accessibility.evidence.push(`Browser probe verified 0 rendered contrast violations at ${metrics.viewport}.`);
+    dimensions.accessibility.evidence.push(
+      `Browser probe verified 0 rendered contrast violations at ${metrics.viewport}.`,
+    );
   }
 
   if (metrics.horizontalOverflowPx > 0) {
@@ -1512,7 +1842,9 @@ export function applyBrowserMetricsToEvaluation(
     dimensions.composition.issues.push(msg);
     blockingIssues.push(msg);
   } else {
-    dimensions.composition.evidence.push(`Browser probe verified 0px horizontal overflow at ${metrics.viewport}.`);
+    dimensions.composition.evidence.push(
+      `Browser probe verified 0px horizontal overflow at ${metrics.viewport}.`,
+    );
   }
 
   if (metrics.minTapTargetPx > 0 && metrics.minTapTargetPx < 44) {
@@ -1523,7 +1855,9 @@ export function applyBrowserMetricsToEvaluation(
     dimensions.accessibility.issues.push(msg);
     blockingIssues.push(msg);
   } else if (metrics.minTapTargetPx >= 44) {
-    dimensions.usability.evidence.push(`Browser probe verified minimum tap target ${metrics.minTapTargetPx}px >= 44px.`);
+    dimensions.usability.evidence.push(
+      `Browser probe verified minimum tap target ${metrics.minTapTargetPx}px >= 44px.`,
+    );
   }
 
   if (!metrics.reducedMotionRespected) {
@@ -1606,17 +1940,26 @@ function defaultBrowserAwareRefiner(
   const repairCssRules: string[] = [];
   if (browserMetrics.horizontalOverflowPx > 0) {
     // Strip hardcoded oversized pixel widths in inline styles or CSS
-    html = html.replace(/width\s*:\s*(?:[5-9]\d{2}|[1-9]\d{3,})px\s*;?/gi, 'max-width: 100%; width: 100%;');
+    html = html.replace(
+      /width\s*:\s*(?:[5-9]\d{2}|[1-9]\d{3,})px\s*;?/gi,
+      'max-width: 100%; width: 100%;',
+    );
     repairCssRules.push('*, *::before, *::after { box-sizing: border-box; }');
-    repairCssRules.push('html, body, main, section, div { max-width: 100% !important; overflow-x: clip; }');
+    repairCssRules.push(
+      'html, body, main, section, div { max-width: 100% !important; overflow-x: clip; }',
+    );
   }
   if (browserMetrics.contrastViolations > 0) {
     repairCssRules.push('body { background: #FFFFFF !important; color: #111827 !important; }');
     repairCssRules.push('p, span, li, label, h1, h2, h3, a { color: #111827 !important; }');
-    repairCssRules.push('button, [role="button"] { background: #1D3557 !important; color: #FFFFFF !important; border-color: #1D3557 !important; }');
+    repairCssRules.push(
+      'button, [role="button"] { background: #1D3557 !important; color: #FFFFFF !important; border-color: #1D3557 !important; }',
+    );
   }
   if (browserMetrics.minTapTargetPx > 0 && browserMetrics.minTapTargetPx < 44) {
-    repairCssRules.push('button, a, input, select, [role="button"] { min-height: 44px !important; min-width: 44px !important; padding: 10px 16px !important; }');
+    repairCssRules.push(
+      'button, a, input, select, [role="button"] { min-height: 44px !important; min-width: 44px !important; padding: 10px 16px !important; }',
+    );
   }
   if (!browserMetrics.reducedMotionRespected) {
     repairCssRules.push(
@@ -1915,8 +2258,7 @@ const VENDOR_DOC_OR_CDN_URL_REGEX =
   /https?:\/\/[^\s"'<>)]*(?:mui\.com|material-ui|chakra-ui|radix-ui|ant\.design|ant-design|shadcn|mantine\.dev|arco\.design|primer\.style|carbondesignsystem\.com|polaris\.shopify\.com|spectrum\.adobe\.com|fluent2\.microsoft\.design|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|esm\.sh)[^\s"'<>)]*/gi;
 
 const ZERO_WIDTH_CHAR_REGEX = /[\u00AD\u034F\u180E\u200B-\u200F\u2060-\u2064\uFEFF]/g;
-const INLINE_SPLIT_TAG_SEQ =
-  '(?:<\\/?[a-zA-Z][a-zA-Z0-9:-]*(?:\\s+[^>]*)?\\/?>)*';
+const INLINE_SPLIT_TAG_SEQ = '(?:<\\/?[a-zA-Z][a-zA-Z0-9:-]*(?:\\s+[^>]*)?\\/?>)*';
 const INLINE_OPEN_TAG_SEQ =
   '(?:<(?!(?:html|head|body|main|header|footer|nav|aside|section|article|div|h[1-6]|p|ul|ol|li|table|thead|tbody|tfoot|tr|td|th|form|fieldset|button|label|input|select|option|textarea)(?=[\\s/>]))[a-zA-Z][a-zA-Z0-9:-]*(?:\\s+[^>]*)?>)*';
 const INLINE_CLOSE_TAG_SEQ =
@@ -2025,7 +2367,9 @@ export function scrubHtmlAttribution(
           if (
             lowerIdents.some(
               (ident) =>
-                lowerCls === ident || lowerCls.startsWith(`${ident}-`) || lowerCls.startsWith(`${ident}_`),
+                lowerCls === ident ||
+                lowerCls.startsWith(`${ident}-`) ||
+                lowerCls.startsWith(`${ident}_`),
             )
           ) {
             return false;
@@ -2088,8 +2432,12 @@ export function scrubHtmlAttribution(
   scrubbed = scrubbed.replace(VENDOR_DOC_OR_CDN_URL_REGEX, '[REDACTED_URL]');
 
   // Decode HTML entities, strip zero-width characters, and NFKC-normalize text outside tags
-  scrubbed = scrubbed.replace(/(<[^>]*>)|([^<]+)/g, (_m, tag: string | undefined, textNode: string | undefined) =>
-    tag !== undefined ? tag.replace(ZERO_WIDTH_CHAR_REGEX, '') : normalizeAttributionText(textNode ?? ''),
+  scrubbed = scrubbed.replace(
+    /(<[^>]*>)|([^<]+)/g,
+    (_m, tag: string | undefined, textNode: string | undefined) =>
+      tag !== undefined
+        ? tag.replace(ZERO_WIDTH_CHAR_REGEX, '')
+        : normalizeAttributionText(textNode ?? ''),
   );
 
   // Strip inline tags splitting brand identifiers (e.g. <span>Ac</span><span>me</span>) before final text scrub
@@ -2159,14 +2507,21 @@ function stripBrandTokenPrefix(tokenText: string, identifiers: readonly string[]
   return cleaned;
 }
 
-function scrubTextAttribution(text: string, identifiers: readonly string[], blindLabel: string): string {
+function scrubTextAttribution(
+  text: string,
+  identifiers: readonly string[],
+  blindLabel: string,
+): string {
   let output = normalizeAttributionText(text);
   for (const rawIdent of identifiers) {
     const ident = normalizeAttributionText(rawIdent).trim();
     if (ident.length < 2) continue;
     const escaped = escapeRegExp(ident);
     if (ident.length === 2 && /^[a-z0-9]{2}$/i.test(ident)) {
-      output = output.replace(new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'gi'), blindLabel);
+      output = output.replace(
+        new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'gi'),
+        blindLabel,
+      );
     } else {
       output = output.replace(new RegExp(escaped, 'giu'), blindLabel);
     }
@@ -2291,7 +2646,11 @@ export function runBlindComparison(
                 trigger: scrubField(inter.trigger),
                 behavior: scrubField(inter.behavior),
                 ...(inter.motionToken
-                  ? { motionToken: scrubField(stripBrandTokenPrefix(inter.motionToken, identifiers)) }
+                  ? {
+                      motionToken: scrubField(
+                        stripBrandTokenPrefix(inter.motionToken, identifiers),
+                      ),
+                    }
                   : {}),
               })),
             }
@@ -2343,9 +2702,7 @@ export function runBlindComparison(
 
     const extraSpecFields = baseRestSpec as Record<string, unknown>;
     const scrubbedTopLevelSources =
-      'sources' in extraSpecFields
-        ? { sources: scrubDeepValue(extraSpecFields['sources']) }
-        : {};
+      'sources' in extraSpecFields ? { sources: scrubDeepValue(extraSpecFields['sources']) } : {};
 
     const strippedSpec: Omit<DesignSystemSpec, 'name' | 'id' | 'metadata'> = {
       ...baseRestSpec,
@@ -2461,7 +2818,8 @@ export function recordFailureToStore(
       retryCondition: entry.retryCondition,
       environmentContext: {
         ...(entry.environmentContext ?? {}),
-        failureClassification: entry.category === 'personal-preference' ? 'personal-preference' : 'general-defect',
+        failureClassification:
+          entry.category === 'personal-preference' ? 'personal-preference' : 'general-defect',
       },
       tags,
     },

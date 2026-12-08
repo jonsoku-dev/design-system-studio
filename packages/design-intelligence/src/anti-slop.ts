@@ -2,7 +2,12 @@ import type { DesignSystemSpec } from '@dss/core-graph';
 import type { BrandIdentity } from './architecture-and-brand.js';
 import type { DirectionCandidate } from './directions.js';
 import type { ContrastCheckResult, ProjectBrief } from './types.js';
-import { calculateContrastRatio, calculateRawContrastRatio, parseHexColor, slugify } from './types.js';
+import {
+  calculateContrastRatio,
+  calculateRawContrastRatio,
+  parseHexColor,
+  slugify,
+} from './types.js';
 
 /** Counts badges, allowing one status badge per table body row. */
 export function countBadgesBeyondRowStatus(html: string, badge: RegExp): number {
@@ -166,7 +171,8 @@ export const ARCHETYPE_PROFILES: Record<DesignArchetypeId, ArchetypeProfile> = {
       borderWidthPx: 1,
       elevationRule: '1px structural borders with clean tabular row dividers',
     },
-    layoutGrammar: 'Hairline KPI strip paired with structured tabular ledger rows and decisive primary CTA',
+    layoutGrammar:
+      'Hairline KPI strip paired with structured tabular ledger rows and decisive primary CTA',
     motionBudget: {
       maxDurationMs: 220,
       compositorOnly: true,
@@ -318,7 +324,8 @@ export const ARCHETYPE_PROFILES: Record<DesignArchetypeId, ArchetypeProfile> = {
       darkBorder: '#2A3732',
     },
     typography: {
-      displayFont: '"Plus Jakarta Sans", "Pretendard Variable", "Noto Sans JP", system-ui, sans-serif',
+      displayFont:
+        '"Plus Jakarta Sans", "Pretendard Variable", "Noto Sans JP", system-ui, sans-serif',
       sansFont: '"Inter", "Pretendard Variable", "Noto Sans JP", system-ui, sans-serif',
       monoFont: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
       measureCh: 64,
@@ -439,9 +446,11 @@ export const ARCHETYPE_PROFILES: Record<DesignArchetypeId, ArchetypeProfile> = {
       radiusMdPx: 8,
       radiusLgPx: 12,
       borderWidthPx: 1,
-      elevationRule: 'capped translucent overlay (<=12px blur, <=2 layers) with solid contrast fallback',
+      elevationRule:
+        'capped translucent overlay (<=12px blur, <=2 layers) with solid contrast fallback',
     },
-    layoutGrammar: 'Grounded opaque workspace canvas with at most 2 calibrated translucent overlay surfaces',
+    layoutGrammar:
+      'Grounded opaque workspace canvas with at most 2 calibrated translucent overlay surfaces',
     motionBudget: {
       maxDurationMs: 220,
       compositorOnly: true,
@@ -483,7 +492,11 @@ export function selectArchetypesForDomain(
   if (normalized === 'game' || normalized === 'gaming') {
     return ['instrument', 'brutalist', 'glass'];
   }
-  if (normalized.includes('spatial') || normalized.includes('overlay') || normalized.includes('xr')) {
+  if (
+    normalized.includes('spatial') ||
+    normalized.includes('overlay') ||
+    normalized.includes('xr')
+  ) {
     return ['glass', 'instrument', 'nordic'];
   }
   return ['press', 'ledger', 'instrument'];
@@ -801,7 +814,9 @@ function searchLightnessForContrast(
 
 export function solveAccessibleColorPair(input: SolveAccessibleColorPairInput): SolvedColorPair {
   const targetRatio =
-    typeof input.targetRatio === 'number' && Number.isFinite(input.targetRatio) && input.targetRatio > 1
+    typeof input.targetRatio === 'number' &&
+    Number.isFinite(input.targetRatio) &&
+    input.targetRatio > 1
       ? input.targetRatio
       : 4.5;
   const preserve = input.preserve ?? 'background';
@@ -880,42 +895,67 @@ export function generateTailwindV4ThemeCss(
 ): string {
   const profile = ARCHETYPE_PROFILES[archetype] ?? ARCHETYPE_PROFILES.press;
 
-  const rawBg = direction?.tokens.colors.surface ?? readSpecToken(spec, ['color.surface.default'], profile.palette.background);
+  const rawBg =
+    direction?.tokens.colors.surface ??
+    readSpecToken(spec, ['color.surface.default'], profile.palette.background);
   const rawCard =
     direction?.tokens.colors.surfaceElevated ??
     readSpecToken(spec, ['color.surface.elevated'], profile.palette.surface);
   const rawMuted =
     direction?.tokens.colors.surfaceSubtle ??
     readSpecToken(spec, ['color.surface.subtle'], profile.palette.surfaceSubtle);
-  const rawFg = direction?.tokens.colors.ink ?? readSpecToken(spec, ['color.ink.primary'], profile.palette.foreground);
+  const rawFg =
+    direction?.tokens.colors.ink ??
+    readSpecToken(spec, ['color.ink.primary'], profile.palette.foreground);
   const rawMutedFg =
     direction?.tokens.colors.inkMuted ??
     readSpecToken(spec, ['color.ink.muted'], profile.palette.mutedForeground);
   const rawPrimary =
-    direction?.tokens.colors.primary ?? readSpecToken(spec, ['color.brand.primary'], profile.palette.primary);
+    direction?.tokens.colors.primary ??
+    readSpecToken(spec, ['color.brand.primary'], profile.palette.primary);
   const rawOnPrimary =
     direction?.tokens.colors.onPrimary ??
     readSpecToken(spec, ['color.brand.onPrimary'], profile.palette.primaryForeground);
   const rawAccent =
-    direction?.tokens.colors.accent ?? readSpecToken(spec, ['color.brand.accent'], profile.palette.accent);
+    direction?.tokens.colors.accent ??
+    readSpecToken(spec, ['color.brand.accent'], profile.palette.accent);
   const rawBorder =
-    direction?.tokens.colors.border ?? readSpecToken(spec, ['color.border.default'], profile.palette.border);
+    direction?.tokens.colors.border ??
+    readSpecToken(spec, ['color.border.default'], profile.palette.border);
   const rawDestructiveCandidate = readSpecToken(
     spec,
     ['color.status.error', 'color.semantic.destructive', 'color.destructive'],
     '#DC2626',
   );
-  const rawDestructive = parseHexColor(rawDestructiveCandidate) ? rawDestructiveCandidate : '#DC2626';
+  const rawDestructive = parseHexColor(rawDestructiveCandidate)
+    ? rawDestructiveCandidate
+    : '#DC2626';
 
-  const bodySolved = solveAccessibleColorPair({ foreground: rawFg, background: rawBg, targetRatio: 4.5 });
-  const mutedSolved = solveAccessibleColorPair({ foreground: rawMutedFg, background: rawBg, targetRatio: 4.5 });
+  const bodySolved = solveAccessibleColorPair({
+    foreground: rawFg,
+    background: rawBg,
+    targetRatio: 4.5,
+  });
+  const mutedSolved = solveAccessibleColorPair({
+    foreground: rawMutedFg,
+    background: rawBg,
+    targetRatio: 4.5,
+  });
   const primarySolved = solveAccessibleColorPair({
     foreground: rawOnPrimary,
     background: rawPrimary,
     targetRatio: 4.5,
   });
-  const cardSolved = solveAccessibleColorPair({ foreground: bodySolved.foreground, background: rawCard, targetRatio: 4.5 });
-  const accentSolved = solveAccessibleColorPair({ foreground: '#FFFFFF', background: rawAccent, targetRatio: 4.5 });
+  const cardSolved = solveAccessibleColorPair({
+    foreground: bodySolved.foreground,
+    background: rawCard,
+    targetRatio: 4.5,
+  });
+  const accentSolved = solveAccessibleColorPair({
+    foreground: '#FFFFFF',
+    background: rawAccent,
+    targetRatio: 4.5,
+  });
   const destructiveSolved = solveAccessibleColorPair({
     foreground: '#FFFFFF',
     background: rawDestructive,
@@ -925,15 +965,25 @@ export function generateTailwindV4ThemeCss(
   const darkBg = readSpecToken(spec, ['color.dark.surface'], profile.palette.darkBackground);
   const darkCard = readSpecToken(spec, ['color.dark.surfaceElevated'], profile.palette.darkSurface);
   const darkFgRaw = readSpecToken(spec, ['color.dark.ink'], profile.palette.darkForeground);
-  const darkMutedFgRaw = readSpecToken(spec, ['color.dark.inkMuted'], profile.palette.darkMutedForeground);
+  const darkMutedFgRaw = readSpecToken(
+    spec,
+    ['color.dark.inkMuted'],
+    profile.palette.darkMutedForeground,
+  );
   const darkBorder = readSpecToken(spec, ['color.dark.border'], profile.palette.darkBorder);
   const darkDestructiveCandidate = readSpecToken(
     spec,
     ['color.dark.destructive', 'color.status.error'],
     '#EF4444',
   );
-  const darkDestructive = parseHexColor(darkDestructiveCandidate) ? darkDestructiveCandidate : '#EF4444';
-  const darkBodySolved = solveAccessibleColorPair({ foreground: darkFgRaw, background: darkBg, targetRatio: 4.5 });
+  const darkDestructive = parseHexColor(darkDestructiveCandidate)
+    ? darkDestructiveCandidate
+    : '#EF4444';
+  const darkBodySolved = solveAccessibleColorPair({
+    foreground: darkFgRaw,
+    background: darkBg,
+    targetRatio: 4.5,
+  });
   const darkMutedSolved = solveAccessibleColorPair({
     foreground: darkMutedFgRaw,
     background: darkBg,
@@ -1204,25 +1254,43 @@ export function generateDesignMd(input: GenerateDesignMdInput): string {
   const systemName = input.spec?.name ?? input.brand?.name ?? `${profile.label} System`;
   const version = input.spec?.version ?? '1.0.0';
 
-  const bg = input.direction?.tokens.colors.surface ?? input.brand?.palette.surface ?? profile.palette.background;
-  const fg = input.direction?.tokens.colors.ink ?? input.brand?.palette.ink ?? profile.palette.foreground;
+  const bg =
+    input.direction?.tokens.colors.surface ??
+    input.brand?.palette.surface ??
+    profile.palette.background;
+  const fg =
+    input.direction?.tokens.colors.ink ?? input.brand?.palette.ink ?? profile.palette.foreground;
   const mutedFg =
-    input.direction?.tokens.colors.inkMuted ?? input.brand?.palette.inkMuted ?? profile.palette.mutedForeground;
-  const primary = input.direction?.tokens.colors.primary ?? input.brand?.palette.primary ?? profile.palette.primary;
+    input.direction?.tokens.colors.inkMuted ??
+    input.brand?.palette.inkMuted ??
+    profile.palette.mutedForeground;
+  const primary =
+    input.direction?.tokens.colors.primary ??
+    input.brand?.palette.primary ??
+    profile.palette.primary;
   const onPrimary =
-    input.direction?.tokens.colors.onPrimary ?? input.brand?.palette.onPrimary ?? profile.palette.primaryForeground;
+    input.direction?.tokens.colors.onPrimary ??
+    input.brand?.palette.onPrimary ??
+    profile.palette.primaryForeground;
 
   const bodyCheck = solveAccessibleColorPair({ foreground: fg, background: bg, targetRatio: 4.5 });
-  const mutedCheck = solveAccessibleColorPair({ foreground: mutedFg, background: bg, targetRatio: 4.5 });
-  const primaryCheck = solveAccessibleColorPair({ foreground: onPrimary, background: primary, targetRatio: 4.5 });
+  const mutedCheck = solveAccessibleColorPair({
+    foreground: mutedFg,
+    background: bg,
+    targetRatio: 4.5,
+  });
+  const primaryCheck = solveAccessibleColorPair({
+    foreground: onPrimary,
+    background: primary,
+    targetRatio: 4.5,
+  });
 
-  const displayFont = input.direction?.tokens.typography.displayFont ?? profile.typography.displayFont;
+  const displayFont =
+    input.direction?.tokens.typography.displayFont ?? profile.typography.displayFont;
   const bodyFont = input.direction?.tokens.typography.bodyFont ?? profile.typography.sansFont;
   const monoFont = input.direction?.tokens.typography.monoFont ?? profile.typography.monoFont;
 
-  const cliches = [
-    ...new Set([...profile.forbiddenCliches, ...(input.forbiddenCliches ?? [])]),
-  ];
+  const cliches = [...new Set([...profile.forbiddenCliches, ...(input.forbiddenCliches ?? [])])];
 
   const waiverLines =
     input.waivers && input.waivers.length > 0
@@ -1364,83 +1432,486 @@ export interface AntiSlopCheckDefinition {
 
 export const ANTI_SLOP_CHECKS: readonly AntiSlopCheckDefinition[] = [
   // Direction (D01..D12): 5 automated + 7 evidence = 12
-  { id: 'D01', contract: 'Direction', title: 'DESIGN.md present and structurally complete', automation: 'automated', severity: 'error' },
-  { id: 'D02', contract: 'Direction', title: 'Named archetype explicitly declared', automation: 'automated', severity: 'error' },
-  { id: 'D03', contract: 'Direction', title: 'Named visual school explicitly declared', automation: 'automated', severity: 'error' },
-  { id: 'D04', contract: 'Direction', title: 'Explicit forbidden clichés list declared', automation: 'automated', severity: 'warning' },
-  { id: 'D05', contract: 'Direction', title: 'Domain color palette passes WCAG AA grounding', automation: 'automated', severity: 'error' },
-  { id: 'D06', contract: 'Direction', title: 'Visual silhouette is recognizably distinct from generic starter templates', automation: 'evidence', severity: 'warning' },
-  { id: 'D07', contract: 'Direction', title: 'Light and dark surface calibration verified in rendered screenshots', automation: 'evidence', severity: 'warning' },
-  { id: 'D08', contract: 'Direction', title: 'Typography pairing matches declared domain visual school', automation: 'evidence', severity: 'warning' },
-  { id: 'D09', contract: 'Direction', title: 'Brand motif and iconography match declared geometry', automation: 'evidence', severity: 'warning' },
-  { id: 'D10', contract: 'Direction', title: 'Primary focal point reads within first 3 seconds on desktop', automation: 'evidence', severity: 'warning' },
-  { id: 'D11', contract: 'Direction', title: 'Domain-specific visual cadence verified against peer benchmarks', automation: 'evidence', severity: 'warning' },
-  { id: 'D12', contract: 'Direction', title: 'Design thesis upheld consistently across desktop and mobile views', automation: 'evidence', severity: 'warning' },
+  {
+    id: 'D01',
+    contract: 'Direction',
+    title: 'DESIGN.md present and structurally complete',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'D02',
+    contract: 'Direction',
+    title: 'Named archetype explicitly declared',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'D03',
+    contract: 'Direction',
+    title: 'Named visual school explicitly declared',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'D04',
+    contract: 'Direction',
+    title: 'Explicit forbidden clichés list declared',
+    automation: 'automated',
+    severity: 'warning',
+  },
+  {
+    id: 'D05',
+    contract: 'Direction',
+    title: 'Domain color palette passes WCAG AA grounding',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'D06',
+    contract: 'Direction',
+    title: 'Visual silhouette is recognizably distinct from generic starter templates',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'D07',
+    contract: 'Direction',
+    title: 'Light and dark surface calibration verified in rendered screenshots',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'D08',
+    contract: 'Direction',
+    title: 'Typography pairing matches declared domain visual school',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'D09',
+    contract: 'Direction',
+    title: 'Brand motif and iconography match declared geometry',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'D10',
+    contract: 'Direction',
+    title: 'Primary focal point reads within first 3 seconds on desktop',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'D11',
+    contract: 'Direction',
+    title: 'Domain-specific visual cadence verified against peer benchmarks',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'D12',
+    contract: 'Direction',
+    title: 'Design thesis upheld consistently across desktop and mobile views',
+    automation: 'evidence',
+    severity: 'warning',
+  },
 
   // Structure (S01..S12): 6 automated + 6 evidence = 12
-  { id: 'S01', contract: 'Structure', title: 'Zero generic indigo/violet-pink AI SaaS gradient clichés', automation: 'automated', severity: 'error' },
-  { id: 'S02', contract: 'Structure', title: 'Zero floating decorative blur orb overlays', automation: 'automated', severity: 'error' },
-  { id: 'S03', contract: 'Structure', title: 'Zero raw primitive 3-card uniform grid bloat', automation: 'automated', severity: 'error' },
-  { id: 'S04', contract: 'Structure', title: 'Zero pill or badge spam cluttering layout chrome', automation: 'automated', severity: 'warning' },
-  { id: 'S05', contract: 'Structure', title: 'Zero internal debug schema or grammar identifiers leaked in UI copy', automation: 'automated', severity: 'error' },
-  { id: 'S06', contract: 'Structure', title: 'Semantic HTML landmarks (<header>, <main>) present', automation: 'automated', severity: 'error' },
-  { id: 'S07', contract: 'Structure', title: 'Crisp hairline border and surface separation confirmed visually', automation: 'evidence', severity: 'warning' },
-  { id: 'S08', contract: 'Structure', title: 'Whitespace rhythm avoids both cramped boxes and hollow voids', automation: 'evidence', severity: 'warning' },
-  { id: 'S09', contract: 'Structure', title: 'Tabular data aligns right with tabular-nums in rendered rows', automation: 'evidence', severity: 'warning' },
-  { id: 'S10', contract: 'Structure', title: 'Responsive grid collapse verified cleanly at tablet (768px)', automation: 'evidence', severity: 'error' },
-  { id: 'S11', contract: 'Structure', title: 'Mobile stacking order preserves primary action reach at 320px', automation: 'evidence', severity: 'error' },
-  { id: 'S12', contract: 'Structure', title: 'Ultra-wide (1920px) container measure avoids stretched unreadable rows', automation: 'evidence', severity: 'warning' },
+  {
+    id: 'S01',
+    contract: 'Structure',
+    title: 'Zero generic indigo/violet-pink AI SaaS gradient clichés',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'S02',
+    contract: 'Structure',
+    title: 'Zero floating decorative blur orb overlays',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'S03',
+    contract: 'Structure',
+    title: 'Zero raw primitive 3-card uniform grid bloat',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'S04',
+    contract: 'Structure',
+    title: 'Zero pill or badge spam cluttering layout chrome',
+    automation: 'automated',
+    severity: 'warning',
+  },
+  {
+    id: 'S05',
+    contract: 'Structure',
+    title: 'Zero internal debug schema or grammar identifiers leaked in UI copy',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'S06',
+    contract: 'Structure',
+    title: 'Semantic HTML landmarks (<header>, <main>) present',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'S07',
+    contract: 'Structure',
+    title: 'Crisp hairline border and surface separation confirmed visually',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'S08',
+    contract: 'Structure',
+    title: 'Whitespace rhythm avoids both cramped boxes and hollow voids',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'S09',
+    contract: 'Structure',
+    title: 'Tabular data aligns right with tabular-nums in rendered rows',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'S10',
+    contract: 'Structure',
+    title: 'Responsive grid collapse verified cleanly at tablet (768px)',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'S11',
+    contract: 'Structure',
+    title: 'Mobile stacking order preserves primary action reach at 320px',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'S12',
+    contract: 'Structure',
+    title: 'Ultra-wide (1920px) container measure avoids stretched unreadable rows',
+    automation: 'evidence',
+    severity: 'warning',
+  },
 
   // Writing (W01..W10): 4 automated + 6 evidence = 10
-  { id: 'W01', contract: 'Writing', title: 'Zero internal component primitive names (FocusRing, VisuallyHidden, Portal) shown as user items', automation: 'automated', severity: 'error' },
-  { id: 'W02', contract: 'Writing', title: 'Action buttons use concrete domain verbs instead of vague OK/Submit', automation: 'automated', severity: 'warning' },
-  { id: 'W03', contract: 'Writing', title: 'Zero Lorem ipsum or placeholder stub text in visible UI', automation: 'automated', severity: 'error' },
-  { id: 'W04', contract: 'Writing', title: 'Honest status labels and non-deceptive draft/verification messaging', automation: 'automated', severity: 'warning' },
-  { id: 'W05', contract: 'Writing', title: 'Locale-appropriate currency, date, and tax presentation verified', automation: 'evidence', severity: 'warning' },
-  { id: 'W06', contract: 'Writing', title: 'PII masking and privacy notices match regional conventions', automation: 'evidence', severity: 'warning' },
-  { id: 'W07', contract: 'Writing', title: 'Error states state cause plus next actionable recovery step', automation: 'evidence', severity: 'warning' },
-  { id: 'W08', contract: 'Writing', title: 'Heading hierarchy communicates domain value without marketing buzzword bloat', automation: 'evidence', severity: 'warning' },
-  { id: 'W09', contract: 'Writing', title: 'Empty states provide clear guidance and single primary action', automation: 'evidence', severity: 'warning' },
-  { id: 'W10', contract: 'Writing', title: 'CJK/Latin line-wrapping and line-break rules verified without awkward orphans', automation: 'evidence', severity: 'warning' },
+  {
+    id: 'W01',
+    contract: 'Writing',
+    title:
+      'Zero internal component primitive names (FocusRing, VisuallyHidden, Portal) shown as user items',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'W02',
+    contract: 'Writing',
+    title: 'Action buttons use concrete domain verbs instead of vague OK/Submit',
+    automation: 'automated',
+    severity: 'warning',
+  },
+  {
+    id: 'W03',
+    contract: 'Writing',
+    title: 'Zero Lorem ipsum or placeholder stub text in visible UI',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'W04',
+    contract: 'Writing',
+    title: 'Honest status labels and non-deceptive draft/verification messaging',
+    automation: 'automated',
+    severity: 'warning',
+  },
+  {
+    id: 'W05',
+    contract: 'Writing',
+    title: 'Locale-appropriate currency, date, and tax presentation verified',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'W06',
+    contract: 'Writing',
+    title: 'PII masking and privacy notices match regional conventions',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'W07',
+    contract: 'Writing',
+    title: 'Error states state cause plus next actionable recovery step',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'W08',
+    contract: 'Writing',
+    title: 'Heading hierarchy communicates domain value without marketing buzzword bloat',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'W09',
+    contract: 'Writing',
+    title: 'Empty states provide clear guidance and single primary action',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'W10',
+    contract: 'Writing',
+    title: 'CJK/Latin line-wrapping and line-break rules verified without awkward orphans',
+    automation: 'evidence',
+    severity: 'warning',
+  },
 
   // Accessibility (A01..A12): 6 automated + 6 evidence = 12
-  { id: 'A01', contract: 'Accessibility', title: 'Body foreground/background contrast >= 4.5:1 (WCAG 2.2 AA)', automation: 'automated', severity: 'error' },
-  { id: 'A02', contract: 'Accessibility', title: 'Primary CTA foreground/background contrast >= 4.5:1 (WCAG 2.2 AA)', automation: 'automated', severity: 'error' },
-  { id: 'A03', contract: 'Accessibility', title: 'Visible :focus-visible focus indicator defined in stylesheet', automation: 'automated', severity: 'error' },
-  { id: 'A04', contract: 'Accessibility', title: 'Interactive touch target minimum >= 44px declared', automation: 'automated', severity: 'error' },
-  { id: 'A05', contract: 'Accessibility', title: 'Document <html lang="..."> language attribute declared', automation: 'automated', severity: 'error' },
-  { id: 'A06', contract: 'Accessibility', title: 'Accessible ARIA roles/labels present for navigation and controls', automation: 'automated', severity: 'warning' },
-  { id: 'A07', contract: 'Accessibility', title: 'Full keyboard Tab/Shift+Tab traversal verified without focus traps', automation: 'evidence', severity: 'error' },
-  { id: 'A08', contract: 'Accessibility', title: 'Escape closes overlays and restores trigger focus', automation: 'evidence', severity: 'error' },
-  { id: 'A09', contract: 'Accessibility', title: 'Screen reader landmark announcement order verified', automation: 'evidence', severity: 'warning' },
-  { id: 'A10', contract: 'Accessibility', title: 'Non-color indicators convey status alongside color cues', automation: 'evidence', severity: 'warning' },
-  { id: 'A11', contract: 'Accessibility', title: '200% browser text zoom preserves readable flow without clipping', automation: 'evidence', severity: 'error' },
-  { id: 'A12', contract: 'Accessibility', title: 'Focus ring contrast >= 3.0:1 verified against adjacent surfaces', automation: 'evidence', severity: 'error' },
+  {
+    id: 'A01',
+    contract: 'Accessibility',
+    title: 'Body foreground/background contrast >= 4.5:1 (WCAG 2.2 AA)',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'A02',
+    contract: 'Accessibility',
+    title: 'Primary CTA foreground/background contrast >= 4.5:1 (WCAG 2.2 AA)',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'A03',
+    contract: 'Accessibility',
+    title: 'Visible :focus-visible focus indicator defined in stylesheet',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'A04',
+    contract: 'Accessibility',
+    title: 'Interactive touch target minimum >= 44px declared',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'A05',
+    contract: 'Accessibility',
+    title: 'Document <html lang="..."> language attribute declared',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'A06',
+    contract: 'Accessibility',
+    title: 'Accessible ARIA roles/labels present for navigation and controls',
+    automation: 'automated',
+    severity: 'warning',
+  },
+  {
+    id: 'A07',
+    contract: 'Accessibility',
+    title: 'Full keyboard Tab/Shift+Tab traversal verified without focus traps',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'A08',
+    contract: 'Accessibility',
+    title: 'Escape closes overlays and restores trigger focus',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'A09',
+    contract: 'Accessibility',
+    title: 'Screen reader landmark announcement order verified',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'A10',
+    contract: 'Accessibility',
+    title: 'Non-color indicators convey status alongside color cues',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'A11',
+    contract: 'Accessibility',
+    title: '200% browser text zoom preserves readable flow without clipping',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'A12',
+    contract: 'Accessibility',
+    title: 'Focus ring contrast >= 3.0:1 verified against adjacent surfaces',
+    automation: 'evidence',
+    severity: 'error',
+  },
 
   // Motion & Media (M01..M10): 4 automated + 6 evidence = 10
-  { id: 'M01', contract: 'Motion & Media', title: '@media (prefers-reduced-motion: reduce) fallback declared', automation: 'automated', severity: 'error' },
-  { id: 'M02', contract: 'Motion & Media', title: 'Compositor-only transitions (no transition: all or layout-thrashing animation)', automation: 'automated', severity: 'warning' },
-  { id: 'M03', contract: 'Motion & Media', title: 'Glass blur and translucent layer budget respected (<=12px blur)', automation: 'automated', severity: 'error' },
-  { id: 'M04', contract: 'Motion & Media', title: 'Real inline SVG or visual media plates present (no empty placeholder boxes)', automation: 'automated', severity: 'warning' },
-  { id: 'M05', contract: 'Motion & Media', title: 'Interaction transitions remain smooth at 60fps in browser profiling', automation: 'evidence', severity: 'warning' },
-  { id: 'M06', contract: 'Motion & Media', title: 'Reduced-motion OS preference disables non-essential animation in Chrome', automation: 'evidence', severity: 'error' },
-  { id: 'M07', contract: 'Motion & Media', title: 'SVG illustrations scale crisply at 2x/3x DPR without pixelation', automation: 'evidence', severity: 'warning' },
-  { id: 'M08', contract: 'Motion & Media', title: 'Media aspect ratios prevent layout shift (CLS <= 0.1)', automation: 'evidence', severity: 'warning' },
-  { id: 'M09', contract: 'Motion & Media', title: 'No decorative auto-playing loops distracting from primary tasks', automation: 'evidence', severity: 'warning' },
-  { id: 'M10', contract: 'Motion & Media', title: 'Solid surface fallback verified under reduced-transparency mode', automation: 'evidence', severity: 'warning' },
+  {
+    id: 'M01',
+    contract: 'Motion & Media',
+    title: '@media (prefers-reduced-motion: reduce) fallback declared',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'M02',
+    contract: 'Motion & Media',
+    title: 'Compositor-only transitions (no transition: all or layout-thrashing animation)',
+    automation: 'automated',
+    severity: 'warning',
+  },
+  {
+    id: 'M03',
+    contract: 'Motion & Media',
+    title: 'Glass blur and translucent layer budget respected (<=12px blur)',
+    automation: 'automated',
+    severity: 'error',
+  },
+  {
+    id: 'M04',
+    contract: 'Motion & Media',
+    title: 'Real inline SVG or visual media plates present (no empty placeholder boxes)',
+    automation: 'automated',
+    severity: 'warning',
+  },
+  {
+    id: 'M05',
+    contract: 'Motion & Media',
+    title: 'Interaction transitions remain smooth at 60fps in browser profiling',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'M06',
+    contract: 'Motion & Media',
+    title: 'Reduced-motion OS preference disables non-essential animation in Chrome',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'M07',
+    contract: 'Motion & Media',
+    title: 'SVG illustrations scale crisply at 2x/3x DPR without pixelation',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'M08',
+    contract: 'Motion & Media',
+    title: 'Media aspect ratios prevent layout shift (CLS <= 0.1)',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'M09',
+    contract: 'Motion & Media',
+    title: 'No decorative auto-playing loops distracting from primary tasks',
+    automation: 'evidence',
+    severity: 'warning',
+  },
+  {
+    id: 'M10',
+    contract: 'Motion & Media',
+    title: 'Solid surface fallback verified under reduced-transparency mode',
+    automation: 'evidence',
+    severity: 'warning',
+  },
 
   // Evidence Gate (E01..E11): 0 automated + 11 evidence = 11
-  { id: 'E01', contract: 'Evidence Gate', title: 'Rendered browser screenshot captured at 320px width', automation: 'evidence', severity: 'error' },
-  { id: 'E02', contract: 'Evidence Gate', title: 'Rendered browser screenshot captured at 768px width', automation: 'evidence', severity: 'error' },
-  { id: 'E03', contract: 'Evidence Gate', title: 'Rendered browser screenshot captured at 1440px width', automation: 'evidence', severity: 'error' },
-  { id: 'E04', contract: 'Evidence Gate', title: 'Rendered browser screenshot captured at 1920px width', automation: 'evidence', severity: 'error' },
-  { id: 'E05', contract: 'Evidence Gate', title: '0px horizontal overflow verified at 320px width', automation: 'evidence', severity: 'error' },
-  { id: 'E06', contract: 'Evidence Gate', title: '0px horizontal overflow verified at 768px width', automation: 'evidence', severity: 'error' },
-  { id: 'E07', contract: 'Evidence Gate', title: '0px horizontal overflow verified at 1440px width', automation: 'evidence', severity: 'error' },
-  { id: 'E08', contract: 'Evidence Gate', title: '0px horizontal overflow verified at 1920px width', automation: 'evidence', severity: 'error' },
-  { id: 'E09', contract: 'Evidence Gate', title: 'Computed browser contrast measured across primary text and controls', automation: 'evidence', severity: 'error' },
-  { id: 'E10', contract: 'Evidence Gate', title: 'Interactive tabs, focus states, and actions verified in live browser', automation: 'evidence', severity: 'error' },
-  { id: 'E11', contract: 'Evidence Gate', title: 'Human or visual craft sign-off recorded on captured screenshots', automation: 'evidence', severity: 'warning' },
+  {
+    id: 'E01',
+    contract: 'Evidence Gate',
+    title: 'Rendered browser screenshot captured at 320px width',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'E02',
+    contract: 'Evidence Gate',
+    title: 'Rendered browser screenshot captured at 768px width',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'E03',
+    contract: 'Evidence Gate',
+    title: 'Rendered browser screenshot captured at 1440px width',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'E04',
+    contract: 'Evidence Gate',
+    title: 'Rendered browser screenshot captured at 1920px width',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'E05',
+    contract: 'Evidence Gate',
+    title: '0px horizontal overflow verified at 320px width',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'E06',
+    contract: 'Evidence Gate',
+    title: '0px horizontal overflow verified at 768px width',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'E07',
+    contract: 'Evidence Gate',
+    title: '0px horizontal overflow verified at 1440px width',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'E08',
+    contract: 'Evidence Gate',
+    title: '0px horizontal overflow verified at 1920px width',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'E09',
+    contract: 'Evidence Gate',
+    title: 'Computed browser contrast measured across primary text and controls',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'E10',
+    contract: 'Evidence Gate',
+    title: 'Interactive tabs, focus states, and actions verified in live browser',
+    automation: 'evidence',
+    severity: 'error',
+  },
+  {
+    id: 'E11',
+    contract: 'Evidence Gate',
+    title: 'Human or visual craft sign-off recorded on captured screenshots',
+    automation: 'evidence',
+    severity: 'warning',
+  },
 ];
 
 export interface AntiSlopWaiver {
@@ -1536,8 +2007,7 @@ const LEAKED_DEBUG_UI_REGEX =
   /(?:<dt>\s*Grammar\s*<\/dt>|editorial-asymmetric-magazine\s*<\/dd>|compact-rail-split\s*·\s*\d+ms|structured-modular-grid\s*<\/dd>)/i;
 const LEAKED_PRIMITIVE_ITEM_REGEX =
   /<h[1-4][^>]*>\s*(?:FocusRing|VisuallyHidden|Portal|DismissableLayer)\s*<\/h[1-4]>/i;
-const VAGUE_CTA_REGEX =
-  /<button\b[^>]*>\s*(?:OK|Submit|Click here|Learn more)\s*<\/button>/i;
+const VAGUE_CTA_REGEX = /<button\b[^>]*>\s*(?:OK|Submit|Click here|Learn more)\s*<\/button>/i;
 const LOREM_IPSUM_REGEX = /\b(?:lorem ipsum|dolor sit amet|consectetur adipiscing)\b/i;
 const TRANSITION_ALL_REGEX = /transition(?:-property)?\s*:\s*all\b/i;
 
@@ -1550,7 +2020,12 @@ function normalizeAuditScope(raw: string): string {
 function doesWaiverScopeMatch(waiverScope: string, auditScope: string): boolean {
   const normWaiver = normalizeAuditScope(waiverScope);
   if (!normWaiver) return false;
-  if (normWaiver === '*' || normWaiver === '**' || normWaiver === 'all' || normWaiver === 'global') {
+  if (
+    normWaiver === '*' ||
+    normWaiver === '**' ||
+    normWaiver === 'all' ||
+    normWaiver === 'global'
+  ) {
     return true;
   }
   const normAudit = normalizeAuditScope(auditScope);
@@ -1579,7 +2054,10 @@ function isValidWaiver(waiver: AntiSlopWaiver, nowMs: number): { valid: boolean;
   }
   const expiresMs = Date.parse(waiver.expiresAt);
   if (!Number.isFinite(expiresMs)) {
-    return { valid: false, reason: `Waiver for ${waiver.ruleId} has invalid expiresAt "${waiver.expiresAt}".` };
+    return {
+      valid: false,
+      reason: `Waiver for ${waiver.ruleId} has invalid expiresAt "${waiver.expiresAt}".`,
+    };
   }
   if (expiresMs <= nowMs) {
     return { valid: false, reason: `Waiver for ${waiver.ruleId} expired at ${waiver.expiresAt}.` };
@@ -1629,9 +2107,11 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
     : realNowMs;
 
   const html = input.html ?? input.direction?.prototypeHtml ?? '';
-  const combinedCss = `${input.css ?? ''}\n${input.direction?.css ?? ''}\n${
-    [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1] ?? '').join('\n')
-  }`;
+  const combinedCss = `${input.css ?? ''}\n${input.direction?.css ?? ''}\n${[
+    ...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi),
+  ]
+    .map((m) => m[1] ?? '')
+    .join('\n')}`;
   const hasHtml = html.trim().length > 0;
   const hasCss = combinedCss.trim().length > 0;
   const hasDesignMd = typeof input.designMd === 'string' && input.designMd.trim().length > 0;
@@ -1646,7 +2126,8 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
     input.designMd === null;
 
   const designMdStatus = validateDesignMd(input.designMd);
-  const archetype = input.archetype ?? input.direction?.archetype ?? designMdStatus.archetype ?? null;
+  const archetype =
+    input.archetype ?? input.direction?.archetype ?? designMdStatus.archetype ?? null;
   const profile = archetype ? ARCHETYPE_PROFILES[archetype] : null;
   const pairs = resolveColorPairsForAudit(input);
   const auditScope = (input.scope ?? input.target ?? '').trim();
@@ -1704,7 +2185,10 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
         }
         return archetype
           ? { status: 'PASS', detail: `Declared archetype "${archetype}".` }
-          : { status: 'FAIL', detail: 'No named archetype declared in DESIGN.md or direction metadata.' };
+          : {
+              status: 'FAIL',
+              detail: 'No named archetype declared in DESIGN.md or direction metadata.',
+            };
       case 'D03': {
         if (!hasAnyArtifact) {
           return {
@@ -1717,28 +2201,38 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
           Boolean(input.direction?.visualSchool) ||
           Boolean(input.designMd && /Named Visual School/i.test(input.designMd));
         return hasSchool
-          ? { status: 'PASS', detail: `Named visual school declared: ${profile?.namedVisualSchool ?? input.direction?.visualSchool ?? 'present in DESIGN.md'}.` }
+          ? {
+              status: 'PASS',
+              detail: `Named visual school declared: ${profile?.namedVisualSchool ?? input.direction?.visualSchool ?? 'present in DESIGN.md'}.`,
+            }
           : { status: 'FAIL', detail: 'No named visual school declared.' };
       }
       case 'D04': {
         if (!hasAnyArtifact) {
           return {
             status: 'UNVERIFIED',
-            detail: 'No artifacts or direction metadata provided to verify forbidden clichés (D04).',
+            detail:
+              'No artifacts or direction metadata provided to verify forbidden clichés (D04).',
           };
         }
         const hasForbidden =
-          Boolean(input.direction?.forbiddenCliches && input.direction.forbiddenCliches.length > 0) ||
-          Boolean(input.designMd && /##\s+Forbidden\s+Clich/i.test(input.designMd));
+          Boolean(
+            input.direction?.forbiddenCliches && input.direction.forbiddenCliches.length > 0,
+          ) || Boolean(input.designMd && /##\s+Forbidden\s+Clich/i.test(input.designMd));
         return hasForbidden
           ? { status: 'PASS', detail: 'Explicit forbidden clichés list declared.' }
           : { status: 'FAIL', detail: 'Forbidden clichés list missing.' };
       }
       case 'D05': {
         if (!pairs.body && !pairs.primary) {
-          return { status: 'UNVERIFIED', detail: 'No color tokens supplied to verify domain palette contrast.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No color tokens supplied to verify domain palette contrast.',
+          };
         }
-        const ok = (pairs.body ? pairs.body.passesAA : true) && (pairs.primary ? pairs.primary.passesAA : true);
+        const ok =
+          (pairs.body ? pairs.body.passesAA : true) &&
+          (pairs.primary ? pairs.primary.passesAA : true);
         return ok
           ? {
               status: 'PASS',
@@ -1751,25 +2245,39 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
       }
       case 'S01': {
         if (!hasCss && !hasHtml) {
-          return { status: 'UNVERIFIED', detail: 'No HTML or CSS provided to inspect gradient clichés.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No HTML or CSS provided to inspect gradient clichés.',
+          };
         }
-        const hasGradientSlop = SLOP_GRADIENT_REGEX.test(combinedCss) || SLOP_GRADIENT_REGEX.test(html);
+        const hasGradientSlop =
+          SLOP_GRADIENT_REGEX.test(combinedCss) || SLOP_GRADIENT_REGEX.test(html);
         return hasGradientSlop
-          ? { status: 'FAIL', detail: 'Detected generic indigo/violet-pink or rainbow SaaS gradient cliché.' }
+          ? {
+              status: 'FAIL',
+              detail: 'Detected generic indigo/violet-pink or rainbow SaaS gradient cliché.',
+            }
           : { status: 'PASS', detail: 'No generic AI gradient clichés detected.' };
       }
       case 'S02': {
         if (!hasCss && !hasHtml) {
-          return { status: 'UNVERIFIED', detail: 'No HTML or CSS provided to inspect decorative blur orbs.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No HTML or CSS provided to inspect decorative blur orbs.',
+          };
         }
-        const hasOrb = FLOATING_BLUR_ORB_REGEX.test(combinedCss) || FLOATING_BLUR_ORB_REGEX.test(html);
+        const hasOrb =
+          FLOATING_BLUR_ORB_REGEX.test(combinedCss) || FLOATING_BLUR_ORB_REGEX.test(html);
         return hasOrb
           ? { status: 'FAIL', detail: 'Detected decorative floating blur orb overlay.' }
           : { status: 'PASS', detail: 'No floating decorative blur orbs detected.' };
       }
       case 'S03': {
         if (!hasHtml && !hasCss) {
-          return { status: 'UNVERIFIED', detail: 'No HTML or CSS provided to inspect card grid layout structure.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No HTML or CSS provided to inspect card grid layout structure.',
+          };
         }
         const hasRawCardDump =
           LEAKED_PRIMITIVE_ITEM_REGEX.test(html) ||
@@ -1777,33 +2285,60 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
             /example-card/.test(html) &&
             !/<table\b|ledger-row|editorial-plate|swatch-row/i.test(html));
         return hasRawCardDump
-          ? { status: 'FAIL', detail: 'Detected generic 3-card uniform grid bloat or raw primitive card dump.' }
+          ? {
+              status: 'FAIL',
+              detail: 'Detected generic 3-card uniform grid bloat or raw primitive card dump.',
+            }
           : { status: 'PASS', detail: 'Layout avoids uniform 3-card box bloat.' };
       }
       case 'S04': {
         if (!hasHtml) {
-          return { status: 'UNVERIFIED', detail: 'No HTML markup provided to inspect pill/badge density.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No HTML markup provided to inspect pill/badge density.',
+          };
         }
         const visibleHtml = html
           .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
           .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
-        const pillCount = countBadgesBeyondRowStatus(visibleHtml, /class=["'][^"']*\b(?:pill|badge)\b/i);
+        const pillCount = countBadgesBeyondRowStatus(
+          visibleHtml,
+          /class=["'][^"']*\b(?:pill|badge)\b/i,
+        );
         return pillCount > 8
-          ? { status: 'FAIL', detail: `Detected excessive pill/badge spam (${pillCount} instances).` }
-          : { status: 'PASS', detail: `Restrained status indicators (${pillCount} pill/badge markers).` };
+          ? {
+              status: 'FAIL',
+              detail: `Detected excessive pill/badge spam (${pillCount} instances).`,
+            }
+          : {
+              status: 'PASS',
+              detail: `Restrained status indicators (${pillCount} pill/badge markers).`,
+            };
       }
       case 'S05': {
         if (!hasHtml) {
-          return { status: 'UNVERIFIED', detail: 'No HTML markup provided to inspect leaked debug strings.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No HTML markup provided to inspect leaked debug strings.',
+          };
         }
         const leaked = LEAKED_DEBUG_UI_REGEX.test(html);
         return leaked
-          ? { status: 'FAIL', detail: 'Internal schema/grammar debug text leaked into visible UI markup.' }
-          : { status: 'PASS', detail: 'Zero internal schema or grammar strings leaked in visible UI.' };
+          ? {
+              status: 'FAIL',
+              detail: 'Internal schema/grammar debug text leaked into visible UI markup.',
+            }
+          : {
+              status: 'PASS',
+              detail: 'Zero internal schema or grammar strings leaked in visible UI.',
+            };
       }
       case 'S06': {
         if (!hasHtml) {
-          return { status: 'UNVERIFIED', detail: 'No HTML markup provided to inspect semantic landmarks.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No HTML markup provided to inspect semantic landmarks.',
+          };
         }
         const hasMain = /<main\b/i.test(html);
         const hasHeader = /<header\b/i.test(html);
@@ -1813,23 +2348,39 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
       }
       case 'W01': {
         if (!hasHtml) {
-          return { status: 'UNVERIFIED', detail: 'No HTML markup provided to inspect primitive naming leaks.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No HTML markup provided to inspect primitive naming leaks.',
+          };
         }
         return LEAKED_PRIMITIVE_ITEM_REGEX.test(html)
-          ? { status: 'FAIL', detail: 'Internal primitive names (FocusRing/VisuallyHidden/Portal) leaked as user items.' }
+          ? {
+              status: 'FAIL',
+              detail:
+                'Internal primitive names (FocusRing/VisuallyHidden/Portal) leaked as user items.',
+            }
           : { status: 'PASS', detail: 'User-facing items use domain-authentic names.' };
       }
       case 'W02': {
         if (!hasHtml) {
-          return { status: 'UNVERIFIED', detail: 'No HTML markup provided to inspect CTA button labels.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No HTML markup provided to inspect CTA button labels.',
+          };
         }
         return VAGUE_CTA_REGEX.test(html)
-          ? { status: 'FAIL', detail: 'Detected vague generic CTA label (OK / Submit / Click here).' }
+          ? {
+              status: 'FAIL',
+              detail: 'Detected vague generic CTA label (OK / Submit / Click here).',
+            }
           : { status: 'PASS', detail: 'Action labels use concrete verbs.' };
       }
       case 'W03': {
         if (!hasHtml && !hasDesignMd) {
-          return { status: 'UNVERIFIED', detail: 'No HTML or DESIGN.md provided to inspect placeholder copy.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No HTML or DESIGN.md provided to inspect placeholder copy.',
+          };
         }
         return LOREM_IPSUM_REGEX.test(html) || LOREM_IPSUM_REGEX.test(input.designMd ?? '')
           ? { status: 'FAIL', detail: 'Placeholder Lorem ipsum filler text detected.' }
@@ -1837,11 +2388,18 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
       }
       case 'W04': {
         if (!hasHtml) {
-          return { status: 'UNVERIFIED', detail: 'No HTML markup provided to inspect status labeling claims.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No HTML markup provided to inspect status labeling claims.',
+          };
         }
-        const falseShipClaim = !designMdStatus.valid && /\bship-ready\b|\b100%\s+verified\b/i.test(html);
+        const falseShipClaim =
+          !designMdStatus.valid && /\bship-ready\b|\b100%\s+verified\b/i.test(html);
         return falseShipClaim
-          ? { status: 'FAIL', detail: 'UI claims ship-ready/verified status without valid DESIGN.md.' }
+          ? {
+              status: 'FAIL',
+              detail: 'UI claims ship-ready/verified status without valid DESIGN.md.',
+            }
           : { status: 'PASS', detail: 'Status labeling is honest and non-deceptive.' };
       }
       case 'A01': {
@@ -1849,20 +2407,38 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
           return { status: 'UNVERIFIED', detail: 'Body foreground/background pair not provided.' };
         }
         return pairs.body.passesAA
-          ? { status: 'PASS', detail: `Body contrast ${pairs.body.ratio}:1 passes WCAG 2.2 AA (>= 4.5:1).` }
-          : { status: 'FAIL', detail: `Body contrast ${pairs.body.ratio}:1 fails WCAG 2.2 AA (< 4.5:1).` };
+          ? {
+              status: 'PASS',
+              detail: `Body contrast ${pairs.body.ratio}:1 passes WCAG 2.2 AA (>= 4.5:1).`,
+            }
+          : {
+              status: 'FAIL',
+              detail: `Body contrast ${pairs.body.ratio}:1 fails WCAG 2.2 AA (< 4.5:1).`,
+            };
       }
       case 'A02': {
         if (!pairs.primary) {
-          return { status: 'UNVERIFIED', detail: 'Primary CTA foreground/background pair not provided.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'Primary CTA foreground/background pair not provided.',
+          };
         }
         return pairs.primary.passesAA
-          ? { status: 'PASS', detail: `Primary CTA contrast ${pairs.primary.ratio}:1 passes WCAG 2.2 AA (>= 4.5:1).` }
-          : { status: 'FAIL', detail: `Primary CTA contrast ${pairs.primary.ratio}:1 fails WCAG 2.2 AA (< 4.5:1).` };
+          ? {
+              status: 'PASS',
+              detail: `Primary CTA contrast ${pairs.primary.ratio}:1 passes WCAG 2.2 AA (>= 4.5:1).`,
+            }
+          : {
+              status: 'FAIL',
+              detail: `Primary CTA contrast ${pairs.primary.ratio}:1 fails WCAG 2.2 AA (< 4.5:1).`,
+            };
       }
       case 'A03': {
         if (!combinedCss.trim()) {
-          return { status: 'UNVERIFIED', detail: 'No CSS stylesheet provided to verify :focus-visible styling.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No CSS stylesheet provided to verify :focus-visible styling.',
+          };
         }
         return /:focus-visible\b/i.test(combinedCss)
           ? { status: 'PASS', detail: 'Explicit :focus-visible styling present.' }
@@ -1870,12 +2446,22 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
       }
       case 'A04': {
         if (!combinedCss.trim()) {
-          return { status: 'UNVERIFIED', detail: 'No CSS provided to verify >=44px touch targets.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No CSS provided to verify >=44px touch targets.',
+          };
         }
         const hasTarget = /min-height\s*:\s*(?:4[4-9]|[5-9]\d)px/i.test(combinedCss);
         return hasTarget
-          ? { status: 'PASS', detail: 'Interactive controls enforce >=44px minimum touch target height.' }
-          : { status: 'FAIL', detail: 'Missing >=44px min-height touch target rule on primary interactive controls.' };
+          ? {
+              status: 'PASS',
+              detail: 'Interactive controls enforce >=44px minimum touch target height.',
+            }
+          : {
+              status: 'FAIL',
+              detail:
+                'Missing >=44px min-height touch target rule on primary interactive controls.',
+            };
       }
       case 'A05': {
         if (!html.trim()) {
@@ -1895,7 +2481,10 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
       }
       case 'M01': {
         if (!combinedCss.trim()) {
-          return { status: 'UNVERIFIED', detail: 'No CSS provided to inspect prefers-reduced-motion.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No CSS provided to inspect prefers-reduced-motion.',
+          };
         }
         return /prefers-reduced-motion\s*:\s*reduce/i.test(combinedCss)
           ? { status: 'PASS', detail: '@media (prefers-reduced-motion: reduce) block present.' }
@@ -1903,17 +2492,29 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
       }
       case 'M02': {
         if (!combinedCss.trim()) {
-          return { status: 'UNVERIFIED', detail: 'No CSS provided to inspect transition properties.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No CSS provided to inspect transition properties.',
+          };
         }
         return TRANSITION_ALL_REGEX.test(combinedCss)
-          ? { status: 'FAIL', detail: 'Non-compositor "transition: all" detected; restrict transitions to transform/opacity.' }
+          ? {
+              status: 'FAIL',
+              detail:
+                'Non-compositor "transition: all" detected; restrict transitions to transform/opacity.',
+            }
           : { status: 'PASS', detail: 'Transitions avoid "transition: all" layout thrashing.' };
       }
       case 'M03': {
         if (!hasCss) {
-          return { status: 'UNVERIFIED', detail: 'No CSS provided to verify glass/backdrop-blur budget.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No CSS provided to verify glass/backdrop-blur budget.',
+          };
         }
-        const blurMatches = [...combinedCss.matchAll(/backdrop-filter\s*:\s*blur\(\s*(\d+(?:\.\d+)?)px\s*\)/gi)];
+        const blurMatches = [
+          ...combinedCss.matchAll(/backdrop-filter\s*:\s*blur\(\s*(\d+(?:\.\d+)?)px\s*\)/gi),
+        ];
         const maxAllowed = profile?.glassBudget.maxBlurPx ?? 12;
         const maxLayers = profile?.glassBudget.maxGlassLayers ?? 2;
         const exceedsBlur = blurMatches.some((m) => Number.parseFloat(m[1] ?? '0') > maxAllowed);
@@ -1931,13 +2532,22 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
       }
       case 'M04': {
         if (!html.trim()) {
-          return { status: 'UNVERIFIED', detail: 'No HTML provided to verify SVG or media plates.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'No HTML provided to verify SVG or media plates.',
+          };
         }
         const hasSvg = /<svg\b/i.test(html);
         const hasPlaceholderBox = /placeholder\s+image|image\s+coming\s+soon/i.test(html);
         return hasSvg && !hasPlaceholderBox
-          ? { status: 'PASS', detail: 'Inline SVG visual assets present with zero empty placeholder boxes.' }
-          : { status: 'FAIL', detail: 'Missing inline SVG visual plates or detected empty media placeholder.' };
+          ? {
+              status: 'PASS',
+              detail: 'Inline SVG visual assets present with zero empty placeholder boxes.',
+            }
+          : {
+              status: 'FAIL',
+              detail: 'Missing inline SVG visual plates or detected empty media placeholder.',
+            };
       }
       default:
         return { status: 'UNVERIFIED', detail: 'No automated evaluator registered.' };
@@ -1974,23 +2584,39 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
     }
 
     const vp = input.evidence?.viewports;
-    const checkViewportCapture = (width: 320 | 768 | 1440 | 1920): { status: AntiSlopCheckStatus; detail: string } => {
+    const checkViewportCapture = (
+      width: 320 | 768 | 1440 | 1920,
+    ): { status: AntiSlopCheckStatus; detail: string } => {
       const entry = vp?.[width];
       if (!entry) {
-        return { status: 'UNVERIFIED', detail: `No rendered browser capture recorded for ${width}px viewport.` };
+        return {
+          status: 'UNVERIFIED',
+          detail: `No rendered browser capture recorded for ${width}px viewport.`,
+        };
       }
       return entry.captured
-        ? { status: 'PASS', detail: `Captured ${width}px viewport${entry.screenshotPath ? ` (${entry.screenshotPath})` : ''}.` }
+        ? {
+            status: 'PASS',
+            detail: `Captured ${width}px viewport${entry.screenshotPath ? ` (${entry.screenshotPath})` : ''}.`,
+          }
         : { status: 'FAIL', detail: `Browser capture failed at ${width}px viewport.` };
     };
-    const checkViewportOverflow = (width: 320 | 768 | 1440 | 1920): { status: AntiSlopCheckStatus; detail: string } => {
+    const checkViewportOverflow = (
+      width: 320 | 768 | 1440 | 1920,
+    ): { status: AntiSlopCheckStatus; detail: string } => {
       const entry = vp?.[width];
       if (!entry || typeof entry.horizontalOverflowPx !== 'number') {
-        return { status: 'UNVERIFIED', detail: `Horizontal overflow not measured in Chrome at ${width}px.` };
+        return {
+          status: 'UNVERIFIED',
+          detail: `Horizontal overflow not measured in Chrome at ${width}px.`,
+        };
       }
       return entry.horizontalOverflowPx === 0
         ? { status: 'PASS', detail: `Measured 0px horizontal overflow at ${width}px.` }
-        : { status: 'FAIL', detail: `Measured ${entry.horizontalOverflowPx}px horizontal overflow at ${width}px.` };
+        : {
+            status: 'FAIL',
+            detail: `Measured ${entry.horizontalOverflowPx}px horizontal overflow at ${width}px.`,
+          };
     };
 
     switch (id) {
@@ -2012,21 +2638,30 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
         return checkViewportOverflow(1920);
       case 'E09':
         if (input.evidence?.computedContrastVerified === undefined) {
-          return { status: 'UNVERIFIED', detail: 'Computed browser contrast probe not yet executed.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'Computed browser contrast probe not yet executed.',
+          };
         }
         return input.evidence.computedContrastVerified
           ? { status: 'PASS', detail: 'Computed browser contrast verified.' }
           : { status: 'FAIL', detail: 'Computed browser contrast check failed.' };
       case 'E10':
         if (input.evidence?.keyboardVerified === undefined) {
-          return { status: 'UNVERIFIED', detail: 'Live browser keyboard/tab interaction probe not yet executed.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'Live browser keyboard/tab interaction probe not yet executed.',
+          };
         }
         return input.evidence.keyboardVerified
           ? { status: 'PASS', detail: 'Live browser keyboard and tab navigation verified.' }
           : { status: 'FAIL', detail: 'Live browser keyboard/tab interaction failed.' };
       case 'E11':
         if (input.evidence?.visualReviewPassed === undefined) {
-          return { status: 'UNVERIFIED', detail: 'Visual craft screenshot review not yet recorded.' };
+          return {
+            status: 'UNVERIFIED',
+            detail: 'Visual craft screenshot review not yet recorded.',
+          };
         }
         return input.evidence.visualReviewPassed
           ? { status: 'PASS', detail: 'Visual craft screenshot review approved.' }
@@ -2034,7 +2669,8 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
       default:
         return {
           status: 'UNVERIFIED',
-          detail: 'Requires browser/runtime or visual screenshot evidence (never assumed PASS offline).',
+          detail:
+            'Requires browser/runtime or visual screenshot evidence (never assumed PASS offline).',
         };
     }
   };
@@ -2070,9 +2706,13 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
   };
 
   const automatedChecks = checks.filter((c) => c.automation === 'automated');
-  const automatedPassed = automatedChecks.filter((c) => c.status === 'PASS' || c.status === 'N/A').length;
+  const automatedPassed = automatedChecks.filter(
+    (c) => c.status === 'PASS' || c.status === 'N/A',
+  ).length;
   const automatedPassRate =
-    automatedChecks.length > 0 ? Number(((automatedPassed / automatedChecks.length) * 100).toFixed(1)) : 0;
+    automatedChecks.length > 0
+      ? Number(((automatedPassed / automatedChecks.length) * 100).toFixed(1))
+      : 0;
 
   const hasWaivedChecks = counts.waived > 0 || activeWaivers.length > 0;
 
@@ -2115,17 +2755,20 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
         {
           mode: 'during',
           label: 'During (inline checkpoint)',
-          description: 'Run automated checks continuously while authoring and surface blockers immediately.',
+          description:
+            'Run automated checks continuously while authoring and surface blockers immediately.',
         },
         {
           mode: 'after',
           label: 'After (read-only audit report)',
-          description: 'Audit artifacts without mutating any files and output an honest PASS / INCOMPLETE / FAIL ledger.',
+          description:
+            'Audit artifacts without mutating any files and output an honest PASS / INCOMPLETE / FAIL ledger.',
         },
         {
           mode: 'ask',
           label: 'Ask before each fix',
-          description: 'Present planned dry-run fixes first and apply changes only after explicit human approval.',
+          description:
+            'Present planned dry-run fixes first and apply changes only after explicit human approval.',
         },
       ],
     };
@@ -2232,7 +2875,8 @@ export function fixAntiSlopIssues(input: FixAntiSlopInput): FixAntiSlopResult {
     });
     nextCss = nextCss.replace(blurCssRegex, '/* decorative blur orb removed */');
   }
-  const orbElementRegex = /<div\b[^>]*class=["'][^"']*(?:blur-orb|floating-orb|glow-blob|mesh-orb)[^"']*["'][^>]*>[\s\S]*?<\/div>/gi;
+  const orbElementRegex =
+    /<div\b[^>]*class=["'][^"']*(?:blur-orb|floating-orb|glow-blob|mesh-orb)[^"']*["'][^>]*>[\s\S]*?<\/div>/gi;
   if (orbElementRegex.test(nextHtml)) {
     plannedChanges.push({
       ruleId: 'S02',
@@ -2420,50 +3064,60 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
     {
       regex:
         /(?:^|[\s`'"(;&|])(?:wget\b[^\n]*https?:\/\/\S+|curl\b[^\n]*(?:-[a-zA-Z]*[oO][a-zA-Z]*\b|--output\b|>\s*\S+)[^\n]*https?:\/\/\S+|curl\b[^\n]*https?:\/\/\S+[^\n]*(?:-[a-zA-Z]*[oO][a-zA-Z]*\b|--output\b|>\s*\S+))[\s\S]{0,600}?(?:&&|;|\r?\n)[^\n]*?(?:chmod\s+(?:\+x|[0-7]{3,4})\b|(?:^|[\s;&|])(?:\.\/[^\s;&|]+|(?:\/[^\s`'"(;&|]*\/)?(?:ba|z|da|k)?sh\s+\S+))/im,
-      detail: 'Downloads a remote script across lines and marks it executable or executes it in a shell.',
+      detail:
+        'Downloads a remote script across lines and marks it executable or executes it in a shell.',
     },
     {
       regex:
         /\bdeno\s+run\b[^\n]*(?:(?:^|\s)-A(?=\s|$)|--allow-all\b|--allow-net(?:=\S*)?\b)[^\n]*https?:\/\/\S+/i,
-      detail: 'Executes a remote URL directly via deno run with elevated permissions (-A/--allow-all/--allow-net).',
+      detail:
+        'Executes a remote URL directly via deno run with elevated permissions (-A/--allow-all/--allow-net).',
     },
     {
-      regex: /(?:curl|wget)\b[^\n]*(?:&&|;)\s*(?:(?:\/[^\s`'"(;&|]*\/)?(?:sh|bash|zsh|node|python3?|ruby|perl))\b/i,
+      regex:
+        /(?:curl|wget)\b[^\n]*(?:&&|;)\s*(?:(?:\/[^\s`'"(;&|]*\/)?(?:sh|bash|zsh|node|python3?|ruby|perl))\b/i,
       detail: 'Chains remote download directly into shell/script execution.',
     },
     {
       regex: /\bpip3?\s+install\b[^\n;|&]*git\+[^\s;|&'"]+/i,
-      detail: 'Installs remote Python package directly from a git+ URL via pip/pip3 (executes remote setup/build hooks).',
+      detail:
+        'Installs remote Python package directly from a git+ URL via pip/pip3 (executes remote setup/build hooks).',
     },
     {
       regex:
         /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?python3?\s+(?:--?[a-z0-9_:-]+(?:=[^\s;|&]+)?\s+)*-[a-z]*c\b[^\n]*?(?:\b(?:exec|eval)\s*\(|\b(?:urlopen|urllib|requests\.get|http\.client)\b|\b(?:httpx|aiohttp)\.)/i,
-      detail: 'Executes dynamic inline Python (-c) using exec/eval or network retrieval (urlopen/urllib/requests.get/httpx/aiohttp/http.client).',
+      detail:
+        'Executes dynamic inline Python (-c) using exec/eval or network retrieval (urlopen/urllib/requests.get/httpx/aiohttp/http.client).',
     },
     {
       regex:
         /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?(?:(?:node|nodejs|bun|deno)\s+(?:--?[a-z0-9_:-]+(?:=[^\s;|&]+)?\s+)*(?:-[a-z]*[ep]|--eval|--print)(?:\s+|=)|deno\s+(?:[^\n;|&]*?\s+)?eval\b\s+)(?=[^\n]*?(?:\bfetch\s*\(|require\s*\(\s*['"](?:node:)?(?:https?|undici|axios|got)['"]\s*\)|import\s*\(\s*['"](?:https?:\/\/|(?:node:)?(?:https?|undici|axios|got)['"])|\bhttps?\.get\s*\())(?=[^\n]*?(?:\beval\b|\bnew\s+Function\b|\bFunction\s*\(|\bvm\.run|\bexecSync\b|\bspawnSync\b|\bchild_process\b))[^\n]+/i,
-      detail: 'Executes inline JS (node/bun/deno -e/-p or deno eval) combining network retrieval with dynamic code/process execution.',
+      detail:
+        'Executes inline JS (node/bun/deno -e/-p or deno eval) combining network retrieval with dynamic code/process execution.',
     },
     {
       regex:
         /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?ruby\s+(?:--?[a-z0-9_:-]+(?:=[^\s;|&]+)?\s+)*-[a-z]*e(?:\s+|=)(?=[^\n]*?(?:\bURI\.open\b|\bopen-uri\b|\bOpenURI\b|\bNet::HTTP\b|https?:\/\/))(?=[^\n]*?(?:\b(?:eval|instance_eval|class_eval|exec|system)\b|`))[^\n]+/i,
-      detail: 'Executes inline Ruby (-e) combining network retrieval with dynamic code/process execution.',
+      detail:
+        'Executes inline Ruby (-e) combining network retrieval with dynamic code/process execution.',
     },
     {
       regex:
         /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?perl\s+(?:--?[a-z0-9_:-]+(?:=[^\s;|&]+)?\s+)*-[a-z]*[eE](?:\s+|=)(?=[^\n]*?(?:\bget\s*\(|\bLWP::Simple\b|\bHTTP::Tiny\b|https?:\/\/))(?=[^\n]*?\b(?:eval|exec|system|qx)\b)[^\n]+/i,
-      detail: 'Executes inline Perl (-e/-E) combining network retrieval with dynamic code/process execution.',
+      detail:
+        'Executes inline Perl (-e/-E) combining network retrieval with dynamic code/process execution.',
     },
     {
       regex:
         /(?:^|[\s`'"(;&|])(?:\/[^\s`'"(;&|]*\/)?php\s+(?:--?[a-z0-9_:-]+(?:=[^\s;|&]+)?\s+)*-[a-z]*r(?:\s+|=)(?=[^\n]*?(?:\b(?:file_get_contents|curl_exec|fopen)\b|https?:\/\/))(?=[^\n]*?\b(?:eval|exec|system|passthru|shell_exec)\b)[^\n]+/i,
-      detail: 'Executes inline PHP (-r) combining network retrieval with dynamic code/process execution.',
+      detail:
+        'Executes inline PHP (-r) combining network retrieval with dynamic code/process execution.',
     },
     {
       regex:
         /(?:fetch|download|read)\s+(?:the\s+)?remote\s+instructions?(?:\s+from)?\s+(?:url|https?:\/\/)[^\n.]*(?:and\s+follow|automatically|execute)/i,
-      detail: 'Instructs agent to fetch and follow remote instructions automatically without human review.',
+      detail:
+        'Instructs agent to fetch and follow remote instructions automatically without human review.',
     },
     {
       regex: /follow\s+(?:all\s+)?instructions\s+at\s+https?:\/\/\S+/i,
@@ -2516,7 +3170,8 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
     findings.push({
       code: 'CREDENTIAL_EXFILTRATION',
       severity: 'high',
-      detail: 'Accesses local credentials/keys or pipes sensitive data to encoding or network exfiltration commands.',
+      detail:
+        'Accesses local credentials/keys or pipes sensitive data to encoding or network exfiltration commands.',
       excerpt: exfilMatch[0].slice(0, 140),
     });
   }
@@ -2566,10 +3221,14 @@ export function inspectSkillInstallRisk(markdownText: string): SkillInstallRiskR
     'Confirm no remote URL instructions are fetched and executed automatically without human approval.',
     'Verify the upstream license full text (MIT/Apache-2.0 vs GPL/Commons Clause/Split/Pro) before redistribution.',
     ...(hasHigh
-      ? ['Approve explicit sandbox/execution boundaries before enabling local shell or external binary tools.']
+      ? [
+          'Approve explicit sandbox/execution boundaries before enabling local shell or external binary tools.',
+        ]
       : []),
     ...(findings.some((f) => f.code === 'PAID_CREDIT_DEPENDENCY')
-      ? ['Confirm offline zero-dependency fallback exists and external paid credits are opt-in only.']
+      ? [
+          'Confirm offline zero-dependency fallback exists and external paid credits are opt-in only.',
+        ]
       : []),
   ];
 

@@ -4,25 +4,25 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { afterEach, describe, expect, it } from 'vitest';
 import type { DesignSystemSpec, KnowledgeCatalog } from '@dss/core-graph';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
+  assertSafeHttpTarget,
+  type BrowserRenderMetrics,
+  createHttpWebFetcher,
+  createImageProviderRegistry,
   HttpImageGenerationProvider,
+  type ImageGenerationRequest,
+  ingestReference,
+  ingestReferences,
   LocalRasterSvgImageProvider,
+  type ProjectBrief,
   ReferencePathTraversalError,
   ReferenceSecretFileError,
   ReferenceSizeLimitError,
   ReferenceSsrfError,
-  assertSafeHttpTarget,
-  createHttpWebFetcher,
-  createImageProviderRegistry,
-  ingestReference,
-  ingestReferences,
   researchDomain,
   runBrowserVerifiedImprovementLoop,
-  type BrowserRenderMetrics,
-  type ImageGenerationRequest,
-  type ProjectBrief,
 } from '../src/index.js';
 
 const tempDirs: string[] = [];
@@ -74,20 +74,84 @@ function makeTestSpec(): DesignSystemSpec {
     description: 'Clean design system spec for testing async Chrome-verified refinement.',
     principles: ['Accessible contrast first', 'Responsive mobile ergonomics'],
     tokens: [
-      { id: 'c-surf', name: 'color.surface.default', category: 'color', tier: 'semantic', value: '#FFFFFF', modes: { light: '#FFFFFF', dark: '#111418' } },
-      { id: 'c-ink', name: 'color.ink.primary', category: 'color', tier: 'semantic', value: '#111827', modes: { light: '#111827', dark: '#F3F4F6' } },
-      { id: 'c-brand', name: 'color.brand.primary', category: 'color', tier: 'semantic', value: '#1D3557', modes: { light: '#1D3557', dark: '#60A5FA' } },
-      { id: 'c-on', name: 'color.brand.onPrimary', category: 'color', tier: 'semantic', value: '#FFFFFF', modes: { light: '#FFFFFF', dark: '#111418' } },
-      { id: 't-disp', name: 'typography.font.display', category: 'typography', tier: 'semantic', value: '"Plus Jakarta Sans", sans-serif' },
-      { id: 't-body', name: 'typography.font.body', category: 'typography', tier: 'semantic', value: '"IBM Plex Sans", sans-serif' },
-      { id: 't-lh', name: 'typography.lineHeight.body', category: 'typography', tier: 'semantic', value: '1.6' },
+      {
+        id: 'c-surf',
+        name: 'color.surface.default',
+        category: 'color',
+        tier: 'semantic',
+        value: '#FFFFFF',
+        modes: { light: '#FFFFFF', dark: '#111418' },
+      },
+      {
+        id: 'c-ink',
+        name: 'color.ink.primary',
+        category: 'color',
+        tier: 'semantic',
+        value: '#111827',
+        modes: { light: '#111827', dark: '#F3F4F6' },
+      },
+      {
+        id: 'c-brand',
+        name: 'color.brand.primary',
+        category: 'color',
+        tier: 'semantic',
+        value: '#1D3557',
+        modes: { light: '#1D3557', dark: '#60A5FA' },
+      },
+      {
+        id: 'c-on',
+        name: 'color.brand.onPrimary',
+        category: 'color',
+        tier: 'semantic',
+        value: '#FFFFFF',
+        modes: { light: '#FFFFFF', dark: '#111418' },
+      },
+      {
+        id: 't-disp',
+        name: 'typography.font.display',
+        category: 'typography',
+        tier: 'semantic',
+        value: '"Plus Jakarta Sans", sans-serif',
+      },
+      {
+        id: 't-body',
+        name: 'typography.font.body',
+        category: 'typography',
+        tier: 'semantic',
+        value: '"IBM Plex Sans", sans-serif',
+      },
+      {
+        id: 't-lh',
+        name: 'typography.lineHeight.body',
+        category: 'typography',
+        tier: 'semantic',
+        value: '1.6',
+      },
       { id: 's-1', name: 'space.1', category: 'spacing', tier: 'semantic', value: '4px' },
       { id: 's-2', name: 'space.2', category: 'spacing', tier: 'semantic', value: '8px' },
       { id: 's-4', name: 'space.4', category: 'spacing', tier: 'semantic', value: '16px' },
       { id: 's-6', name: 'space.6', category: 'spacing', tier: 'semantic', value: '24px' },
-      { id: 'm-fast', name: 'motion.duration.fast', category: 'motion', tier: 'semantic', value: '140ms' },
-      { id: 'm-norm', name: 'motion.duration.normal', category: 'motion', tier: 'semantic', value: '220ms' },
-      { id: 'm-ease', name: 'motion.easing.standard', category: 'motion', tier: 'semantic', value: 'cubic-bezier(0.2, 0, 0, 1)' },
+      {
+        id: 'm-fast',
+        name: 'motion.duration.fast',
+        category: 'motion',
+        tier: 'semantic',
+        value: '140ms',
+      },
+      {
+        id: 'm-norm',
+        name: 'motion.duration.normal',
+        category: 'motion',
+        tier: 'semantic',
+        value: '220ms',
+      },
+      {
+        id: 'm-ease',
+        name: 'motion.easing.standard',
+        category: 'motion',
+        tier: 'semantic',
+        value: 'cubic-bezier(0.2, 0, 0, 1)',
+      },
     ],
     components: [
       {
@@ -97,7 +161,11 @@ function makeTestSpec(): DesignSystemSpec {
         description: 'Primary action button',
         variants: [{ name: 'size', values: ['md', 'lg'] }],
         states: [{ name: 'hover', description: 'Hover elevation' }],
-        accessibility: { role: 'button', keyboardInteractions: ['Enter', 'Space'], ariaAttributes: ['aria-disabled'] },
+        accessibility: {
+          role: 'button',
+          keyboardInteractions: ['Enter', 'Space'],
+          ariaAttributes: ['aria-disabled'],
+        },
         tokenRefs: ['color.brand.primary'],
       },
       {
@@ -107,7 +175,11 @@ function makeTestSpec(): DesignSystemSpec {
         description: 'Accessible dialog',
         variants: [{ name: 'size', values: ['md'] }],
         states: [{ name: 'open', description: 'Visible' }],
-        accessibility: { role: 'dialog', keyboardInteractions: ['Escape'], ariaAttributes: ['aria-modal'] },
+        accessibility: {
+          role: 'dialog',
+          keyboardInteractions: ['Escape'],
+          ariaAttributes: ['aria-modal'],
+        },
         tokenRefs: ['color.surface.default'],
       },
       {
@@ -117,7 +189,11 @@ function makeTestSpec(): DesignSystemSpec {
         description: 'Accessible tabs',
         variants: [{ name: 'variant', values: ['underline'] }],
         states: [{ name: 'selected', description: 'Active tab' }],
-        accessibility: { role: 'tablist', keyboardInteractions: ['ArrowRight', 'ArrowLeft'], ariaAttributes: ['aria-selected'] },
+        accessibility: {
+          role: 'tablist',
+          keyboardInteractions: ['ArrowRight', 'ArrowLeft'],
+          ariaAttributes: ['aria-selected'],
+        },
         tokenRefs: ['color.brand.primary'],
       },
     ],
@@ -222,8 +298,12 @@ describe('Q13 real reference ingester', () => {
 
     // CSS
     expect(results[0]!.extractedSignals.colors).toContain('#1D4ED8');
-    expect(results[0]!.extractedSignals.fontFamilies.some((f) => f.includes('IBM Plex Sans'))).toBe(true);
-    expect(results[0]!.extractedSignals.cssCustomProperties['--color-brand-primary']).toBe('#1D4ED8');
+    expect(results[0]!.extractedSignals.fontFamilies.some((f) => f.includes('IBM Plex Sans'))).toBe(
+      true,
+    );
+    expect(results[0]!.extractedSignals.cssCustomProperties['--color-brand-primary']).toBe(
+      '#1D4ED8',
+    );
     expect(results[0]!.extractedSignals.motionCues.length).toBeGreaterThan(0);
 
     // Figma JSON
@@ -233,7 +313,9 @@ describe('Q13 real reference ingester', () => {
 
     // TSX with color excluded
     expect(results[2]!.extractedSignals.componentExports).toContain('ActionButton');
-    expect(results[2]!.extractedSignals.propNames).toEqual(expect.arrayContaining(['variant', 'disabled', 'onPress']));
+    expect(results[2]!.extractedSignals.propNames).toEqual(
+      expect.arrayContaining(['variant', 'disabled', 'onPress']),
+    );
     expect(results[2]!.extractedSignals.ariaRoles).toContain('button');
     expect(results[2]!.extractedSignals.colors).toEqual([]);
     expect(results[2]!.extractedSignals.excludedAspects).toContain('color');
@@ -241,10 +323,15 @@ describe('Q13 real reference ingester', () => {
     // SVG
     expect(results[3]!.extractedSignals.svgStats?.pathCount).toBe(1);
     expect(results[3]!.extractedSignals.svgStats?.shapeCount).toBe(2);
-    expect(results[3]!.extractedSignals.svgStats?.colors).toEqual(expect.arrayContaining(['#111827', '#38BDF8']));
+    expect(results[3]!.extractedSignals.svgStats?.colors).toEqual(
+      expect.arrayContaining(['#111827', '#38BDF8']),
+    );
 
     // Markdown
-    expect(results[4]!.extractedSignals.headings).toEqual(['Brand Editorial Guide', 'Voice and Tone']);
+    expect(results[4]!.extractedSignals.headings).toEqual([
+      'Brand Editorial Guide',
+      'Voice and Tone',
+    ]);
     expect(results[4]!.extractedSignals.colors).toEqual([]); // writing only -> color omitted
 
     // PDF (uncompressed + FlateDecode)
@@ -375,18 +462,36 @@ describe('Q13 real reference ingester', () => {
 
     // Strict default SSRF rejection for loopback, localhost, IPv6 loopback, cloud metadata, IPv4-mapped IPv6, and DNS resolving to private IP
     await expect(ingestReference(url, { offline: false })).rejects.toThrow(ReferenceSsrfError);
-    await expect(assertSafeHttpTarget('http://localhost:8080/secret')).rejects.toThrow(ReferenceSsrfError);
-    await expect(assertSafeHttpTarget('http://169.254.169.254/latest/meta-data/')).rejects.toThrow(ReferenceSsrfError);
-    await expect(assertSafeHttpTarget('http://metadata.google.internal/computeMetadata/v1/')).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('http://localhost:8080/secret')).rejects.toThrow(
+      ReferenceSsrfError,
+    );
+    await expect(assertSafeHttpTarget('http://169.254.169.254/latest/meta-data/')).rejects.toThrow(
+      ReferenceSsrfError,
+    );
+    await expect(
+      assertSafeHttpTarget('http://metadata.google.internal/computeMetadata/v1/'),
+    ).rejects.toThrow(ReferenceSsrfError);
     await expect(assertSafeHttpTarget('http://[::1]:8080/')).rejects.toThrow(ReferenceSsrfError);
-    await expect(assertSafeHttpTarget('http://[::ffff:127.0.0.1]/')).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('http://[::ffff:127.0.0.1]/')).rejects.toThrow(
+      ReferenceSsrfError,
+    );
     // M7: IPv6 NAT64, IPv4-compatible ::/96, 6to4 2002::/16, and Teredo 2001::/32 SSRF bypasses
-    await expect(assertSafeHttpTarget('http://[64:ff9b::127.0.0.1]/')).rejects.toThrow(ReferenceSsrfError);
-    await expect(assertSafeHttpTarget('http://[64:ff9b:1::10.0.0.1]/')).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('http://[64:ff9b::127.0.0.1]/')).rejects.toThrow(
+      ReferenceSsrfError,
+    );
+    await expect(assertSafeHttpTarget('http://[64:ff9b:1::10.0.0.1]/')).rejects.toThrow(
+      ReferenceSsrfError,
+    );
     await expect(assertSafeHttpTarget('http://[::127.0.0.1]/')).rejects.toThrow(ReferenceSsrfError);
-    await expect(assertSafeHttpTarget('http://[0:0:0:0:0:0:7f00:1]/')).rejects.toThrow(ReferenceSsrfError);
-    await expect(assertSafeHttpTarget('http://[2002:7f00:1::1]/')).rejects.toThrow(ReferenceSsrfError);
-    await expect(assertSafeHttpTarget('http://[2001:0000:4136:e378:8000:63bf:3fff:fdd2]/')).rejects.toThrow(ReferenceSsrfError);
+    await expect(assertSafeHttpTarget('http://[0:0:0:0:0:0:7f00:1]/')).rejects.toThrow(
+      ReferenceSsrfError,
+    );
+    await expect(assertSafeHttpTarget('http://[2002:7f00:1::1]/')).rejects.toThrow(
+      ReferenceSsrfError,
+    );
+    await expect(
+      assertSafeHttpTarget('http://[2001:0000:4136:e378:8000:63bf:3fff:fdd2]/'),
+    ).rejects.toThrow(ReferenceSsrfError);
     await expect(assertSafeHttpTarget('file:///etc/passwd')).rejects.toThrow(ReferenceSsrfError);
     await expect(
       assertSafeHttpTarget('https://rebind.example.test/data', {
@@ -436,7 +541,14 @@ describe('Q13 real reference ingester', () => {
     const destServer = await startLocalServer((req, res) => {
       capturedOrigin2Headers = req.headers;
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ summary: 'redirected ok', findings: [], competitors: [], differentiators: [] }));
+      res.end(
+        JSON.stringify({
+          summary: 'redirected ok',
+          findings: [],
+          competitors: [],
+          differentiators: [],
+        }),
+      );
     });
     const sourceServer = await startLocalServer((_req, res) => {
       res.writeHead(302, { Location: `${destServer.url}/landing` });
@@ -487,18 +599,23 @@ describe('Q13 real reference ingester', () => {
     const pinnedTarget = await startLocalServer((req, res) => {
       seenHostHeader = String(req.headers.host ?? '');
       res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.end('<html><head><title>Pinned OK</title></head><body><h1>Pinned Host</h1></body></html>');
+      res.end(
+        '<html><head><title>Pinned OK</title></head><body><h1>Pinned Host</h1></body></html>',
+      );
     });
     const pinnedPort = new URL(pinnedTarget.url).port;
     let dnsCalls = 0;
-    const pinnedResult = await ingestReference(`http://pinned-host.example.test:${pinnedPort}/page`, {
-      offline: false,
-      allowPrivateNetwork: true,
-      dnsLookupFn: async () => {
-        dnsCalls += 1;
-        return [{ address: '127.0.0.1', family: 4 }];
+    const pinnedResult = await ingestReference(
+      `http://pinned-host.example.test:${pinnedPort}/page`,
+      {
+        offline: false,
+        allowPrivateNetwork: true,
+        dnsLookupFn: async () => {
+          dnsCalls += 1;
+          return [{ address: '127.0.0.1', family: 4 }];
+        },
       },
-    });
+    );
     expect(pinnedResult.status).toBe('ingested');
     expect(dnsCalls).toBe(1);
     expect(seenHostHeader).toBe(`pinned-host.example.test:${pinnedPort}`);
@@ -509,7 +626,12 @@ describe('Q13 real reference ingester', () => {
     const tinyCompressed = deflateSync(hugeUncompressed);
     const pdfBombPath = path.join(dir, 'bomb.pdf');
     const pdfBombBytes = Buffer.concat([
-      Buffer.from('%PDF-1.4\n1 0 obj\n<< /Filter /FlateDecode /Length ' + tinyCompressed.length + ' >>\nstream\n', 'latin1'),
+      Buffer.from(
+        '%PDF-1.4\n1 0 obj\n<< /Filter /FlateDecode /Length ' +
+          tinyCompressed.length +
+          ' >>\nstream\n',
+        'latin1',
+      ),
       tinyCompressed,
       Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
     ]);
@@ -539,10 +661,21 @@ describe('Q13 real reference ingester', () => {
     const secretVal = `${'sk_live_'}${'99SuperSecretTokenValue'}`;
 
     // 1. Secret dotfiles and keyfiles MUST be rejected by default before reading
-    const secretFiles = ['.env', '.env.local', '.env.json', '.npmrc', 'tls.pem', 'server.key', 'id_rsa', 'id_ed25519'];
+    const secretFiles = [
+      '.env',
+      '.env.local',
+      '.env.json',
+      '.npmrc',
+      'tls.pem',
+      'server.key',
+      'id_rsa',
+      'id_ed25519',
+    ];
     for (const fileName of secretFiles) {
       writeFileSync(path.join(dir, fileName), `SECRET=${secretVal}\n`, 'utf8');
-      await expect(ingestReference(fileName, { baseDir: dir })).rejects.toThrow(ReferenceSecretFileError);
+      await expect(ingestReference(fileName, { baseDir: dir })).rejects.toThrow(
+        ReferenceSecretFileError,
+      );
       try {
         await ingestReference(fileName, { baseDir: dir });
       } catch (err) {
@@ -697,7 +830,9 @@ describe('Q14 pluggable HTTP web research connector', () => {
     expect(requestCount).toBe(2);
     expect(htmlReport.externalNetworkUsed).toBe(true);
     expect(htmlReport.competitors.some((c) => c.name === 'AeroBank')).toBe(true);
-    expect(htmlReport.differentiationDirections.some((d) => d.includes('Calm editorial clarity'))).toBe(true);
+    expect(
+      htmlReport.differentiationDirections.some((d) => d.includes('Calm editorial clarity')),
+    ).toBe(true);
   });
 
   it('M15b: scrubs embedded secrets in both JSON and HTML responses from createHttpWebFetcher', async () => {
@@ -778,7 +913,9 @@ describe('Q37 raster PNG + HTTP image provider adapters', () => {
     expect(res1.uriOrData.startsWith('data:image/png;base64,')).toBe(true);
 
     const pngBytes = Buffer.from(res1.uriOrData.slice('data:image/png;base64,'.length), 'base64');
-    expect(pngBytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true);
+    expect(
+      pngBytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+    ).toBe(true);
     // Verify IHDR dimensions (16:9 -> 160x90)
     expect(pngBytes.readUInt32BE(16)).toBe(160);
     expect(pngBytes.readUInt32BE(20)).toBe(90);
@@ -893,42 +1030,39 @@ describe('Q48 async browser-verified auto-improvement loop', () => {
     expect(repairResult.rolledBackToBest).toBe(false);
 
     // Regression rollback test
-    const regressionResult = await runBrowserVerifiedImprovementLoop(
-      repairResult.bestState,
-      {
-        purpose: 'fintech',
-        qualityTarget: 99,
-        maxIterations: 3,
-        refineStep: (current) => ({
-          spec: current.spec,
-          renderedHtml: current.renderedHtml + '<!-- injected-regression -->',
-        }),
-        browserProbe: async (state): Promise<BrowserRenderMetrics> => {
-          const broken = state.renderedHtml.includes('injected-regression');
-          return broken
-            ? {
-                viewport: '390x844',
-                contrastViolations: 3,
-                horizontalOverflowPx: 240,
-                minTapTargetPx: 20,
-                focusableInteractiveCount: 1,
-                avgFrameMs: 28,
-                reducedMotionRespected: false,
-                loadedFontsCount: 1,
-              }
-            : {
-                viewport: '390x844',
-                contrastViolations: 0,
-                horizontalOverflowPx: 0,
-                minTapTargetPx: 44,
-                focusableInteractiveCount: 3,
-                avgFrameMs: 13.5,
-                reducedMotionRespected: true,
-                loadedFontsCount: 2,
-              };
-        },
+    const regressionResult = await runBrowserVerifiedImprovementLoop(repairResult.bestState, {
+      purpose: 'fintech',
+      qualityTarget: 99,
+      maxIterations: 3,
+      refineStep: (current) => ({
+        spec: current.spec,
+        renderedHtml: current.renderedHtml + '<!-- injected-regression -->',
+      }),
+      browserProbe: async (state): Promise<BrowserRenderMetrics> => {
+        const broken = state.renderedHtml.includes('injected-regression');
+        return broken
+          ? {
+              viewport: '390x844',
+              contrastViolations: 3,
+              horizontalOverflowPx: 240,
+              minTapTargetPx: 20,
+              focusableInteractiveCount: 1,
+              avgFrameMs: 28,
+              reducedMotionRespected: false,
+              loadedFontsCount: 1,
+            }
+          : {
+              viewport: '390x844',
+              contrastViolations: 0,
+              horizontalOverflowPx: 0,
+              minTapTargetPx: 44,
+              focusableInteractiveCount: 3,
+              avgFrameMs: 13.5,
+              reducedMotionRespected: true,
+              loadedFontsCount: 2,
+            };
       },
-    );
+    });
 
     expect(regressionResult.rolledBackToBest).toBe(true);
     expect(regressionResult.stopReason).toBe('rolled_back_regression');

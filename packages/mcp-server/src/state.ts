@@ -12,43 +12,44 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import {
+  type CrossComparisonReport,
+  CustomBenchmarkRegistry,
+  type LicenseInspectionResult,
+} from '@dss/benchmark-pipeline';
+import {
   ChangeDetector,
-  FailureStore,
-  TripleGraphStore,
   type DecisionRationale,
   type DesignSystemSpec,
+  FailureStore,
   type GraphEdge,
   type GraphNode,
   type KnowledgeCatalog,
   type SsotMergeResult,
   type TokenEntry,
+  TripleGraphStore,
 } from '@dss/core-graph';
 import {
-  CustomBenchmarkRegistry,
-  type CrossComparisonReport,
-  type LicenseInspectionResult,
-} from '@dss/benchmark-pipeline';
-import {
-  planNpmPublish,
-  PreferenceStore,
-  ReferencePathTraversalError,
-  snapshotFeedback,
   type DirectionCandidate,
   type FeedbackSnapshot,
   type InterviewSession,
   type NpmPublishCommandRunner,
+  PreferenceStore,
   type ProjectRecord,
+  planNpmPublish,
+  ReferencePathTraversalError,
   type SpecOrigin,
+  snapshotFeedback,
 } from '@dss/design-intelligence';
 import {
   CommonSpecDiscoveryIndex,
+  createCommonSpecEnvelope,
   DEFAULT_RESTRICTIVE_FIGMA_POLICY,
   ExtensionRegistry,
-  createCommonSpecEnvelope,
-  registerLineStarterWebAdapter,
   type FigmaPermissionPolicy,
+  registerLineStarterWebAdapter,
 } from '@dss/integrations';
 import {
+  type ApprovalReport,
   CohortMetricsTracker,
   computeReportContentHash,
   DualScopeManager,
@@ -58,12 +59,11 @@ import {
   SelfImprovementLoop,
   SeparationOfPowersError,
   TelemetryStore,
-  type ApprovalReport,
 } from '@dss/self-improvement';
 import {
   loadStudioModule,
-  resolveRuntimePaths,
   type ResolvedRuntimePaths,
+  resolveRuntimePaths,
   type StudioModuleLoader,
   type StudioServerHandle,
 } from './runtime-paths.js';
@@ -143,7 +143,10 @@ export interface StudioRuntimeState {
   projects: ProjectRecord[];
   activeCandidateSource: 'direction' | 'spec';
   specHistory: SpecRevisionEntry[];
-  pendingMerges: Map<string, { mergeResult: SsotMergeResult; spec: DesignSystemSpec; origin: SpecOrigin | null }>;
+  pendingMerges: Map<
+    string,
+    { mergeResult: SsotMergeResult; spec: DesignSystemSpec; origin: SpecOrigin | null }
+  >;
   approvalReports: Map<string, ApprovalReport>;
   humanApprovalTokens: Map<string, HumanApprovalTokenRecord>;
   humanPublishTokens: Map<string, HumanPublishTokenRecord>;
@@ -208,11 +211,7 @@ function normalizePersistedPublishTokenRecord(
         ? sha256Hex(rawToken)
         : key;
   const usedAt =
-    typeof raw['usedAt'] === 'number'
-      ? raw['usedAt']
-      : raw['used'] === true
-        ? Date.now()
-        : null;
+    typeof raw['usedAt'] === 'number' ? raw['usedAt'] : raw['used'] === true ? Date.now() : null;
 
   return {
     tokenHash,
@@ -257,11 +256,7 @@ function normalizePersistedApprovalTokenRecord(
   const contentHash = typeof raw['contentHash'] === 'string' ? raw['contentHash'] : '';
   const issuedAt = typeof raw['issuedAt'] === 'number' ? raw['issuedAt'] : 0;
   const usedAt =
-    typeof raw['usedAt'] === 'number'
-      ? raw['usedAt']
-      : raw['used'] === true
-        ? Date.now()
-        : null;
+    typeof raw['usedAt'] === 'number' ? raw['usedAt'] : raw['used'] === true ? Date.now() : null;
 
   return {
     tokenHash,
@@ -524,10 +519,15 @@ export function computeOnDiskPublishBinding(
       const parsed = JSON.parse(rawBytes.toString('utf8')) as Record<string, unknown>;
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         hasBundleDependencies = Object.prototype.hasOwnProperty.call(parsed, 'bundleDependencies');
-        hasBundledDependencies = Object.prototype.hasOwnProperty.call(parsed, 'bundledDependencies');
+        hasBundledDependencies = Object.prototype.hasOwnProperty.call(
+          parsed,
+          'bundledDependencies',
+        );
       }
       const publishConfig =
-        parsed['publishConfig'] && typeof parsed['publishConfig'] === 'object' && !Array.isArray(parsed['publishConfig'])
+        parsed['publishConfig'] &&
+        typeof parsed['publishConfig'] === 'object' &&
+        !Array.isArray(parsed['publishConfig'])
           ? (parsed['publishConfig'] as Record<string, unknown>)
           : null;
       if (typeof parsed['name'] === 'string' && parsed['name'].trim()) {
@@ -561,14 +561,21 @@ export function computeOnDiskPublishBinding(
   const access = plan.access;
   const registry = normalizePublishRegistry(plan.registry);
 
-  const { entries: allDiskEntries, npmrcPaths, symlinkPaths } = collectBundleDiskEntries(canonicalBundleDir);
+  const {
+    entries: allDiskEntries,
+    npmrcPaths,
+    symlinkPaths,
+  } = collectBundleDiskEntries(canonicalBundleDir);
   const nodeModulesTarballPaths: string[] = [];
   for (const rel of plan.tarballFiles) {
     const normalizedRel = rel.replace(/\\/g, '/').replace(/^\.\//, '');
     if (NODE_MODULES_SEGMENT_REGEX.test(normalizedRel)) {
       nodeModulesTarballPaths.push(normalizedRel);
     }
-    if (path.posix.basename(normalizedRel).toLowerCase() === '.npmrc' && !npmrcPaths.includes(normalizedRel)) {
+    if (
+      path.posix.basename(normalizedRel).toLowerCase() === '.npmrc' &&
+      !npmrcPaths.includes(normalizedRel)
+    ) {
       npmrcPaths.push(normalizedRel);
     }
     if (!allDiskEntries.has(normalizedRel)) {
@@ -845,12 +852,20 @@ export function issueHumanPublishToken(
       `Cannot issue publish token: ${binding.bundledDependencyBlockers.join('; ')}. Remove bundleDependencies/bundledDependencies and node_modules/ inclusions before issuing a publish token.`,
     );
   }
-  if (input.packageName?.trim() && binding.diskPackageName && input.packageName.trim() !== binding.diskPackageName) {
+  if (
+    input.packageName?.trim() &&
+    binding.diskPackageName &&
+    input.packageName.trim() !== binding.diskPackageName
+  ) {
     failMismatch(
       `Cannot issue publish token: requested packageName "${input.packageName.trim()}" does not match on-disk package.json name "${binding.diskPackageName}".`,
     );
   }
-  if (input.version?.trim() && binding.diskVersion && input.version.trim() !== binding.diskVersion) {
+  if (
+    input.version?.trim() &&
+    binding.diskVersion &&
+    input.version.trim() !== binding.diskVersion
+  ) {
     failMismatch(
       `Cannot issue publish token: requested version "${input.version.trim()}" does not match on-disk package.json version "${binding.diskVersion}".`,
     );
@@ -993,9 +1008,7 @@ export function issueHumanApprovalToken(
   }
   syncGovernanceStateFromDisk(state);
   const existingReport = state.approvalReports.get(reportId);
-  const computedReportHash = existingReport
-    ? computeReportContentHash(existingReport)
-    : undefined;
+  const computedReportHash = existingReport ? computeReportContentHash(existingReport) : undefined;
   const contentHash = input.contentHash?.trim() || computedReportHash;
   if (!contentHash) {
     throw new Error(
@@ -1053,8 +1066,7 @@ export function consumeHumanApprovalToken(
   syncGovernanceStateFromDisk(state);
   const existingReport = state.approvalReports.get(input.reportId);
   const expectedContentHash =
-    input.contentHash?.trim() ||
-    (existingReport ? computeReportContentHash(existingReport) : '');
+    input.contentHash?.trim() || (existingReport ? computeReportContentHash(existingReport) : '');
   const record = validateHumanApprovalToken(state, {
     token: input.token,
     reportId: input.reportId,
@@ -1067,11 +1079,7 @@ export function consumeHumanApprovalToken(
   return true;
 }
 
-function readJsonIfExists<T>(
-  filePath: string,
-  loadWarnings: string[],
-  label: string,
-): T | null {
+function readJsonIfExists<T>(filePath: string, loadWarnings: string[], label: string): T | null {
   if (!existsSync(filePath)) return null;
   try {
     return JSON.parse(readFileSync(filePath, 'utf8')) as T;
@@ -1130,7 +1138,10 @@ function loadCombinedGraphStore(
       } else {
         const kStore = TripleGraphStore.loadFromFile(knowledgeGraphPath);
         const bundle = kStore.toBundle();
-        if (store.listNodes({ scope: 'knowledge' }).length === 0 && bundle.knowledge.nodes.length > 0) {
+        if (
+          store.listNodes({ scope: 'knowledge' }).length === 0 &&
+          bundle.knowledge.nodes.length > 0
+        ) {
           store.upsertNodes(bundle.knowledge.nodes);
           store.addEdges(bundle.knowledge.edges);
         }

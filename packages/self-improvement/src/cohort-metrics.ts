@@ -121,8 +121,7 @@ export function compareCohortMetrics(
     candidate.metrics.blindEvalScore >= baseline.metrics.blindEvalScore - tolerance &&
     candidate.metrics.requirementSatisfactionRate >=
       baseline.metrics.requirementSatisfactionRate - tolerance &&
-    candidate.metrics.firstPassApprovalRate >=
-      baseline.metrics.firstPassApprovalRate - tolerance &&
+    candidate.metrics.firstPassApprovalRate >= baseline.metrics.firstPassApprovalRate - tolerance &&
     candidate.metrics.regressionRate <= baseline.metrics.regressionRate + tolerance;
 
   const met = interventionsReduced && qualityMaintainedOrImproved;

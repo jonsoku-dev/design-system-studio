@@ -236,10 +236,16 @@ export class StdioJsonRpcTransport {
       return;
     }
 
-    if (!isObjectRecord(parsed) || parsed['jsonrpc'] !== '2.0' || typeof parsed['method'] !== 'string') {
+    if (
+      !isObjectRecord(parsed) ||
+      parsed['jsonrpc'] !== '2.0' ||
+      typeof parsed['method'] !== 'string'
+    ) {
       const id =
         isObjectRecord(parsed) &&
-        (typeof parsed['id'] === 'string' || typeof parsed['id'] === 'number' || parsed['id'] === null)
+        (typeof parsed['id'] === 'string' ||
+          typeof parsed['id'] === 'number' ||
+          parsed['id'] === null)
           ? (parsed['id'] as JsonRpcId)
           : null;
       this.send(
@@ -267,10 +273,7 @@ export class StdioJsonRpcTransport {
     } catch (err) {
       if (req.id !== undefined) {
         const message = err instanceof Error ? err.message : String(err);
-        this.send(
-          makeErrorResponse(req.id, JSON_RPC_ERRORS.INTERNAL_ERROR, message),
-          mode,
-        );
+        this.send(makeErrorResponse(req.id, JSON_RPC_ERRORS.INTERNAL_ERROR, message), mode);
       }
     }
   }

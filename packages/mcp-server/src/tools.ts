@@ -1,158 +1,165 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  LiveChangeWatcher,
+  type CustomBenchmarkRegistrationInput,
+  type LicenseTriageInput,
+  triageLicenseCompliance,
+} from '@dss/benchmark-pipeline';
+import {
   analyzeImpact,
-  checkConsistency,
-  getExplorerSummary,
-  getNodeDetails,
-  invalidateEvidence,
-  mergeSpecChanges,
-  queryNaturalLanguage,
-  resolveMergeConflict,
   type ChannelChangeInput,
+  checkConsistency,
   type DesignSystemSpec,
   type GraphScope,
   type GraphUrn,
+  getExplorerSummary,
+  getNodeDetails,
+  invalidateEvidence,
   type KnowledgeVisibility,
+  LiveChangeWatcher,
+  mergeSpecChanges,
   type PropertyEditProposal,
+  queryNaturalLanguage,
+  resolveMergeConflict,
   type SsotMergeResult,
 } from '@dss/core-graph';
 import {
-  triageLicenseCompliance,
-  type CustomBenchmarkRegistrationInput,
-  type LicenseTriageInput,
-} from '@dss/benchmark-pipeline';
-import {
-  ReferencePathTraversalError,
+  type AiClicheContext,
+  type AntiSlopEvidenceInput,
+  type AntiSlopWaiver,
+  type AntiSlopWorkflowMode,
+  addFeedback,
   answerInterviewQuestion,
+  applyRemix,
   auditAntiSlop,
   auditProjectAgainstSystem,
+  type BlindComparisonCandidate,
+  type BlindEvaluator,
+  type ComponentScale,
   checkStructuralSimilarity,
   classifyInputSpecificity,
+  commitGeneration,
+  commitProposal,
   createHttpWebFetcher,
   createInterviewSession,
+  type DesignArchetypeId,
+  type DirectionCandidate,
+  type DistributionAxis,
+  type DomainKind,
   detectAiCliches,
+  deterministicHash,
+  type EvaluationPurpose,
   evaluateDesignSystem,
   executeNpmPublish,
   extractExplicitBrandNameFromPrompt,
-  addFeedback,
-  applyRemix,
-  commitGeneration,
-  commitProposal,
-  deterministicHash,
-  findDirectionOfSpec,
-  findDirectionsRecord,
-  originOf,
-  overlayTokens,
-  resolveProject,
-  restoreFeedback,
-  type ProjectRequest,
-  type SpecOrigin,
   extractFromCodebase,
   finalizeInterviewToBrief,
+  findDirectionOfSpec,
+  findDirectionsRecord,
   fixAntiSlopIssues,
   generateDesignMd,
   generateDesignSystemBundle,
   generateMigrationGuide,
   generateThreeDirections,
+  type InterviewMode,
   ingestReferences,
   inspectSkillInstallRisk,
   interpretEmotionalFeedback,
+  type LocaleCode,
+  originOf,
+  overlayTokens,
+  type PreferenceScope,
+  type PreferenceScopeContext,
+  type ProjectBrief,
+  type ProjectRequest,
   parseReferences,
   planNpmPublish,
   prepareNpmPackage,
+  type RawReferenceInput,
+  ReferencePathTraversalError,
+  type RemixSelection,
   recordDecisionRationale,
   remixDirections,
   researchDomain,
+  resolveProject,
+  restoreFeedback,
   runAutoImprovementLoop,
   runBlindComparison,
   runRoleCritique,
+  type SimilarityCandidateProfile,
+  type SpecOrigin,
   slugify,
   solveAccessibleColorPair,
   updateDecisionRationale,
   validateDesignMd,
   validateDirectionDiversity,
-  type AiClicheContext,
-  type AntiSlopEvidenceInput,
-  type AntiSlopWaiver,
-  type AntiSlopWorkflowMode,
-  type BlindComparisonCandidate,
-  type BlindEvaluator,
-  type ComponentScale,
-  type DesignArchetypeId,
-  type DirectionCandidate,
-  type DistributionAxis,
-  type DomainKind,
-  type EvaluationPurpose,
-  type InterviewMode,
-  type LocaleCode,
-  type PreferenceScope,
-  type PreferenceScopeContext,
-  type ProjectBrief,
-  type RawReferenceInput,
-  type RemixSelection,
-  type SimilarityCandidateProfile,
 } from '@dss/design-intelligence';
 import {
-  DEFAULT_RESTRICTIVE_FIGMA_POLICY,
+  type AiUsageAuditInput,
   applyMergedPropertiesToSpec,
   auditForViolations,
   buildNativeEditPlan,
+  type ComponentSearchQuery,
+  type CompositionRequest,
   collectSpecOwnershipRules,
   composeWithAllowedTokens,
   createCommonSpecEnvelope,
+  DEFAULT_RESTRICTIVE_FIGMA_POLICY,
   discoverSystems,
   extractSpecPropertyMap,
+  type FigmaPermissionPolicy,
   handleMissingComponent,
   ingestLiveChangeSync,
   inspectPrinciples,
-  reconcileOfflineDisconnect,
-  runAiConsumerPipeline,
-  searchExistingComponents,
-  type AiUsageAuditInput,
-  type ComponentSearchQuery,
-  type CompositionRequest,
-  type FigmaPermissionPolicy,
   type LatestFigmaReadback,
   type LiveChangeSyncBatch,
   type MissingComponentApprovalPolicy,
   type MissingComponentRequest,
+  reconcileOfflineDisconnect,
+  runAiConsumerPipeline,
   type SyncedFigmaSnapshot,
+  searchExistingComponents,
 } from '@dss/integrations';
 import {
+  type ApprovalReport,
+  type ApprovalReportStatus,
   applyApprovalDecision,
   auditOrcaRunGovernance,
+  type CohortEvaluationTask,
+  type CohortMetricsSnapshot,
+  type CohortVersionSpec,
   compareCohortMetrics,
   computeReportContentHash,
   DEFAULT_COORDINATOR_NAME,
   ExternalProjectNotOptedInError,
+  type ExternalProjectOptIn,
+  type GovernanceActorRecord,
+  type ImprovementTrigger,
   InvalidApprovalTransitionError,
   mergeScannedApprovalReports,
   normalizeActorId,
+  type OrcaGovernanceAuditInput,
+  type OrcaWorkerReceipt,
+  type ReviewSnapshotEvidence,
   renderApprovalReportMarkdown,
   renderGovernanceAuditMarkdown,
   runIsolatedWorktreeExperiment,
   runMultiVersionCohortEvaluation,
   SCHEDULER_TRIGGERS,
-  SeparationOfPowersError,
-  TriggerScheduler,
-  VALID_APPROVAL_TRANSITIONS,
-  type ApprovalReport,
-  type ApprovalReportStatus,
-  type CohortEvaluationTask,
-  type CohortMetricsSnapshot,
-  type CohortVersionSpec,
-  type ExternalProjectOptIn,
-  type GovernanceActorRecord,
-  type ImprovementTrigger,
-  type OrcaGovernanceAuditInput,
-  type OrcaWorkerReceipt,
-  type ReviewSnapshotEvidence,
   type SchedulerTriggerInput,
   type SelfImprovementScopeKind,
+  SeparationOfPowersError,
   type TelemetryEvent,
+  TriggerScheduler,
+  VALID_APPROVAL_TRANSITIONS,
   type WorktreeFilePatch,
 } from '@dss/self-improvement';
 import {
@@ -161,9 +168,9 @@ import {
   isDisallowedHumanApprovalActor,
   isNonHumanPublishActor,
   persistGovernanceState,
+  type StudioRuntimeState,
   saveApprovalReport,
   syncGovernanceStateFromDisk,
-  type StudioRuntimeState,
 } from './state.js';
 
 const PROTECTED_SYMLINK_TARGET_PATTERN =
@@ -336,10 +343,7 @@ export function resolveSafeInputPath(
   return canonical;
 }
 
-export function resolveSafeOutputPath(
-  rawPath: string,
-  state: StudioRuntimeState,
-): string {
+export function resolveSafeOutputPath(rawPath: string, state: StudioRuntimeState): string {
   const canonical = resolveSafeInputPath(rawPath, state);
   const posixCanonical = canonical.replace(/\\/g, '/');
   const posixRaw = rawPath.replace(/\\/g, '/');
@@ -366,10 +370,7 @@ export function resolveSafeOutputPath(
   return canonical;
 }
 
-function resolveConfinedNpmBundleDir(
-  rawBundleDir: string,
-  state: StudioRuntimeState,
-): string {
+function resolveConfinedNpmBundleDir(rawBundleDir: string, state: StudioRuntimeState): string {
   const canonicalCandidate = resolveSafeInputPath(rawBundleDir, state);
   const canonicalWorkspaceRoot = canonicalizePath(state.paths.workspaceRoot, {
     rejectProtectedSymlinkTargets: false,
@@ -416,9 +417,7 @@ function resolveConfinedNpmBundleDir(
   const relFromWorkspace = insideWorkspace
     ? path.relative(canonicalWorkspaceRoot, canonicalCandidate)
     : '';
-  const relFromState = insideState
-    ? path.relative(canonicalStateDir, canonicalCandidate)
-    : '';
+  const relFromState = insideState ? path.relative(canonicalStateDir, canonicalCandidate) : '';
   if (
     hasProtectedNpmBundleSegment(relFromWorkspace) ||
     hasProtectedNpmBundleSegment(relFromState)
@@ -497,9 +496,7 @@ export function resolveSafeStateHistoryPath(
   }
   const ext = path.extname(canonical).toLowerCase();
   if (ext !== '.json' && ext !== '.jsonl') {
-    throw new Error(
-      `Invalid ${label} "${trimmed}": file extension must be ".json" or ".jsonl".`,
-    );
+    throw new Error(`Invalid ${label} "${trimmed}": file extension must be ".json" or ".jsonl".`);
   }
   const baseName = path.basename(canonical).toLowerCase();
   if (PROTECTED_INTERNAL_STATE_FILES.has(baseName)) {
@@ -529,7 +526,9 @@ const SAFE_RELATIVE_TEST_PATH_PATTERN = /^[A-Za-z0-9._/@+-]+$/;
 function assertSafeRelativeTestPath(arg: string): void {
   const trimmed = arg.trim();
   if (!trimmed || trimmed !== arg) {
-    throw new Error(`Unsafe worktree testCommand argument "${arg}": empty or surrounding whitespace.`);
+    throw new Error(
+      `Unsafe worktree testCommand argument "${arg}": empty or surrounding whitespace.`,
+    );
   }
   if (trimmed.startsWith('-')) {
     throw new Error(
@@ -537,7 +536,9 @@ function assertSafeRelativeTestPath(arg: string): void {
     );
   }
   if (SHELL_METACHAR_PATTERN.test(trimmed)) {
-    throw new Error(`Unsafe shell metacharacter rejected in worktree testCommand argument "${arg}".`);
+    throw new Error(
+      `Unsafe shell metacharacter rejected in worktree testCommand argument "${arg}".`,
+    );
   }
   if (path.isAbsolute(trimmed) || trimmed.startsWith('/') || /^[A-Za-z]:/.test(trimmed)) {
     throw new Error(`Absolute path rejected in worktree testCommand argument "${arg}".`);
@@ -716,7 +717,10 @@ function asStringArray(value: unknown): string[] | undefined {
 }
 
 /** `continued` is the brief of the project this call continues; stated arguments override it. */
-function resolveBrief(args: Record<string, unknown>, continued?: ProjectBrief | null): ProjectBrief {
+function resolveBrief(
+  args: Record<string, unknown>,
+  continued?: ProjectBrief | null,
+): ProjectBrief {
   const briefArg = asRecord(args['brief']);
   const statedDomain = asString(briefArg?.['domain']) ?? asString(args['domain']);
   const statedProjectId = asString(briefArg?.['projectId']) ?? asString(args['projectId']);
@@ -735,17 +739,15 @@ function resolveBrief(args: Record<string, unknown>, continued?: ProjectBrief | 
   const nonEmpty = (list: string[]): string[] | undefined => (list.length > 0 ? list : undefined);
 
   const classified = classifyInputSpecificity(prompt);
-  const domain =
-    (statedDomain ??
-      continued?.domain ??
-      classified.signals.domain ??
-      'universal') as DomainKind;
-  const locale =
-    (asString(briefArg?.['locale']) ??
-      asString(args['locale']) ??
-      continued?.locale ??
-      classified.signals.locale ??
-      'ko-KR') as LocaleCode;
+  const domain = (statedDomain ??
+    continued?.domain ??
+    classified.signals.domain ??
+    'universal') as DomainKind;
+  const locale = (asString(briefArg?.['locale']) ??
+    asString(args['locale']) ??
+    continued?.locale ??
+    classified.signals.locale ??
+    'ko-KR') as LocaleCode;
 
   const explicitName =
     asString(briefArg?.['name']) ??
@@ -766,11 +768,10 @@ function resolveBrief(args: Record<string, unknown>, continued?: ProjectBrief | 
     domain,
     locale,
     targetAudience:
-      asString(briefArg?.['targetAudience']) ?? inherit(classified.signals.audience, sameProject?.targetAudience),
-    platforms:
-      asStringArray(briefArg?.['platforms']) ??
-      inherit(nonEmpty(classified.signals.platforms), sameProject?.platforms) ??
-      ['web', 'mobile'],
+      asString(briefArg?.['targetAudience']) ??
+      inherit(classified.signals.audience, sameProject?.targetAudience),
+    platforms: asStringArray(briefArg?.['platforms']) ??
+      inherit(nonEmpty(classified.signals.platforms), sameProject?.platforms) ?? ['web', 'mobile'],
     accessibilityTarget:
       asString(briefArg?.['accessibilityTarget']) ??
       inherit(classified.signals.accessibilityTargets[0], sameProject?.accessibilityTarget) ??
@@ -783,9 +784,14 @@ function resolveBrief(args: Record<string, unknown>, continued?: ProjectBrief | 
       asStringArray(briefArg?.['typePresetIds']) ??
       asStringArray(args['typePresetIds']) ??
       sameProject?.typePresetIds,
-    styleIds: asStringArray(briefArg?.['styleIds']) ?? asStringArray(args['styleIds']) ?? sameProject?.styleIds,
+    styleIds:
+      asStringArray(briefArg?.['styleIds']) ??
+      asStringArray(args['styleIds']) ??
+      sameProject?.styleIds,
     brandFamilyId:
-      asString(briefArg?.['brandFamilyId']) ?? asString(args['brandFamilyId']) ?? sameProject?.brandFamilyId,
+      asString(briefArg?.['brandFamilyId']) ??
+      asString(args['brandFamilyId']) ??
+      sameProject?.brandFamilyId,
     visibility:
       (asString(briefArg?.['visibility']) as KnowledgeVisibility | undefined) ??
       sameProject?.visibility ??
@@ -799,7 +805,8 @@ function readProjectRequest(
   directionId?: string,
 ): ProjectRequest {
   const briefArg = asRecord(args['brief']);
-  const read = (key: string): string | undefined => asString(briefArg?.[key]) ?? asString(args[key]);
+  const read = (key: string): string | undefined =>
+    asString(briefArg?.[key]) ?? asString(args[key]);
   const prompt = read('prompt');
   const { domain, locale } = prompt ? classifyInputSpecificity(prompt).signals : {};
   return {
@@ -820,7 +827,8 @@ function readProjectRequest(
 /** Project IDs are compared exactly, so IDs that slug alike ("team.a", "team-a") still need separate folders. */
 function projectFolder(brief: ProjectBrief): string {
   const slug = slugify(brief.projectId);
-  const id = slug === brief.projectId ? slug : `${slug}-${deterministicHash(brief.projectId).toString(36)}`;
+  const id =
+    slug === brief.projectId ? slug : `${slug}-${deterministicHash(brief.projectId).toString(36)}`;
   return brief.name ? `${id}--${slugify(brief.name)}` : id;
 }
 
@@ -851,12 +859,17 @@ function findSpecOrigin(state: StudioRuntimeState, spec: DesignSystemSpec): Spec
   return entry?.origin ?? null;
 }
 
-function resolveRenderedHtml(args: Record<string, unknown>, state: StudioRuntimeState, spec: DesignSystemSpec): string {
+function resolveRenderedHtml(
+  args: Record<string, unknown>,
+  state: StudioRuntimeState,
+  spec: DesignSystemSpec,
+): string {
   const html = asString(args['renderedHtml']) ?? asString(args['html']);
   if (html) return html;
   const dirId = asString(args['directionId']);
   const direction =
-    state.directions.find((d) => d.id === dirId) ?? findDirectionOfSpec(state.projects, findSpecOrigin(state, spec));
+    state.directions.find((d) => d.id === dirId) ??
+    findDirectionOfSpec(state.projects, findSpecOrigin(state, spec));
   if (direction) return direction.prototypeHtml;
   return `<!doctype html><html><body><header role="banner"><nav aria-label="Main"></nav></header><main><h1>${spec.name}</h1><p>${spec.description}</p><button type="button" style="min-height:44px;padding:10px 16px;">Action</button></main></body></html>`;
 }
@@ -874,18 +887,37 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           properties: {
             input: { type: 'string', description: 'Natural-language request text.' },
             mode: { type: 'string', enum: ['quick', 'guided', 'deep', 'autonomous'] },
-            locale: { type: 'string', description: 'Optional explicit locale override (e.g. ko-KR, ja-JP, en-US).' },
-            projectId: { type: 'string', description: 'Optional explicit projectId for finalized ProjectBrief.' },
+            locale: {
+              type: 'string',
+              description: 'Optional explicit locale override (e.g. ko-KR, ja-JP, en-US).',
+            },
+            projectId: {
+              type: 'string',
+              description: 'Optional explicit projectId for finalized ProjectBrief.',
+            },
             systemName: {
               type: 'string',
               description:
                 'Design system or brand name. Pass it whenever the user names the system: a prompt is read for a name only after a label such as "brand name:" or "브랜드명:".',
             },
-            brandName: { type: 'string', description: 'Optional explicit brand name alias for systemName.' },
-            sessionId: { type: 'string', description: 'Existing interview session ID to answer/finalize.' },
+            brandName: {
+              type: 'string',
+              description: 'Optional explicit brand name alias for systemName.',
+            },
+            sessionId: {
+              type: 'string',
+              description: 'Existing interview session ID to answer/finalize.',
+            },
             answers: { type: 'object', description: 'Map of questionId -> answer string.' },
-            references: { type: 'array', items: { type: 'object' }, description: 'Optional raw references to parse.' },
-            finalize: { type: 'boolean', description: 'If true, also emit finalized ProjectBrief.' },
+            references: {
+              type: 'array',
+              items: { type: 'object' },
+              description: 'Optional raw references to parse.',
+            },
+            finalize: {
+              type: 'boolean',
+              description: 'If true, also emit finalized ProjectBrief.',
+            },
           },
         },
       },
@@ -898,7 +930,9 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         if (!session) {
           const input = asString(args['input']) ?? asString(args['prompt']);
           if (!input) {
-            throw new Error('Provide "input" (or existing "sessionId") for dss_classify_and_interview.');
+            throw new Error(
+              'Provide "input" (or existing "sessionId") for dss_classify_and_interview.',
+            );
           }
           const mode = asString(args['mode']) as InterviewMode | undefined;
           const sessionOptions =
@@ -1006,10 +1040,20 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
               description:
                 'Design system or brand name. Pass it whenever the user names the system: a prompt is read for a name only after a label such as "brand name:" or "브랜드명:".',
             },
-            brandName: { type: 'string', description: 'Optional explicit brand name alias for systemName.' },
+            brandName: {
+              type: 'string',
+              description: 'Optional explicit brand name alias for systemName.',
+            },
             brief: { type: 'object' },
-            outDir: { type: 'string', description: 'Optional directory to write interactive HTML prototypes.' },
-            includeHtml: { type: 'boolean', description: 'Include full prototypeHtml in JSON response (default false for compactness).' },
+            outDir: {
+              type: 'string',
+              description: 'Optional directory to write interactive HTML prototypes.',
+            },
+            includeHtml: {
+              type: 'boolean',
+              description:
+                'Include full prototypeHtml in JSON response (default false for compactness).',
+            },
           },
         },
       },
@@ -1073,14 +1117,20 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         inputSchema: {
           type: 'object',
           properties: {
-            atmosphereFrom: { type: 'string', description: 'Direction candidate ID for base atmosphere.' },
+            atmosphereFrom: {
+              type: 'string',
+              description: 'Direction candidate ID for base atmosphere.',
+            },
             typographyFrom: { type: 'string' },
             buttonsFrom: { type: 'string' },
             cardsFrom: { type: 'string' },
             layoutFrom: { type: 'string' },
             colorsFrom: { type: 'string' },
             motionFrom: { type: 'string' },
-            motionAdjustment: { type: 'string', enum: ['more-restrained', 'keep', 'more-expressive'] },
+            motionAdjustment: {
+              type: 'string',
+              enum: ['more-restrained', 'keep', 'more-expressive'],
+            },
             densityAdjustment: { type: 'string', enum: ['more-airy', 'keep', 'more-dense'] },
             candidates: { type: 'array', items: { type: 'object' } },
           },
@@ -1092,7 +1142,9 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           ? (args['candidates'] as DirectionCandidate[])
           : state.directions;
         if (candidates.length === 0) {
-          throw new Error('No direction candidates available. Call dss_propose_directions first or pass "candidates".');
+          throw new Error(
+            'No direction candidates available. Call dss_propose_directions first or pass "candidates".',
+          );
         }
         const atmosphereFrom = asString(args['atmosphereFrom']);
         if (!atmosphereFrom) {
@@ -1106,11 +1158,18 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           layoutFrom: asString(args['layoutFrom']),
           colorsFrom: asString(args['colorsFrom']),
           motionFrom: asString(args['motionFrom']),
-          motionAdjustment: asString(args['motionAdjustment']) as RemixSelection['motionAdjustment'],
-          densityAdjustment: asString(args['densityAdjustment']) as RemixSelection['densityAdjustment'],
+          motionAdjustment: asString(
+            args['motionAdjustment'],
+          ) as RemixSelection['motionAdjustment'],
+          densityAdjustment: asString(
+            args['densityAdjustment'],
+          ) as RemixSelection['densityAdjustment'],
         };
         const result = remixDirections(candidates, selection);
-        state.directions = [...candidates.filter((c) => c.id !== result.candidate.id), result.candidate];
+        state.directions = [
+          ...candidates.filter((c) => c.id !== result.candidate.id),
+          result.candidate,
+        ];
         state.activeCandidateSource = 'direction';
         const record = findDirectionsRecord(state.projects);
         if (record) applyRemix(record, state.directions, result.candidate.id);
@@ -1139,13 +1198,19 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         inputSchema: {
           type: 'object',
           properties: {
-            feedback: { type: 'string', description: 'Emotional/subjective feedback in Korean, Japanese, or English.' },
+            feedback: {
+              type: 'string',
+              description: 'Emotional/subjective feedback in Korean, Japanese, or English.',
+            },
             directionId: {
               type: 'string',
               description:
                 'Optional cached direction/remix candidate ID to target directly (takes precedence over active session spec).',
             },
-            spec: { type: 'object', description: 'Optional DesignSystemSpec; defaults to active session spec.' },
+            spec: {
+              type: 'object',
+              description: 'Optional DesignSystemSpec; defaults to active session spec.',
+            },
             specPath: { type: 'string' },
           },
           required: ['feedback'],
@@ -1163,11 +1228,41 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           description: dir.summary,
           principles: ['Intentional hierarchy', 'Accessible contrast'],
           tokens: [
-            { id: 'color-brand-primary', name: 'color.brand.primary', category: 'color', tier: 'semantic', value: dir.tokens.colors.primary },
-            { id: 'color-surface-default', name: 'color.surface.default', category: 'color', tier: 'semantic', value: dir.tokens.colors.surface },
-            { id: 'radius-md', name: 'radius.md', category: 'radius', tier: 'semantic', value: `${dir.tokens.shape.radiusMdPx}px` },
-            { id: 'space-card-padding', name: 'space.cardPadding', category: 'spacing', tier: 'semantic', value: `${dir.tokens.spacing.cardPaddingPx}px` },
-            { id: 'typography-line-height-body', name: 'typography.lineHeight.body', category: 'typography', tier: 'semantic', value: String(dir.tokens.typography.lineHeight) },
+            {
+              id: 'color-brand-primary',
+              name: 'color.brand.primary',
+              category: 'color',
+              tier: 'semantic',
+              value: dir.tokens.colors.primary,
+            },
+            {
+              id: 'color-surface-default',
+              name: 'color.surface.default',
+              category: 'color',
+              tier: 'semantic',
+              value: dir.tokens.colors.surface,
+            },
+            {
+              id: 'radius-md',
+              name: 'radius.md',
+              category: 'radius',
+              tier: 'semantic',
+              value: `${dir.tokens.shape.radiusMdPx}px`,
+            },
+            {
+              id: 'space-card-padding',
+              name: 'space.cardPadding',
+              category: 'spacing',
+              tier: 'semantic',
+              value: `${dir.tokens.spacing.cardPaddingPx}px`,
+            },
+            {
+              id: 'typography-line-height-body',
+              name: 'typography.lineHeight.body',
+              category: 'typography',
+              tier: 'semantic',
+              value: String(dir.tokens.typography.lineHeight),
+            },
           ],
           components: [],
           decisions: [],
@@ -1185,7 +1280,9 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           spec = state.activeSpec;
           origin = findSpecOrigin(state, spec);
         } else {
-          const dir = dirId ? state.directions.find((d) => d.id === dirId) : state.directions.at(-1);
+          const dir = dirId
+            ? state.directions.find((d) => d.id === dirId)
+            : state.directions.at(-1);
           if (!dir) {
             throw new Error(
               dirId
@@ -1265,23 +1362,40 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
               description:
                 'Design system or brand name. Pass it whenever the user names the system: a prompt is read for a name only after a label such as "brand name:" or "브랜드명:".',
             },
-            brandName: { type: 'string', description: 'Optional explicit brand name alias for systemName.' },
+            brandName: {
+              type: 'string',
+              description: 'Optional explicit brand name alias for systemName.',
+            },
             brief: { type: 'object' },
-            scale: { type: 'string', enum: ['starter', 'standard', 'professional', 'enterprise', 'adaptive'] },
+            scale: {
+              type: 'string',
+              enum: ['starter', 'standard', 'professional', 'enterprise', 'adaptive'],
+            },
             distribution: {
               type: 'string',
               enum: ['source-copy', 'package', 'registry'],
-              description: 'Optional distribution axis override (source-copy, package, or registry).',
+              description:
+                'Optional distribution axis override (source-copy, package, or registry).',
             },
             version: { type: 'string' },
-            directionId: { type: 'string', description: 'Optional cached direction/remix candidate ID to apply.' },
-            outDir: { type: 'string', description: 'Output directory path (defaults to <stateDir>/generated/<projectId>--<name>).' },
+            directionId: {
+              type: 'string',
+              description: 'Optional cached direction/remix candidate ID to apply.',
+            },
+            outDir: {
+              type: 'string',
+              description:
+                'Output directory path (defaults to <stateDir>/generated/<projectId>--<name>).',
+            },
           },
         },
       },
       handler: (args, state) => {
         const directionId = asString(args['directionId']);
-        const resolved = resolveProject(state.projects, readProjectRequest(args, state, directionId));
+        const resolved = resolveProject(
+          state.projects,
+          readProjectRequest(args, state, directionId),
+        );
         const { brief, direction: chosenDirection, feedback } = resolved;
         const scale = (asString(args['scale']) as ComponentScale | undefined) ?? 'adaptive';
         const distributionArg = asString(args['distribution']);
@@ -1370,8 +1484,14 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           type: 'object',
           properties: {
             projectDir: { type: 'string', description: 'Directory to scan.' },
-            outPath: { type: 'string', description: 'Optional file path to save the extracted draftSpec JSON.' },
-            setActive: { type: 'boolean', description: 'Set extracted draft spec as active session spec (default true).' },
+            outPath: {
+              type: 'string',
+              description: 'Optional file path to save the extracted draftSpec JSON.',
+            },
+            setActive: {
+              type: 'boolean',
+              description: 'Set extracted draft spec as active session spec (default true).',
+            },
           },
           required: ['projectDir'],
         },
@@ -1496,7 +1616,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           properties: {
             edits: {
               type: 'array',
-              description: 'Array of { propertyPath, value, channel?, actor?, rationale?, targetUrns? }',
+              description:
+                'Array of { propertyPath, value, channel?, actor?, rationale?, targetUrns? }',
               items: { type: 'object' },
             },
             spec: { type: 'object' },
@@ -1520,7 +1641,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           if (!propertyPath) {
             throw new Error('Each edit requires a non-empty "propertyPath".');
           }
-          const channel = (asString(item?.['channel']) ?? 'studio') as PropertyEditProposal['change']['channel'];
+          const channel = (asString(item?.['channel']) ??
+            'studio') as PropertyEditProposal['change']['channel'];
           return {
             propertyPath,
             targetUrns: (asStringArray(item?.['targetUrns']) as GraphUrn[] | undefined) ?? [],
@@ -1582,7 +1704,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           type: 'object',
           properties: {
             action: { type: 'string', enum: ['list', 'rollback'] },
-            targetRevision: { type: 'number', description: 'Revision number to restore when action is "rollback".' },
+            targetRevision: {
+              type: 'number',
+              description: 'Revision number to restore when action is "rollback".',
+            },
           },
         },
       },
@@ -1694,7 +1819,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         }
 
         if (action === 'resolve') {
-          if (!ctx) throw new Error('Preference resolve requires "context" ({ userId?, organizationId?, projectId? }).');
+          if (!ctx)
+            throw new Error(
+              'Preference resolve requires "context" ({ userId?, organizationId?, projectId? }).',
+            );
           return {
             context: ctx,
             effectivePreferences: state.preferenceStore.resolveEffectivePreferences(ctx),
@@ -1734,13 +1862,20 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const spec = resolveSpec(args, state);
         const renderedHtml = resolveRenderedHtml(args, state, spec);
         const purpose = (asString(args['purpose']) ??
-          (typeof spec.metadata?.['domain'] === 'string' ? spec.metadata['domain'] : 'universal')) as EvaluationPurpose;
+          (typeof spec.metadata?.['domain'] === 'string'
+            ? spec.metadata['domain']
+            : 'universal')) as EvaluationPurpose;
 
         const evaluation = evaluateDesignSystem(spec, renderedHtml, purpose);
         const roleCritique = asBoolean(args['includeRoleCritique'])
           ? runRoleCritique(spec, renderedHtml, {
               purpose,
-              executionMode: (asString(args['executionMode']) as 'lightweight' | 'standard' | 'independent' | undefined) ?? 'independent',
+              executionMode:
+                (asString(args['executionMode']) as
+                  | 'lightweight'
+                  | 'standard'
+                  | 'independent'
+                  | undefined) ?? 'independent',
             })
           : undefined;
 
@@ -1768,7 +1903,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const spec = resolveSpec(args, state);
         const renderedHtml = resolveRenderedHtml(args, state, spec);
         const context = (asRecord(args['context']) ?? {
-          domain: typeof spec.metadata?.['domain'] === 'string' ? spec.metadata['domain'] : undefined,
+          domain:
+            typeof spec.metadata?.['domain'] === 'string' ? spec.metadata['domain'] : undefined,
         }) as AiClicheContext;
         return detectAiCliches(spec, renderedHtml, context);
       },
@@ -1793,7 +1929,9 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         },
       },
       handler: (args, state) => {
-        const candidateArg = asRecord(args['candidate']) as unknown as SimilarityCandidateProfile | undefined;
+        const candidateArg = asRecord(args['candidate']) as unknown as
+          | SimilarityCandidateProfile
+          | undefined;
         const candidate: SimilarityCandidateProfile = candidateArg ?? {
           id: resolveSpec(args, state).id,
           name: resolveSpec(args, state).name,
@@ -1835,7 +1973,9 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const spec = resolveSpec(args, state);
         const renderedHtml = resolveRenderedHtml(args, state, spec);
         const purpose = (asString(args['purpose']) ??
-          (typeof spec.metadata?.['domain'] === 'string' ? spec.metadata['domain'] : 'universal')) as EvaluationPurpose;
+          (typeof spec.metadata?.['domain'] === 'string'
+            ? spec.metadata['domain']
+            : 'universal')) as EvaluationPurpose;
 
         const result = runAutoImprovementLoop(
           { spec, renderedHtml },
@@ -1886,7 +2026,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             purpose: { type: 'string' },
             humanScores: {
               type: 'object',
-              description: 'Optional map of candidateId -> numeric score (0-100) representing human evaluator ratings.',
+              description:
+                'Optional map of candidateId -> numeric score (0-100) representing human evaluator ratings.',
             },
           },
           required: ['candidates'],
@@ -1924,7 +2065,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           for (const c of candidates) {
             const scoreVal = humanMap[c.id];
             if (typeof scoreVal === 'number') {
-              byHtml.set(c.spec.tokens.map((t) => `${t.name}:${String(t.value)}`).join('|'), scoreVal);
+              byHtml.set(
+                c.spec.tokens.map((t) => `${t.name}:${String(t.value)}`).join('|'),
+                scoreVal,
+              );
             }
           }
           evaluators.push({
@@ -1957,7 +2101,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             chosen: { type: 'string' },
             alternatives: { type: 'array', items: { type: 'object' } },
             impact: { type: 'array', items: { type: 'string' } },
-            verificationStatus: { type: 'string', enum: ['verified', 'stale', 'failed', 'unknown'] },
+            verificationStatus: {
+              type: 'string',
+              enum: ['verified', 'stale', 'failed', 'unknown'],
+            },
             sources: { type: 'array', items: { type: 'string' } },
             author: { type: 'string' },
             updateExisting: { type: 'boolean' },
@@ -1970,7 +2117,9 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const purpose = asString(args['purpose']);
         const chosen = asString(args['chosen']);
         if (!title || !purpose || !chosen) {
-          throw new Error('dss_record_decision requires non-empty "title", "purpose", and "chosen".');
+          throw new Error(
+            'dss_record_decision requires non-empty "title", "purpose", and "chosen".',
+          );
         }
         const alternatives = Array.isArray(args['alternatives'])
           ? (args['alternatives'] as Array<{ option: string; rejectedReason?: string }>)
@@ -2052,7 +2201,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           type: 'object',
           properties: {
             query: { type: 'string' },
-            kind: { type: 'string', enum: ['all', 'sources', 'patterns', 'antiPatterns', 'custom'] },
+            kind: {
+              type: 'string',
+              enum: ['all', 'sources', 'patterns', 'antiPatterns', 'custom'],
+            },
             visibility: { type: 'string', enum: ['public', 'personal', 'private'] },
             limit: { type: 'number' },
           },
@@ -2070,19 +2222,37 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const sources =
           kind === 'all' || kind === 'sources'
             ? state.catalog.sources
-                .filter((s) => matchesVis(s.visibility) && matchesText(`${s.id} ${s.name} ${s.summary} ${s.kind} ${s.componentsAnalyzed.join(' ')}`))
+                .filter(
+                  (s) =>
+                    matchesVis(s.visibility) &&
+                    matchesText(
+                      `${s.id} ${s.name} ${s.summary} ${s.kind} ${s.componentsAnalyzed.join(' ')}`,
+                    ),
+                )
                 .slice(0, limit)
             : [];
         const patterns =
           kind === 'all' || kind === 'patterns'
             ? state.catalog.patterns
-                .filter((p) => matchesVis(p.visibility) && matchesText(`${p.id} ${p.title} ${p.summary} ${p.guidance} ${p.tags.join(' ')}`))
+                .filter(
+                  (p) =>
+                    matchesVis(p.visibility) &&
+                    matchesText(
+                      `${p.id} ${p.title} ${p.summary} ${p.guidance} ${p.tags.join(' ')}`,
+                    ),
+                )
                 .slice(0, limit)
             : [];
         const antiPatterns =
           kind === 'all' || kind === 'antiPatterns'
             ? state.catalog.antiPatterns
-                .filter((p) => matchesVis(p.visibility) && matchesText(`${p.id} ${p.title} ${p.summary} ${p.guidance} ${p.tags.join(' ')}`))
+                .filter(
+                  (p) =>
+                    matchesVis(p.visibility) &&
+                    matchesText(
+                      `${p.id} ${p.title} ${p.summary} ${p.guidance} ${p.tags.join(' ')}`,
+                    ),
+                )
                 .slice(0, limit)
             : [];
         const customEntries =
@@ -2119,8 +2289,16 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         inputSchema: {
           type: 'object',
           properties: {
-            component: { type: 'string', description: 'Component name (e.g. Button, Dialog). Omit to list available components.' },
-            libraries: { type: 'array', items: { type: 'string' }, description: 'Optional filter of library sourceIds.' },
+            component: {
+              type: 'string',
+              description:
+                'Component name (e.g. Button, Dialog). Omit to list available components.',
+            },
+            libraries: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Optional filter of library sourceIds.',
+            },
           },
         },
       },
@@ -2176,7 +2354,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           properties: {
             slug: { type: 'string' },
             name: { type: 'string' },
-            sourceKind: { type: 'string', enum: ['github-repo', 'local-library', 'service-reference'] },
+            sourceKind: {
+              type: 'string',
+              enum: ['github-repo', 'local-library', 'service-reference'],
+            },
             location: { type: 'string' },
             visibility: { type: 'string', enum: ['public', 'personal', 'private'] },
             category: { type: 'string' },
@@ -2192,7 +2373,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const input: CustomBenchmarkRegistrationInput = {
           slug: asString(args['slug']) ?? '',
           name: asString(args['name']) ?? '',
-          sourceKind: (asString(args['sourceKind']) ?? 'github-repo') as CustomBenchmarkRegistrationInput['sourceKind'],
+          sourceKind: (asString(args['sourceKind']) ??
+            'github-repo') as CustomBenchmarkRegistrationInput['sourceKind'],
           location: asString(args['location']) ?? '',
           visibility: (asString(args['visibility']) ?? 'personal') as KnowledgeVisibility,
           category: asString(args['category']) as CustomBenchmarkRegistrationInput['category'],
@@ -2267,12 +2449,16 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             urns: { type: 'array', items: { type: 'string' } },
             urn: { type: 'string' },
             maxDepth: { type: 'number' },
-            invalidate: { type: 'boolean', description: 'If true, mark affected verification evidence stale.' },
+            invalidate: {
+              type: 'boolean',
+              description: 'If true, mark affected verification evidence stale.',
+            },
           },
         },
       },
       handler: (args, state) => {
-        const urns = asStringArray(args['urns']) ?? (asString(args['urn']) ? [asString(args['urn'])!] : []);
+        const urns =
+          asStringArray(args['urns']) ?? (asString(args['urn']) ? [asString(args['urn'])!] : []);
         if (urns.length === 0) {
           throw new Error('Provide "urn" or non-empty "urns" array for dss_graph_impact.');
         }
@@ -2297,7 +2483,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         inputSchema: {
           type: 'object',
           properties: {
-            query: { type: 'string', description: 'Natural-language query (e.g. "문서와 코드가 다른 부분", "이 결정은 왜 내려졌어?").' },
+            query: {
+              type: 'string',
+              description:
+                'Natural-language query (e.g. "문서와 코드가 다른 부분", "이 결정은 왜 내려졌어?").',
+            },
             urn: { type: 'string', description: 'Optional exact Graph URN to inspect in detail.' },
             sinceVersion: { type: 'string' },
           },
@@ -2363,8 +2553,14 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             batch: { type: 'object', description: 'LiveChangeSyncBatch when mode is "live-sync".' },
             concurrentProposals: { type: 'array', items: { type: 'object' } },
             autoResolveByExclusiveOwner: { type: 'boolean' },
-            lastSyncedSnapshot: { type: 'object', description: 'SyncedFigmaSnapshot when mode is "offline-reconcile".' },
-            latestReadback: { type: 'object', description: 'LatestFigmaReadback when mode is "offline-reconcile".' },
+            lastSyncedSnapshot: {
+              type: 'object',
+              description: 'SyncedFigmaSnapshot when mode is "offline-reconcile".',
+            },
+            latestReadback: {
+              type: 'object',
+              description: 'LatestFigmaReadback when mode is "offline-reconcile".',
+            },
           },
           required: ['mode'],
         },
@@ -2440,10 +2636,16 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         }
 
         if (mode === 'offline-reconcile') {
-          const lastSyncedSnapshot = asRecord(args['lastSyncedSnapshot']) as unknown as SyncedFigmaSnapshot | undefined;
-          const latestReadback = asRecord(args['latestReadback']) as unknown as LatestFigmaReadback | undefined;
+          const lastSyncedSnapshot = asRecord(args['lastSyncedSnapshot']) as unknown as
+            | SyncedFigmaSnapshot
+            | undefined;
+          const latestReadback = asRecord(args['latestReadback']) as unknown as
+            | LatestFigmaReadback
+            | undefined;
           if (!lastSyncedSnapshot || !latestReadback) {
-            throw new Error('Mode "offline-reconcile" requires "lastSyncedSnapshot" and "latestReadback".');
+            throw new Error(
+              'Mode "offline-reconcile" requires "lastSyncedSnapshot" and "latestReadback".',
+            );
           }
           const result = reconcileOfflineDisconnect(lastSyncedSnapshot, latestReadback, spec, {
             policy,
@@ -2487,8 +2689,14 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         inputSchema: {
           type: 'object',
           properties: {
-            mergeId: { type: 'string', description: 'Stored pending mergeId returned by dss_figma_sync or dss_edit_ssot.' },
-            mergeResult: { type: 'object', description: 'Optional inline SsotMergeResult if not using mergeId.' },
+            mergeId: {
+              type: 'string',
+              description: 'Stored pending mergeId returned by dss_figma_sync or dss_edit_ssot.',
+            },
+            mergeResult: {
+              type: 'object',
+              description: 'Optional inline SsotMergeResult if not using mergeId.',
+            },
             spec: { type: 'object' },
             conflictId: { type: 'string' },
             chosenValue: {},
@@ -2514,7 +2722,9 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const chosenActor = asString(args['chosenActor']);
         const rationale = asString(args['rationale']);
         if (!conflictId || !chosenActor || !rationale) {
-          throw new Error('dss_figma_resolve_conflict requires "conflictId", "chosenActor", and "rationale".');
+          throw new Error(
+            'dss_figma_resolve_conflict requires "conflictId", "chosenActor", and "rationale".',
+          );
         }
 
         const resolved = resolveMergeConflict(mergeResult, conflictId, {
@@ -2625,19 +2835,25 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         }
         if (action === 'missing') {
           if (!spec) throw new Error('No active or provided spec for missing component handling.');
-          const req = asRecord(args['missingComponentRequest']) as unknown as MissingComponentRequest | undefined;
+          const req = asRecord(args['missingComponentRequest']) as unknown as
+            | MissingComponentRequest
+            | undefined;
           if (!req) throw new Error('Missing "missingComponentRequest".');
           return handleMissingComponent(
             spec,
             req,
-            asRecord(args['approvalPolicy']) as unknown as MissingComponentApprovalPolicy | undefined,
+            asRecord(args['approvalPolicy']) as unknown as
+              | MissingComponentApprovalPolicy
+              | undefined,
           );
         }
 
         return runAiConsumerPipeline({
           index: state.discoveryIndex,
           discoveryQuery: (asRecord(args['discoveryQuery']) ?? {}) as Record<string, string>,
-          searchQuery: (asRecord(args['searchQuery']) ?? { intent: 'button input' }) as unknown as ComponentSearchQuery,
+          searchQuery: (asRecord(args['searchQuery']) ?? {
+            intent: 'button input',
+          }) as unknown as ComponentSearchQuery,
           compositionRequest: (asRecord(args['compositionRequest']) ?? {
             screenOrFeatureName: 'Default Screen',
             neededRoles: ['button', 'input'],
@@ -2677,11 +2893,21 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const action = asString(args['action']) ?? 'list';
         if (action === 'list') {
           return {
-            types: state.extensionRegistry.listTypes().map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
-            styles: state.extensionRegistry.listStyles().map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
-            validators: state.extensionRegistry.listValidators().map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
-            exporters: state.extensionRegistry.listExporters().map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
-            consumers: state.extensionRegistry.listConsumers().map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
+            types: state.extensionRegistry
+              .listTypes()
+              .map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
+            styles: state.extensionRegistry
+              .listStyles()
+              .map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
+            validators: state.extensionRegistry
+              .listValidators()
+              .map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
+            exporters: state.extensionRegistry
+              .listExporters()
+              .map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
+            consumers: state.extensionRegistry
+              .listConsumers()
+              .map(({ id, name, version, namespace }) => ({ id, name, version, namespace })),
           };
         }
 
@@ -2692,7 +2918,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           return state.extensionRegistry.runValidators(envelope);
         }
         if (action === 'export') {
-          const exporterId = asString(args['exporterId']) ?? state.extensionRegistry.listExporters()[0]?.id;
+          const exporterId =
+            asString(args['exporterId']) ?? state.extensionRegistry.listExporters()[0]?.id;
           if (!exporterId) throw new Error('No exporterId specified or registered.');
           return {
             exporterId,
@@ -2700,7 +2927,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           };
         }
         if (action === 'consume') {
-          const consumerId = asString(args['consumerId']) ?? state.extensionRegistry.listConsumers()[0]?.id;
+          const consumerId =
+            asString(args['consumerId']) ?? state.extensionRegistry.listConsumers()[0]?.id;
           if (!consumerId) throw new Error('No consumerId specified or registered.');
           return state.extensionRegistry.validateForConsumer(consumerId, envelope);
         }
@@ -2720,12 +2948,31 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           properties: {
             trigger: {
               type: 'string',
-              enum: ['post-task', 'on-change', 'recurring-issue', 'benchmark-added', 'periodic', 'release-prep', 'idle'],
+              enum: [
+                'post-task',
+                'on-change',
+                'recurring-issue',
+                'benchmark-added',
+                'periodic',
+                'release-prep',
+                'idle',
+              ],
             },
-            events: { type: 'array', items: { type: 'object' }, description: 'Optional telemetry events to ingest before scanning.' },
-            scope: { type: 'string', enum: ['plugin-self-improvement', 'external-design-system-self-improvement'] },
+            events: {
+              type: 'array',
+              items: { type: 'object' },
+              description: 'Optional telemetry events to ingest before scanning.',
+            },
+            scope: {
+              type: 'string',
+              enum: ['plugin-self-improvement', 'external-design-system-self-improvement'],
+            },
             projectId: { type: 'string' },
-            optInManifest: { type: 'object', description: 'Optional ExternalProjectOptIn manifest to register before Scope B scan.' },
+            optInManifest: {
+              type: 'object',
+              description:
+                'Optional ExternalProjectOptIn manifest to register before Scope B scan.',
+            },
             maxIterations: { type: 'number' },
             maxBudgetUnits: { type: 'number' },
             maxWallMs: { type: 'number' },
@@ -2736,7 +2983,9 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         // M13 M5a: MCP callers MUST NEVER self-register Scope B optInManifest inline.
         // External project opt-in is strictly restricted to the human-authenticated Studio route
         // POST /api/self-improvement/external-opt-in (with X-DSS-Operator-Secret) or pre-registered state.
-        const optInArg = asRecord(args['optInManifest']) as unknown as ExternalProjectOptIn | undefined;
+        const optInArg = asRecord(args['optInManifest']) as unknown as
+          | ExternalProjectOptIn
+          | undefined;
         if (optInArg) {
           const attemptedProjectId =
             (typeof optInArg.projectId === 'string' && optInArg.projectId.trim()) ||
@@ -2749,7 +2998,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           throw err;
         }
 
-        const scope = (asString(args['scope']) ?? 'plugin-self-improvement') as SelfImprovementScopeKind;
+        const scope = (asString(args['scope']) ??
+          'plugin-self-improvement') as SelfImprovementScopeKind;
         const projectId = asString(args['projectId']);
 
         if (scope === 'external-design-system-self-improvement') {
@@ -2830,7 +3080,14 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             reportId: { type: 'string' },
             status: {
               type: 'string',
-              enum: ['pending', 'approved', 'needs_improvement', 'on_hold', 'rejected', 'discussing'],
+              enum: [
+                'pending',
+                'approved',
+                'needs_improvement',
+                'on_hold',
+                'rejected',
+                'discussing',
+              ],
             },
           },
         },
@@ -2877,12 +3134,20 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             reportId: { type: 'string' },
             nextStatus: {
               type: 'string',
-              enum: ['pending', 'approved', 'needs_improvement', 'on_hold', 'rejected', 'discussing'],
+              enum: [
+                'pending',
+                'approved',
+                'needs_improvement',
+                'on_hold',
+                'rejected',
+                'discussing',
+              ],
             },
             decidedBy: { type: 'string' },
             humanApprovalToken: {
               type: 'string',
-              description: 'Single-use out-of-band human approval token required for ALL approval report transitions.',
+              description:
+                'Single-use out-of-band human approval token required for ALL approval report transitions.',
             },
             note: { type: 'string' },
           },
@@ -3018,14 +3283,20 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       handler: (args, state) => {
         const action = asString(args['action']) ?? 'list';
         if (action === 'record') {
-          const snapshot = asRecord(args['snapshot']) as unknown as CohortMetricsSnapshot | undefined;
+          const snapshot = asRecord(args['snapshot']) as unknown as
+            | CohortMetricsSnapshot
+            | undefined;
           if (!snapshot) throw new Error('Action "record" requires "snapshot".');
           const saved = state.metricsTracker.recordSnapshot(snapshot);
           return { snapshot: saved };
         }
         if (action === 'compare') {
-          const baseline = asRecord(args['baseline']) as unknown as CohortMetricsSnapshot | undefined;
-          const candidate = asRecord(args['candidate']) as unknown as CohortMetricsSnapshot | undefined;
+          const baseline = asRecord(args['baseline']) as unknown as
+            | CohortMetricsSnapshot
+            | undefined;
+          const candidate = asRecord(args['candidate']) as unknown as
+            | CohortMetricsSnapshot
+            | undefined;
           if (baseline && candidate) {
             return compareCohortMetrics(baseline, candidate, {
               qualityTolerance: asNumber(args['qualityTolerance']),
@@ -3039,9 +3310,14 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
               'Action "compare" requires ("taskSetId", "baselineVersion", "candidateVersion") or inline ("baseline", "candidate").',
             );
           }
-          return state.metricsTracker.compareVersions(taskSetId, baselineVersion, candidateVersion, {
-            qualityTolerance: asNumber(args['qualityTolerance']),
-          });
+          return state.metricsTracker.compareVersions(
+            taskSetId,
+            baselineVersion,
+            candidateVersion,
+            {
+              qualityTolerance: asNumber(args['qualityTolerance']),
+            },
+          );
         }
         return {
           snapshots: state.metricsTracker.listSnapshots(asString(args['taskSetId'])),
@@ -3138,7 +3414,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         inputSchema: {
           type: 'object',
           properties: {
-            stop: { type: 'boolean', description: 'Optional flag to stop the running Studio server.' },
+            stop: {
+              type: 'boolean',
+              description: 'Optional flag to stop the running Studio server.',
+            },
           },
         },
       },
@@ -3200,7 +3479,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           const rawEvents = Array.isArray(args['events']) ? args['events'] : [];
           for (const raw of rawEvents) {
             const evt = asRecord(raw);
-            if (evt && typeof evt['signalType'] === 'string' && typeof evt['summary'] === 'string') {
+            if (
+              evt &&
+              typeof evt['signalType'] === 'string' &&
+              typeof evt['summary'] === 'string'
+            ) {
               state.telemetryStore.record(
                 evt as unknown as Omit<TelemetryEvent, 'id' | 'timestamp' | 'visibility'> & {
                   id?: string;
@@ -3228,7 +3511,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           const inlineEvents: TelemetryEvent[] = [];
           for (const raw of rawEvents) {
             const evt = asRecord(raw);
-            if (evt && typeof evt['signalType'] === 'string' && typeof evt['summary'] === 'string') {
+            if (
+              evt &&
+              typeof evt['signalType'] === 'string' &&
+              typeof evt['summary'] === 'string'
+            ) {
               inlineEvents.push(
                 state.telemetryStore.record(
                   evt as unknown as Omit<TelemetryEvent, 'id' | 'timestamp' | 'visibility'> & {
@@ -3351,17 +3638,27 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         });
 
         const reproRec = asRecord(args['reproTestFile']);
-        if (!reproRec || typeof reproRec['path'] !== 'string' || typeof reproRec['content'] !== 'string') {
-          throw new Error('dss_improve_worktree_experiment requires "reproTestFile" with string "path" and "content".');
+        if (
+          !reproRec ||
+          typeof reproRec['path'] !== 'string' ||
+          typeof reproRec['content'] !== 'string'
+        ) {
+          throw new Error(
+            'dss_improve_worktree_experiment requires "reproTestFile" with string "path" and "content".',
+          );
         }
         const rawTestCommand = asStringArray(args['testCommand']);
         if (!rawTestCommand || rawTestCommand.length === 0) {
-          throw new Error('dss_improve_worktree_experiment requires a non-empty string[] "testCommand".');
+          throw new Error(
+            'dss_improve_worktree_experiment requires a non-empty string[] "testCommand".',
+          );
         }
         const validatedTestCommand = validateWorktreeTestCommand(rawTestCommand);
         const actors = asRecord(args['actors']) as unknown as GovernanceActorRecord | undefined;
         if (!actors) {
-          throw new Error('dss_improve_worktree_experiment requires "actors" (GovernanceActorRecord).');
+          throw new Error(
+            'dss_improve_worktree_experiment requires "actors" (GovernanceActorRecord).',
+          );
         }
 
         const enqueue = asBoolean(args['enqueueApprovalReport']) ?? true;
@@ -3467,7 +3764,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const inputJsonPathArg = asString(args['inputJsonPath']);
         if (inputJsonPathArg) {
           const inputJsonPath = resolveSafeInputPath(inputJsonPathArg, state);
-          loaded = readJsonFileSafe<Record<string, unknown>>(inputJsonPath, 'Governance audit input JSON');
+          loaded = readJsonFileSafe<Record<string, unknown>>(
+            inputJsonPath,
+            'Governance audit input JSON',
+          );
         } else if (asRecord(args['orcaRunJson'])) {
           loaded = asRecord(args['orcaRunJson'])!;
         }
@@ -3476,11 +3776,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const loadedScope = asRecord(loadedResult?.['scope']);
 
         const runId =
-          asString(args['runId']) ??
-          asString(loaded['runId']) ??
-          asString(loadedScope?.['run']);
+          asString(args['runId']) ?? asString(loaded['runId']) ?? asString(loadedScope?.['run']);
         if (!runId) {
-          throw new Error('dss_governance_audit requires "runId" (or runId/scope.run in input JSON).');
+          throw new Error(
+            'dss_governance_audit requires "runId" (or runId/scope.run in input JSON).',
+          );
         }
 
         const workers = (
@@ -3656,7 +3956,9 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           watchPaths: asStringArray(args['watchPaths']),
           includeGitDiff: asBoolean(args['includeGitDiff']),
         });
-        const channelRec = asRecord(args['channelChange']) as unknown as ChannelChangeInput | undefined;
+        const channelRec = asRecord(args['channelChange']) as unknown as
+          | ChannelChangeInput
+          | undefined;
         const shouldScan = asBoolean(args['scan']) ?? true;
         const event = channelRec
           ? watcher.ingestChannelChange(channelRec)
@@ -3771,14 +4073,17 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
               enum: ['atelier', 'ledger', 'press', 'instrument', 'nordic', 'brutalist', 'glass'],
             },
             dryRun: { type: 'boolean', description: 'Defaults to true (read-only diff preview).' },
-            approved: { type: 'boolean', description: 'Must be true together with dryRun: false to apply fixes.' },
+            approved: {
+              type: 'boolean',
+              description: 'Must be true together with dryRun: false to apply fixes.',
+            },
           },
         },
       },
       handler: (args, state) => {
         const spec = asRecord(args['spec'])
           ? (asRecord(args['spec']) as unknown as DesignSystemSpec)
-          : state.activeSpec ?? undefined;
+          : (state.activeSpec ?? undefined);
         return fixAntiSlopIssues({
           html: asString(args['html']),
           css: asString(args['css']),
@@ -3828,7 +4133,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       handler: (args, state) => {
         const action = (asString(args['action']) ?? 'generate') as 'generate' | 'validate';
         if (action === 'validate') {
-          let markdown = args['markdown'] === null ? null : (asString(args['markdown']) ?? asString(args['designMd']));
+          let markdown =
+            args['markdown'] === null
+              ? null
+              : (asString(args['markdown']) ?? asString(args['designMd']));
           const rawFilePath = asString(args['filePath']);
           let resolvedFilePath: string | undefined;
           if (!markdown && rawFilePath) {
@@ -3843,12 +4151,14 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           };
         }
         if (action !== 'generate') {
-          throw new Error(`Unsupported dss_design_md action "${action}". Use "generate" or "validate".`);
+          throw new Error(
+            `Unsupported dss_design_md action "${action}". Use "generate" or "validate".`,
+          );
         }
 
         const spec = asRecord(args['spec'])
           ? (asRecord(args['spec']) as unknown as DesignSystemSpec)
-          : state.activeSpec ?? undefined;
+          : (state.activeSpec ?? undefined);
         const hasBriefInputs = Boolean(
           asRecord(args['brief']) ||
             asString(args['prompt']) ||
@@ -3896,7 +4206,10 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           properties: {
             foreground: { type: 'string', description: 'Hex color (e.g. #64748b)' },
             background: { type: 'string', description: 'Hex color (e.g. #ffffff)' },
-            targetRatio: { type: 'number', description: 'Target WCAG contrast ratio (default 4.5 for AA, 7.0 for AAA).' },
+            targetRatio: {
+              type: 'number',
+              description: 'Target WCAG contrast ratio (default 4.5 for AA, 7.0 for AAA).',
+            },
             preserve: { type: 'string', enum: ['background', 'foreground'] },
           },
           required: ['foreground', 'background'],
@@ -3912,7 +4225,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           foreground,
           background,
           targetRatio: asNumber(args['targetRatio']) ?? 4.5,
-          preserve: (asString(args['preserve']) as 'background' | 'foreground' | undefined) ?? 'background',
+          preserve:
+            (asString(args['preserve']) as 'background' | 'foreground' | undefined) ?? 'background',
         });
       },
     },
@@ -3957,7 +4271,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         );
         const hasSkillInput = Boolean(skillMarkdown);
         const mode: 'license' | 'skill' | 'both' =
-          explicitMode ?? (hasLicenseInput && hasSkillInput ? 'both' : hasSkillInput ? 'skill' : 'license');
+          explicitMode ??
+          (hasLicenseInput && hasSkillInput ? 'both' : hasSkillInput ? 'skill' : 'license');
 
         let licenseTriage = null;
         let licenseBatch = null;
@@ -3985,9 +4300,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         }
 
         const skillRisk =
-          mode === 'skill' || mode === 'both'
-            ? inspectSkillInstallRisk(skillMarkdown ?? '')
-            : null;
+          mode === 'skill' || mode === 'both' ? inspectSkillInstallRisk(skillMarkdown ?? '') : null;
 
         return {
           mode,
@@ -4032,7 +4345,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const safeBundleDir = resolveConfinedNpmBundleDir(rawBundleDir, state);
         const action = (asString(args['action']) ?? 'dry-run') as 'prepare' | 'dry-run' | 'publish';
         const packageName = asString(args['packageName']);
-        const visibility = asString(args['visibility']) as 'public' | 'personal' | 'private' | undefined;
+        const visibility = asString(args['visibility']) as
+          | 'public'
+          | 'personal'
+          | 'private'
+          | undefined;
         const registry = asString(args['registry']);
         const access = asString(args['access']) as 'public' | 'restricted' | undefined;
         const allowPublicPrivateOverride = asBoolean(args['allowPublicPrivateOverride']);
@@ -4102,7 +4419,9 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         }
 
         if (action !== 'publish') {
-          throw new Error(`Unsupported dss_npm_publish action "${action}". Use "prepare", "dry-run", or "publish".`);
+          throw new Error(
+            `Unsupported dss_npm_publish action "${action}". Use "prepare", "dry-run", or "publish".`,
+          );
         }
 
         const failPublishGate = (reason: string): never => {
@@ -4171,54 +4490,342 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
   ];
 
   const TOOL_ANNOTATIONS: Record<string, McpToolAnnotations> = {
-    dss_classify_and_interview: { title: 'Classify & Interview', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_research: { title: 'Research Domain (Local Catalog)', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_propose_directions: { title: 'Propose 3 Design Directions', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    dss_remix_directions: { title: 'Remix Design Directions', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    dss_apply_feedback: { title: 'Apply Emotional Feedback', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_generate_system: { title: 'Generate Design System Bundle', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_extract_codebase: { title: 'Extract Codebase to Spec', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_audit_project: { title: 'Audit Project Against Spec', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_generate_migration: { title: 'Generate Migration Guide', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_edit_ssot: { title: 'Edit SSOT Spec Properties', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_history_rollback: { title: 'Inspect or Rollback SSOT History', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_preferences: { title: 'Manage Scoped Preferences', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_evaluate_design: { title: 'Evaluate Design Quality', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_check_cliches: { title: 'Check AI Design Clichés', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_check_similarity: { title: 'Check Structural Similarity', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_auto_improve_design: { title: 'Auto-Improve Design Loop', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_blind_compare: { title: 'Blind Compare Candidates', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_record_decision: { title: 'Record Design Decision', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_benchmark_query: { title: 'Query Benchmark Catalog', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_benchmark_compare: { title: 'Compare Benchmarked Component', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_benchmark_register: { title: 'Register Custom Benchmark', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    dss_graph_status: { title: 'Graph SSOT Status', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_graph_impact: { title: 'Graph Impact Analysis', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    dss_graph_query: { title: 'Query Graph SSOT', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_graph_consistency: { title: 'Check Graph SSOT Consistency', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_figma_sync: { title: 'Figma Flow Sync', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
-    dss_figma_resolve_conflict: { title: 'Resolve Figma/SSOT Conflict', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_ai_consume: { title: 'AI Consumer Protocol', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    dss_extensions: { title: 'Third-Party Extensions', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_improve_scan: { title: 'Self-Improvement Scan', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_improve_report: { title: 'Self-Improvement Reports', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_improve_decide: { title: 'Decide Approval Report', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_metrics_trend: { title: 'Cohort Metrics Trend', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_studio_start: { title: 'Start Local Studio Workbench', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_studio_status: { title: 'Local Studio Status / Stop', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    dss_improve_schedule: { title: 'Self-Improvement Scheduler', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_improve_worktree_experiment: { title: 'Isolated Worktree Experiment', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_cohort_eval: { title: 'Longitudinal Cohort Evaluation', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_governance_audit: { title: 'Governance Audit', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_ingest_references: { title: 'Ingest Design References', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-    dss_research_domain: { title: 'Research Domain (Local + Web)', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-    dss_watch_status: { title: 'Live Change Watcher Status', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    dss_anti_slop_audit: { title: 'Anti-Slop 67-Check Audit', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_anti_slop_fix: { title: 'Anti-Slop Mechanical Fix Preview', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_design_md: { title: 'Generate or Validate DESIGN.md', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    dss_solve_contrast: { title: 'Solve WCAG Contrast Pair', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_triage_ecosystem: { title: 'Triage License & Skill Risk', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    dss_npm_publish: { title: 'NPM Package Prepare / Plan / Publish', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    dss_classify_and_interview: {
+      title: 'Classify & Interview',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_research: {
+      title: 'Research Domain (Local Catalog)',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_propose_directions: {
+      title: 'Propose 3 Design Directions',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_remix_directions: {
+      title: 'Remix Design Directions',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_apply_feedback: {
+      title: 'Apply Emotional Feedback',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_generate_system: {
+      title: 'Generate Design System Bundle',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_extract_codebase: {
+      title: 'Extract Codebase to Spec',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_audit_project: {
+      title: 'Audit Project Against Spec',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_generate_migration: {
+      title: 'Generate Migration Guide',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_edit_ssot: {
+      title: 'Edit SSOT Spec Properties',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_history_rollback: {
+      title: 'Inspect or Rollback SSOT History',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_preferences: {
+      title: 'Manage Scoped Preferences',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_evaluate_design: {
+      title: 'Evaluate Design Quality',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_check_cliches: {
+      title: 'Check AI Design Clichés',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_check_similarity: {
+      title: 'Check Structural Similarity',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_auto_improve_design: {
+      title: 'Auto-Improve Design Loop',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_blind_compare: {
+      title: 'Blind Compare Candidates',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_record_decision: {
+      title: 'Record Design Decision',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_benchmark_query: {
+      title: 'Query Benchmark Catalog',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_benchmark_compare: {
+      title: 'Compare Benchmarked Component',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_benchmark_register: {
+      title: 'Register Custom Benchmark',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_graph_status: {
+      title: 'Graph SSOT Status',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_graph_impact: {
+      title: 'Graph Impact Analysis',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_graph_query: {
+      title: 'Query Graph SSOT',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_graph_consistency: {
+      title: 'Check Graph SSOT Consistency',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_figma_sync: {
+      title: 'Figma Flow Sync',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+    dss_figma_resolve_conflict: {
+      title: 'Resolve Figma/SSOT Conflict',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_ai_consume: {
+      title: 'AI Consumer Protocol',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_extensions: {
+      title: 'Third-Party Extensions',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_improve_scan: {
+      title: 'Self-Improvement Scan',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_improve_report: {
+      title: 'Self-Improvement Reports',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_improve_decide: {
+      title: 'Decide Approval Report',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_metrics_trend: {
+      title: 'Cohort Metrics Trend',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_studio_start: {
+      title: 'Start Local Studio Workbench',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_studio_status: {
+      title: 'Local Studio Status / Stop',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_improve_schedule: {
+      title: 'Self-Improvement Scheduler',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_improve_worktree_experiment: {
+      title: 'Isolated Worktree Experiment',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_cohort_eval: {
+      title: 'Longitudinal Cohort Evaluation',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_governance_audit: {
+      title: 'Governance Audit',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_ingest_references: {
+      title: 'Ingest Design References',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    dss_research_domain: {
+      title: 'Research Domain (Local + Web)',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    dss_watch_status: {
+      title: 'Live Change Watcher Status',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_anti_slop_audit: {
+      title: 'Anti-Slop 67-Check Audit',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_anti_slop_fix: {
+      title: 'Anti-Slop Mechanical Fix Preview',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_design_md: {
+      title: 'Generate or Validate DESIGN.md',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_solve_contrast: {
+      title: 'Solve WCAG Contrast Pair',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_triage_ecosystem: {
+      title: 'Triage License & Skill Risk',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    dss_npm_publish: {
+      title: 'NPM Package Prepare / Plan / Publish',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   };
 
   // Keep os imported usage clean if needed for future temp defaults

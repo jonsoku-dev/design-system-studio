@@ -323,7 +323,10 @@ async function run() {
       'Studio bootstrap loaded',
     );
     // M12 security invariant: out-of-band operatorSecret MUST NOT appear in GET / HTML or /api/state
-    assert(typeof studio.operatorSecret === 'string' && studio.operatorSecret.length >= 24, 'Expected out-of-band studio.operatorSecret on StudioServerHandle');
+    assert(
+      typeof studio.operatorSecret === 'string' && studio.operatorSecret.length >= 24,
+      'Expected out-of-band studio.operatorSecret on StudioServerHandle',
+    );
     const htmlLeaksSecret = await cdp.evaluate(
       `document.documentElement.outerHTML.includes(${JSON.stringify(studio.operatorSecret)})`,
     );
@@ -332,7 +335,10 @@ async function run() {
       const txt = await (await fetch('/api/state', { credentials: 'same-origin' })).text();
       return txt.includes(${JSON.stringify(studio.operatorSecret)});
     })()`);
-    assert(apiStateLeaksSecret === false, 'GET /api/state MUST NOT expose out-of-band operatorSecret');
+    assert(
+      apiStateLeaksSecret === false,
+      'GET /api/state MUST NOT expose out-of-band operatorSecret',
+    );
 
     // Simulate human operator entering out-of-band operatorSecret + explicit human operator name (M13 L7)
     await cdp.evaluate(`(() => {
@@ -345,7 +351,11 @@ async function run() {
       opEl.value = ${JSON.stringify(studio.operatorSecret)};
       opEl.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
-    recordAssertion('bootstrap', 'Initial render', `Loaded ${studio.url} with active SSOT and verified out-of-band operatorSecret isolation`);
+    recordAssertion(
+      'bootstrap',
+      'Initial render',
+      `Loaded ${studio.url} with active SSOT and verified out-of-band operatorSecret isolation`,
+    );
 
     // =========================================================================
     // TAB 1: Generate & Remix
@@ -365,7 +375,11 @@ async function run() {
       '3 generated direction cards',
     );
     assert(directionCount === 3, 'Expected 3 rendered direction previews');
-    recordAssertion('tab-generate', '3-Direction generation', 'Rendered 3 direction cards for ja-JP beauty commerce');
+    recordAssertion(
+      'tab-generate',
+      '3-Direction generation',
+      'Rendered 3 direction cards for ja-JP beauty commerce',
+    );
 
     // Click Remix
     await cdp.evaluate(`document.querySelector('[data-testid="btn-remix"]').click()`);
@@ -394,7 +408,11 @@ async function run() {
       'Emotional feedback delta table',
     );
     assert(deltaRowCount >= 1, 'Expected emotional feedback variable delta rows');
-    recordAssertion('tab-generate', 'Emotional feedback interpreter', `Rendered ${deltaRowCount} variable delta row(s)`);
+    recordAssertion(
+      'tab-generate',
+      'Emotional feedback interpreter',
+      `Rendered ${deltaRowCount} variable delta row(s)`,
+    );
 
     // Generate Full System
     await cdp.evaluate(`document.querySelector('[data-testid="btn-generate-system"]').click()`);
@@ -461,7 +479,11 @@ async function run() {
       compare.visible && compare.text.includes('→ After "#0f766e"'),
       `Compare drawer must show the saved color and reach the last After value, got: ${JSON.stringify(compare)}`,
     );
-    recordAssertion('tab-foundations', 'Compare drawer shows Before and After values', compare.text.slice(0, 160));
+    recordAssertion(
+      'tab-foundations',
+      'Compare drawer shows Before and After values',
+      compare.text.slice(0, 160),
+    );
 
     // Reload browser page and verify persistence
     const reloadDone = new Promise((resolve) => cdp.on('Page.loadEventFired', () => resolve()));
@@ -484,8 +506,15 @@ async function run() {
           value('input-system-name') === (currentBrief.name ?? ''),
       };
     })()`);
-    assert(restoredForm.matches, `Generate form must be restored after a reload, got: ${JSON.stringify(restoredForm)}`);
-    recordAssertion('tab-generate', 'Generate form restored after reload', JSON.stringify(restoredForm.currentBrief));
+    assert(
+      restoredForm.matches,
+      `Generate form must be restored after a reload, got: ${JSON.stringify(restoredForm)}`,
+    );
+    recordAssertion(
+      'tab-generate',
+      'Generate form restored after reload',
+      JSON.stringify(restoredForm.currentBrief),
+    );
     // Re-enter out-of-band operatorSecret + human operator name into the topbar inputs after Page.reload
     await cdp.evaluate(`(() => {
       const nameEl = document.querySelector('[data-testid="input-operator-name"]');
@@ -504,10 +533,20 @@ async function run() {
       radius: document.querySelector('[data-testid="input-radius"]').value,
       reducedMotion: document.querySelector('[data-testid="toggle-reduced-motion"]').checked,
     }))()`);
-    assert(afterReload.primary === '#0f766e', `Expected #0f766e after reload, got ${afterReload.primary}`);
-    assert(afterReload.radius === '14', `Expected radius 14 after reload, got ${afterReload.radius}`);
+    assert(
+      afterReload.primary === '#0f766e',
+      `Expected #0f766e after reload, got ${afterReload.primary}`,
+    );
+    assert(
+      afterReload.radius === '14',
+      `Expected radius 14 after reload, got ${afterReload.radius}`,
+    );
     assert(afterReload.reducedMotion === true, 'Expected reduced-motion true after reload');
-    recordAssertion('tab-foundations', 'Direct edit persistence across Page.reload', `Persisted ${afterReload.primary}, radius=${afterReload.radius}px, reducedMotion=true`);
+    recordAssertion(
+      'tab-foundations',
+      'Direct edit persistence across Page.reload',
+      `Persisted ${afterReload.primary}, radius=${afterReload.radius}px, reducedMotion=true`,
+    );
 
     // Undo rollback
     await cdp.evaluate(`document.querySelector('[data-testid="btn-undo-edit"]').click()`);
@@ -515,7 +554,11 @@ async function run() {
       `document.querySelector('[data-testid="input-primary-color"]').value.toLowerCase() === '${priorValues.primary}' && document.querySelector('[data-testid="input-radius"]').value === '${priorValues.radius}'`,
       'Undo restored prior token values',
     );
-    recordAssertion('tab-foundations', 'Undo rollback', `Restored primary=${priorValues.primary}, radius=${priorValues.radius}px`);
+    recordAssertion(
+      'tab-foundations',
+      'Undo rollback',
+      `Restored primary=${priorValues.primary}, radius=${priorValues.radius}px`,
+    );
 
     // =========================================================================
     // TAB 3: Components & Diff
@@ -559,9 +602,13 @@ async function run() {
     // =========================================================================
     await cdp.evaluate(`document.querySelector('[data-testid="tab-graph"]').click()`);
     await cdp.evaluate(`document.querySelector('[data-testid="filter-graph-verified"]').click()`);
-    const verifiedRows = await cdp.evaluate(`document.querySelectorAll('#graph-node-list .graph-node-row').length`);
+    const verifiedRows = await cdp.evaluate(
+      `document.querySelectorAll('#graph-node-list .graph-node-row').length`,
+    );
     await cdp.evaluate(`document.querySelector('[data-testid="filter-graph-all"]').click()`);
-    const allRows = await cdp.evaluate(`document.querySelectorAll('#graph-node-list .graph-node-row').length`);
+    const allRows = await cdp.evaluate(
+      `document.querySelectorAll('#graph-node-list .graph-node-row').length`,
+    );
     assert(allRows > 0, 'Expected graph nodes rendered');
 
     await cdp.evaluate(`(() => {
@@ -578,7 +625,11 @@ async function run() {
       'Graph NL query result rendered',
     );
     await captureStudioPair('graph');
-    recordAssertion('tab-graph', 'Status filters & NL query', `verified=${verifiedRows}, all=${allRows}; NL="${nlSummary}"`);
+    recordAssertion(
+      'tab-graph',
+      'Status filters & NL query',
+      `verified=${verifiedRows}, all=${allRows}; NL="${nlSummary}"`,
+    );
 
     // =========================================================================
     // TAB 5: Benchmarks & Knowledge
@@ -611,13 +662,19 @@ async function run() {
       'Cross-comparison table rendered',
     );
     await captureStudioPair('benchmarks');
-    recordAssertion('tab-benchmarks', '9 benchmark entries & comparison switch', `${bmStats.count} sources (Toss/LINE marked redistributable: false), ${compareRows} comparison rows`);
+    recordAssertion(
+      'tab-benchmarks',
+      '9 benchmark entries & comparison switch',
+      `${bmStats.count} sources (Toss/LINE marked redistributable: false), ${compareRows} comparison rows`,
+    );
 
     // =========================================================================
     // TAB 6: Figma & Integrations
     // =========================================================================
     await cdp.evaluate(`document.querySelector('[data-testid="tab-integrations"]').click()`);
-    const figmaWriteDefault = await cdp.evaluate(`document.querySelector('[data-testid="toggle-figma-write"]').checked`);
+    const figmaWriteDefault = await cdp.evaluate(
+      `document.querySelector('[data-testid="toggle-figma-write"]').checked`,
+    );
     assert(figmaWriteDefault === false, 'Expected toggle-figma-write to default OFF');
 
     // Click sync while permissions OFF -> verify permission-denied message
@@ -672,7 +729,11 @@ async function run() {
       `document.querySelectorAll('#figma-conflicts-list .conflict-card').length`,
       'Figma live-sync conflict card rendered',
     );
-    recordAssertion('tab-integrations', 'Authorized Figma write-plan & conflict merge', `${writePlanText}; live-sync conflicts=${conflictCount}`);
+    recordAssertion(
+      'tab-integrations',
+      'Authorized Figma write-plan & conflict merge',
+      `${writePlanText}; live-sync conflicts=${conflictCount}`,
+    );
 
     // Register Extension
     await cdp.evaluate(`(() => {
@@ -695,7 +756,11 @@ async function run() {
       'AI audit output rendered',
     );
     await captureStudioPair('integrations');
-    recordAssertion('tab-integrations', 'Extension registration & AI consumer audit', `Registered E2E Token Exporter; ${auditText}`);
+    recordAssertion(
+      'tab-integrations',
+      'Extension registration & AI consumer audit',
+      `Registered E2E Token Exporter; ${auditText}`,
+    );
 
     // =========================================================================
     // TAB 7: Self-Improvement & Approvals
@@ -707,7 +772,10 @@ async function run() {
       await new Promise((r) => setTimeout(r, 250));
       return document.querySelectorAll('#approval-reports-list .approval-card').length;
     })()`);
-    assert(emptyScanCount === 0, `Expected 0 fabricated approval reports on empty workspace scan (M10), got ${emptyScanCount}`);
+    assert(
+      emptyScanCount === 0,
+      `Expected 0 fabricated approval reports on empty workspace scan (M10), got ${emptyScanCount}`,
+    );
 
     // Ingest real test telemetry events via POST /api/telemetry, then trigger scan via UI button
     await cdp.evaluate(`(async () => {
@@ -758,20 +826,27 @@ async function run() {
     assert(hasTableAndRisks, 'Expected before/after table & remaining risks in approval report');
 
     // M10 honest cohort state: seed cohort snapshots start empty until real cohort eval runs
-    const cohortText = await cdp.evaluate(`document.getElementById('cohort-metrics-panel')?.textContent || ''`);
+    const cohortText = await cdp.evaluate(
+      `document.getElementById('cohort-metrics-panel')?.textContent || ''`,
+    );
     assert(
-      cohortText.includes('No live cohort runs recorded yet') && !cohortText.includes('1.0.0 → 1.1.0'),
+      cohortText.includes('No live cohort runs recorded yet') &&
+        !cohortText.includes('1.0.0 → 1.1.0'),
       `Expected honest empty cohort panel before cohort eval, got "${cohortText.slice(0, 120)}"`,
     );
 
     // Transition status via Hold button, then approve via updated Studio UI (/api/approvals/issue-token -> decide)
-    await cdp.evaluate(`document.querySelector('#approval-reports-list [data-decide-status="on_hold"]').click()`);
+    await cdp.evaluate(
+      `document.querySelector('#approval-reports-list [data-decide-status="on_hold"]').click()`,
+    );
     await cdp.waitFor(
       `document.querySelector('#approval-reports-list .badge-status-on_hold') !== null`,
       'Approval report transitioned to on_hold',
     );
 
-    await cdp.evaluate(`document.querySelector('#approval-reports-list [data-decide-status="approved"]').click()`);
+    await cdp.evaluate(
+      `document.querySelector('#approval-reports-list [data-decide-status="approved"]').click()`,
+    );
     await cdp.waitFor(
       `document.querySelector('#approval-reports-list .badge-status-approved') !== null`,
       'Approval report transitioned to approved via /api/approvals/issue-token + session cookie & X-DSS-Studio-Session',
@@ -788,7 +863,11 @@ async function run() {
       'External opt-in toggled ON',
     );
     await captureStudioPair('approvals');
-    recordAssertion('tab-approvals', 'Self-improvement scan, honest empty cohort, approval flow & Q67 opt-in', `${reportCount} report(s), honest empty cohort UI, on_hold -> approved via issue-token, external opt-in active`);
+    recordAssertion(
+      'tab-approvals',
+      'Self-improvement scan, honest empty cohort, approval flow & Q67 opt-in',
+      `${reportCount} report(s), honest empty cohort UI, on_hold -> approved via issue-token, external opt-in active`,
+    );
 
     await cdp.evaluate(`(() => {
       document.querySelector('[data-testid="tab-generate"]').click();
@@ -799,7 +878,11 @@ async function run() {
       `document.getElementById('header-system-name')?.textContent.includes('한결 페이')`,
       'System generated from a direction card uses the System Name field',
     );
-    recordAssertion('tab-generate', 'Direction card uses the System Name field', 'Generated 한결 페이');
+    recordAssertion(
+      'tab-generate',
+      'Direction card uses the System Name field',
+      'Generated 한결 페이',
+    );
 
     // =========================================================================
     // Visual Captures: Generated Directions A/B/C, Docs Site, Service Examples
@@ -821,8 +904,13 @@ async function run() {
 
       await cdp.setViewport(390, 844, true);
       await cdp.navigateAndWait(`${previewServer.url}/direction-${label}.html`);
-      const overflowPx = await cdp.evaluate(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
-      assert(overflowPx <= 2, `Direction ${label.toUpperCase()} overflowed horizontally on 390x844 mobile by ${overflowPx}px`);
+      const overflowPx = await cdp.evaluate(
+        `document.documentElement.scrollWidth - document.documentElement.clientWidth`,
+      );
+      assert(
+        overflowPx <= 2,
+        `Direction ${label.toUpperCase()} overflowed horizontally on 390x844 mobile by ${overflowPx}px`,
+      );
       const mobFile = `direction-${label}-mobile.png`;
       await cdp.capturePng(path.join(visualDir, mobFile));
       screenshots.push({ name: mobFile, viewport: '390x844', category: 'direction' });
@@ -832,7 +920,11 @@ async function run() {
     await cdp.setViewport(1440, 900, false);
     await cdp.navigateAndWait(`${previewServer.url}/docs-site/index.html`);
     await cdp.capturePng(path.join(visualDir, 'docs-site-desktop.png'));
-    screenshots.push({ name: 'docs-site-desktop.png', viewport: '1440x900', category: 'docs-site' });
+    screenshots.push({
+      name: 'docs-site-desktop.png',
+      viewport: '1440x900',
+      category: 'docs-site',
+    });
 
     // Service Example desktop + mobile
     await cdp.setViewport(1440, 900, false);
@@ -845,11 +937,25 @@ async function run() {
     await cdp.capturePng(path.join(visualDir, 'example-mobile.png'));
     screenshots.push({ name: 'example-mobile.png', viewport: '390x844', category: 'example' });
 
-    recordAssertion('visual-captures', 'Generated directions, docs site & service examples', `Captured ${screenshots.length} PNGs into docs/release/current/visual-evidence/`);
+    recordAssertion(
+      'visual-captures',
+      'Generated directions, docs site & service examples',
+      `Captured ${screenshots.length} PNGs into docs/release/current/visual-evidence/`,
+    );
 
-    assert(consoleErrors.length === 0, `Expected 0 Chrome console errors, got: ${JSON.stringify(consoleErrors)}`);
-    assert(pageExceptions.length === 0, `Expected 0 Chrome page exceptions, got: ${JSON.stringify(pageExceptions)}`);
-    recordAssertion('runtime-health', 'Zero browser errors', '0 console errors, 0 uncaught page exceptions');
+    assert(
+      consoleErrors.length === 0,
+      `Expected 0 Chrome console errors, got: ${JSON.stringify(consoleErrors)}`,
+    );
+    assert(
+      pageExceptions.length === 0,
+      `Expected 0 Chrome page exceptions, got: ${JSON.stringify(pageExceptions)}`,
+    );
+    recordAssertion(
+      'runtime-health',
+      'Zero browser errors',
+      '0 console errors, 0 uncaught page exceptions',
+    );
 
     const report = {
       passed: true,
@@ -867,7 +973,9 @@ async function run() {
       writeFileSync(cliArgs.reportJson, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
     }
 
-    console.log(`[studio-e2e] ALL ${assertions.length} assertions passed with 0 console errors & 0 exceptions (${screenshots.length} screenshots captured).`);
+    console.log(
+      `[studio-e2e] ALL ${assertions.length} assertions passed with 0 console errors & 0 exceptions (${screenshots.length} screenshots captured).`,
+    );
   } finally {
     if (cdp) await cdp.close().catch(() => {});
     if (chrome) await chrome.close().catch(() => {});

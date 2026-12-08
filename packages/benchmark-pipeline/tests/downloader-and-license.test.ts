@@ -10,14 +10,14 @@ import {
   defaultGitRunner,
   detectLicenseFromText,
   evaluateSpdxExpression,
+  type GitRunner,
   HARDENED_DOWNLOADER_GIT_ARGS,
   inspectRepoLicense,
   inspectRestrictedReference,
+  type OssRepoBenchmarkTarget,
   readWorkspaceManifest,
   resolveSafeWorkspaceDir,
   triageLicenseCompliance,
-  type GitRunner,
-  type OssRepoBenchmarkTarget,
 } from '../src/index.js';
 
 const tempDirs: string[] = [];
@@ -137,7 +137,8 @@ describe('downloader path containment & git strategies', () => {
       workspaceRoot: root,
       gitRunner: (args) => {
         if (args[0] === 'clone') throw new Error('should not clone existing repo');
-        if (args[1] === 'HEAD') return { stdout: '1111222233334444555566667777888899990000', stderr: '' };
+        if (args[1] === 'HEAD')
+          return { stdout: '1111222233334444555566667777888899990000', stderr: '' };
         return { stdout: 'dev', stderr: '' };
       },
     });
@@ -181,7 +182,10 @@ describe('downloader path containment & git strategies', () => {
     const repoDir = resolveSafeWorkspaceDir(root, 'sample-ui');
     mkdirSync(repoDir, { recursive: true });
     execFileSync('git', ['init', '-b', 'main'], { cwd: repoDir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: repoDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], {
+      cwd: repoDir,
+      stdio: 'ignore',
+    });
     execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: repoDir, stdio: 'ignore' });
     writeFileSync(path.join(repoDir, 'README.md'), '# Sample\n', 'utf8');
     execFileSync('git', ['add', '.'], { cwd: repoDir, stdio: 'ignore' });
@@ -228,7 +232,10 @@ describe('license inspector', () => {
       path.join(mitDir, 'LICENSE'),
       'MIT License\n\nCopyright (c) 2026 Example Org\n\nPermission is hereby granted, free of charge, to any person obtaining a copy...',
     );
-    writeFileSync(path.join(mitDir, 'package.json'), JSON.stringify({ name: 'mit', license: 'MIT' }));
+    writeFileSync(
+      path.join(mitDir, 'package.json'),
+      JSON.stringify({ name: 'mit', license: 'MIT' }),
+    );
     const mitRes = inspectRepoLicense(SAMPLE_TARGET, mitDir);
     expect(mitRes.spdxId).toBe('MIT');
     expect(mitRes.classification).toBe('redistributable-knowledge-only');
@@ -280,8 +287,12 @@ describe('license inspector', () => {
   it('parses compound SPDX expressions (AND, OR, WITH, parens) and rejects MIT AND CC-BY-NC-4.0', () => {
     expect(evaluateSpdxExpression('MIT AND CC-BY-NC-4.0')?.permissive).toBe(false);
     expect(evaluateSpdxExpression('(MIT OR Apache-2.0) AND GPL-3.0-only')?.permissive).toBe(false);
-    expect(evaluateSpdxExpression('MIT AND (GPL-3.0-only OR CC-BY-NC-4.0)')?.permissive).toBe(false);
-    expect(evaluateSpdxExpression('GPL-2.0-only WITH Classpath-exception-2.0')?.permissive).toBe(false);
+    expect(evaluateSpdxExpression('MIT AND (GPL-3.0-only OR CC-BY-NC-4.0)')?.permissive).toBe(
+      false,
+    );
+    expect(evaluateSpdxExpression('GPL-2.0-only WITH Classpath-exception-2.0')?.permissive).toBe(
+      false,
+    );
 
     expect(evaluateSpdxExpression('MIT AND Apache-2.0')?.permissive).toBe(true);
     expect(evaluateSpdxExpression('MIT OR GPL-3.0-only')?.permissive).toBe(true);
@@ -334,7 +345,9 @@ describe('license inspector', () => {
     expect(restrictedRes.classification).toBe('restricted-reference-only');
     expect(restrictedRes.redistributionAllowed).toBe(false);
     expect(
-      restrictedRes.guardRules.notes.some((n) => n.includes('packages/zzz-enterprise/package.json')),
+      restrictedRes.guardRules.notes.some((n) =>
+        n.includes('packages/zzz-enterprise/package.json'),
+      ),
     ).toBe(true);
 
     // Monorepo where all sub-packages are permissive and root LICENSE is verbatim MIT succeeds
@@ -609,16 +622,19 @@ SOFTWARE.
       const fullText = `${mitBoilerplate}\nAdditional condition: ${rider}\n`;
 
       const detected = detectLicenseFromText(fullText);
-      expect(detected?.permissive, `Expected detectLicenseFromText permissive=false for: ${rider}`).toBe(
-        false,
-      );
+      expect(
+        detected?.permissive,
+        `Expected detectLicenseFromText permissive=false for: ${rider}`,
+      ).toBe(false);
 
       const triaged = triageLicenseCompliance({
         name: `rider-${i}`,
         licenseField: 'MIT',
         licenseText: fullText,
       });
-      expect(triaged.category, `Expected non-permissive category for: ${rider}`).not.toBe('mit-permissive');
+      expect(triaged.category, `Expected non-permissive category for: ${rider}`).not.toBe(
+        'mit-permissive',
+      );
       expect(triaged.redistributionAllowed).toBe(false);
       expect(triaged.commercialSaaSAllowed).toBe(false);
       expect(triaged.selfHostedKitResaleAllowed).toBe(false);
@@ -626,7 +642,10 @@ SOFTWARE.
       const repoDir = path.join(root, `rider-repo-${i}`);
       mkdirSync(repoDir, { recursive: true });
       writeFileSync(path.join(repoDir, 'LICENSE'), fullText, 'utf8');
-      writeFileSync(path.join(repoDir, 'package.json'), JSON.stringify({ name: `rider-${i}`, license: 'MIT' }));
+      writeFileSync(
+        path.join(repoDir, 'package.json'),
+        JSON.stringify({ name: `rider-${i}`, license: 'MIT' }),
+      );
       const inspected = inspectRepoLicense(SAMPLE_TARGET, repoDir);
       expect(inspected.redistributionAllowed).toBe(false);
       expect(inspected.classification).toBe('restricted-reference-only');
@@ -639,8 +658,20 @@ SOFTWARE.
       'BSD 3-Clause License\nRedistribution and use in source and binary forms, with or without modification, are permitted.\nNeither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.\n';
     expect(detectLicenseFromText(apacheText)?.permissive).toBe(true);
     expect(detectLicenseFromText(bsd3Text)?.permissive).toBe(true);
-    expect(triageLicenseCompliance({ name: 'apache-kit', licenseField: 'Apache-2.0', licenseText: apacheText }).category).toBe('mit-permissive');
-    expect(triageLicenseCompliance({ name: 'bsd3-kit', licenseField: 'BSD-3-Clause', licenseText: bsd3Text }).category).toBe('mit-permissive');
+    expect(
+      triageLicenseCompliance({
+        name: 'apache-kit',
+        licenseField: 'Apache-2.0',
+        licenseText: apacheText,
+      }).category,
+    ).toBe('mit-permissive');
+    expect(
+      triageLicenseCompliance({
+        name: 'bsd3-kit',
+        licenseField: 'BSD-3-Clause',
+        licenseText: bsd3Text,
+      }).category,
+    ).toBe('mit-permissive');
   });
 
   it('R6 H5 regression: fails closed on compound SPDX AND non-permissive, unseen/multilingual riders, extra clauses, and riders past 12,000 chars', () => {
@@ -693,11 +724,17 @@ SOFTWARE.`;
         licenseField: spdx,
         licenseText: fullMit,
       });
-      expect(triaged.category, `Expected non-split fail-closed category for ${spdx}`).not.toBe('split-license');
-      expect(triaged.category, `Expected non-permissive category for ${spdx}`).not.toBe('mit-permissive');
+      expect(triaged.category, `Expected non-split fail-closed category for ${spdx}`).not.toBe(
+        'split-license',
+      );
+      expect(triaged.category, `Expected non-permissive category for ${spdx}`).not.toBe(
+        'mit-permissive',
+      );
       expect(triaged.redistributionAllowed, `redistributionAllowed for ${spdx}`).toBe(false);
       expect(triaged.commercialSaaSAllowed, `commercialSaaSAllowed for ${spdx}`).toBe(false);
-      expect(triaged.selfHostedKitResaleAllowed, `selfHostedKitResaleAllowed for ${spdx}`).toBe(false);
+      expect(triaged.selfHostedKitResaleAllowed, `selfHostedKitResaleAllowed for ${spdx}`).toBe(
+        false,
+      );
     }
 
     // (b) Specific R6 riders + completely novel unknown extra clauses at start OR end MUST fail closed
@@ -713,7 +750,9 @@ SOFTWARE.`;
       const prepended = `${rider}\n\n${fullMit}`;
       for (const variant of [appended, prepended]) {
         const detected = detectLicenseFromText(variant);
-        expect(detected?.permissive, `detectLicenseFromText must fail closed for: ${rider}`).toBe(false);
+        expect(detected?.permissive, `detectLicenseFromText must fail closed for: ${rider}`).toBe(
+          false,
+        );
         const triaged = triageLicenseCompliance({
           name: 'rider-test',
           licenseField: 'MIT',
@@ -736,7 +775,10 @@ SOFTWARE.`;
     const novelRepo = path.join(root, 'novel-modified-mit');
     mkdirSync(novelRepo, { recursive: true });
     writeFileSync(path.join(novelRepo, 'LICENSE'), novelModified, 'utf8');
-    writeFileSync(path.join(novelRepo, 'package.json'), JSON.stringify({ name: 'novel', license: 'MIT' }));
+    writeFileSync(
+      path.join(novelRepo, 'package.json'),
+      JSON.stringify({ name: 'novel', license: 'MIT' }),
+    );
     const novelInspected = inspectRepoLicense(SAMPLE_TARGET, novelRepo);
     expect(novelInspected.classification).toBe('restricted-modified-license');
     expect(novelInspected.redistributionAllowed).toBe(false);
@@ -824,9 +866,13 @@ SOFTWARE.`;
         licenseField: expr,
         licenseText: mitText,
       });
-      expect(triaged.redistributionAllowed, `Expected redistribution blocked for ${expr}`).toBe(false);
+      expect(triaged.redistributionAllowed, `Expected redistribution blocked for ${expr}`).toBe(
+        false,
+      );
       expect(triaged.commercialSaaSAllowed, `Expected SaaS blocked for ${expr}`).toBe(false);
-      expect(triaged.selfHostedKitResaleAllowed, `Expected kit resale blocked for ${expr}`).toBe(false);
+      expect(triaged.selfHostedKitResaleAllowed, `Expected kit resale blocked for ${expr}`).toBe(
+        false,
+      );
 
       const repoDir = path.join(root, expr.replace(/[^a-z0-9]+/gi, '-').toLowerCase());
       mkdirSync(repoDir, { recursive: true });
@@ -840,7 +886,10 @@ SOFTWARE.`;
       expect(repoRes.classification, `Expected restricted repo classification for ${expr}`).toBe(
         'restricted-reference-only',
       );
-      expect(repoRes.redistributionAllowed, `Expected repo redistribution blocked for ${expr}`).toBe(false);
+      expect(
+        repoRes.redistributionAllowed,
+        `Expected repo redistribution blocked for ${expr}`,
+      ).toBe(false);
     }
 
     const llvmRepoDir = path.join(root, 'apache-llvm-exception');
@@ -882,8 +931,16 @@ SOFTWARE.`;
     // 1. Custom "you may not copy" LICENSE + package.json "license": "MIT" MUST fail closed
     const customDir = path.join(root, 'custom-license');
     mkdirSync(customDir, { recursive: true });
-    writeFileSync(path.join(customDir, 'LICENSE'), 'Custom Terms: you may not copy or redistribute this code.\n', 'utf8');
-    writeFileSync(path.join(customDir, 'package.json'), JSON.stringify({ name: 'custom-pkg', license: 'MIT' }), 'utf8');
+    writeFileSync(
+      path.join(customDir, 'LICENSE'),
+      'Custom Terms: you may not copy or redistribute this code.\n',
+      'utf8',
+    );
+    writeFileSync(
+      path.join(customDir, 'package.json'),
+      JSON.stringify({ name: 'custom-pkg', license: 'MIT' }),
+      'utf8',
+    );
     const customRes = inspectRepoLicense(SAMPLE_TARGET, customDir);
     expect(customRes.redistributionAllowed).toBe(false);
     expect(customRes.classification).toBe('unknown-restricted');
@@ -893,7 +950,11 @@ SOFTWARE.`;
     const emptyLicDir = path.join(root, 'empty-license');
     mkdirSync(emptyLicDir, { recursive: true });
     writeFileSync(path.join(emptyLicDir, 'LICENSE'), '   \n\t  ', 'utf8');
-    writeFileSync(path.join(emptyLicDir, 'package.json'), JSON.stringify({ name: 'empty-pkg', license: 'MIT' }), 'utf8');
+    writeFileSync(
+      path.join(emptyLicDir, 'package.json'),
+      JSON.stringify({ name: 'empty-pkg', license: 'MIT' }),
+      'utf8',
+    );
     const emptyLicRes = inspectRepoLicense(SAMPLE_TARGET, emptyLicDir);
     expect(emptyLicRes.redistributionAllowed).toBe(false);
     expect(emptyLicRes.classification).toBe('unknown-restricted');
@@ -902,7 +963,11 @@ SOFTWARE.`;
     // 3. package.json-only "MIT" with ZERO license text files MUST fail closed
     const pkgOnlyDir = path.join(root, 'pkg-only-mit');
     mkdirSync(pkgOnlyDir, { recursive: true });
-    writeFileSync(path.join(pkgOnlyDir, 'package.json'), JSON.stringify({ name: 'pkg-only', license: 'MIT' }), 'utf8');
+    writeFileSync(
+      path.join(pkgOnlyDir, 'package.json'),
+      JSON.stringify({ name: 'pkg-only', license: 'MIT' }),
+      'utf8',
+    );
     const pkgOnlyRes = inspectRepoLicense(SAMPLE_TARGET, pkgOnlyDir);
     expect(pkgOnlyRes.redistributionAllowed).toBe(false);
     expect(pkgOnlyRes.classification).toBe('unknown-restricted');
@@ -917,7 +982,11 @@ SOFTWARE.`;
       'Business Source License 1.1\nAdditional Use Grant: Production use requires a commercial license.\n',
       'utf8',
     );
-    writeFileSync(path.join(buslDir, 'package.json'), JSON.stringify({ name: 'busl-pkg', license: 'MIT' }), 'utf8');
+    writeFileSync(
+      path.join(buslDir, 'package.json'),
+      JSON.stringify({ name: 'busl-pkg', license: 'MIT' }),
+      'utf8',
+    );
     const buslRes = inspectRepoLicense(SAMPLE_TARGET, buslDir);
     expect(buslRes.licenseFilesFound).toContain('LICENSE-BUSL');
     expect(buslRes.licenseFilesFound).toContain('LICENSE-MIT');
@@ -1100,9 +1169,9 @@ SOFTWARE.`;
 
     const escapingRes = inspectRepoLicense(SAMPLE_TARGET, escapingRepo);
     expect(escapingRes.redistributionAllowed).toBe(false);
-    expect(
-      escapingRes.guardRules.notes.some((n) => n.includes('packages/ee/package.json')),
-    ).toBe(true);
+    expect(escapingRes.guardRules.notes.some((n) => n.includes('packages/ee/package.json'))).toBe(
+      true,
+    );
 
     // 2. Dangling symlink packages/ee/package.json -> nonexistent target MUST fail closed
     const danglingRepo = path.join(root, 'dangling-subpkg-manifest');
@@ -1115,8 +1184,8 @@ SOFTWARE.`;
 
     const danglingRes = inspectRepoLicense(SAMPLE_TARGET, danglingRepo);
     expect(danglingRes.redistributionAllowed).toBe(false);
-    expect(
-      danglingRes.guardRules.notes.some((n) => n.includes('packages/ee/package.json')),
-    ).toBe(true);
+    expect(danglingRes.guardRules.notes.some((n) => n.includes('packages/ee/package.json'))).toBe(
+      true,
+    );
   });
 });

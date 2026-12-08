@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -99,9 +99,7 @@ function topoSort(packages) {
   }
 
   if (ordered.length !== packages.length) {
-    const remaining = packages
-      .filter((p) => !ordered.includes(p))
-      .map((p) => p.name);
+    const remaining = packages.filter((p) => !ordered.includes(p)).map((p) => p.name);
     throw new Error(`Circular workspace dependency detected: ${remaining.join(', ')}`);
   }
 

@@ -1,5 +1,8 @@
 export const STUDIO_APP_PACKAGE = '@dss/studio-app';
 
+export { resolveKnowledgeDir, StudioKnowledgeService } from './knowledge-loader.js';
+export { startStudioServer } from './server.js';
+export { StudioStateStore } from './state-store.js';
 export type {
   AiAuditRequestInput,
   ExternalOptInUpdateInput,
@@ -26,9 +29,5 @@ export type {
   StudioSseEvent,
   StudioUndoSnapshot,
 } from './types.js';
-
-export { StudioKnowledgeService, resolveKnowledgeDir } from './knowledge-loader.js';
-export { StudioStateStore } from './state-store.js';
 export { STUDIO_CLIENT_JS } from './ui-client.js';
 export { renderStudioHtml } from './ui-html.js';
-export { startStudioServer } from './server.js';

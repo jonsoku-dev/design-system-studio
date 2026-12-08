@@ -167,7 +167,9 @@ function createIsolatedTempSandbox(): string {
   return dir;
 }
 
-export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): ResolvedRuntimePaths {
+export function resolveRuntimePaths(
+  options: ResolveRuntimePathsOptions = {},
+): ResolvedRuntimePaths {
   const env = options.env ?? process.env;
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const runtimeDir = path.resolve(options.runtimeDir ?? getDefaultRuntimeDir());
@@ -219,7 +221,10 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
     } else {
       workspaceRoot = explicitWs;
     }
-  } else if (env['DSS_WORKSPACE']?.trim() && !isPluginInstallDirectory(env['DSS_WORKSPACE'].trim(), runtimeDir)) {
+  } else if (
+    env['DSS_WORKSPACE']?.trim() &&
+    !isPluginInstallDirectory(env['DSS_WORKSPACE'].trim(), runtimeDir)
+  ) {
     workspaceRoot = path.resolve(env['DSS_WORKSPACE'].trim());
   } else if (cwdIsPluginRoot) {
     const fallbackEnv = findEnvWorkspace();
@@ -264,9 +269,7 @@ export function resolveRuntimePaths(options: ResolveRuntimePathsOptions = {}): R
     path.join(workspaceRoot, 'graph', 'project-graph.json');
 
   const candidateStateDir = path.resolve(
-    options.stateDir ??
-      env['DSS_STATE_DIR'] ??
-      path.join(workspaceRoot, '.dss'),
+    options.stateDir ?? env['DSS_STATE_DIR'] ?? path.join(workspaceRoot, '.dss'),
   );
   let stateDir: string;
   if (isPluginInstallDirectory(candidateStateDir, runtimeDir)) {

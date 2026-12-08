@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import { FailureStore, formatGraphUrn } from '@dss/core-graph';
 import {
   applyApprovalDecision,
@@ -15,6 +14,7 @@ import {
   SeparationOfPowersError,
   type TelemetryEvent,
 } from '@dss/self-improvement';
+import { describe, expect, it } from 'vitest';
 
 describe('Proactive Defect Hunter (Q59), Feature Explorer (Q60), Loop Stoppers (Q63), & FailureStore Reuse (Q65)', () => {
   it('clusters recurring Japanese text overflow failures (Q59) into hypothesis, repro test, isolated patch, cross-locale matrix, and approval report', () => {
@@ -81,7 +81,9 @@ describe('Proactive Defect Hunter (Q59), Feature Explorer (Q60), Loop Stoppers (
     expect(finding.approvalReport.codeDiffSummary.insertions).toBe(0);
     expect(finding.approvalReport.codeDiffSummary.deletions).toBe(0);
     expect(
-      finding.approvalReport.codeDiffSummary.highlights.some((h) => h.startsWith('Planned target:')),
+      finding.approvalReport.codeDiffSummary.highlights.some((h) =>
+        h.startsWith('Planned target:'),
+      ),
     ).toBe(true);
   });
 
@@ -457,24 +459,19 @@ describe('Approval Report State Machine (Q62)', () => {
     }
 
     // Omitted stepRunner respects maxIterations cleanly across multiple recurring defects
-    const multiDefectEvents: TelemetryEvent[] = [
-      'd1',
-      'd1',
-      'd2',
-      'd2',
-      'd3',
-      'd3',
-    ].map((defectKey, idx) => ({
-      id: `evt_${idx}`,
-      signalType: 'visual_regression',
-      timestamp: '2026-12-06T10:00:00Z',
-      scopeId: 'plugin-core',
-      visibility: 'local-only',
-      severity: 'error',
-      outcome: 'failure',
-      defectKey,
-      summary: `Failure ${defectKey}`,
-    }));
+    const multiDefectEvents: TelemetryEvent[] = ['d1', 'd1', 'd2', 'd2', 'd3', 'd3'].map(
+      (defectKey, idx) => ({
+        id: `evt_${idx}`,
+        signalType: 'visual_regression',
+        timestamp: '2026-12-06T10:00:00Z',
+        scopeId: 'plugin-core',
+        visibility: 'local-only',
+        severity: 'error',
+        outcome: 'failure',
+        defectKey,
+        summary: `Failure ${defectKey}`,
+      }),
+    );
     const cappedScan = loop.run({
       config: {
         trigger: 'recurring-issue',
@@ -579,7 +576,11 @@ describe('Approval Report State Machine (Q62)', () => {
   });
 
   it('assigns deterministic content-hashed report IDs and preserves decided reports across re-scans and reordered defects (H1)', () => {
-    const makeDefectEvents = (defectKey: string, summaryPrefix: string, scopeId = 'plugin-core'): TelemetryEvent[] => [
+    const makeDefectEvents = (
+      defectKey: string,
+      summaryPrefix: string,
+      scopeId = 'plugin-core',
+    ): TelemetryEvent[] => [
       {
         id: `ev_${defectKey}_1`,
         signalType: 'visual_regression',
@@ -671,10 +672,7 @@ describe('Approval Report State Machine (Q62)', () => {
     expect(aaaReport.id).toMatch(/^imp_defect_aaa-new-defect_[a-f0-9]{8}$/);
     expect(rescannedWrap.id).toBe(wrapReport.id);
 
-    const merged1 = mergeScannedApprovalReports(
-      [approvedWrap],
-      [aaaReport, rescannedWrap],
-    );
+    const merged1 = mergeScannedApprovalReports([approvedWrap], [aaaReport, rescannedWrap]);
     expect(merged1.merged.size).toBe(2);
     expect(merged1.merged.get(approvedWrap.id)?.status).toBe('approved');
     expect(merged1.merged.get(approvedWrap.id)?.history).toHaveLength(1);
@@ -838,7 +836,9 @@ describe('Approval Report State Machine (Q62)', () => {
     expect(baseReport.contentHash).toBe(baseHash);
 
     // Mutating ANY of action, actors, beforeAfterMetrics, remainingRisks, or evidenceRefs MUST change contentHash
-    expect(computeReportContentHash({ ...baseReport, action: 'major_feature_addition' })).not.toBe(baseHash);
+    expect(computeReportContentHash({ ...baseReport, action: 'major_feature_addition' })).not.toBe(
+      baseHash,
+    );
     expect(
       computeReportContentHash({
         ...baseReport,

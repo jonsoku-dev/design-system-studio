@@ -1,12 +1,9 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
 import type { KnowledgeCatalog } from '@dss/core-graph';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
-  PreferenceIsolationError,
-  PreferenceStore,
-  REFERENCE_TYPES,
   answerInterviewQuestion,
   assertIsolatedScope,
   classifyInputSpecificity,
@@ -16,10 +13,13 @@ import {
   createTypeAndStyleRegistry,
   extractExplicitBrandNameFromPrompt,
   finalizeInterviewToBrief,
+  PreferenceIsolationError,
+  PreferenceStore,
+  type ProjectBrief,
   parseReferences,
+  REFERENCE_TYPES,
   researchDomain,
   slugify,
-  type ProjectBrief,
 } from '../src/index.js';
 
 const tempDirs: string[] = [];
@@ -44,7 +44,9 @@ describe('intake (Q5, Q11-Q14)', () => {
     expect(l1.category).toBe('abstract');
     expect(l1.recommendedMode).toBe('guided');
 
-    const l2 = classifyInputSpecificity('일본의 20대 여성을 대상으로 하는 뷰티 커머스 서비스를 만들 거야.');
+    const l2 = classifyInputSpecificity(
+      '일본의 20대 여성을 대상으로 하는 뷰티 커머스 서비스를 만들 거야.',
+    );
     expect(l2.level).toBe(2);
     expect(l2.category).toBe('service');
     expect(l2.signals.domain).toBe('beauty-commerce');
@@ -110,8 +112,12 @@ describe('intake (Q5, Q11-Q14)', () => {
     expect(
       extractExplicitBrandNameFromPrompt('브랜드명: "K-Ledger Studio" 한국 B2B 정산 디자인 시스템'),
     ).toBe('K-Ledger Studio');
-    expect(extractExplicitBrandNameFromPrompt('Build a B2B SaaS design system for "WCAG"')).toBeUndefined();
-    expect(extractExplicitBrandNameFromPrompt('React 기반 B2B SaaS 디자인 시스템 만들어줘')).toBeUndefined();
+    expect(
+      extractExplicitBrandNameFromPrompt('Build a B2B SaaS design system for "WCAG"'),
+    ).toBeUndefined();
+    expect(
+      extractExplicitBrandNameFromPrompt('React 기반 B2B SaaS 디자인 시스템 만들어줘'),
+    ).toBeUndefined();
 
     const namedSession = createInterviewSession(
       '브랜드명: "K-Ledger Studio" 한국 B2B 정산 디자인 시스템',
@@ -237,7 +243,16 @@ describe('intake (Q5, Q11-Q14)', () => {
       decisions: [],
     };
 
-    const domains = ['healthcare', 'fintech', 'commerce', 'gaming', 'education', 'travel', 'developer-tools', 'general'] as const;
+    const domains = [
+      'healthcare',
+      'fintech',
+      'commerce',
+      'gaming',
+      'education',
+      'travel',
+      'developer-tools',
+      'general',
+    ] as const;
     const reports = domains.map((domain) =>
       researchDomain(
         { projectId: `p-${domain}`, prompt: `${domain} platform`, domain, locale: 'en-US' },
@@ -257,7 +272,12 @@ describe('intake (Q5, Q11-Q14)', () => {
     // Online mode with webFetcher executes external lookup and sets externalNetworkUsed: true
     let fetchedQuery = '';
     const onlineReport = await researchDomain(
-      { projectId: 'health-1', prompt: 'Patient appointment and lab results portal', domain: 'healthcare', locale: 'en-US' },
+      {
+        projectId: 'health-1',
+        prompt: 'Patient appointment and lab results portal',
+        domain: 'healthcare',
+        locale: 'en-US',
+      },
       emptyCatalog,
       {
         offline: false,
@@ -435,9 +455,9 @@ describe('preferences store & cross-project isolation (Q18)', () => {
         context: { userId: 'user-lee', organizationId: 'org-alpha', projectId: 'proj-alpha-1' },
       }),
     ).toHaveLength(3);
-    expect(
-      reloaded.toJSON({ context: { userId: 'user-lee' } }).entries.map((e) => e.id),
-    ).toEqual([p1.id]);
+    expect(reloaded.toJSON({ context: { userId: 'user-lee' } }).entries.map((e) => e.id)).toEqual([
+      p1.id,
+    ]);
 
     // Non-confidential personal entry MUST NOT leak to another user or missing userId
     expect(() => reloaded.get(p1.id, { userId: 'user-other' })).toThrow(PreferenceIsolationError);
@@ -452,7 +472,9 @@ describe('preferences store & cross-project isolation (Q18)', () => {
       confidential: true,
     });
     expect(() => reloaded.get(secretPersonal.id, {})).toThrow(PreferenceIsolationError);
-    expect(() => reloaded.get(secretPersonal.id, { userId: 'user-other' })).toThrow(PreferenceIsolationError);
+    expect(() => reloaded.get(secretPersonal.id, { userId: 'user-other' })).toThrow(
+      PreferenceIsolationError,
+    );
     expect(reloaded.get(secretPersonal.id, { userId: 'user-lee' })?.value).toBe('confidential');
 
     // Cross-owner hijack via upsert on existing id MUST throw PreferenceIsolationError
@@ -510,15 +532,25 @@ describe('preferences store & cross-project isolation (Q18)', () => {
 
     // Cross-organization isolation guard must throw PreferenceIsolationError
     expect(() =>
-      assertIsolatedScope({ userId: 'user-lee', organizationId: 'org-beta', projectId: 'proj-beta-1' }, orgA),
+      assertIsolatedScope(
+        { userId: 'user-lee', organizationId: 'org-beta', projectId: 'proj-beta-1' },
+        orgA,
+      ),
     ).toThrow(PreferenceIsolationError);
 
     expect(() =>
-      reloaded.get(orgA.id, { userId: 'user-lee', organizationId: 'org-beta', projectId: 'proj-beta-1' }),
+      reloaded.get(orgA.id, {
+        userId: 'user-lee',
+        organizationId: 'org-beta',
+        projectId: 'proj-beta-1',
+      }),
     ).toThrow(PreferenceIsolationError);
 
     expect(() =>
-      assertIsolatedScope({ userId: 'user-lee', organizationId: 'org-alpha', projectId: 'proj-alpha-2' }, projA),
+      assertIsolatedScope(
+        { userId: 'user-lee', organizationId: 'org-alpha', projectId: 'proj-alpha-2' },
+        projA,
+      ),
     ).toThrow(PreferenceIsolationError);
 
     // Delete works for owner
@@ -574,7 +606,9 @@ describe('M19 multi-turn interview systemName preservation', () => {
     expect(session.classification.signals.locale).toBe('ko-KR');
 
     const firstQ = session.questions[0];
-    const answered = firstQ ? answerInterviewQuestion(session, firstQ.id, 'High-Density Precision') : session;
+    const answered = firstQ
+      ? answerInterviewQuestion(session, firstQ.id, 'High-Density Precision')
+      : session;
     expect(answered.systemName).toBe('K-Ledger Studio');
 
     const brief = finalizeInterviewToBrief(answered);

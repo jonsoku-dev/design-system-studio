@@ -82,11 +82,9 @@ export interface ConsistencyCheckOptions {
 
 const AUTO_START_REGEX = /^<!--\s*dss:auto:start:([a-zA-Z0-9._:-]+)\s*-->$/;
 const AUTO_END_REGEX = /^<!--\s*dss:auto:end:([a-zA-Z0-9._:-]+)\s*-->$/;
-const AUTO_MARKER_INLINE_REGEX =
-  /<!--(\s*dss:auto:(?:start|end):[a-zA-Z0-9._:-]+\s*)-->/g;
+const AUTO_MARKER_INLINE_REGEX = /<!--(\s*dss:auto:(?:start|end):[a-zA-Z0-9._:-]+\s*)-->/g;
 const REVIEW_FLAG_REGEX = /<!--\s*dss:review-required:[^>]*-->/;
-const YAML_FRONTMATTER_REGEX =
-  /^---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
+const YAML_FRONTMATTER_REGEX = /^---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
 
 interface FenceState {
   char: '`' | '~';
@@ -135,9 +133,7 @@ function sanitizeGuardedBlockBody(body: string): string {
       continue;
     }
 
-    sanitizedLines.push(
-      line.replace(AUTO_MARKER_INLINE_REGEX, '&lt;!--$1--&gt;'),
-    );
+    sanitizedLines.push(line.replace(AUTO_MARKER_INLINE_REGEX, '&lt;!--$1--&gt;'));
   }
 
   // Prevent an unclosed fence inside replacement text from swallowing the real end marker
@@ -354,10 +350,7 @@ interface ParsedSemver {
 }
 
 function tryParseSemver(value: string): ParsedSemver | null {
-  const match =
-    /^v?(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(
-      value.trim(),
-    );
+  const match = /^v?(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(value.trim());
   if (!match?.[1]) return null;
   const core = match[1].split('.').map((part) => Number.parseInt(part, 10));
   if (core.some((n) => Number.isNaN(n))) return null;

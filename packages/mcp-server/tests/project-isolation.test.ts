@@ -10,20 +10,43 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 /** `full` introduces a project. `short` is the least a later call has to say to mean the same project. */
 const PROJECTS: Array<{ full: Record<string, unknown>; short: Record<string, unknown> }> = [
   {
-    full: { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', systemName: '한결 페이', brief: { visibility: 'private' } },
+    full: {
+      prompt: '정산 서비스',
+      domain: 'fintech',
+      locale: 'ko-KR',
+      systemName: '한결 페이',
+      brief: { visibility: 'private' },
+    },
     short: { systemName: '한결 페이' },
   },
   {
     // The prompt has a name label that reads differently from the stated name.
-    full: { prompt: '브랜드명: 바른 은행 정산 앱', domain: 'fintech', locale: 'ko-KR', systemName: '바른 은행' },
+    full: {
+      prompt: '브랜드명: 바른 은행 정산 앱',
+      domain: 'fintech',
+      locale: 'ko-KR',
+      systemName: '바른 은행',
+    },
     short: { systemName: '바른 은행' },
   },
   {
-    full: { prompt: 'Settlement', domain: 'fintech', locale: 'ko-KR', systemName: 'Acme', brief: { projectId: 'p1' } },
+    full: {
+      prompt: 'Settlement',
+      domain: 'fintech',
+      locale: 'ko-KR',
+      systemName: 'Acme',
+      brief: { projectId: 'p1' },
+    },
     short: { brief: { projectId: 'p1' } },
   },
   {
-    full: { prompt: 'Settlement', domain: 'fintech', locale: 'ko-KR', systemName: 'Acme', brief: { projectId: 'p2' } },
+    full: {
+      prompt: 'Settlement',
+      domain: 'fintech',
+      locale: 'ko-KR',
+      systemName: 'Acme',
+      brief: { projectId: 'p2' },
+    },
     short: { brief: { projectId: 'p2' } },
   },
   {
@@ -82,10 +105,14 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
             ? short
             : { ...short, prompt: 'Make it calmer' };
       introduced.add(project);
-      const generate = async (extra: Record<string, unknown> = {}, stated: Record<string, unknown> = brief) => {
+      const generate = async (
+        extra: Record<string, unknown> = {},
+        stated: Record<string, unknown> = brief,
+      ) => {
         const made = await call('dss_generate_system', { ...stated, scale: 'starter', ...extra });
         if (!firstRevision.has(project)) firstRevision.set(project, made['revision']);
-        if (stated === brief && brief['systemName']) expect(made['systemName']).toBe(full['systemName']);
+        if (stated === brief && brief['systemName'])
+          expect(made['systemName']).toBe(full['systemName']);
         results.set(project, [
           ...(results.get(project) ?? []),
           {
@@ -93,7 +120,10 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
             folder: path.relative(stateDir, made['outputDir']),
             direction: made['appliedDirectionId'],
             visibility: made['spec'].metadata.visibility,
-            tokens: made['spec'].tokens.map((t: { name: string; value: unknown }) => [t.name, t.value]),
+            tokens: made['spec'].tokens.map((t: { name: string; value: unknown }) => [
+              t.name,
+              t.value,
+            ]),
             decisions: made['spec'].decisions.map((d: { title: string }) => d.title),
           },
         ]);
@@ -111,20 +141,35 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
       }
       if (action === 'rollbackToFirst') {
         if (!firstRevision.has(project)) await generate();
-        await call('dss_history_rollback', { action: 'rollback', targetRevision: firstRevision.get(project) });
+        await call('dss_history_rollback', {
+          action: 'rollback',
+          targetRevision: firstRevision.get(project),
+        });
         await call('dss_apply_feedback', { feedback: '좀 더 쫀득하게' });
       }
       if (action === 'edit') {
         await generate();
         await call('dss_apply_feedback', { feedback: '답답해' });
         await call('dss_edit_ssot', {
-          edits: [{ propertyPath: 'tokens.color-brand-primary', value: '#0F4C81', channel: 'studio', rationale: 'Test' }],
+          edits: [
+            {
+              propertyPath: 'tokens.color-brand-primary',
+              value: '#0F4C81',
+              channel: 'studio',
+              rationale: 'Test',
+            },
+          ],
         });
       }
       if (action === 'decide') {
         await generate();
         await call('dss_apply_feedback', { feedback: '좀 더 쫀득하게' });
-        await call('dss_record_decision', { title: 'Keep it', purpose: 'Test', chosen: 'Yes', alternatives: [] });
+        await call('dss_record_decision', {
+          title: 'Keep it',
+          purpose: 'Test',
+          chosen: 'Yes',
+          alternatives: [],
+        });
       }
       if (action === 'evaluate') {
         await generate();
@@ -140,7 +185,8 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
         await call('dss_propose_directions', brief);
         proposed.add(project);
       }
-      if (action === 'pickDirection') await generate(proposed.has(project) ? { directionId: 'direction-b' } : {});
+      if (action === 'pickDirection')
+        await generate(proposed.has(project) ? { directionId: 'direction-b' } : {});
       if (action === 'promptDirection') {
         await call('dss_propose_directions', brief);
         proposed.add(project);
@@ -148,11 +194,17 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
       }
       if (action === 'generateDirection') await generate({ directionId: 'direction-a' });
       if (action === 'directionFeedback') {
-        const { revision } = await call('dss_apply_feedback', { directionId: 'direction-b', feedback: '답답해' });
+        const { revision } = await call('dss_apply_feedback', {
+          directionId: 'direction-b',
+          feedback: '답답해',
+        });
         if (!firstRevision.has(project)) firstRevision.set(project, revision);
       }
       if (action === 'remix') {
-        await call('dss_remix_directions', { atmosphereFrom: 'direction-a', colorsFrom: 'direction-c' });
+        await call('dss_remix_directions', {
+          atmosphereFrom: 'direction-a',
+          colorsFrom: 'direction-c',
+        });
       }
     }
   } finally {
@@ -172,7 +224,14 @@ function randomSteps(seed: number): Step[] {
     action: ACTIONS[next(ACTIONS.length)]!,
     form: FORMS[next(FORMS.length)]!,
   }));
-  return [...steps, ...PROJECTS.map((_, project) => ({ project, action: 'generate' as const, form: 'short' as const }))];
+  return [
+    ...steps,
+    ...PROJECTS.map((_, project) => ({
+      project,
+      action: 'generate' as const,
+      form: 'short' as const,
+    })),
+  ];
 }
 
 describe('project isolation', () => {
@@ -183,9 +242,10 @@ describe('project isolation', () => {
       const shared = await runSession(steps);
       for (const project of shared.keys()) {
         const alone = await runSession(steps.filter((step) => step.project === project));
-        expect(shared.get(project), `seed ${seed}, project ${project}: ${JSON.stringify(steps)}`).toEqual(
-          alone.get(project),
-        );
+        expect(
+          shared.get(project),
+          `seed ${seed}, project ${project}: ${JSON.stringify(steps)}`,
+        ).toEqual(alone.get(project));
       }
     }
   }, 600_000);

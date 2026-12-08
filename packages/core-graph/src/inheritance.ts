@@ -94,9 +94,7 @@ function applyUpstreamSnapshotToBase(
 ): DesignSystemSpec {
   if (!snapshot) return baseSpec;
 
-  const tokenMap = new Map<string, TokenEntry>(
-    baseSpec.tokens.map((t) => [t.id, cloneEntity(t)]),
-  );
+  const tokenMap = new Map<string, TokenEntry>(baseSpec.tokens.map((t) => [t.id, cloneEntity(t)]));
   for (const [tokenId, entry] of Object.entries(snapshot.tokens ?? {})) {
     if (entry === null) {
       tokenMap.delete(tokenId);
@@ -163,9 +161,7 @@ function detectComponentBreakingReasons(
   const reasons: string[] = [];
   if (prev && !next) {
     const referencedByLocal = child.localComponents.some(
-      (c) =>
-        (c.anatomy ?? []).includes(prev.id) ||
-        (c.anatomy ?? []).includes(prev.name),
+      (c) => (c.anatomy ?? []).includes(prev.id) || (c.anatomy ?? []).includes(prev.name),
     );
     const contextTags: string[] = [];
     if (hasOverride) contextTags.push('overridden');
@@ -178,9 +174,7 @@ function detectComponentBreakingReasons(
   if (!prev || !next) return reasons;
 
   if (prev.category !== next.category) {
-    reasons.push(
-      `Component "${prev.id}" category changed (${prev.category} -> ${next.category})`,
-    );
+    reasons.push(`Component "${prev.id}" category changed (${prev.category} -> ${next.category})`);
   }
 
   const nextPropsByName = new Map(next.props.map((p) => [p.name, p]));
@@ -237,9 +231,7 @@ function detectComponentBreakingReasons(
   const childTokenRefs = collectTokenReferenceSet(child);
   for (const prevRef of prev.tokenRefs) {
     if (!nextTokenRefSet.has(prevRef) && childTokenRefs.has(prevRef)) {
-      reasons.push(
-        `Component "${prev.id}" removed locally referenced tokenRef "${prevRef}"`,
-      );
+      reasons.push(`Component "${prev.id}" removed locally referenced tokenRef "${prevRef}"`);
     }
   }
 
@@ -290,10 +282,7 @@ export function resolveEffectiveSpec(
   baseSpec: DesignSystemSpec,
   child: InheritedSystemRecord,
 ): DesignSystemSpec {
-  const effectiveBase = applyUpstreamSnapshotToBase(
-    baseSpec,
-    child.adoptedUpstreamSnapshot,
-  );
+  const effectiveBase = applyUpstreamSnapshotToBase(baseSpec, child.adoptedUpstreamSnapshot);
 
   const tokenMap = new Map<string, TokenEntry>();
   for (const token of effectiveBase.tokens) {
@@ -333,7 +322,10 @@ export function planUpstreamUpdate(
   targetBaseSpec: DesignSystemSpec,
   child: InheritedSystemRecord,
 ): UpstreamUpdatePlan {
-  if (currentBaseSpec.id !== targetBaseSpec.id || currentBaseSpec.id !== child.policy.baseSystemId) {
+  if (
+    currentBaseSpec.id !== targetBaseSpec.id ||
+    currentBaseSpec.id !== child.policy.baseSystemId
+  ) {
     throw new Error(
       `Base system mismatch: expected ${child.policy.baseSystemId}, got ${currentBaseSpec.id} -> ${targetBaseSpec.id}`,
     );
@@ -435,9 +427,7 @@ export function planUpstreamUpdate(
   const safeChanges = allChanges.filter(
     (c) => !c.conflictsWithOverride && !c.isProtected && !c.isBreaking,
   );
-  const conflictingChanges = allChanges.filter(
-    (c) => c.conflictsWithOverride || c.isProtected,
-  );
+  const conflictingChanges = allChanges.filter((c) => c.conflictsWithOverride || c.isProtected);
   const breakingChanges = allChanges.filter((c) => c.isBreaking);
 
   return {
@@ -474,9 +464,7 @@ export function applySelectiveUpdate(
     tokens: { ...(child.adoptedUpstreamSnapshot?.tokens ?? {}) },
     components: { ...(child.adoptedUpstreamSnapshot?.components ?? {}) },
   };
-  const adoptedPathSet = new Set<string>(
-    child.adoptedUpstreamPaths ?? child.appliedUpstreamPaths,
-  );
+  const adoptedPathSet = new Set<string>(child.adoptedUpstreamPaths ?? child.appliedUpstreamPaths);
   const excludedPathSet = new Set<string>(child.excludedUpstreamPaths ?? []);
 
   const appliedPaths: string[] = [];
@@ -491,9 +479,7 @@ export function applySelectiveUpdate(
   );
 
   // Build synthetic base reflecting selective adoption while keeping skipped changes at effectiveCurrentBase
-  const syntheticTokens = new Map(
-    effectiveCurrentBase.tokens.map((t) => [t.id, cloneEntity(t)]),
-  );
+  const syntheticTokens = new Map(effectiveCurrentBase.tokens.map((t) => [t.id, cloneEntity(t)]));
   const syntheticComponents = new Map(
     effectiveCurrentBase.components.map((c) => [c.id, cloneEntity(c)]),
   );
@@ -503,14 +489,10 @@ export function applySelectiveUpdate(
     excludedPathSet.add(change.path);
     if (change.entityType === 'token') {
       nextSnapshot.tokens[change.entityId] =
-        change.beforeValue !== undefined
-          ? cloneEntity(change.beforeValue as TokenEntry)
-          : null;
+        change.beforeValue !== undefined ? cloneEntity(change.beforeValue as TokenEntry) : null;
     } else {
       nextSnapshot.components[change.entityId] =
-        change.beforeValue !== undefined
-          ? cloneEntity(change.beforeValue as ComponentSpec)
-          : null;
+        change.beforeValue !== undefined ? cloneEntity(change.beforeValue as ComponentSpec) : null;
     }
   };
 
@@ -611,9 +593,7 @@ export function applySelectiveUpdate(
     },
     tokenOverrides: nextTokenOverrides,
     componentOverrides: nextComponentOverrides,
-    appliedUpstreamPaths: [
-      ...new Set([...child.appliedUpstreamPaths, ...appliedPaths]),
-    ].sort(),
+    appliedUpstreamPaths: [...new Set([...child.appliedUpstreamPaths, ...appliedPaths])].sort(),
     adoptedUpstreamPaths: [...adoptedPathSet].sort(),
     excludedUpstreamPaths: [...excludedPathSet].sort(),
     adoptedUpstreamSnapshot: nextSnapshot,

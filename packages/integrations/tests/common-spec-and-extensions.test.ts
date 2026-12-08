@@ -1,16 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { formatGraphUrn, type DesignSystemSpec } from '@dss/core-graph';
+import { type DesignSystemSpec, formatGraphUrn } from '@dss/core-graph';
 import {
   COMMON_SPEC_SCHEMA_V1,
   CommonSpecDiscoveryIndex,
   CommonSpecValidationError,
   createCommonSpecEnvelope,
   describeCommonSpecCapabilities,
-  ExternalWebAdapter,
-  ExternalWebStarterAdapter,
   ExtensionConflictError,
   ExtensionExecutionError,
   ExtensionRegistry,
+  ExternalWebAdapter,
+  ExternalWebStarterAdapter,
   LineStarterWebAdapter,
   parseCommonSpecEnvelope,
   registerExternalWebStarterAdapter,
@@ -18,6 +17,7 @@ import {
   sanitizeCssValue,
   validateCommonSpecEnvelope,
 } from '@dss/integrations';
+import { describe, expect, it } from 'vitest';
 
 function makeSampleSpec(): DesignSystemSpec {
   return {
@@ -81,7 +81,9 @@ function makeSampleSpec(): DesignSystemSpec {
           { name: 'label', type: 'string', required: true },
           { name: 'disabled', type: 'boolean', defaultValue: false },
         ],
-        variants: [{ name: 'tone', values: ['primary', 'secondary', 'ghost'], defaultValue: 'primary' }],
+        variants: [
+          { name: 'tone', values: ['primary', 'secondary', 'ghost'], defaultValue: 'primary' },
+        ],
         states: [{ name: 'default' }, { name: 'hover' }, { name: 'disabled' }],
         tokenRefs: ['color.brand.primary', 'radius.control.md'],
         accessibility: {
@@ -209,7 +211,14 @@ describe('Extension SDK & LineStarterWebAdapter (Q9)', () => {
       version: '1.0.0',
       validate: (env) =>
         env.spec.decisions.length === 0
-          ? [{ path: 'spec.decisions', code: 'NO_DECISIONS', message: 'Decisions required', severity: 'error' }]
+          ? [
+              {
+                path: 'spec.decisions',
+                code: 'NO_DECISIONS',
+                message: 'Decisions required',
+                severity: 'error',
+              },
+            ]
           : [],
     });
 
@@ -298,7 +307,12 @@ describe('Extension SDK & LineStarterWebAdapter (Q9)', () => {
       name: 'Healthy Validator',
       version: '1.0.0',
       validate: () => [
-        { path: 'spec', code: 'HEALTHY_RAN', message: 'Still ran after crashes', severity: 'warning' },
+        {
+          path: 'spec',
+          code: 'HEALTHY_RAN',
+          message: 'Still ran after crashes',
+          severity: 'warning',
+        },
       ],
     });
 
@@ -328,8 +342,16 @@ describe('Extension SDK & LineStarterWebAdapter (Q9)', () => {
 
     const valResult = registry.runValidators(envelope);
     expect(valResult.valid).toBe(false);
-    expect(valResult.issues.some((i) => i.code === 'PLUGIN_EXECUTION_ERROR' && i.path.includes('val.crash'))).toBe(true);
-    expect(valResult.issues.some((i) => i.code === 'PLUGIN_EXECUTION_ERROR' && i.path.includes('val.mutator'))).toBe(true);
+    expect(
+      valResult.issues.some(
+        (i) => i.code === 'PLUGIN_EXECUTION_ERROR' && i.path.includes('val.crash'),
+      ),
+    ).toBe(true);
+    expect(
+      valResult.issues.some(
+        (i) => i.code === 'PLUGIN_EXECUTION_ERROR' && i.path.includes('val.mutator'),
+      ),
+    ).toBe(true);
     expect(valResult.issues.some((i) => i.code === 'HEALTHY_RAN')).toBe(true);
 
     // Live envelope and checksum remain completely intact

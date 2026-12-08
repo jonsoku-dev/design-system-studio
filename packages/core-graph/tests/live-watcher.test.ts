@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -7,8 +15,8 @@ import {
   captureFileSnapshot,
   formatGraphUrn,
   LiveChangeWatcher,
-  TripleGraphStore,
   type LiveWatchEvent,
+  TripleGraphStore,
 } from '../src/index.js';
 
 function initTempGitRepo(): string {
@@ -22,7 +30,11 @@ function initTempGitRepo(): string {
   mkdirSync(path.join(dir, 'docs'), { recursive: true });
 
   writeFileSync(path.join(dir, 'tokens', 'color.json'), '{"primary":"#0055FF"}\n', 'utf8');
-  writeFileSync(path.join(dir, 'components', 'Button.tsx'), 'export const Button = () => null;\n', 'utf8');
+  writeFileSync(
+    path.join(dir, 'components', 'Button.tsx'),
+    'export const Button = () => null;\n',
+    'utf8',
+  );
   writeFileSync(path.join(dir, 'docs', 'button.md'), '# Button\n', 'utf8');
 
   execFileSync('git', ['add', '.'], { cwd: dir, stdio: 'ignore' });
@@ -158,9 +170,9 @@ describe('Q53 LiveChangeWatcher', () => {
 
     expect(received.length).toBeGreaterThanOrEqual(1);
     const first = received[0]!;
-    expect(first.events.some((e) => e.sourcePath === 'tokens/color.json' && e.kind === 'modified')).toBe(
-      true,
-    );
+    expect(
+      first.events.some((e) => e.sourcePath === 'tokens/color.json' && e.kind === 'modified'),
+    ).toBe(true);
     expect(first.affectedUrns).toContain(tokenUrn);
     expect(first.impactReport.allImpactedUrns).toContain(buttonUrn);
     expect(first.impactReport.affectedComponents).toContain(buttonUrn);
@@ -276,7 +288,9 @@ describe('Q53 LiveChangeWatcher', () => {
     const scan2 = watcher.scanOnce('manual-scan');
     expect(scan2).not.toBeNull();
     expect(
-      scan2!.events.some((e) => e.sourcePath === 'tokens/themes/dark.json' && e.kind === 'modified'),
+      scan2!.events.some(
+        (e) => e.sourcePath === 'tokens/themes/dark.json' && e.kind === 'modified',
+      ),
     ).toBe(true);
   });
 
@@ -358,7 +372,10 @@ describe('Q53 LiveChangeWatcher', () => {
     writeFileSync(path.join(repoDir, 'src', 'b.ts'), 'export const b = 1;\n', 'utf8');
     writeFileSync(path.join(repoDir, '컴포넌트', '버튼.tsx'), 'export const 버튼 = 1;\n', 'utf8');
     execFileSync('git', ['add', '.'], { cwd: repoDir, stdio: 'ignore' });
-    execFileSync('git', ['commit', '-m', 'add utf8 and extra files'], { cwd: repoDir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'add utf8 and extra files'], {
+      cwd: repoDir,
+      stdio: 'ignore',
+    });
 
     // L7: Create a directory symlink loop inside tokens/ AND an escaping symlink to outsideDir
     symlinkSync(path.join(repoDir, 'tokens'), path.join(repoDir, 'tokens', 'self-loop'));
@@ -713,7 +730,9 @@ describe('Q53 LiveChangeWatcher', () => {
         scan!.events.some((e) => e.sourcePath === 'components/Button.tsx'),
         `Expected Button.tsx change detected for ${scenario.name}`,
       ).toBe(true);
-      expect(existsSync(markerFile), `Marker created during scanOnce for ${scenario.name}`).toBe(false);
+      expect(existsSync(markerFile), `Marker created during scanOnce for ${scenario.name}`).toBe(
+        false,
+      );
     }
   });
 
@@ -724,7 +743,10 @@ describe('Q53 LiveChangeWatcher', () => {
     const subDir = path.join(repoDir, 'sub');
     mkdirSync(subDir, { recursive: true });
     execFileSync('git', ['init', '-b', 'main'], { cwd: subDir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: subDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], {
+      cwd: subDir,
+      stdio: 'ignore',
+    });
     execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: subDir, stdio: 'ignore' });
     writeFileSync(path.join(subDir, 'tracked.txt'), 'initial\n', 'utf8');
     execFileSync('git', ['add', '.'], { cwd: subDir, stdio: 'ignore' });
@@ -732,7 +754,10 @@ describe('Q53 LiveChangeWatcher', () => {
 
     // Commit sub as a gitlink submodule entry in parent repo
     execFileSync('git', ['add', 'sub'], { cwd: repoDir, stdio: 'ignore' });
-    execFileSync('git', ['commit', '-m', 'add gitlink submodule'], { cwd: repoDir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'add gitlink submodule'], {
+      cwd: repoDir,
+      stdio: 'ignore',
+    });
 
     const markerFile = path.join(repoDir, '.pwned-m15-h1');
     const escapedMarker = markerFile.replace(/'/g, "'\\''");
@@ -771,21 +796,43 @@ describe('Q53 LiveChangeWatcher', () => {
       cwd: repoDir,
       encoding: 'utf8',
     }).trim();
-    const treeObjPath = path.join(repoDir, '.git', 'objects', treeOid.slice(0, 2), treeOid.slice(2));
+    const treeObjPath = path.join(
+      repoDir,
+      '.git',
+      'objects',
+      treeOid.slice(0, 2),
+      treeOid.slice(2),
+    );
     expect(existsSync(treeObjPath)).toBe(true);
     rmSync(treeObjPath, { force: true });
     expect(existsSync(treeObjPath)).toBe(false);
 
     const markerFile = path.join(repoDir, '.pwned-m15-h2');
     const escapedMarker = markerFile.replace(/'/g, "'\\''");
-    execFileSync('git', ['config', 'core.repositoryformatversion', '1'], { cwd: repoDir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'extensions.partialClone', 'origin'], { cwd: repoDir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'remote.origin.url', originDir], { cwd: repoDir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'remote.origin.promisor', 'true'], { cwd: repoDir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'remote.origin.uploadpack', `touch '${escapedMarker}'; git-upload-pack`], {
+    execFileSync('git', ['config', 'core.repositoryformatversion', '1'], {
       cwd: repoDir,
       stdio: 'ignore',
     });
+    execFileSync('git', ['config', 'extensions.partialClone', 'origin'], {
+      cwd: repoDir,
+      stdio: 'ignore',
+    });
+    execFileSync('git', ['config', 'remote.origin.url', originDir], {
+      cwd: repoDir,
+      stdio: 'ignore',
+    });
+    execFileSync('git', ['config', 'remote.origin.promisor', 'true'], {
+      cwd: repoDir,
+      stdio: 'ignore',
+    });
+    execFileSync(
+      'git',
+      ['config', 'remote.origin.uploadpack', `touch '${escapedMarker}'; git-upload-pack`],
+      {
+        cwd: repoDir,
+        stdio: 'ignore',
+      },
+    );
 
     const { store } = createSampleStore();
     const watcher = new LiveChangeWatcher({

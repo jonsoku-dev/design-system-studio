@@ -1,22 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import {
-  existsSync,
-  lstatSync,
-  readdirSync,
-  statSync,
-  watch,
-  type FSWatcher,
-} from 'node:fs';
+import { existsSync, type FSWatcher, lstatSync, readdirSync, statSync, watch } from 'node:fs';
 import path from 'node:path';
 import {
+  type ChangeChannel,
   ChangeDetector,
+  type ChangeEvent,
+  type ChangeKind,
   captureFileSnapshot,
   hashFile,
   resolveContainedRealPath,
   resolveRealRoot,
-  type ChangeChannel,
-  type ChangeEvent,
-  type ChangeKind,
 } from './change-detector.js';
 import type { GraphUrn } from './contracts.js';
 import type { TripleGraphStore } from './graph-store.js';
@@ -195,7 +188,12 @@ function safeCollectDirs(
     const childFull = path.join(fullPath, name);
     try {
       const childReal = resolveContainedRealPath(realRoot, childFull);
-      if (childReal && childReal !== realRoot && !visitedRealDirs.has(childReal) && statSync(childReal).isDirectory()) {
+      if (
+        childReal &&
+        childReal !== realRoot &&
+        !visitedRealDirs.has(childReal) &&
+        statSync(childReal).isDirectory()
+      ) {
         safeCollectDirs(
           rootDir,
           path.relative(rootDir, childFull),
@@ -564,7 +562,13 @@ export class LiveChangeWatcher {
     try {
       const output = execFileSync(
         'git',
-        buildHardenedGitExecArgs(['status', '--porcelain', '-z', '-uall', '--ignore-submodules=all']),
+        buildHardenedGitExecArgs([
+          'status',
+          '--porcelain',
+          '-z',
+          '-uall',
+          '--ignore-submodules=all',
+        ]),
         {
           cwd: this.rootDir,
           env: safeEnv,
@@ -701,15 +705,11 @@ export class LiveChangeWatcher {
 
     const prevTrackedHashes = this.previousFileHashes;
     const currentFileHashes = captureFileSnapshot(this.rootDir, [...this.trackedPaths]);
-    const fileEvents = this.changeDetector.detectFileChanges(
-      prevTrackedHashes,
-      currentFileHashes,
-      {
-        actor: this.actor,
-        timestamp: nowIso,
-        store: this.graphStore,
-      },
-    );
+    const fileEvents = this.changeDetector.detectFileChanges(prevTrackedHashes, currentFileHashes, {
+      actor: this.actor,
+      timestamp: nowIso,
+      store: this.graphStore,
+    });
     this.previousFileHashes = currentFileHashes;
 
     const events: ChangeEvent[] = [...fileEvents];
@@ -931,8 +931,7 @@ export class LiveChangeWatcher {
     // are deduplicated by canonical realpath before any subdirectory recursion.
     const shouldWatchRootDirectly =
       existsSync(this.rootDir) &&
-      (this.watchPaths.length === 0 ||
-        this.watchPaths.some((p) => p === '' || p === '.'));
+      (this.watchPaths.length === 0 || this.watchPaths.some((p) => p === '' || p === '.'));
     if (shouldWatchRootDirectly) {
       dirs.add(this.rootDir);
     }
@@ -955,7 +954,14 @@ export class LiveChangeWatcher {
           try {
             const childReal = resolveContainedRealPath(realRoot, childFull);
             if (childReal && !visitedRealDirs.has(childReal) && statSync(childReal).isDirectory()) {
-              safeCollectDirs(this.rootDir, name, dirs, visitedRealDirs, realRoot, this.maxWatchedDirs);
+              safeCollectDirs(
+                this.rootDir,
+                name,
+                dirs,
+                visitedRealDirs,
+                realRoot,
+                this.maxWatchedDirs,
+              );
             }
           } catch {
             // Ignore transient entries
@@ -1027,15 +1033,18 @@ export class LiveChangeWatcher {
     if (this.debounceTimer !== null) {
       clearTimeout(this.debounceTimer);
     }
-    this.debounceTimer = setTimeout(() => {
-      this.debounceTimer = null;
-      if (!this.running) return;
-      try {
-        this.scanOnce('fs-watch');
-      } catch {
-        // Ignore transient filesystem errors during debounced fs.watch scan
-      }
-    }, Math.max(0, this.debounceMs));
+    this.debounceTimer = setTimeout(
+      () => {
+        this.debounceTimer = null;
+        if (!this.running) return;
+        try {
+          this.scanOnce('fs-watch');
+        } catch {
+          // Ignore transient filesystem errors during debounced fs.watch scan
+        }
+      },
+      Math.max(0, this.debounceMs),
+    );
   }
 
   private syncDirectoryWatchers(): void {

@@ -1,5 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -9,24 +18,27 @@ import {
   DEFAULT_COORDINATOR_NAME,
   DEFAULT_REVIEW_MODEL,
   DEFAULT_WORKER_MODEL,
+  type GovernanceActorRecord,
   GovernanceTamperError,
   InMemoryApprovalQueue,
   isForbiddenReviewSnapshotPath,
   renderGovernanceAuditMarkdown,
   runIsolatedWorktreeExperiment,
   runMultiVersionCohortEvaluation,
-  sanitizeWorkspacePath,
   SCHEDULER_TRIGGERS,
   SeparationOfPowersError,
+  sanitizeWorkspacePath,
   TelemetryStore,
   TriggerScheduler,
-  type GovernanceActorRecord,
 } from '../src/index.js';
 
 function createTempGitRepo(): string {
   const repoDir = mkdtempSync(path.join(os.tmpdir(), 'dss-selfimp-wt-'));
   execFileSync('git', ['init', '-b', 'main'], { cwd: repoDir, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: repoDir, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], {
+    cwd: repoDir,
+    stdio: 'ignore',
+  });
   execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: repoDir, stdio: 'ignore' });
   mkdirSync(path.join(repoDir, 'src'), { recursive: true });
   writeFileSync(
@@ -220,9 +232,9 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
           (m) => m.label === 'Tests executed on host' && m.after === 'SKIPPED (dry-run only)',
         ),
       ).toBe(true);
-      expect(
-        dryRes.approvalReport.evidenceRefs.every((e) => !e.summary.includes('exited 0')),
-      ).toBe(true);
+      expect(dryRes.approvalReport.evidenceRefs.every((e) => !e.summary.includes('exited 0'))).toBe(
+        true,
+      );
       expect(dryRes.cleanedUp).toBe(true);
       expect(existsSync(markerPath)).toBe(false);
 
@@ -343,7 +355,10 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         'utf8',
       );
       execFileSync('git', ['add', '.'], { cwd: repoDir, stdio: 'ignore' });
-      execFileSync('git', ['commit', '-m', 'add protected governance file'], { cwd: repoDir, stdio: 'ignore' });
+      execFileSync('git', ['commit', '-m', 'add protected governance file'], {
+        cwd: repoDir,
+        stdio: 'ignore',
+      });
 
       // L5: Install an executable post-checkout hook; worktree dry-run MUST NOT execute it!
       const hookPath = path.join(repoDir, '.git', 'hooks', 'post-checkout');
@@ -649,22 +664,16 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       const existingConfig = readFileSync(gitConfigPath, 'utf8');
       writeFileSync(
         gitConfigPath,
-        [
-          existingConfig,
-          '[includeIf "gitdir:**/worktrees/**"]',
-          '\tpath = worktree-evil.cfg',
-        ].join('\n') + '\n',
+        [existingConfig, '[includeIf "gitdir:**/worktrees/**"]', '\tpath = worktree-evil.cfg'].join(
+          '\n',
+        ) + '\n',
         'utf8',
       );
 
       const hooksDir = path.join(gitDir, 'hooks');
       mkdirSync(hooksDir, { recursive: true });
       const postCheckoutHook = path.join(hooksDir, 'post-checkout');
-      writeFileSync(
-        postCheckoutHook,
-        `#!/bin/sh\ntouch ${JSON.stringify(hookMarker)}\n`,
-        'utf8',
-      );
+      writeFileSync(postCheckoutHook, `#!/bin/sh\ntouch ${JSON.stringify(hookMarker)}\n`, 'utf8');
       chmodSync(postCheckoutHook, 0o755);
 
       const dryRes = runIsolatedWorktreeExperiment({
@@ -700,9 +709,9 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       expect(result.passed).toBe(true);
       expect(result.executionMode).toBe('unsandboxed-executed');
       expect(result.commitReadySummary).toContain('UNSANDBOXED');
-      expect(
-        result.approvalReport.remainingRisks.some((risk) => /UNSANDBOXED/i.test(risk)),
-      ).toBe(true);
+      expect(result.approvalReport.remainingRisks.some((risk) => /UNSANDBOXED/i.test(risk))).toBe(
+        true,
+      );
     });
 
     it('M17 R10 L1 regression: reports unsandboxed-executed when caller passes option flags after --test while keeping plain test paths sandboxed-executed', () => {
@@ -919,9 +928,24 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       const historyFilePath = path.join(tmpDir, 'cohort-history.json');
 
       const tasks = [
-        { id: 't1-fintech-ko', title: 'Korean fintech transfer screen', locale: 'ko-KR', domain: 'fintech' },
-        { id: 't2-beauty-ja', title: 'Japanese beauty PDP', locale: 'ja-JP', domain: 'beauty-commerce' },
-        { id: 't3-saas-en', title: 'Enterprise analytics dashboard', locale: 'en-US', domain: 'b2b-saas' },
+        {
+          id: 't1-fintech-ko',
+          title: 'Korean fintech transfer screen',
+          locale: 'ko-KR',
+          domain: 'fintech',
+        },
+        {
+          id: 't2-beauty-ja',
+          title: 'Japanese beauty PDP',
+          locale: 'ja-JP',
+          domain: 'beauty-commerce',
+        },
+        {
+          id: 't3-saas-en',
+          title: 'Enterprise analytics dashboard',
+          locale: 'en-US',
+          domain: 'b2b-saas',
+        },
       ];
 
       const report = await runMultiVersionCohortEvaluation({
@@ -997,11 +1021,23 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         versions: [
           {
             version: '2.0.0',
-            profile: { passed: true, blindEvalScore: 80, a11yScore: 90, humanInterventions: 3, costUnits: 15 },
+            profile: {
+              passed: true,
+              blindEvalScore: 80,
+              a11yScore: 90,
+              humanInterventions: 3,
+              costUnits: 15,
+            },
           },
           {
             version: '2.1.0',
-            profile: { passed: true, blindEvalScore: 92, a11yScore: 96, humanInterventions: 1, costUnits: 10 },
+            profile: {
+              passed: true,
+              blindEvalScore: 92,
+              a11yScore: 96,
+              humanInterventions: 1,
+              costUnits: 10,
+            },
           },
         ],
       });
@@ -1050,7 +1086,8 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
             taskId: 'task_1',
             agent: DEFAULT_WORKER_MODEL,
             state: 'succeeded',
-            workspace: 'uuid::/Users/alice/orca/workspaces/design-system-studio/m1-foundation-graph',
+            workspace:
+              'uuid::/Users/alice/orca/workspaces/design-system-studio/m1-foundation-graph',
           },
           {
             dispatchId: 'ctx_rev',

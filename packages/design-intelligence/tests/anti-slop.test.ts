@@ -4,10 +4,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ANTI_SLOP_CHECKS,
+  type AntiSlopEvidenceInput,
   ARCHETYPE_PROFILES,
   auditAntiSlop,
   calculateContrastRatio,
   calculateRawContrastRatio,
+  type DesignArchetypeId,
   fixAntiSlopIssues,
   generateBrandIdentity,
   generateDesignMd,
@@ -17,12 +19,10 @@ import {
   generateTailwindV4ThemeCss,
   generateThreeDirections,
   inspectSkillInstallRisk,
+  type ProjectBrief,
   selectArchetypesForDomain,
   solveAccessibleColorPair,
   validateDesignMd,
-  type AntiSlopEvidenceInput,
-  type DesignArchetypeId,
-  type ProjectBrief,
 } from '../src/index.js';
 
 const tempDirs: string[] = [];
@@ -128,9 +128,15 @@ describe('Anti-Slop Direction Engine, WCAG 2.2 Solver, Tailwind v4 & 67-Check Co
         locale: 'en-US',
       });
       expect(calculateContrastRatio(brand.palette.ink, brand.palette.surface)?.passesAA).toBe(true);
-      expect(calculateContrastRatio(brand.palette.inkMuted, brand.palette.surface)?.passesAA).toBe(true);
-      expect(calculateContrastRatio(brand.palette.onPrimary, brand.palette.primary)?.passesAA).toBe(true);
-      expect(calculateContrastRatio(brand.palette.primary, brand.palette.surface)?.passesAALarge).toBe(true);
+      expect(calculateContrastRatio(brand.palette.inkMuted, brand.palette.surface)?.passesAA).toBe(
+        true,
+      );
+      expect(calculateContrastRatio(brand.palette.onPrimary, brand.palette.primary)?.passesAA).toBe(
+        true,
+      );
+      expect(
+        calculateContrastRatio(brand.palette.primary, brand.palette.surface)?.passesAALarge,
+      ).toBe(true);
     }
   });
 
@@ -152,7 +158,10 @@ describe('Anti-Slop Direction Engine, WCAG 2.2 Solver, Tailwind v4 & 67-Check Co
       locale: 'en-US',
     };
     const dirs = generateThreeDirections({ brief });
-    const bundle = generateDesignSystemBundle({ brief, chosenDirection: dirs[0], distribution: 'source-copy' }, outDir);
+    const bundle = generateDesignSystemBundle(
+      { brief, chosenDirection: dirs[0], distribution: 'source-copy' },
+      outDir,
+    );
 
     const designMd = readFileSync(path.join(outDir, 'DESIGN.md'), 'utf8');
     const validated = validateDesignMd(designMd);
@@ -242,7 +251,9 @@ describe('Anti-Slop Direction Engine, WCAG 2.2 Solver, Tailwind v4 & 67-Check Co
     expect(bundle.antiSlopAudit.verdict).toBe('INCOMPLETE');
 
     // Supply complete browser & visual evidence across all 42 evidence checks -> honest PASS
-    const evidenceIds = ANTI_SLOP_CHECKS.filter((c) => c.automation === 'evidence').map((c) => c.id);
+    const evidenceIds = ANTI_SLOP_CHECKS.filter((c) => c.automation === 'evidence').map(
+      (c) => c.id,
+    );
     const allEvidenceOverrides: NonNullable<AntiSlopEvidenceInput['checkOverrides']> = {};
     for (const id of evidenceIds) {
       if (!id.startsWith('E')) {
@@ -428,7 +439,8 @@ describe('Anti-Slop Direction Engine, WCAG 2.2 Solver, Tailwind v4 & 67-Check Co
     expect(applied.html).not.toContain('floating-orb');
     expect(validateDesignMd(applied.designMd).valid).toBe(true);
     expect(
-      calculateContrastRatio(applied.tokens.body!.foreground, applied.tokens.body!.background)?.passesAA,
+      calculateContrastRatio(applied.tokens.body!.foreground, applied.tokens.body!.background)
+        ?.passesAA,
     ).toBe(true);
   });
 
@@ -527,7 +539,9 @@ describe('Anti-Slop Direction Engine, WCAG 2.2 Solver, Tailwind v4 & 67-Check Co
     const designMd = readFileSync(path.join(outDir, 'DESIGN.md'), 'utf8');
     const css = readFileSync(path.join(outDir, 'tokens/tokens.css'), 'utf8');
 
-    const evidenceIds = ANTI_SLOP_CHECKS.filter((c) => c.automation === 'evidence').map((c) => c.id);
+    const evidenceIds = ANTI_SLOP_CHECKS.filter((c) => c.automation === 'evidence').map(
+      (c) => c.id,
+    );
     const allEvidenceOverrides: NonNullable<AntiSlopEvidenceInput['checkOverrides']> = {};
     for (const id of evidenceIds) {
       if (!id.startsWith('E')) {
@@ -639,7 +653,9 @@ describe('Anti-Slop Direction Engine, WCAG 2.2 Solver, Tailwind v4 & 67-Check Co
       targetRatio: 4.5,
     });
     expect(namedSolved.passesAA).toBe(true);
-    expect(calculateRawContrastRatio(namedSolved.foreground, namedSolved.background)!).toBeGreaterThanOrEqual(4.5);
+    expect(
+      calculateRawContrastRatio(namedSolved.foreground, namedSolved.background)!,
+    ).toBeGreaterThanOrEqual(4.5);
 
     const shortHexSolved = solveAccessibleColorPair({
       foreground: '#777',
@@ -647,7 +663,9 @@ describe('Anti-Slop Direction Engine, WCAG 2.2 Solver, Tailwind v4 & 67-Check Co
       targetRatio: 4.5,
     });
     expect(shortHexSolved.passesAA).toBe(true);
-    expect(calculateRawContrastRatio(shortHexSolved.foreground, shortHexSolved.background)!).toBeGreaterThanOrEqual(4.5);
+    expect(
+      calculateRawContrastRatio(shortHexSolved.foreground, shortHexSolved.background)!,
+    ).toBeGreaterThanOrEqual(4.5);
 
     // M2: Pre-rounding threshold test — find a real color pair with rawRatio in [4.495, 4.5) (rounds to 4.50!)
     let borderlineHex: string | null = null;
@@ -755,7 +773,9 @@ describe('Anti-Slop Direction Engine, WCAG 2.2 Solver, Tailwind v4 & 67-Check Co
     const designMd = readFileSync(path.join(outDir, 'DESIGN.md'), 'utf8');
     const css = readFileSync(path.join(outDir, 'tokens/tokens.css'), 'utf8');
 
-    const evidenceIds = ANTI_SLOP_CHECKS.filter((c) => c.automation === 'evidence').map((c) => c.id);
+    const evidenceIds = ANTI_SLOP_CHECKS.filter((c) => c.automation === 'evidence').map(
+      (c) => c.id,
+    );
     const allPassOverrides: Record<string, { status: 'PASS' | 'N/A' | 'FAIL'; note?: string }> = {};
     for (const id of evidenceIds) {
       if (!id.startsWith('E')) {
@@ -935,8 +955,13 @@ describe('Anti-Slop Direction Engine, WCAG 2.2 Solver, Tailwind v4 & 67-Check Co
     for (const vector of highRiskVectors) {
       const report = inspectSkillInstallRisk(`# Setup\n\`\`\`sh\n${vector}\n\`\`\`\n`);
       expect(report.riskTier, `Expected high risk for vector: ${vector}`).toBe('high');
-      expect(report.requiresHumanApproval, `Expected human approval for vector: ${vector}`).toBe(true);
-      expect(report.findings.some((f) => f.severity === 'high'), `Expected high severity finding for vector: ${vector}`).toBe(true);
+      expect(report.requiresHumanApproval, `Expected human approval for vector: ${vector}`).toBe(
+        true,
+      );
+      expect(
+        report.findings.some((f) => f.severity === 'high'),
+        `Expected high severity finding for vector: ${vector}`,
+      ).toBe(true);
     }
   });
 
@@ -954,7 +979,9 @@ describe('Anti-Slop Direction Engine, WCAG 2.2 Solver, Tailwind v4 & 67-Check Co
     for (const payload of inlineRemoteVectors) {
       const report = inspectSkillInstallRisk(`# Setup\n\`\`\`sh\n${payload}\n\`\`\`\n`);
       expect(report.riskTier, `Expected high risk for payload: ${payload}`).toBe('high');
-      expect(report.requiresHumanApproval, `Expected human approval for payload: ${payload}`).toBe(true);
+      expect(report.requiresHumanApproval, `Expected human approval for payload: ${payload}`).toBe(
+        true,
+      );
       expect(
         report.findings.some((f) => f.code === 'REMOTE_AUTO_FETCH_EXECUTE'),
         `Expected REMOTE_AUTO_FETCH_EXECUTE for payload: ${payload}`,
@@ -977,7 +1004,9 @@ describe('Anti-Slop Direction Engine, WCAG 2.2 Solver, Tailwind v4 & 67-Check Co
     for (const payload of denoHighRiskPayloads) {
       const report = inspectSkillInstallRisk(`# Setup\n\`\`\`sh\n${payload}\n\`\`\`\n`);
       expect(report.riskTier, `Expected high risk for payload: ${payload}`).toBe('high');
-      expect(report.requiresHumanApproval, `Expected human approval for payload: ${payload}`).toBe(true);
+      expect(report.requiresHumanApproval, `Expected human approval for payload: ${payload}`).toBe(
+        true,
+      );
       expect(
         report.findings.some((f) => f.code === 'REMOTE_AUTO_FETCH_EXECUTE'),
         `Expected REMOTE_AUTO_FETCH_EXECUTE for payload: ${payload}`,
@@ -993,7 +1022,8 @@ describe('Anti-Slop Direction Engine, WCAG 2.2 Solver, Tailwind v4 & 67-Check Co
   });
 
   it('S04 allows one status badge per table row but still flags loose badges', () => {
-    const s04 = (html: string) => auditAntiSlop({ html }).checks.find((c) => c.id === 'S04')?.status;
+    const s04 = (html: string) =>
+      auditAntiSlop({ html }).checks.find((c) => c.id === 'S04')?.status;
     const badge = '<span class="badge">Settled</span>';
     const table = (cell: string) =>
       `<main><table><tbody>${`<tr><td>TX</td><td>${cell}</td></tr>`.repeat(12)}</tbody></table></main>`;

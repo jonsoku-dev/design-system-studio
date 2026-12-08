@@ -8,10 +8,7 @@ import type {
 } from '@dss/core-graph';
 import type { BenchmarkCategory } from './types.js';
 
-export type CustomBenchmarkSourceKind =
-  | 'github-repo'
-  | 'local-library'
-  | 'service-reference';
+export type CustomBenchmarkSourceKind = 'github-repo' | 'local-library' | 'service-reference';
 
 export interface CustomBenchmarkRegistrationInput {
   id?: string;
@@ -65,11 +62,7 @@ export class PrivacyIsolationError extends Error {
   }
 }
 
-const VALID_VISIBILITIES: ReadonlySet<string> = new Set([
-  'public',
-  'personal',
-  'private',
-]);
+const VALID_VISIBILITIES: ReadonlySet<string> = new Set(['public', 'personal', 'private']);
 const VALID_SOURCE_KINDS: ReadonlySet<string> = new Set([
   'github-repo',
   'local-library',
@@ -103,9 +96,7 @@ function validateRegistrationInput(input: CustomBenchmarkRegistrationInput): voi
     );
   }
   if (input.sourceKind === 'service-reference' && !/^https?:\/\//.test(input.location)) {
-    throw new Error(
-      `service-reference benchmark "${input.slug}" must use an http(s) URL.`,
-    );
+    throw new Error(`service-reference benchmark "${input.slug}" must use an http(s) URL.`);
   }
   // Enforce Q45: local-library with personal/private visibility must never claim public redistributable by default
   if (input.visibility === 'public' && input.sourceKind === 'local-library') {
@@ -120,9 +111,7 @@ export function assertPublicExportSafe(catalog: KnowledgeCatalog): void {
 
   for (const source of catalog.sources) {
     if (source.visibility !== 'public') {
-      violations.push(
-        `Source "${source.id}" has non-public visibility "${source.visibility}".`,
-      );
+      violations.push(`Source "${source.id}" has non-public visibility "${source.visibility}".`);
     }
     if (source.kind === 'internal-library') {
       violations.push(
@@ -133,9 +122,7 @@ export function assertPublicExportSafe(catalog: KnowledgeCatalog): void {
 
   for (const pattern of [...catalog.patterns, ...catalog.antiPatterns]) {
     if (pattern.visibility !== 'public') {
-      violations.push(
-        `Pattern "${pattern.id}" has non-public visibility "${pattern.visibility}".`,
-      );
+      violations.push(`Pattern "${pattern.id}" has non-public visibility "${pattern.visibility}".`);
     }
   }
 
@@ -199,9 +186,7 @@ export class CustomBenchmarkRegistry {
         entries: [],
       };
     }
-    const parsed = JSON.parse(
-      readFileSync(filePath, 'utf8'),
-    ) as VisibilityPartitionDocument;
+    const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as VisibilityPartitionDocument;
     return {
       version: parsed.version ?? '1.0.0',
       visibility,
@@ -265,7 +250,8 @@ export class CustomBenchmarkRegistry {
       slug: input.slug,
       name: input.name.trim(),
       sourceKind: input.sourceKind,
-      category: input.category ?? (input.sourceKind === 'service-reference' ? 'product' : 'component'),
+      category:
+        input.category ?? (input.sourceKind === 'service-reference' ? 'product' : 'component'),
       location: input.location.trim(),
       visibility: input.visibility,
       license:
@@ -275,8 +261,7 @@ export class CustomBenchmarkRegistry {
           : input.sourceKind === 'service-reference'
             ? 'Service Reference Terms (Non-Redistributable)'
             : 'Unverified'),
-      redistributable:
-        input.visibility === 'public' ? defaultRedistributable : false,
+      redistributable: input.visibility === 'public' ? defaultRedistributable : false,
       notes: input.notes,
       focusAreas: [...(input.focusAreas ?? [])],
       tags: [...new Set(input.tags ?? [])].sort(),
@@ -296,7 +281,9 @@ export class CustomBenchmarkRegistry {
     return entry;
   }
 
-  list(visibilities: readonly KnowledgeVisibility[] = ['public', 'personal', 'private']): CustomBenchmarkEntry[] {
+  list(
+    visibilities: readonly KnowledgeVisibility[] = ['public', 'personal', 'private'],
+  ): CustomBenchmarkEntry[] {
     const results: CustomBenchmarkEntry[] = [];
     for (const vis of visibilities) {
       results.push(...this.readPartition(vis).entries);
@@ -316,9 +303,7 @@ export class CustomBenchmarkRegistry {
     return true;
   }
 
-  toPublicSourcesAndPatterns(
-    entries?: readonly CustomBenchmarkEntry[],
-  ): {
+  toPublicSourcesAndPatterns(entries?: readonly CustomBenchmarkEntry[]): {
     sources: BenchmarkSourceSummary[];
     patterns: KnowledgePatternEntry[];
   } {
@@ -344,9 +329,7 @@ export class CustomBenchmarkRegistry {
       summary: entry.notes,
     }));
 
-    const patterns: KnowledgePatternEntry[] = targetEntries.flatMap(
-      (entry) => entry.patterns,
-    );
+    const patterns: KnowledgePatternEntry[] = targetEntries.flatMap((entry) => entry.patterns);
 
     return { sources, patterns };
   }
@@ -362,10 +345,7 @@ export class CustomBenchmarkRegistry {
     const merged: KnowledgeCatalog = {
       ...baseCatalog,
       sources: [...baseCatalog.sources, ...sources],
-      patterns: [
-        ...baseCatalog.patterns,
-        ...patterns.filter((p) => p.category !== 'anti-pattern'),
-      ],
+      patterns: [...baseCatalog.patterns, ...patterns.filter((p) => p.category !== 'anti-pattern')],
       antiPatterns: [
         ...baseCatalog.antiPatterns,
         ...patterns.filter((p) => p.category === 'anti-pattern'),

@@ -103,8 +103,7 @@ function renderVerificationReport({
 }) {
   const claude = manifest.archives.claude;
   const codex = manifest.archives.codex;
-  const totalVisualCaptures =
-    studioReport.screenshots.length + renderEvalReport.screenshots.length;
+  const totalVisualCaptures = studioReport.screenshots.length + renderEvalReport.screenshots.length;
   const studioPassedCount = Array.isArray(studioReport.assertions)
     ? studioReport.assertions.filter((a) => a.passed !== false).length
     : Number(studioReport.passedAssertions ?? studioReport.totalAssertions ?? 0);
@@ -120,11 +119,17 @@ function renderVerificationReport({
     .join('\n');
 
   const claudeHostRows = hostsReport.sectionA_realHostRecognition.claude.commands
-    .map((c) => `| \`${c.label}\` | \`${c.exitCode}\` | ${sanitizeMachinePaths(c.summary, tempReportsDir)} |`)
+    .map(
+      (c) =>
+        `| \`${c.label}\` | \`${c.exitCode}\` | ${sanitizeMachinePaths(c.summary, tempReportsDir)} |`,
+    )
     .join('\n');
 
   const codexHostRows = hostsReport.sectionA_realHostRecognition.codex.commands
-    .map((c) => `| \`${c.label}\` | \`${c.exitCode}\` | ${sanitizeMachinePaths(c.summary, tempReportsDir)} |`)
+    .map(
+      (c) =>
+        `| \`${c.label}\` | \`${c.exitCode}\` | ${sanitizeMachinePaths(c.summary, tempReportsDir)} |`,
+    )
     .join('\n');
 
   const studioAssertionRows = studioReport.assertions
@@ -340,7 +345,9 @@ async function main() {
     (process.env['DSS_BENCHMARK_WORKSPACE']
       ? path.resolve(process.env['DSS_BENCHMARK_WORKSPACE'])
       : path.join(rootDir, '.benchmark-workspace'));
-  const hasUpstreamWorkspace = existsSync(path.join(benchmarkWorkspaceDir, 'radix-primitives', '.git'));
+  const hasUpstreamWorkspace = existsSync(
+    path.join(benchmarkWorkspaceDir, 'radix-primitives', '.git'),
+  );
 
   try {
     const steps = [];
@@ -418,7 +425,9 @@ async function main() {
     );
 
     const vitestSummary = parseVitestSummary(testStep.stdout);
-    const manifest = JSON.parse(readFileSync(path.join(releaseDistDir, 'RELEASE_MANIFEST.json'), 'utf8'));
+    const manifest = JSON.parse(
+      readFileSync(path.join(releaseDistDir, 'RELEASE_MANIFEST.json'), 'utf8'),
+    );
     const studioReport = JSON.parse(readFileSync(studioReportPath, 'utf8'));
     const consumerReport = JSON.parse(readFileSync(consumerReportPath, 'utf8'));
     const hostsReport = JSON.parse(readFileSync(hostsReportPath, 'utf8'));
@@ -443,7 +452,9 @@ async function main() {
     });
 
     if (/\/Users\/|\/private\/var\/|\/var\/folders\//i.test(reportMd)) {
-      throw new Error('Leak guard failed: VERIFICATION_REPORT.md contains an unsanitized machine-local path.');
+      throw new Error(
+        'Leak guard failed: VERIFICATION_REPORT.md contains an unsanitized machine-local path.',
+      );
     }
 
     mkdirSync(releaseDistDir, { recursive: true });

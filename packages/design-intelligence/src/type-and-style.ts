@@ -9,24 +9,11 @@ export type PurposeAxis =
 
 export type StyleModeAxis = 'headless' | 'styled' | 'custom' | (string & {});
 
-export type DistributionAxis =
-  | 'package'
-  | 'source-copy'
-  | 'registry'
-  | (string & {});
+export type DistributionAxis = 'package' | 'source-copy' | 'registry' | (string & {});
 
-export type ExpressionAxis =
-  | 'static'
-  | 'interactive'
-  | 'motion-centric'
-  | (string & {});
+export type ExpressionAxis = 'static' | 'interactive' | 'motion-centric' | (string & {});
 
-export type PlatformAxis =
-  | 'web'
-  | 'mobile'
-  | 'desktop'
-  | 'multi-platform'
-  | (string & {});
+export type PlatformAxis = 'web' | 'mobile' | 'desktop' | 'multi-platform' | (string & {});
 
 export interface DesignSystemMatrix {
   purpose: PurposeAxis;
@@ -60,7 +47,13 @@ export interface StyleVisualGrammar {
   borderWidthPx: number;
   surfaceTreatment: 'matte' | 'paper' | 'crisp' | 'tinted' | 'translucent' | 'dark-hud';
   motionEnergy: 'restrained' | 'natural' | 'expressive' | 'kinetic';
-  colorStrategy: 'monochrome' | 'warm-editorial' | 'high-trust-accent' | 'vibrant-pop' | 'semantic-data' | 'dramatic-contrast';
+  colorStrategy:
+    | 'monochrome'
+    | 'warm-editorial'
+    | 'high-trust-accent'
+    | 'vibrant-pop'
+    | 'semantic-data'
+    | 'dramatic-contrast';
 }
 
 export interface DesignStyleDefinition {
@@ -95,7 +88,8 @@ const BUILTIN_TYPES: readonly DesignSystemTypeDefinition[] = [
   {
     id: 'headless',
     name: 'Headless Primitive System',
-    description: 'Accessible, unstyled behavioral primitives with full keyboard and ARIA compliance.',
+    description:
+      'Accessible, unstyled behavioral primitives with full keyboard and ARIA compliance.',
     matrix: {
       purpose: 'universal',
       style: 'headless',
@@ -111,7 +105,8 @@ const BUILTIN_TYPES: readonly DesignSystemTypeDefinition[] = [
   {
     id: 'component-library',
     name: 'Full Component Library',
-    description: 'Comprehensive styled UI component library packaged for immediate multi-app adoption.',
+    description:
+      'Comprehensive styled UI component library packaged for immediate multi-app adoption.',
     matrix: {
       purpose: 'universal',
       style: 'styled',
@@ -143,7 +138,8 @@ const BUILTIN_TYPES: readonly DesignSystemTypeDefinition[] = [
   {
     id: 'creative-ui',
     name: 'Creative & Motion-Centric UI',
-    description: 'Expressive interactive system emphasizing choreography, micro-interactions, and visual storytelling.',
+    description:
+      'Expressive interactive system emphasizing choreography, micro-interactions, and visual storytelling.',
     matrix: {
       purpose: 'brand',
       style: 'custom',
@@ -151,7 +147,12 @@ const BUILTIN_TYPES: readonly DesignSystemTypeDefinition[] = [
       expression: 'motion-centric',
       platforms: ['web'],
     },
-    capabilities: ['spring-physics', 'choreographed-transitions', 'reduced-motion-safe', 'editorial-layout'],
+    capabilities: [
+      'spring-physics',
+      'choreographed-transitions',
+      'reduced-motion-safe',
+      'editorial-layout',
+    ],
     recommendedFor: ['Brand flagships', 'Campaign sites', 'Interactive portfolios'],
     defaultStyleIds: ['creative', 'editorial'],
     isPreset: true,
@@ -159,7 +160,8 @@ const BUILTIN_TYPES: readonly DesignSystemTypeDefinition[] = [
   {
     id: 'product-system',
     name: 'Product Design System',
-    description: 'End-to-end product system combining brand identity, UX writing, mobile/web ergonomics, and service patterns.',
+    description:
+      'End-to-end product system combining brand identity, UX writing, mobile/web ergonomics, and service patterns.',
     matrix: {
       purpose: 'product-service',
       style: 'styled',
@@ -167,7 +169,13 @@ const BUILTIN_TYPES: readonly DesignSystemTypeDefinition[] = [
       expression: 'interactive',
       platforms: ['web', 'mobile'],
     },
-    capabilities: ['brand-identity', 'ux-writing', 'multi-platform-tokens', 'service-templates', 'wcag-aa'],
+    capabilities: [
+      'brand-identity',
+      'ux-writing',
+      'multi-platform-tokens',
+      'service-templates',
+      'wcag-aa',
+    ],
     recommendedFor: ['Consumer apps', 'Commerce platforms', 'Fintech services'],
     defaultStyleIds: ['consumer', 'cultural'],
     isPreset: true,
@@ -175,7 +183,8 @@ const BUILTIN_TYPES: readonly DesignSystemTypeDefinition[] = [
   {
     id: 'domain-system',
     name: 'Domain-Specific System',
-    description: 'Specialized design system tailored around domain workflows such as fintech, gaming, healthcare, or data ops.',
+    description:
+      'Specialized design system tailored around domain workflows such as fintech, gaming, healthcare, or data ops.',
     matrix: {
       purpose: 'domain-specific',
       style: 'custom',
@@ -195,7 +204,8 @@ const BUILTIN_STYLES: readonly DesignStyleDefinition[] = [
     id: 'minimal',
     family: 'Minimal',
     name: 'Minimal (Swiss / Japanese Minimal / Functional)',
-    description: 'Clarity-first typography, disciplined grid alignment, quiet surfaces, and purposeful negative space.',
+    description:
+      'Clarity-first typography, disciplined grid alignment, quiet surfaces, and purposeful negative space.',
     subStyles: ['Swiss', 'Japanese Minimal', 'Functional'],
     grammar: {
       typographyTone: 'sans',
@@ -213,7 +223,8 @@ const BUILTIN_STYLES: readonly DesignStyleDefinition[] = [
     id: 'editorial',
     family: 'Editorial',
     name: 'Editorial (Magazine / Fashion / Luxury)',
-    description: 'High-contrast serif display typography, generous breathing room, gallery imagery, and refined pacing.',
+    description:
+      'High-contrast serif display typography, generous breathing room, gallery imagery, and refined pacing.',
     subStyles: ['Magazine', 'Fashion', 'Luxury'],
     grammar: {
       typographyTone: 'editorial-mix',
@@ -231,7 +242,8 @@ const BUILTIN_STYLES: readonly DesignStyleDefinition[] = [
     id: 'corporate',
     family: 'Corporate',
     name: 'Corporate (Enterprise / B2B / Financial)',
-    description: 'High-trust hierarchy, structured forms, clear status semantics, and predictable interaction states.',
+    description:
+      'High-trust hierarchy, structured forms, clear status semantics, and predictable interaction states.',
     subStyles: ['Enterprise', 'B2B', 'Financial'],
     grammar: {
       typographyTone: 'sans',
@@ -249,7 +261,8 @@ const BUILTIN_STYLES: readonly DesignStyleDefinition[] = [
     id: 'consumer',
     family: 'Consumer',
     name: 'Consumer (Commerce / Social / Lifestyle)',
-    description: 'Approachable hierarchy, product-focused framing, responsive mobile ergonomics, and lively feedback.',
+    description:
+      'Approachable hierarchy, product-focused framing, responsive mobile ergonomics, and lively feedback.',
     subStyles: ['Commerce', 'Social', 'Lifestyle'],
     grammar: {
       typographyTone: 'sans',
@@ -267,7 +280,8 @@ const BUILTIN_STYLES: readonly DesignStyleDefinition[] = [
     id: 'experimental',
     family: 'Experimental',
     name: 'Experimental (Brutalism / Anti-design / Kinetic)',
-    description: 'Bold structural tension, stark borders, expressive scale shifts, and unapologetic typographic hierarchy.',
+    description:
+      'Bold structural tension, stark borders, expressive scale shifts, and unapologetic typographic hierarchy.',
     subStyles: ['Brutalism', 'Anti-design', 'Kinetic'],
     grammar: {
       typographyTone: 'display',
@@ -285,7 +299,8 @@ const BUILTIN_STYLES: readonly DesignStyleDefinition[] = [
     id: 'material',
     family: 'Material',
     name: 'Material (Material Design / Physical UI)',
-    description: 'Tactile elevation layers, tonal surfaces, physical state ripples, and systematic depth cues.',
+    description:
+      'Tactile elevation layers, tonal surfaces, physical state ripples, and systematic depth cues.',
     subStyles: ['Material Design', 'Physical UI'],
     grammar: {
       typographyTone: 'sans',
@@ -303,7 +318,8 @@ const BUILTIN_STYLES: readonly DesignStyleDefinition[] = [
     id: 'decorative',
     family: 'Decorative',
     name: 'Decorative (Glassmorphism / Claymorphism / Skeuomorphism)',
-    description: 'Dimensional surfaces, tactile highlights, translucent depth, and crafted ornamental finishes.',
+    description:
+      'Dimensional surfaces, tactile highlights, translucent depth, and crafted ornamental finishes.',
     subStyles: ['Glassmorphism', 'Claymorphism', 'Skeuomorphism'],
     grammar: {
       typographyTone: 'display',
@@ -321,7 +337,8 @@ const BUILTIN_STYLES: readonly DesignStyleDefinition[] = [
     id: 'game',
     family: 'Game',
     name: 'Game (RPG / Casual / Sci-Fi / Fantasy)',
-    description: 'High-feedback HUD surfaces, rarity semantics, framed slots, energetic motion, and dramatic contrast.',
+    description:
+      'High-feedback HUD surfaces, rarity semantics, framed slots, energetic motion, and dramatic contrast.',
     subStyles: ['RPG', 'Casual', 'Sci-Fi', 'Fantasy'],
     grammar: {
       typographyTone: 'display',
@@ -339,7 +356,8 @@ const BUILTIN_STYLES: readonly DesignStyleDefinition[] = [
     id: 'cultural',
     family: 'Cultural',
     name: 'Cultural (Korea / Japan / Regional Service Idioms)',
-    description: 'Market-native information architecture, CJK typographic balance, trust cues, and local interaction idioms.',
+    description:
+      'Market-native information architecture, CJK typographic balance, trust cues, and local interaction idioms.',
     subStyles: ['Korean Mobile Service', 'Japanese Retail & Hospitality', 'Global Localized'],
     grammar: {
       typographyTone: 'sans',
@@ -357,7 +375,8 @@ const BUILTIN_STYLES: readonly DesignStyleDefinition[] = [
     id: 'creative',
     family: 'Creative',
     name: 'Creative (Portfolio / Campaign / Interactive)',
-    description: 'Art-directed narrative pacing, asymmetric grids, kinetic interactions, and signature visual motifs.',
+    description:
+      'Art-directed narrative pacing, asymmetric grids, kinetic interactions, and signature visual motifs.',
     subStyles: ['Portfolio', 'Campaign', 'Interactive'],
     grammar: {
       typographyTone: 'editorial-mix',
@@ -375,7 +394,8 @@ const BUILTIN_STYLES: readonly DesignStyleDefinition[] = [
     id: 'data',
     family: 'Data',
     name: 'Data (Analytics / Dashboard / Monitoring)',
-    description: 'Compact tabular density, monospace numeric alignment, crisp hairline separators, and clear signal hierarchy.',
+    description:
+      'Compact tabular density, monospace numeric alignment, crisp hairline separators, and clear signal hierarchy.',
     subStyles: ['Analytics', 'Dashboard', 'Monitoring'],
     grammar: {
       typographyTone: 'mono',
@@ -393,7 +413,8 @@ const BUILTIN_STYLES: readonly DesignStyleDefinition[] = [
     id: 'platform',
     family: 'Platform',
     name: 'Platform (iOS / Android / Desktop Native Conventions)',
-    description: 'Ergonomic platform-native navigation, touch targets, sheets, and familiar OS interaction physics.',
+    description:
+      'Ergonomic platform-native navigation, touch targets, sheets, and familiar OS interaction physics.',
     subStyles: ['iOS HIG', 'Android Material', 'Desktop Native'],
     grammar: {
       typographyTone: 'sans',
@@ -415,7 +436,10 @@ export class TypeAndStyleRegistry {
 
   constructor() {
     for (const def of BUILTIN_TYPES) {
-      this.types.set(def.id, { ...def, matrix: { ...def.matrix, platforms: [...def.matrix.platforms] } });
+      this.types.set(def.id, {
+        ...def,
+        matrix: { ...def.matrix, platforms: [...def.matrix.platforms] },
+      });
     }
     for (const style of BUILTIN_STYLES) {
       this.styles.set(style.id, {
@@ -427,7 +451,9 @@ export class TypeAndStyleRegistry {
     }
   }
 
-  registerType(definition: Omit<DesignSystemTypeDefinition, 'isPreset'> & { isPreset?: boolean }): DesignSystemTypeDefinition {
+  registerType(
+    definition: Omit<DesignSystemTypeDefinition, 'isPreset'> & { isPreset?: boolean },
+  ): DesignSystemTypeDefinition {
     const id = definition.id.trim();
     if (!id) {
       throw new Error('Design system type id must be non-empty.');
@@ -522,14 +548,19 @@ export class TypeAndStyleRegistry {
       // Custom/styled overrides headless unless explicitly overridden later
       if (style === 'headless' && item.matrix.style !== 'headless') {
         style = item.matrix.style;
-        notes.push(`Elevated style mode from headless to ${item.matrix.style} via "${item.id}" while keeping headless accessibility capabilities.`);
+        notes.push(
+          `Elevated style mode from headless to ${item.matrix.style} via "${item.id}" while keeping headless accessibility capabilities.`,
+        );
       }
       // Source-copy or registry takes precedence when composing distribution models
       if (item.matrix.distribution === 'source-copy' || item.matrix.distribution === 'registry') {
         distribution = item.matrix.distribution;
       }
       // Richer expression axis takes precedence
-      if (item.matrix.expression === 'motion-centric' || (expression === 'static' && item.matrix.expression === 'interactive')) {
+      if (
+        item.matrix.expression === 'motion-centric' ||
+        (expression === 'static' && item.matrix.expression === 'interactive')
+      ) {
         expression = item.matrix.expression;
       }
     }
@@ -635,11 +666,15 @@ export function composeStyles(
   return registry.composeStyles(styleIds, overrides);
 }
 
-export function listBuiltinTypes(registry: TypeAndStyleRegistry = defaultRegistry): DesignSystemTypeDefinition[] {
+export function listBuiltinTypes(
+  registry: TypeAndStyleRegistry = defaultRegistry,
+): DesignSystemTypeDefinition[] {
   return registry.listTypes();
 }
 
-export function listBuiltinStyles(registry: TypeAndStyleRegistry = defaultRegistry): DesignStyleDefinition[] {
+export function listBuiltinStyles(
+  registry: TypeAndStyleRegistry = defaultRegistry,
+): DesignStyleDefinition[] {
   return registry.listStyles();
 }
 

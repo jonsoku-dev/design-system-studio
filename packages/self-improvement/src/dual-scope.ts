@@ -216,7 +216,10 @@ export class DualScopeManager {
     targetActionPaths?: readonly string[];
   }): void {
     if (request.scope === 'plugin-self-improvement') {
-      if (request.targetDataPath && !isSameOrNestedPath(this.pluginDataDir, request.targetDataPath)) {
+      if (
+        request.targetDataPath &&
+        !isSameOrNestedPath(this.pluginDataDir, request.targetDataPath)
+      ) {
         throw new ScopeIsolationError(
           `Scope A path "${request.targetDataPath}" escapes pluginDataDir "${this.pluginDataDir}".`,
         );

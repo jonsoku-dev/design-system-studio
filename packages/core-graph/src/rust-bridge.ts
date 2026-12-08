@@ -121,7 +121,17 @@ export function resolveRustBinaryPath(options?: {
   // Both packages/core-graph/src/rust-bridge.ts and packages/core-graph/dist/rust-bridge.js
   // sit three levels below the monorepo root. Never fall back to untrusted process.cwd().
   candidates.push(
-    path.resolve(moduleDir, '..', '..', '..', 'native', 'dss-fast', 'target', 'release', binaryName),
+    path.resolve(
+      moduleDir,
+      '..',
+      '..',
+      '..',
+      'native',
+      'dss-fast',
+      'target',
+      'release',
+      binaryName,
+    ),
     path.resolve(moduleDir, '..', '..', '..', 'native', 'dss-fast', 'target', 'debug', binaryName),
   );
 
@@ -255,11 +265,7 @@ function isSkTokenChar(code: number): boolean {
 }
 
 function isAsciiAlphaNum(code: number): boolean {
-  return (
-    (code >= 48 && code <= 57) ||
-    (code >= 65 && code <= 90) ||
-    (code >= 97 && code <= 122)
-  );
+  return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
 }
 
 function findSkTokenJs(line: string): string | null {

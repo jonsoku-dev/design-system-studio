@@ -1,14 +1,14 @@
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
 import {
   CohortMetricsTracker,
+  type CohortMetricValues,
   DEFAULT_EXTERNAL_PROJECT_PERMISSIONS,
   DualScopeManager,
   ExternalProjectNotOptedInError,
   ScopeIsolationError,
   ScopePermissionDeniedError,
-  type CohortMetricValues,
 } from '@dss/self-improvement';
+import { describe, expect, it } from 'vitest';
 
 describe('Cohort Longitudinal Metrics (Q66)', () => {
   const baseMetrics: CohortMetricValues = {
@@ -152,7 +152,9 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
       'external-design-system-self-improvement',
       'shop-web',
     );
-    expect(shopPaths.telemetryPath).toBe(path.resolve('/var/dss/external/shop-web/telemetry.jsonl'));
+    expect(shopPaths.telemetryPath).toBe(
+      path.resolve('/var/dss/external/shop-web/telemetry.jsonl'),
+    );
 
     // Granted permission passes
     expect(() =>

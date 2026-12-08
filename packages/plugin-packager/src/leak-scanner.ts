@@ -61,17 +61,21 @@ const FORBIDDEN_PATH_RULES: ReadonlyArray<{ ruleId: string; regex: RegExp; detai
     ruleId: 'FORBIDDEN_RAW_OSS_TREE',
     regex:
       /(^|\/)(node_modules\/|\.git\/|__MACOSX\/|\.DS_Store$|radix-ui\/|tailwindlabs\/|shadcn-ui\/|material-ui\/|seed-design\/|magicui\/|astryx\/|toss-tds\/|line-design-system\/)/i,
-    detail: 'Raw cloned OSS repositories, node_modules, VCS metadata, or macOS junk must not be packaged.',
+    detail:
+      'Raw cloned OSS repositories, node_modules, VCS metadata, or macOS junk must not be packaged.',
   },
   {
     ruleId: 'FORBIDDEN_RESTRICTED_PROPRIETARY_ASSET',
-    regex: /(toss[-_]?tds|@toss\/|line[-_]?design[-_]?system).*\.(tsx|ts|jsx|js|mjs|css|scss|svg|png|woff2?|ttf)$/i,
-    detail: 'Copied restricted Toss TDS or LINE Design System code/assets are strictly forbidden (Q44).',
+    regex:
+      /(toss[-_]?tds|@toss\/|line[-_]?design[-_]?system).*\.(tsx|ts|jsx|js|mjs|css|scss|svg|png|woff2?|ttf)$/i,
+    detail:
+      'Copied restricted Toss TDS or LINE Design System code/assets are strictly forbidden (Q44).',
   },
   {
     ruleId: 'FORBIDDEN_VISUAL_EVIDENCE_SCREENSHOT',
     regex: /(^|\/)(visual-evidence\/|docs\/release\/|.*-(desktop|mobile)\.png$)/i,
-    detail: 'Verification screenshots and release evidence artifacts must stay outside plugin .zip archives.',
+    detail:
+      'Verification screenshots and release evidence artifacts must stay outside plugin .zip archives.',
   },
 ];
 
@@ -85,7 +89,8 @@ const FORBIDDEN_CONTENT_RULES: ReadonlyArray<{ ruleId: string; regex: RegExp; de
   {
     ruleId: 'LEAK_BENCHMARK_WORKSPACE_REF',
     regex: /\.benchmark-workspace(?:\/|\\\\|\\)[A-Za-z0-9._-]+/,
-    detail: 'Reference to a concrete local .benchmark-workspace/<repo> path detected inside archive content.',
+    detail:
+      'Reference to a concrete local .benchmark-workspace/<repo> path detected inside archive content.',
   },
   {
     ruleId: 'LEAK_INTERVIEW_PRIVATE_CONTENT',
@@ -163,7 +168,10 @@ function verifyRestrictedLicenseBoundary(
           });
         }
         const guard = entry['guardRules'] as Record<string, unknown> | undefined;
-        if (guard && (guard['allowSourceCodeCopy'] !== false || guard['allowAssetRedistribution'] !== false)) {
+        if (
+          guard &&
+          (guard['allowSourceCodeCopy'] !== false || guard['allowAssetRedistribution'] !== false)
+        ) {
           violations.push({
             ruleId: 'RESTRICTED_SOURCE_GUARD_RELAXED',
             severity: 'error',

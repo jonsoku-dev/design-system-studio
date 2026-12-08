@@ -1,7 +1,7 @@
 import {
-  formatGraphUrn,
   type FailureCategory,
   type FailureRecordEntry,
+  formatGraphUrn,
   type GraphScope,
   type GraphUrn,
 } from './contracts.js';
@@ -66,16 +66,17 @@ function containsKeyToken(textLower: string, keyLower: string): boolean {
 function containsValueToken(textLower: string, valLower: string): boolean {
   if (!valLower) return false;
   if (/^[a-z0-9_.-]+$/i.test(valLower)) {
-    const pattern = new RegExp(`(?:^|[^a-z0-9_.-])${escapeRegExp(valLower)}(?:$|[^a-z0-9_.-])`, 'i');
+    const pattern = new RegExp(
+      `(?:^|[^a-z0-9_.-])${escapeRegExp(valLower)}(?:$|[^a-z0-9_.-])`,
+      'i',
+    );
     return pattern.test(textLower);
   }
   return textLower.includes(valLower);
 }
 
 function cleanExtractedValue(raw: string): string {
-  let cleaned = raw
-    .trim()
-    .replace(/^['"`(]+|['"`),;.!?]+$/g, '');
+  let cleaned = raw.trim().replace(/^['"`(]+|['"`),;.!?]+$/g, '');
   if (/^[a-z0-9]/i.test(cleaned)) {
     cleaned = cleaned.replace(/(?:이지|이|가|은|는|을|를|도|만)$/u, '');
   }
@@ -242,7 +243,9 @@ function evaluateClauseForKey(
   if (CLAUSE_NEGATION_REGEX.test(clauseLower)) {
     const negatedValues = extractNegatedValuesForKey(clauseLower, keyLower);
     if (negatedValues.length > 0) {
-      return negatedValues.some((nv) => valuesSemanticallyEqual(nv, valLower)) ? 'negated' : 'matched';
+      return negatedValues.some((nv) => valuesSemanticallyEqual(nv, valLower))
+        ? 'negated'
+        : 'matched';
     }
     if (valLower.length >= 1 && containsValueToken(clauseLower, valLower)) {
       return 'negated';
@@ -259,7 +262,9 @@ function evaluateClauseForKey(
   if (explicitMatches.length > 0) {
     const allMatch = explicitMatches.every((m) => {
       const rhs = m[1] ? cleanExtractedValue(m[1]) : '';
-      return rhs.length > 0 && valuesSemanticallyEqual(rhs, valLower, { requireDottedSemver: true });
+      return (
+        rhs.length > 0 && valuesSemanticallyEqual(rhs, valLower, { requireDottedSemver: true })
+      );
     });
     return allMatch ? 'matched' : 'unmatched';
   }
@@ -546,9 +551,7 @@ export class FailureStore {
       failedCheck: input.failedCheck,
       cause: input.cause,
       retryCondition: input.retryCondition,
-      environmentContext: input.environmentContext
-        ? { ...input.environmentContext }
-        : undefined,
+      environmentContext: input.environmentContext ? { ...input.environmentContext } : undefined,
       tags: input.tags ? [...new Set(input.tags)].sort() : undefined,
       recordedAt,
       reevaluatedAt: input.reevaluatedAt,
@@ -641,9 +644,7 @@ export class FailureStore {
         if (recordTokens.has(token)) matchedTerms.push(token);
       }
 
-      const tagOverlap = (record.tags ?? []).filter((t) =>
-        queryTags.has(t.toLowerCase()),
-      ).length;
+      const tagOverlap = (record.tags ?? []).filter((t) => queryTags.has(t.toLowerCase())).length;
 
       let score = 0;
       if (queryTokens.size > 0 && matchedTerms.length > 0) {
@@ -669,9 +670,7 @@ export class FailureStore {
       }
     }
 
-    return matches.sort(
-      (a, b) => b.score - a.score || a.record.id.localeCompare(b.record.id),
-    );
+    return matches.sort((a, b) => b.score - a.score || a.record.id.localeCompare(b.record.id));
   }
 
   evaluateRetryConditions(

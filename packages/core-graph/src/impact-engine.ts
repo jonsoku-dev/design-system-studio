@@ -1,9 +1,9 @@
 import {
-  isGraphUrn,
   type EdgeRelation,
   type EntityKind,
   type GraphNode,
   type GraphUrn,
+  isGraphUrn,
   type VerificationStatus,
 } from './contracts.js';
 import type { TripleGraphStore } from './graph-store.js';
@@ -55,9 +55,7 @@ const INCOMING_PROPAGATION_RELATIONS: ReadonlySet<EdgeRelation> = new Set([
   'references',
 ]);
 
-const OUTGOING_PROPAGATION_RELATIONS: ReadonlySet<EdgeRelation> = new Set([
-  'invalidates',
-]);
+const OUTGOING_PROPAGATION_RELATIONS: ReadonlySet<EdgeRelation> = new Set(['invalidates']);
 
 const COMPONENT_KINDS: ReadonlySet<EntityKind> = new Set([
   'Component',
@@ -71,10 +69,7 @@ const COMPONENT_KINDS: ReadonlySet<EntityKind> = new Set([
 
 const SCREEN_OR_TEMPLATE_KINDS: ReadonlySet<EntityKind> = new Set(['Template']);
 
-const TEST_KINDS: ReadonlySet<EntityKind> = new Set([
-  'TestCase',
-  'AcceptanceCriteria',
-]);
+const TEST_KINDS: ReadonlySet<EntityKind> = new Set(['TestCase', 'AcceptanceCriteria']);
 
 export function analyzeImpact(
   store: TripleGraphStore,
@@ -86,9 +81,11 @@ export function analyzeImpact(
   const origins = [...originSet].sort((a, b) => a.localeCompare(b));
 
   const visited = new Map<GraphUrn, ImpactItem>();
-  const queue: Array<{ urn: GraphUrn; depth: number; path: ImpactHop[] }> = origins.map(
-    (urn) => ({ urn, depth: 0, path: [] }),
-  );
+  const queue: Array<{ urn: GraphUrn; depth: number; path: ImpactHop[] }> = origins.map((urn) => ({
+    urn,
+    depth: 0,
+    path: [],
+  }));
 
   for (const origin of origins) {
     visited.set(origin, {
@@ -129,10 +126,7 @@ export function analyzeImpact(
     // Explicit invalidation edges: current ->(invalidates)-> evidence (ignore resolved/superseded)
     for (const edge of store.getOutgoingEdges(current.urn)) {
       if (!OUTGOING_PROPAGATION_RELATIONS.has(edge.relation)) continue;
-      if (
-        edge.metadata?.['resolved'] === true ||
-        edge.metadata?.['superseded'] === true
-      ) {
+      if (edge.metadata?.['resolved'] === true || edge.metadata?.['superseded'] === true) {
         continue;
       }
       if (visited.has(edge.target)) continue;
@@ -171,9 +165,7 @@ export function analyzeImpact(
     { urn: GraphUrn; depth: number; isSpec: boolean }
   >();
 
-  const bucketItems = options?.includeOriginsInBuckets
-    ? [...visited.values()]
-    : impactedItems;
+  const bucketItems = options?.includeOriginsInBuckets ? [...visited.values()] : impactedItems;
 
   const getNodeSystemId = (node?: GraphNode): string | undefined => {
     const ext = node?.metadata?.['externalSystem'];
@@ -195,10 +187,7 @@ export function analyzeImpact(
     if (COMPONENT_KINDS.has(node.kind)) {
       affectedComponents.add(node.id);
     }
-    if (
-      SCREEN_OR_TEMPLATE_KINDS.has(node.kind) ||
-      (node.tags ?? []).includes('screen')
-    ) {
+    if (SCREEN_OR_TEMPLATE_KINDS.has(node.kind) || (node.tags ?? []).includes('screen')) {
       affectedScreensOrTemplates.add(node.id);
     }
     if (node.kind === 'Documentation') {
@@ -213,8 +202,7 @@ export function analyzeImpact(
 
     if (item.depth > 0) {
       const nodeSystemId = getNodeSystemId(node);
-      const isLocalSameSystem =
-        nodeSystemId !== undefined && originSystemIds.has(nodeSystemId);
+      const isLocalSameSystem = nodeSystemId !== undefined && originSystemIds.has(nodeSystemId);
       const inheritHop = item.path.find((hop) => hop.relation === 'inherits_from');
       const isExplicitExternal =
         node.metadata?.['externalProject'] === true ||
@@ -226,10 +214,7 @@ export function analyzeImpact(
         originSystemIds.size > 0 &&
         !originSystemIds.has(nodeSystemId);
 
-      if (
-        !isLocalSameSystem &&
-        (isExplicitExternal || inheritHop !== undefined || isCrossSystem)
-      ) {
+      if (!isLocalSameSystem && (isExplicitExternal || inheritHop !== undefined || isCrossSystem)) {
         const explicitSystemUrn = node.metadata?.['systemUrn'];
         let bucketKey: string;
         let repUrn: GraphUrn;
@@ -293,15 +278,11 @@ export function analyzeImpact(
     indirectImpacts,
     allImpactedUrns: impactedItems.map((i) => i.urn).sort((a, b) => a.localeCompare(b)),
     affectedComponents: [...affectedComponents].sort((a, b) => a.localeCompare(b)),
-    affectedScreensOrTemplates: [...affectedScreensOrTemplates].sort((a, b) =>
-      a.localeCompare(b),
-    ),
+    affectedScreensOrTemplates: [...affectedScreensOrTemplates].sort((a, b) => a.localeCompare(b)),
     affectedDocs: [...affectedDocs].sort((a, b) => a.localeCompare(b)),
     affectedTests: [...affectedTests].sort((a, b) => a.localeCompare(b)),
     affectedEvidence: [...affectedEvidence].sort((a, b) => a.localeCompare(b)),
-    affectedExternalSystems: [...affectedExternalSystems].sort((a, b) =>
-      a.localeCompare(b),
-    ),
+    affectedExternalSystems: [...affectedExternalSystems].sort((a, b) => a.localeCompare(b)),
     minimalRetestSet: [...minimalRetestSet].sort((a, b) => a.localeCompare(b)),
   };
 }

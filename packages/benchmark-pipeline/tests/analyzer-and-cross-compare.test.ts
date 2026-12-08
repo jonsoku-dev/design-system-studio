@@ -2,25 +2,25 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { GraphDocument, KnowledgeCatalog } from '@dss/core-graph';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   analyzeOssRepository,
   analyzeRestrictedReference,
   buildCrossComparisonReport,
   CORE_COMPONENTS,
+  type CrossComparisonReport,
   DEFAULT_RESTRICTED_REFERENCES,
   inspectRepoLicense,
   inspectRestrictedReference,
+  type LibraryAnalysisResult,
+  type LicenseInspectionResult,
+  type OssRepoBenchmarkTarget,
   publishKnowledgeBundle,
   Q41_DIMENSIONS,
   Q42_COMPARISON_AXES,
   scanKnowledgeForLeaks,
-  type CrossComparisonReport,
-  type LibraryAnalysisResult,
-  type LicenseInspectionResult,
-  type OssRepoBenchmarkTarget,
 } from '../src/index.js';
-import type { GraphDocument, KnowledgeCatalog } from '@dss/core-graph';
 
 const tempDirs: string[] = [];
 
@@ -42,8 +42,12 @@ afterEach(() => {
 describe('Q41 12-dimension analyzer & Q42 cross-library comparison', () => {
   it('extracts all 12 Q41 dimensions, component signals, patterns, and commit-linked evidence without local paths', () => {
     const repoDir = createTempDir();
-    mkdirSync(path.join(repoDir, 'packages', 'react', 'src', 'components', 'Button'), { recursive: true });
-    mkdirSync(path.join(repoDir, 'packages', 'react', 'src', 'components', 'Dialog'), { recursive: true });
+    mkdirSync(path.join(repoDir, 'packages', 'react', 'src', 'components', 'Button'), {
+      recursive: true,
+    });
+    mkdirSync(path.join(repoDir, 'packages', 'react', 'src', 'components', 'Dialog'), {
+      recursive: true,
+    });
     mkdirSync(path.join(repoDir, 'docs'), { recursive: true });
 
     writeFileSync(
@@ -197,8 +201,12 @@ export function Dialog({ open, defaultOpen, onOpenChange, modal }: { open?: bool
     expect(existsSync(path.join(docsDir, 'COMPARISON_MATRIX.md'))).toBe(true);
     expect(existsSync(path.join(docsDir, 'LICENSES.md'))).toBe(true);
 
-    const catalog = JSON.parse(readFileSync(path.join(v1Dir, 'catalog.json'), 'utf8')) as KnowledgeCatalog;
-    const graph = JSON.parse(readFileSync(path.join(v1Dir, 'knowledge-graph.json'), 'utf8')) as GraphDocument;
+    const catalog = JSON.parse(
+      readFileSync(path.join(v1Dir, 'catalog.json'), 'utf8'),
+    ) as KnowledgeCatalog;
+    const graph = JSON.parse(
+      readFileSync(path.join(v1Dir, 'knowledge-graph.json'), 'utf8'),
+    ) as GraphDocument;
     const comparisons = JSON.parse(
       readFileSync(path.join(v1Dir, 'comparisons.json'), 'utf8'),
     ) as CrossComparisonReport;

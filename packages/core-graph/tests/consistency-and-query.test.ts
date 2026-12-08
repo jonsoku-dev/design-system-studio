@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import {
   checkConsistency,
   compareSemverOrString,
@@ -10,6 +9,7 @@ import {
   TripleGraphStore,
   updateGuardedBlocks,
 } from '@dss/core-graph';
+import { describe, expect, it } from 'vitest';
 
 describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
   it('updates guarded auto-blocks while preserving human prose verbatim and flagging review on source changes', () => {
@@ -36,7 +36,8 @@ describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
     const updated = updateGuardedBlocks(
       original,
       {
-        'props-table': '| Prop | Type |\n| --- | --- |\n| variant | primary \\| secondary |\n| loading | boolean |',
+        'props-table':
+          '| Prop | Type |\n| --- | --- |\n| variant | primary \\| secondary |\n| loading | boolean |',
       },
       {
         flagHumanSectionsForReview: true,
@@ -47,34 +48,158 @@ describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
     expect(updated.updatedBlockIds).toEqual(['props-table']);
     expect(updated.humanSectionsPreserved).toBe(2);
     expect(updated.humanSectionsFlaggedForReview).toEqual([0, 1]);
-    expect(updated.markdown).toContain('Human-authored rationale explaining why buttons use pill radius');
+    expect(updated.markdown).toContain(
+      'Human-authored rationale explaining why buttons use pill radius',
+    );
     expect(updated.markdown).toContain('Always keep primary CTA count to 1 per viewport.');
     expect(updated.markdown).toContain('| loading | boolean |');
-    expect(updated.markdown).toContain('<!-- dss:review-required: Button.loading property added -->');
+    expect(updated.markdown).toContain(
+      '<!-- dss:review-required: Button.loading property added -->',
+    );
   });
 
   it('detects all Q55 mismatches and blocks release gate until resolved', () => {
     const store = new TripleGraphStore();
-    const unimplReq = formatGraphUrn({ scope: 'project', kind: 'Requirement', slug: 'req-dark-mode', version: '1.0.0' });
-    const docUnimpl = formatGraphUrn({ scope: 'project', kind: 'Documentation', slug: 'doc-dark-mode', version: '1.0.0' });
-    const undocModule = formatGraphUrn({ scope: 'project', kind: 'Module', slug: 'mod-hidden', version: '1.0.0' });
-    const orphanTest = formatGraphUrn({ scope: 'project', kind: 'TestCase', slug: 'test-orphan', version: '1.0.0' });
-    const deletedApi = formatGraphUrn({ scope: 'project', kind: 'PublicAPI', slug: 'legacy-open', version: '1.0.0' });
-    const docDeletedApi = formatGraphUrn({ scope: 'project', kind: 'Documentation', slug: 'doc-legacy', version: '1.0.0' });
-    const comp = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'card', version: '2.0.0' });
-    const staleDoc = formatGraphUrn({ scope: 'project', kind: 'Documentation', slug: 'doc-card', version: '1.0.0' });
-    const staleEv = formatGraphUrn({ scope: 'project', kind: 'VerificationEvidence', slug: 'ev-card', version: '1.0.0' });
+    const unimplReq = formatGraphUrn({
+      scope: 'project',
+      kind: 'Requirement',
+      slug: 'req-dark-mode',
+      version: '1.0.0',
+    });
+    const docUnimpl = formatGraphUrn({
+      scope: 'project',
+      kind: 'Documentation',
+      slug: 'doc-dark-mode',
+      version: '1.0.0',
+    });
+    const undocModule = formatGraphUrn({
+      scope: 'project',
+      kind: 'Module',
+      slug: 'mod-hidden',
+      version: '1.0.0',
+    });
+    const orphanTest = formatGraphUrn({
+      scope: 'project',
+      kind: 'TestCase',
+      slug: 'test-orphan',
+      version: '1.0.0',
+    });
+    const deletedApi = formatGraphUrn({
+      scope: 'project',
+      kind: 'PublicAPI',
+      slug: 'legacy-open',
+      version: '1.0.0',
+    });
+    const docDeletedApi = formatGraphUrn({
+      scope: 'project',
+      kind: 'Documentation',
+      slug: 'doc-legacy',
+      version: '1.0.0',
+    });
+    const comp = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Component',
+      slug: 'card',
+      version: '2.0.0',
+    });
+    const staleDoc = formatGraphUrn({
+      scope: 'project',
+      kind: 'Documentation',
+      slug: 'doc-card',
+      version: '1.0.0',
+    });
+    const staleEv = formatGraphUrn({
+      scope: 'project',
+      kind: 'VerificationEvidence',
+      slug: 'ev-card',
+      version: '1.0.0',
+    });
 
     store.upsertNodes([
-      { id: unimplReq, scope: 'project', kind: 'Requirement', slug: 'req-dark-mode', version: '1.0.0', title: 'Dark Mode', status: 'unknown' },
-      { id: docUnimpl, scope: 'project', kind: 'Documentation', slug: 'doc-dark-mode', version: '1.0.0', title: 'Dark Mode Doc', status: 'verified' },
-      { id: undocModule, scope: 'project', kind: 'Module', slug: 'mod-hidden', version: '1.0.0', title: 'Undocumented Module', status: 'verified' },
-      { id: orphanTest, scope: 'project', kind: 'TestCase', slug: 'test-orphan', version: '1.0.0', title: 'Orphan Test', status: 'verified' },
-      { id: deletedApi, scope: 'project', kind: 'PublicAPI', slug: 'legacy-open', version: '1.0.0', title: 'legacyOpen()', status: 'stale', metadata: { deleted: true } },
-      { id: docDeletedApi, scope: 'project', kind: 'Documentation', slug: 'doc-legacy', version: '1.0.0', title: 'Legacy API Guide', status: 'verified' },
-      { id: comp, scope: 'design-system', kind: 'Component', slug: 'card', version: '2.0.0', title: 'Card', status: 'verified', metadata: { implemented: true } },
-      { id: staleDoc, scope: 'project', kind: 'Documentation', slug: 'doc-card', version: '1.0.0', title: 'Card Guide', status: 'verified', metadata: { screenshotVersion: '1.0.0' } },
-      { id: staleEv, scope: 'project', kind: 'VerificationEvidence', slug: 'ev-card', version: '1.0.0', title: 'Card Verification', status: 'stale' },
+      {
+        id: unimplReq,
+        scope: 'project',
+        kind: 'Requirement',
+        slug: 'req-dark-mode',
+        version: '1.0.0',
+        title: 'Dark Mode',
+        status: 'unknown',
+      },
+      {
+        id: docUnimpl,
+        scope: 'project',
+        kind: 'Documentation',
+        slug: 'doc-dark-mode',
+        version: '1.0.0',
+        title: 'Dark Mode Doc',
+        status: 'verified',
+      },
+      {
+        id: undocModule,
+        scope: 'project',
+        kind: 'Module',
+        slug: 'mod-hidden',
+        version: '1.0.0',
+        title: 'Undocumented Module',
+        status: 'verified',
+      },
+      {
+        id: orphanTest,
+        scope: 'project',
+        kind: 'TestCase',
+        slug: 'test-orphan',
+        version: '1.0.0',
+        title: 'Orphan Test',
+        status: 'verified',
+      },
+      {
+        id: deletedApi,
+        scope: 'project',
+        kind: 'PublicAPI',
+        slug: 'legacy-open',
+        version: '1.0.0',
+        title: 'legacyOpen()',
+        status: 'stale',
+        metadata: { deleted: true },
+      },
+      {
+        id: docDeletedApi,
+        scope: 'project',
+        kind: 'Documentation',
+        slug: 'doc-legacy',
+        version: '1.0.0',
+        title: 'Legacy API Guide',
+        status: 'verified',
+      },
+      {
+        id: comp,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'card',
+        version: '2.0.0',
+        title: 'Card',
+        status: 'verified',
+        metadata: { implemented: true },
+      },
+      {
+        id: staleDoc,
+        scope: 'project',
+        kind: 'Documentation',
+        slug: 'doc-card',
+        version: '1.0.0',
+        title: 'Card Guide',
+        status: 'verified',
+        metadata: { screenshotVersion: '1.0.0' },
+      },
+      {
+        id: staleEv,
+        scope: 'project',
+        kind: 'VerificationEvidence',
+        slug: 'ev-card',
+        version: '1.0.0',
+        title: 'Card Verification',
+        status: 'stale',
+      },
     ]);
 
     store.addEdges([
@@ -97,18 +222,86 @@ describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
 
   it('supports Graph Explorer summaries and Korean/English Q56 natural language queries', () => {
     const store = new TripleGraphStore();
-    const u2 = formatGraphUrn({ scope: 'project', kind: 'UserDirective', slug: 'U2', version: '1' });
-    const q28 = formatGraphUrn({ scope: 'project', kind: 'DesignDecision', slug: 'Q28', version: '1' });
-    const loadingProp = formatGraphUrn({ scope: 'design-system', kind: 'Property', slug: 'Button.loading', version: '1.0.0' });
-    const button = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'Button', version: '1.0.0' });
-    const ev = formatGraphUrn({ scope: 'project', kind: 'VerificationEvidence', slug: 'ev-button', version: '1.0.0' });
+    const u2 = formatGraphUrn({
+      scope: 'project',
+      kind: 'UserDirective',
+      slug: 'U2',
+      version: '1',
+    });
+    const q28 = formatGraphUrn({
+      scope: 'project',
+      kind: 'DesignDecision',
+      slug: 'Q28',
+      version: '1',
+    });
+    const loadingProp = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Property',
+      slug: 'Button.loading',
+      version: '1.0.0',
+    });
+    const button = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Component',
+      slug: 'Button',
+      version: '1.0.0',
+    });
+    const ev = formatGraphUrn({
+      scope: 'project',
+      kind: 'VerificationEvidence',
+      slug: 'ev-button',
+      version: '1.0.0',
+    });
 
     store.upsertNodes([
-      { id: u2, scope: 'project', kind: 'UserDirective', slug: 'U2', version: '1', title: '2라운드 채택', status: 'verified', createdAt: '2026-12-06' },
-      { id: q28, scope: 'project', kind: 'DesignDecision', slug: 'Q28', version: '1', title: '디자인 원본', summary: '독립된 디자인 명세를 원본으로 두고 병합한다.', status: 'verified', createdAt: '2026-12-06' },
-      { id: loadingProp, scope: 'design-system', kind: 'Property', slug: 'Button.loading', version: '1.0.0', title: 'Button.loading', status: 'unknown' },
-      { id: button, scope: 'design-system', kind: 'Component', slug: 'Button', version: '1.0.0', title: 'Button', status: 'verified' },
-      { id: ev, scope: 'project', kind: 'VerificationEvidence', slug: 'ev-button', version: '1.0.0', title: 'Button Tests', status: 'stale' },
+      {
+        id: u2,
+        scope: 'project',
+        kind: 'UserDirective',
+        slug: 'U2',
+        version: '1',
+        title: '2라운드 채택',
+        status: 'verified',
+        createdAt: '2026-12-06',
+      },
+      {
+        id: q28,
+        scope: 'project',
+        kind: 'DesignDecision',
+        slug: 'Q28',
+        version: '1',
+        title: '디자인 원본',
+        summary: '독립된 디자인 명세를 원본으로 두고 병합한다.',
+        status: 'verified',
+        createdAt: '2026-12-06',
+      },
+      {
+        id: loadingProp,
+        scope: 'design-system',
+        kind: 'Property',
+        slug: 'Button.loading',
+        version: '1.0.0',
+        title: 'Button.loading',
+        status: 'unknown',
+      },
+      {
+        id: button,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'Button',
+        version: '1.0.0',
+        title: 'Button',
+        status: 'verified',
+      },
+      {
+        id: ev,
+        scope: 'project',
+        kind: 'VerificationEvidence',
+        slug: 'ev-button',
+        version: '1.0.0',
+        title: 'Button Tests',
+        status: 'stale',
+      },
     ]);
 
     store.addEdges([
@@ -217,8 +410,7 @@ describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
     const updated = updateGuardedBlocks(
       docWithFencesAndFrontmatter,
       {
-        'props-table':
-          '| Prop | Type |\n<!-- dss:auto:end:props-table -->\n| injected | string |',
+        'props-table': '| Prop | Type |\n<!-- dss:auto:end:props-table -->\n| injected | string |',
       },
       {
         flagHumanSectionsForReview: true,
@@ -249,11 +441,39 @@ describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
 
     // Consistency check with prerelease screenshotVersion vs release target version
     const semverStore = new TripleGraphStore();
-    const compUrn = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'modal', version: '1.10.0-beta' });
-    const docUrn = formatGraphUrn({ scope: 'project', kind: 'Documentation', slug: 'doc-modal', version: '1.0.0' });
+    const compUrn = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Component',
+      slug: 'modal',
+      version: '1.10.0-beta',
+    });
+    const docUrn = formatGraphUrn({
+      scope: 'project',
+      kind: 'Documentation',
+      slug: 'doc-modal',
+      version: '1.0.0',
+    });
     semverStore.upsertNodes([
-      { id: compUrn, scope: 'design-system', kind: 'Component', slug: 'modal', version: '1.10.0-beta', title: 'Modal', status: 'verified', metadata: { implemented: true } },
-      { id: docUrn, scope: 'project', kind: 'Documentation', slug: 'doc-modal', version: '1.0.0', title: 'Modal Guide', status: 'verified', metadata: { screenshotVersion: '1.9.0' } },
+      {
+        id: compUrn,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'modal',
+        version: '1.10.0-beta',
+        title: 'Modal',
+        status: 'verified',
+        metadata: { implemented: true },
+      },
+      {
+        id: docUrn,
+        scope: 'project',
+        kind: 'Documentation',
+        slug: 'doc-modal',
+        version: '1.0.0',
+        title: 'Modal Guide',
+        status: 'verified',
+        metadata: { screenshotVersion: '1.9.0' },
+      },
     ]);
     semverStore.addEdge({ source: docUrn, relation: 'documents', target: compUrn });
     const report = checkConsistency(semverStore);
@@ -262,22 +482,113 @@ describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
 
   it('filters changes since vX strictly after baseline and separates stale/failed status queries', () => {
     const store = new TripleGraphStore();
-    const oldNode = formatGraphUrn({ scope: 'design-system', kind: 'DesignToken', slug: 'tok.old', version: '0.9.0' });
-    const baseNode = formatGraphUrn({ scope: 'design-system', kind: 'DesignToken', slug: 'tok.base', version: '1.0.0' });
-    const newNode = formatGraphUrn({ scope: 'design-system', kind: 'DesignToken', slug: 'tok.new', version: '1.2.0' });
-    const preNode = formatGraphUrn({ scope: 'design-system', kind: 'DesignToken', slug: 'tok.pre', version: '1.10.0-beta' });
-    const staleEv = formatGraphUrn({ scope: 'project', kind: 'VerificationEvidence', slug: 'ev-stale', version: '1.0.0' });
-    const failedEv = formatGraphUrn({ scope: 'project', kind: 'VerificationEvidence', slug: 'ev-failed', version: '1.0.0' });
-    const unknownNode = formatGraphUrn({ scope: 'project', kind: 'Requirement', slug: 'req-unknown', version: '1.0.0' });
+    const oldNode = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'DesignToken',
+      slug: 'tok.old',
+      version: '0.9.0',
+    });
+    const baseNode = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'DesignToken',
+      slug: 'tok.base',
+      version: '1.0.0',
+    });
+    const newNode = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'DesignToken',
+      slug: 'tok.new',
+      version: '1.2.0',
+    });
+    const preNode = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'DesignToken',
+      slug: 'tok.pre',
+      version: '1.10.0-beta',
+    });
+    const staleEv = formatGraphUrn({
+      scope: 'project',
+      kind: 'VerificationEvidence',
+      slug: 'ev-stale',
+      version: '1.0.0',
+    });
+    const failedEv = formatGraphUrn({
+      scope: 'project',
+      kind: 'VerificationEvidence',
+      slug: 'ev-failed',
+      version: '1.0.0',
+    });
+    const unknownNode = formatGraphUrn({
+      scope: 'project',
+      kind: 'Requirement',
+      slug: 'req-unknown',
+      version: '1.0.0',
+    });
 
     store.upsertNodes([
-      { id: oldNode, scope: 'design-system', kind: 'DesignToken', slug: 'tok.old', version: '0.9.0', title: 'Old Token', status: 'verified' },
-      { id: baseNode, scope: 'design-system', kind: 'DesignToken', slug: 'tok.base', version: '1.0.0', title: 'Base Token', status: 'verified' },
-      { id: newNode, scope: 'design-system', kind: 'DesignToken', slug: 'tok.new', version: '1.2.0', title: 'New Token', status: 'verified' },
-      { id: preNode, scope: 'design-system', kind: 'DesignToken', slug: 'tok.pre', version: '1.10.0-beta', title: 'Pre Token', status: 'verified' },
-      { id: staleEv, scope: 'project', kind: 'VerificationEvidence', slug: 'ev-stale', version: '1.0.0', title: 'Stale Evidence', status: 'stale' },
-      { id: failedEv, scope: 'project', kind: 'VerificationEvidence', slug: 'ev-failed', version: '1.0.0', title: 'Failed Evidence', status: 'failed' },
-      { id: unknownNode, scope: 'project', kind: 'Requirement', slug: 'req-unknown', version: '1.0.0', title: 'Unknown Req', status: 'unknown' },
+      {
+        id: oldNode,
+        scope: 'design-system',
+        kind: 'DesignToken',
+        slug: 'tok.old',
+        version: '0.9.0',
+        title: 'Old Token',
+        status: 'verified',
+      },
+      {
+        id: baseNode,
+        scope: 'design-system',
+        kind: 'DesignToken',
+        slug: 'tok.base',
+        version: '1.0.0',
+        title: 'Base Token',
+        status: 'verified',
+      },
+      {
+        id: newNode,
+        scope: 'design-system',
+        kind: 'DesignToken',
+        slug: 'tok.new',
+        version: '1.2.0',
+        title: 'New Token',
+        status: 'verified',
+      },
+      {
+        id: preNode,
+        scope: 'design-system',
+        kind: 'DesignToken',
+        slug: 'tok.pre',
+        version: '1.10.0-beta',
+        title: 'Pre Token',
+        status: 'verified',
+      },
+      {
+        id: staleEv,
+        scope: 'project',
+        kind: 'VerificationEvidence',
+        slug: 'ev-stale',
+        version: '1.0.0',
+        title: 'Stale Evidence',
+        status: 'stale',
+      },
+      {
+        id: failedEv,
+        scope: 'project',
+        kind: 'VerificationEvidence',
+        slug: 'ev-failed',
+        version: '1.0.0',
+        title: 'Failed Evidence',
+        status: 'failed',
+      },
+      {
+        id: unknownNode,
+        scope: 'project',
+        kind: 'Requirement',
+        slug: 'req-unknown',
+        version: '1.0.0',
+        title: 'Unknown Req',
+        status: 'unknown',
+      },
     ]);
 
     // 1. Node fallback strictly > sinceVersion (excludes 0.9.0 and 1.0.0)

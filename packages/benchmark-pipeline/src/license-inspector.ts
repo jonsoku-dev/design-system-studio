@@ -368,9 +368,7 @@ function stripStandardCopyrightAndSpdxLines(text: string, allowedSpdxPattern: Re
 }
 
 function makeClauseRegex(template: string): RegExp {
-  const escaped = template
-    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    .replace(/\s+/g, '\\s+');
+  const escaped = template.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
   return new RegExp(escaped, 'gi');
 }
 
@@ -465,7 +463,8 @@ export function detectLicenseFromText(text: string): LicenseMatch | null {
   // Check restrictive / modified clauses BEFORE matching permissive MIT/Apache boilerplate!
   if (
     COMMONS_CLAUSE_REGEX.test(sample) ||
-    (lower.includes('the software itself') && (lower.includes('sell') || lower.includes('commons clause')))
+    (lower.includes('the software itself') &&
+      (lower.includes('sell') || lower.includes('commons clause')))
   ) {
     return {
       spdxId: 'MIT-Commons-Clause',
@@ -474,22 +473,24 @@ export function detectLicenseFromText(text: string): LicenseMatch | null {
     };
   }
 
-  if (
-    lower.includes('gnu affero general public license') ||
-    /\bagpl(?:-?3\.0)?\b/i.test(sample)
-  ) {
-    return { spdxId: 'AGPL-3.0', licenseName: 'GNU Affero General Public License', permissive: false };
+  if (lower.includes('gnu affero general public license') || /\bagpl(?:-?3\.0)?\b/i.test(sample)) {
+    return {
+      spdxId: 'AGPL-3.0',
+      licenseName: 'GNU Affero General Public License',
+      permissive: false,
+    };
   }
   if (
     lower.includes('gnu lesser general public license') ||
     /\blgpl(?:-?[23]\.[01])?\b/i.test(sample)
   ) {
-    return { spdxId: 'LGPL-Family', licenseName: 'GNU Lesser General Public License', permissive: false };
+    return {
+      spdxId: 'LGPL-Family',
+      licenseName: 'GNU Lesser General Public License',
+      permissive: false,
+    };
   }
-  if (
-    lower.includes('gnu general public license') ||
-    /\bgpl(?:-?[23]\.0)?\b/i.test(sample)
-  ) {
+  if (lower.includes('gnu general public license') || /\bgpl(?:-?[23]\.0)?\b/i.test(sample)) {
     const isV3 = /version\s+3|gpl-?3/i.test(sample);
     return {
       spdxId: isV3 ? 'GPL-3.0' : 'GPL-Family',
@@ -585,7 +586,9 @@ export function detectLicenseFromText(text: string): LicenseMatch | null {
   }
   if (
     lower.includes('isc license') ||
-    lower.includes('permission to use, copy, modify, and/or distribute this software for any purpose with or without fee')
+    lower.includes(
+      'permission to use, copy, modify, and/or distribute this software for any purpose with or without fee',
+    )
   ) {
     if (verifyCanonicalPermissiveText(sample, /^ISC$/i, ISC_CANONICAL_PATTERNS)) {
       return { spdxId: 'ISC', licenseName: 'ISC License', permissive: true };
@@ -613,10 +616,14 @@ export function triageLicenseCompliance(input: LicenseTriageInput): LicenseTriag
   const readmeText = (input.readmeText ?? '').trim();
   const pricingNotes = (input.pricingNotes ?? '').trim();
 
-  const combinedContext = [licenseText, licenseField, readmeText, pricingNotes].filter(Boolean).join('\n');
+  const combinedContext = [licenseText, licenseField, readmeText, pricingNotes]
+    .filter(Boolean)
+    .join('\n');
   const textMatch = licenseText ? detectLicenseFromText(licenseText) : null;
   const fieldMatch = licenseField ? evaluateSpdxExpression(licenseField) : null;
-  const hasCreditDependency = CREDIT_METERED_REGEX.test(`${readmeText}\n${pricingNotes}\n${licenseText}`);
+  const hasCreditDependency = CREDIT_METERED_REGEX.test(
+    `${readmeText}\n${pricingNotes}\n${licenseText}`,
+  );
 
   if (
     textMatch?.spdxId === 'MIT-Commons-Clause' ||
@@ -657,7 +664,8 @@ export function triageLicenseCompliance(input: LicenseTriageInput): LicenseTriag
       name: input.name,
       category: 'copyleft-gpl',
       spdxId,
-      licenseName: textMatch?.licenseName ?? fieldMatch?.licenseName ?? 'GNU GPL/AGPL/LGPL Copyleft License',
+      licenseName:
+        textMatch?.licenseName ?? fieldMatch?.licenseName ?? 'GNU GPL/AGPL/LGPL Copyleft License',
       redistributionAllowed: false,
       commercialSaaSAllowed: false,
       selfHostedKitResaleAllowed: false,
@@ -688,8 +696,7 @@ export function triageLicenseCompliance(input: LicenseTriageInput): LicenseTriag
   }
 
   const hasNonCommercialRider =
-    textMatch?.spdxId === 'MIT-NonCommercial' ||
-    NON_COMMERCIAL_RIDER_REGEX.test(combinedContext);
+    textMatch?.spdxId === 'MIT-NonCommercial' || NON_COMMERCIAL_RIDER_REGEX.test(combinedContext);
 
   const isProprietaryPro =
     hasNonCommercialRider ||
@@ -907,10 +914,7 @@ function collectPackageManifestLicenses(
     return readRes.content;
   };
 
-  const resolveContainedSubpackageDir = (
-    dirPath: string,
-    relPath: string,
-  ): string | null => {
+  const resolveContainedSubpackageDir = (dirPath: string, relPath: string): string | null => {
     let st;
     try {
       st = lstatSync(dirPath);
@@ -960,10 +964,7 @@ function collectPackageManifestLicenses(
       return null;
     }
     if (!isContainedInCanonicalDir(canonicalRepoDir, realDir)) {
-      recordUnrecognized(
-        relPath,
-        `escapes repository root via symlink ("${relPath}")`,
-      );
+      recordUnrecognized(relPath, `escapes repository root via symlink ("${relPath}")`);
       return null;
     }
     return realDir;
@@ -974,9 +975,7 @@ function collectPackageManifestLicenses(
     'package.json',
   );
   const rootLicenseField =
-    rootPkgContent !== null
-      ? extractLicenseFieldFromPkgJsonContent(rootPkgContent)
-      : undefined;
+    rootPkgContent !== null ? extractLicenseFieldFromPkgJsonContent(rootPkgContent) : undefined;
   const rootMatch = rootLicenseField ? detectLicenseFromSpdxField(rootLicenseField) : null;
 
   const subPackageEntries: ManifestLicenseEntry[] = [];
@@ -1416,9 +1415,7 @@ export function inspectRepoLicense(
     subPackageEntries[0]?.licenseField;
 
   const firstPermissive =
-    rootLicenseFilesCount > 0
-      ? (textMatches.find((t) => t.match.permissive)?.match ?? null)
-      : null;
+    rootLicenseFilesCount > 0 ? (textMatches.find((t) => t.match.permissive)?.match ?? null) : null;
 
   let classification: LicenseClassification = 'unknown-restricted';
   let redistributionAllowed = false;

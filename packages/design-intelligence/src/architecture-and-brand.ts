@@ -121,121 +121,231 @@ function item(
     variants: opts?.variants ?? ['primary', 'secondary', 'ghost'],
     accessibilityRole: opts?.accessibilityRole,
     keyboard: opts?.keyboard,
-    tokenRefs: opts?.tokenRefs ?? ['color.surface.default', 'color.ink.primary', 'radius.md', 'space.4'],
+    tokenRefs: opts?.tokenRefs ?? [
+      'color.surface.default',
+      'color.ink.primary',
+      'radius.md',
+      'space.4',
+    ],
   };
 }
 
 const FOUNDATIONS_POOL: PlannedArchitectureItem[] = [
-  item('foundations', 'ColorSystem', 'Primitive, semantic, light/dark, and status color tokens with WCAG contrast guarantees.', {
-    tokenRefs: ['color.brand.primary', 'color.surface.default', 'color.ink.primary'],
-  }),
-  item('foundations', 'TypographyScale', 'Multi-script font families, optical size-adjust, fluid clamp scale, and tabular numerals.', {
-    tokenRefs: ['typography.font.display', 'typography.font.body', 'typography.scale.body'],
-  }),
-  item('foundations', 'SpacingAndGrid', '4px/8px spatial scale, responsive containers, and density multipliers.', {
-    tokenRefs: ['space.1', 'space.4', 'space.8'],
-  }),
-  item('foundations', 'RadiusAndBorders', 'Component silhouette corner radii and border stroke scales.', {
-    tokenRefs: ['radius.sm', 'radius.md', 'radius.lg', 'border.default'],
-  }),
-  item('foundations', 'ElevationAndSurfaces', 'Layered surface hierarchy, hairline dividers, and calibrated shadow tokens.', {
-    tokenRefs: ['shadow.sm', 'shadow.md', 'color.surface.elevated'],
-  }),
-  item('foundations', 'MotionTokens', 'Duration, easing, spring physics, and prefers-reduced-motion tokens.', {
-    tokenRefs: ['motion.duration.fast', 'motion.easing.standard'],
-  }),
-  item('foundations', 'IconAndGraphicSystem', 'Consistent SVG icon stroke grammar, illustrations, and patterns.', {
-    priority: 'recommended',
-    tokenRefs: ['color.brand.primary', 'color.ink.muted'],
-  }),
-  item('foundations', 'UxWritingTokens', 'Locale-aware voice, CTA verbs, currency formatting, and PII masking rules.', {
-    priority: 'recommended',
-    tokenRefs: ['typography.font.body'],
-  }),
+  item(
+    'foundations',
+    'ColorSystem',
+    'Primitive, semantic, light/dark, and status color tokens with WCAG contrast guarantees.',
+    {
+      tokenRefs: ['color.brand.primary', 'color.surface.default', 'color.ink.primary'],
+    },
+  ),
+  item(
+    'foundations',
+    'TypographyScale',
+    'Multi-script font families, optical size-adjust, fluid clamp scale, and tabular numerals.',
+    {
+      tokenRefs: ['typography.font.display', 'typography.font.body', 'typography.scale.body'],
+    },
+  ),
+  item(
+    'foundations',
+    'SpacingAndGrid',
+    '4px/8px spatial scale, responsive containers, and density multipliers.',
+    {
+      tokenRefs: ['space.1', 'space.4', 'space.8'],
+    },
+  ),
+  item(
+    'foundations',
+    'RadiusAndBorders',
+    'Component silhouette corner radii and border stroke scales.',
+    {
+      tokenRefs: ['radius.sm', 'radius.md', 'radius.lg', 'border.default'],
+    },
+  ),
+  item(
+    'foundations',
+    'ElevationAndSurfaces',
+    'Layered surface hierarchy, hairline dividers, and calibrated shadow tokens.',
+    {
+      tokenRefs: ['shadow.sm', 'shadow.md', 'color.surface.elevated'],
+    },
+  ),
+  item(
+    'foundations',
+    'MotionTokens',
+    'Duration, easing, spring physics, and prefers-reduced-motion tokens.',
+    {
+      tokenRefs: ['motion.duration.fast', 'motion.easing.standard'],
+    },
+  ),
+  item(
+    'foundations',
+    'IconAndGraphicSystem',
+    'Consistent SVG icon stroke grammar, illustrations, and patterns.',
+    {
+      priority: 'recommended',
+      tokenRefs: ['color.brand.primary', 'color.ink.muted'],
+    },
+  ),
+  item(
+    'foundations',
+    'UxWritingTokens',
+    'Locale-aware voice, CTA verbs, currency formatting, and PII masking rules.',
+    {
+      priority: 'recommended',
+      tokenRefs: ['typography.font.body'],
+    },
+  ),
 ];
 
 const PRIMITIVES_POOL: PlannedArchitectureItem[] = [
-  item('primitives', 'FocusRing', 'Visible keyboard focus indicator meeting WCAG 2.2 focus appearance.', {
-    accessibilityRole: 'presentation',
-    keyboard: ['Tab', 'Shift+Tab'],
-  }),
+  item(
+    'primitives',
+    'FocusRing',
+    'Visible keyboard focus indicator meeting WCAG 2.2 focus appearance.',
+    {
+      accessibilityRole: 'presentation',
+      keyboard: ['Tab', 'Shift+Tab'],
+    },
+  ),
   item('primitives', 'VisuallyHidden', 'Screen-reader-only text container for accessible labels.', {
     accessibilityRole: 'none',
   }),
-  item('primitives', 'Portal', 'Top-layer DOM mount for dialogs, sheets, popovers, and toasts.', {}),
-  item('primitives', 'DismissableLayer', 'Escape key and outside-pointer dismissal handler for overlays.', {
-    keyboard: ['Escape'],
-  }),
-  item('primitives', 'RovingTabIndex', 'Arrow-key navigation primitive for tabs, menus, and radio groups.', {
-    keyboard: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'],
-  }),
+  item(
+    'primitives',
+    'Portal',
+    'Top-layer DOM mount for dialogs, sheets, popovers, and toasts.',
+    {},
+  ),
+  item(
+    'primitives',
+    'DismissableLayer',
+    'Escape key and outside-pointer dismissal handler for overlays.',
+    {
+      keyboard: ['Escape'],
+    },
+  ),
+  item(
+    'primitives',
+    'RovingTabIndex',
+    'Arrow-key navigation primitive for tabs, menus, and radio groups.',
+    {
+      keyboard: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'],
+    },
+  ),
   item('primitives', 'Slot', 'Polymorphic composition primitive for custom element delegation.', {
     priority: 'recommended',
   }),
-  item('primitives', 'Pressable', 'Unified pointer, keyboard, and touch target (>=44px) press handler.', {
-    priority: 'recommended',
-    keyboard: ['Enter', 'Space'],
-  }),
+  item(
+    'primitives',
+    'Pressable',
+    'Unified pointer, keyboard, and touch target (>=44px) press handler.',
+    {
+      priority: 'recommended',
+      keyboard: ['Enter', 'Space'],
+    },
+  ),
 ];
 
 const CORE_COMPONENTS_POOL: PlannedArchitectureItem[] = [
-  item('components', 'Button', 'Primary action trigger with semantic emphasis, sizes, loading, and icon slots.', {
-    anatomy: ['root', 'label', 'leadingIcon', 'trailingIcon', 'spinner'],
-    states: ['default', 'hover', 'active', 'focus', 'disabled', 'loading'],
-    variants: ['primary', 'secondary', 'outline', 'ghost', 'destructive'],
-    accessibilityRole: 'button',
-    keyboard: ['Enter', 'Space'],
-    tokenRefs: ['color.brand.primary', 'color.brand.onPrimary', 'radius.md', 'motion.duration.fast'],
-  }),
-  item('components', 'Input', 'Accessible single-line text field with label, helper text, error state, and affixes.', {
-    anatomy: ['root', 'label', 'control', 'prefix', 'suffix', 'helperText', 'errorText'],
-    states: ['default', 'hover', 'focus', 'invalid', 'disabled', 'readonly'],
-    variants: ['outlined', 'filled'],
-    accessibilityRole: 'textbox',
-    keyboard: ['Tab'],
-    tokenRefs: ['color.surface.default', 'color.border.default', 'radius.sm'],
-  }),
-  item('components', 'Card', 'Structured content container with optional media header, body, and action footer.', {
-    anatomy: ['root', 'media', 'header', 'body', 'footer'],
-    states: ['default', 'hover', 'selected'],
-    variants: ['elevated', 'outlined', 'subtle'],
-    accessibilityRole: 'region',
-    tokenRefs: ['color.surface.elevated', 'color.border.default', 'radius.lg', 'shadow.sm'],
-  }),
+  item(
+    'components',
+    'Button',
+    'Primary action trigger with semantic emphasis, sizes, loading, and icon slots.',
+    {
+      anatomy: ['root', 'label', 'leadingIcon', 'trailingIcon', 'spinner'],
+      states: ['default', 'hover', 'active', 'focus', 'disabled', 'loading'],
+      variants: ['primary', 'secondary', 'outline', 'ghost', 'destructive'],
+      accessibilityRole: 'button',
+      keyboard: ['Enter', 'Space'],
+      tokenRefs: [
+        'color.brand.primary',
+        'color.brand.onPrimary',
+        'radius.md',
+        'motion.duration.fast',
+      ],
+    },
+  ),
+  item(
+    'components',
+    'Input',
+    'Accessible single-line text field with label, helper text, error state, and affixes.',
+    {
+      anatomy: ['root', 'label', 'control', 'prefix', 'suffix', 'helperText', 'errorText'],
+      states: ['default', 'hover', 'focus', 'invalid', 'disabled', 'readonly'],
+      variants: ['outlined', 'filled'],
+      accessibilityRole: 'textbox',
+      keyboard: ['Tab'],
+      tokenRefs: ['color.surface.default', 'color.border.default', 'radius.sm'],
+    },
+  ),
+  item(
+    'components',
+    'Card',
+    'Structured content container with optional media header, body, and action footer.',
+    {
+      anatomy: ['root', 'media', 'header', 'body', 'footer'],
+      states: ['default', 'hover', 'selected'],
+      variants: ['elevated', 'outlined', 'subtle'],
+      accessibilityRole: 'region',
+      tokenRefs: ['color.surface.elevated', 'color.border.default', 'radius.lg', 'shadow.sm'],
+    },
+  ),
   item('components', 'Badge', 'Compact semantic status or category indicator.', {
     anatomy: ['root', 'dot', 'label'],
     states: ['default'],
     variants: ['neutral', 'brand', 'success', 'warning', 'danger'],
     accessibilityRole: 'status',
   }),
-  item('components', 'Dialog', 'Modal dialog with focus trap, backdrop, and accessible title/description wiring.', {
-    anatomy: ['backdrop', 'panel', 'header', 'title', 'body', 'footer', 'closeButton'],
-    states: ['closed', 'open'],
-    variants: ['standard', 'alert', 'sheet'],
-    accessibilityRole: 'dialog',
-    keyboard: ['Escape', 'Tab'],
-  }),
-  item('components', 'Tabs', 'Segmented view switcher supporting horizontal and vertical keyboard navigation.', {
-    anatomy: ['root', 'list', 'trigger', 'indicator', 'panel'],
-    states: ['inactive', 'active', 'focus', 'disabled'],
-    variants: ['underline', 'pill', 'enclosed'],
-    accessibilityRole: 'tablist',
-    keyboard: ['ArrowLeft', 'ArrowRight', 'Home', 'End'],
-  }),
-  item('components', 'Select', 'Dropdown option picker with keyboard filtering and clear selection indicator.', {
-    anatomy: ['trigger', 'value', 'popover', 'option', 'checkIcon'],
-    states: ['closed', 'open', 'focus', 'invalid', 'disabled'],
-    variants: ['outlined', 'subtle'],
-    accessibilityRole: 'combobox',
-    keyboard: ['Enter', 'Space', 'ArrowDown', 'ArrowUp', 'Escape'],
-  }),
-  item('components', 'Checkbox', 'Binary or indeterminate selection control with accessible label binding.', {
-    anatomy: ['root', 'box', 'indicator', 'label'],
-    states: ['unchecked', 'checked', 'indeterminate', 'focus', 'disabled'],
-    variants: ['default', 'card'],
-    accessibilityRole: 'checkbox',
-    keyboard: ['Space'],
-  }),
+  item(
+    'components',
+    'Dialog',
+    'Modal dialog with focus trap, backdrop, and accessible title/description wiring.',
+    {
+      anatomy: ['backdrop', 'panel', 'header', 'title', 'body', 'footer', 'closeButton'],
+      states: ['closed', 'open'],
+      variants: ['standard', 'alert', 'sheet'],
+      accessibilityRole: 'dialog',
+      keyboard: ['Escape', 'Tab'],
+    },
+  ),
+  item(
+    'components',
+    'Tabs',
+    'Segmented view switcher supporting horizontal and vertical keyboard navigation.',
+    {
+      anatomy: ['root', 'list', 'trigger', 'indicator', 'panel'],
+      states: ['inactive', 'active', 'focus', 'disabled'],
+      variants: ['underline', 'pill', 'enclosed'],
+      accessibilityRole: 'tablist',
+      keyboard: ['ArrowLeft', 'ArrowRight', 'Home', 'End'],
+    },
+  ),
+  item(
+    'components',
+    'Select',
+    'Dropdown option picker with keyboard filtering and clear selection indicator.',
+    {
+      anatomy: ['trigger', 'value', 'popover', 'option', 'checkIcon'],
+      states: ['closed', 'open', 'focus', 'invalid', 'disabled'],
+      variants: ['outlined', 'subtle'],
+      accessibilityRole: 'combobox',
+      keyboard: ['Enter', 'Space', 'ArrowDown', 'ArrowUp', 'Escape'],
+    },
+  ),
+  item(
+    'components',
+    'Checkbox',
+    'Binary or indeterminate selection control with accessible label binding.',
+    {
+      anatomy: ['root', 'box', 'indicator', 'label'],
+      states: ['unchecked', 'checked', 'indeterminate', 'focus', 'disabled'],
+      variants: ['default', 'card'],
+      accessibilityRole: 'checkbox',
+      keyboard: ['Space'],
+    },
+  ),
   item('components', 'Switch', 'Immediate boolean toggle with spring thumb transition.', {
     anatomy: ['track', 'thumb', 'label'],
     states: ['off', 'on', 'focus', 'disabled'],
@@ -243,13 +353,18 @@ const CORE_COMPONENTS_POOL: PlannedArchitectureItem[] = [
     accessibilityRole: 'switch',
     keyboard: ['Space', 'Enter'],
   }),
-  item('components', 'Toast', 'Non-blocking transient notification with live region announcement.', {
-    anatomy: ['viewport', 'root', 'icon', 'title', 'description', 'action', 'dismiss'],
-    states: ['entering', 'visible', 'exiting'],
-    variants: ['info', 'success', 'warning', 'error'],
-    accessibilityRole: 'status',
-    keyboard: ['Escape'],
-  }),
+  item(
+    'components',
+    'Toast',
+    'Non-blocking transient notification with live region announcement.',
+    {
+      anatomy: ['viewport', 'root', 'icon', 'title', 'description', 'action', 'dismiss'],
+      states: ['entering', 'visible', 'exiting'],
+      variants: ['info', 'success', 'warning', 'error'],
+      accessibilityRole: 'status',
+      keyboard: ['Escape'],
+    },
+  ),
   item('components', 'Avatar', 'User or entity identity image with monogram fallback.', {
     priority: 'recommended',
     anatomy: ['root', 'image', 'fallback', 'statusDot'],
@@ -265,19 +380,34 @@ const CORE_COMPONENTS_POOL: PlannedArchitectureItem[] = [
     accessibilityRole: 'region',
     keyboard: ['Enter', 'Space', 'ArrowDown', 'ArrowUp'],
   }),
-  item('components', 'Drawer', 'Slide-over or bottom-sheet panel tailored for mobile and contextual tasks.', {
-    priority: 'recommended',
-    accessibilityRole: 'dialog',
-    keyboard: ['Escape'],
-  }),
-  item('components', 'Table', 'Structured data table with tabular numerals, sort controls, and row selection.', {
-    priority: 'recommended',
-    accessibilityRole: 'table',
-  }),
-  item('components', 'Pagination', 'Multi-page navigation control with accessible current-page indication.', {
-    priority: 'optional',
-    accessibilityRole: 'navigation',
-  }),
+  item(
+    'components',
+    'Drawer',
+    'Slide-over or bottom-sheet panel tailored for mobile and contextual tasks.',
+    {
+      priority: 'recommended',
+      accessibilityRole: 'dialog',
+      keyboard: ['Escape'],
+    },
+  ),
+  item(
+    'components',
+    'Table',
+    'Structured data table with tabular numerals, sort controls, and row selection.',
+    {
+      priority: 'recommended',
+      accessibilityRole: 'table',
+    },
+  ),
+  item(
+    'components',
+    'Pagination',
+    'Multi-page navigation control with accessible current-page indication.',
+    {
+      priority: 'optional',
+      accessibilityRole: 'navigation',
+    },
+  ),
   item('components', 'Breadcrumb', 'Hierarchical location trail.', {
     priority: 'optional',
     accessibilityRole: 'navigation',
@@ -286,161 +416,425 @@ const CORE_COMPONENTS_POOL: PlannedArchitectureItem[] = [
     priority: 'optional',
     accessibilityRole: 'progressbar',
   }),
-  item('components', 'Skeleton', 'Layout-preserving loading placeholder with reduced-motion fallback.', {
-    priority: 'optional',
-  }),
+  item(
+    'components',
+    'Skeleton',
+    'Layout-preserving loading placeholder with reduced-motion fallback.',
+    {
+      priority: 'optional',
+    },
+  ),
   item('components', 'DropdownMenu', 'Action menu with keyboard navigation and sub-menu support.', {
     priority: 'optional',
     accessibilityRole: 'menu',
     keyboard: ['ArrowDown', 'ArrowUp', 'Enter', 'Escape'],
   }),
-  item('components', 'DatePicker', 'Locale-aware calendar date picker with keyboard grid navigation.', {
-    priority: 'optional',
-    accessibilityRole: 'dialog',
-  }),
+  item(
+    'components',
+    'DatePicker',
+    'Locale-aware calendar date picker with keyboard grid navigation.',
+    {
+      priority: 'optional',
+      accessibilityRole: 'dialog',
+    },
+  ),
   item('components', 'Slider', 'Continuous or stepped range selection input.', {
     priority: 'optional',
     accessibilityRole: 'slider',
     keyboard: ['ArrowLeft', 'ArrowRight', 'Home', 'End'],
   }),
-  item('components', 'Alert', 'Inline status banner for persistent warnings, errors, and confirmations.', {
-    priority: 'recommended',
-    accessibilityRole: 'alert',
-  }),
-  item('components', 'Popover', 'Anchored floating content surface with arrow and collision flipping.', {
-    priority: 'optional',
-    accessibilityRole: 'dialog',
-  }),
+  item(
+    'components',
+    'Alert',
+    'Inline status banner for persistent warnings, errors, and confirmations.',
+    {
+      priority: 'recommended',
+      accessibilityRole: 'alert',
+    },
+  ),
+  item(
+    'components',
+    'Popover',
+    'Anchored floating content surface with arrow and collision flipping.',
+    {
+      priority: 'optional',
+      accessibilityRole: 'dialog',
+    },
+  ),
 ];
 
 const PATTERNS_POOL: PlannedArchitectureItem[] = [
-  item('patterns', 'SearchPattern', 'Instant search bar with recent queries, suggestions, and keyboard shortcuts.', {
-    accessibilityRole: 'search',
-  }),
-  item('patterns', 'AuthenticationFlow', 'Sign-in, verification code, and error recovery form flow.', {}),
-  item('patterns', 'FilterAndSortBar', 'Faceted filtering, active filter chips, and clear-all affordance.', {}),
-  item('patterns', 'EmptyStatePattern', 'Brand illustration, calm explanation, and single next-step action.', {}),
-  item('patterns', 'ConfirmationFlow', 'Destructive or high-stakes action confirmation with clear impact summary.', {}),
-  item('patterns', 'SettingsFormPattern', 'Grouped preference sections with unsaved changes feedback.', {
-    priority: 'recommended',
-  }),
-  item('patterns', 'InlineValidationPattern', 'Accessible field validation linking aria-describedby to actionable fixes.', {
-    priority: 'recommended',
-  }),
-  item('patterns', 'NotificationCenter', 'Filterable activity feed with read/unread state management.', {
-    priority: 'optional',
-  }),
+  item(
+    'patterns',
+    'SearchPattern',
+    'Instant search bar with recent queries, suggestions, and keyboard shortcuts.',
+    {
+      accessibilityRole: 'search',
+    },
+  ),
+  item(
+    'patterns',
+    'AuthenticationFlow',
+    'Sign-in, verification code, and error recovery form flow.',
+    {},
+  ),
+  item(
+    'patterns',
+    'FilterAndSortBar',
+    'Faceted filtering, active filter chips, and clear-all affordance.',
+    {},
+  ),
+  item(
+    'patterns',
+    'EmptyStatePattern',
+    'Brand illustration, calm explanation, and single next-step action.',
+    {},
+  ),
+  item(
+    'patterns',
+    'ConfirmationFlow',
+    'Destructive or high-stakes action confirmation with clear impact summary.',
+    {},
+  ),
+  item(
+    'patterns',
+    'SettingsFormPattern',
+    'Grouped preference sections with unsaved changes feedback.',
+    {
+      priority: 'recommended',
+    },
+  ),
+  item(
+    'patterns',
+    'InlineValidationPattern',
+    'Accessible field validation linking aria-describedby to actionable fixes.',
+    {
+      priority: 'recommended',
+    },
+  ),
+  item(
+    'patterns',
+    'NotificationCenter',
+    'Filterable activity feed with read/unread state management.',
+    {
+      priority: 'optional',
+    },
+  ),
 ];
 
 const DOMAIN_COMPONENTS_MAP: Record<string, PlannedArchitectureItem[]> = {
   fintech: [
-    item('domainComponents', 'AmountInput', 'Currency-formatted numeric input with tabular alignment and quick increment chips.', {
-      anatomy: ['root', 'currencySymbol', 'input', 'quickAmounts', 'balanceHint'],
-      accessibilityRole: 'textbox',
-      tokenRefs: ['typography.numeric', 'color.brand.primary', 'space.4'],
-    }),
-    item('domainComponents', 'AccountSelector', 'Bank/account picker showing masked account number and available balance.', {
-      accessibilityRole: 'listbox',
-    }),
-    item('domainComponents', 'TransactionList', 'Grouped chronological ledger rows with tabular signed amounts and category badges.', {
-      accessibilityRole: 'list',
-    }),
-    item('domainComponents', 'BalanceCard', 'Primary asset overview with privacy mask toggle and delta indicator.', {
-      accessibilityRole: 'region',
-    }),
-    item('domainComponents', 'TransferConfirmation', 'High-trust transfer summary sheet verifying recipient, fee, and security notice.', {
-      accessibilityRole: 'dialog',
-    }),
-    item('domainComponents', 'NumericKeypad', 'Ergonomic thumb-zone numeric keypad for mobile PIN and amount entry.', {
-      priority: 'recommended',
-    }),
-    item('domainComponents', 'FinancialChart', 'Accessible sparkline and time-series portfolio chart with tabular tooltip.', {
-      priority: 'recommended',
-    }),
-    item('domainComponents', 'SecurityNotice', 'Inline fraud/verification reassurance banner with calm visual authority.', {
-      accessibilityRole: 'note',
-    }),
+    item(
+      'domainComponents',
+      'AmountInput',
+      'Currency-formatted numeric input with tabular alignment and quick increment chips.',
+      {
+        anatomy: ['root', 'currencySymbol', 'input', 'quickAmounts', 'balanceHint'],
+        accessibilityRole: 'textbox',
+        tokenRefs: ['typography.numeric', 'color.brand.primary', 'space.4'],
+      },
+    ),
+    item(
+      'domainComponents',
+      'AccountSelector',
+      'Bank/account picker showing masked account number and available balance.',
+      {
+        accessibilityRole: 'listbox',
+      },
+    ),
+    item(
+      'domainComponents',
+      'TransactionList',
+      'Grouped chronological ledger rows with tabular signed amounts and category badges.',
+      {
+        accessibilityRole: 'list',
+      },
+    ),
+    item(
+      'domainComponents',
+      'BalanceCard',
+      'Primary asset overview with privacy mask toggle and delta indicator.',
+      {
+        accessibilityRole: 'region',
+      },
+    ),
+    item(
+      'domainComponents',
+      'TransferConfirmation',
+      'High-trust transfer summary sheet verifying recipient, fee, and security notice.',
+      {
+        accessibilityRole: 'dialog',
+      },
+    ),
+    item(
+      'domainComponents',
+      'NumericKeypad',
+      'Ergonomic thumb-zone numeric keypad for mobile PIN and amount entry.',
+      {
+        priority: 'recommended',
+      },
+    ),
+    item(
+      'domainComponents',
+      'FinancialChart',
+      'Accessible sparkline and time-series portfolio chart with tabular tooltip.',
+      {
+        priority: 'recommended',
+      },
+    ),
+    item(
+      'domainComponents',
+      'SecurityNotice',
+      'Inline fraud/verification reassurance banner with calm visual authority.',
+      {
+        accessibilityRole: 'note',
+      },
+    ),
   ],
   'beauty-commerce': [
-    item('domainComponents', 'ShadeSwatch', 'Color/finish swatch selector with accessible shade name, undertone label, and stock indicator.', {
-      anatomy: ['group', 'swatchButton', 'pigmentDot', 'finishSheen', 'selectedRing', 'label'],
-      accessibilityRole: 'radiogroup',
-      keyboard: ['ArrowLeft', 'ArrowRight', 'Space'],
-    }),
-    item('domainComponents', 'ProductGallery', 'Editorial high-ratio product image viewer with texture zoom and thumbnail rail.', {
-      accessibilityRole: 'region',
-    }),
-    item('domainComponents', 'ReviewBreakdown', 'Rating distribution and skin-type/undertone filtered customer review summary.', {
-      accessibilityRole: 'region',
-    }),
-    item('domainComponents', 'RoutineStepCard', 'Skincare or makeup routine step card linking regimen order to product quick-add.', {
-      priority: 'recommended',
-    }),
-    item('domainComponents', 'IngredientBadge', 'Transparent key-ingredient and dermatology claim indicator.', {
-      priority: 'recommended',
-    }),
-    item('domainComponents', 'QuickBuyBar', 'Sticky mobile/desktop purchase bar with tax-included price, shade summary, and CTA.', {
-      accessibilityRole: 'region',
-    }),
+    item(
+      'domainComponents',
+      'ShadeSwatch',
+      'Color/finish swatch selector with accessible shade name, undertone label, and stock indicator.',
+      {
+        anatomy: ['group', 'swatchButton', 'pigmentDot', 'finishSheen', 'selectedRing', 'label'],
+        accessibilityRole: 'radiogroup',
+        keyboard: ['ArrowLeft', 'ArrowRight', 'Space'],
+      },
+    ),
+    item(
+      'domainComponents',
+      'ProductGallery',
+      'Editorial high-ratio product image viewer with texture zoom and thumbnail rail.',
+      {
+        accessibilityRole: 'region',
+      },
+    ),
+    item(
+      'domainComponents',
+      'ReviewBreakdown',
+      'Rating distribution and skin-type/undertone filtered customer review summary.',
+      {
+        accessibilityRole: 'region',
+      },
+    ),
+    item(
+      'domainComponents',
+      'RoutineStepCard',
+      'Skincare or makeup routine step card linking regimen order to product quick-add.',
+      {
+        priority: 'recommended',
+      },
+    ),
+    item(
+      'domainComponents',
+      'IngredientBadge',
+      'Transparent key-ingredient and dermatology claim indicator.',
+      {
+        priority: 'recommended',
+      },
+    ),
+    item(
+      'domainComponents',
+      'QuickBuyBar',
+      'Sticky mobile/desktop purchase bar with tax-included price, shade summary, and CTA.',
+      {
+        accessibilityRole: 'region',
+      },
+    ),
   ],
   commerce: [
-    item('domainComponents', 'ProductCard', 'High-clarity merchandising card with aspect-locked media, price, rating, and wishlist toggle.'),
-    item('domainComponents', 'PriceSummary', 'Tax-aware pricing breakdown with discount, shipping, and tabular total.'),
-    item('domainComponents', 'CartDrawer', 'Slide-over bag summary with quantity steppers and free-shipping progress.'),
-    item('domainComponents', 'ReviewSummary', 'Verified buyer rating breakdown and photo review strip.'),
-    item('domainComponents', 'VariantSelector', 'Size/color option matrix with out-of-stock indication.'),
+    item(
+      'domainComponents',
+      'ProductCard',
+      'High-clarity merchandising card with aspect-locked media, price, rating, and wishlist toggle.',
+    ),
+    item(
+      'domainComponents',
+      'PriceSummary',
+      'Tax-aware pricing breakdown with discount, shipping, and tabular total.',
+    ),
+    item(
+      'domainComponents',
+      'CartDrawer',
+      'Slide-over bag summary with quantity steppers and free-shipping progress.',
+    ),
+    item(
+      'domainComponents',
+      'ReviewSummary',
+      'Verified buyer rating breakdown and photo review strip.',
+    ),
+    item(
+      'domainComponents',
+      'VariantSelector',
+      'Size/color option matrix with out-of-stock indication.',
+    ),
   ],
   game: [
-    item('domainComponents', 'ItemSlot', 'Framed inventory slot with rarity border, stack count, and tooltip preview.', {
-      variants: ['common', 'rare', 'epic', 'legendary'],
-    }),
-    item('domainComponents', 'InventoryGrid', 'Keyboard/gamepad navigable grid of item slots with filter tabs.', {
-      accessibilityRole: 'grid',
-    }),
-    item('domainComponents', 'QuestProgress', 'Active objective tracker with milestone bar and reward preview.'),
-    item('domainComponents', 'CurrencyDisplay', 'Multi-currency HUD ticker with tabular animated count transitions.'),
-    item('domainComponents', 'RewardCard', 'Celebratory item/reward reveal card with reduced-motion safe flourish.'),
-    item('domainComponents', 'CharacterStatus', 'HP/MP/XP stat bars and buff/debuff indicator strip.'),
+    item(
+      'domainComponents',
+      'ItemSlot',
+      'Framed inventory slot with rarity border, stack count, and tooltip preview.',
+      {
+        variants: ['common', 'rare', 'epic', 'legendary'],
+      },
+    ),
+    item(
+      'domainComponents',
+      'InventoryGrid',
+      'Keyboard/gamepad navigable grid of item slots with filter tabs.',
+      {
+        accessibilityRole: 'grid',
+      },
+    ),
+    item(
+      'domainComponents',
+      'QuestProgress',
+      'Active objective tracker with milestone bar and reward preview.',
+    ),
+    item(
+      'domainComponents',
+      'CurrencyDisplay',
+      'Multi-currency HUD ticker with tabular animated count transitions.',
+    ),
+    item(
+      'domainComponents',
+      'RewardCard',
+      'Celebratory item/reward reveal card with reduced-motion safe flourish.',
+    ),
+    item(
+      'domainComponents',
+      'CharacterStatus',
+      'HP/MP/XP stat bars and buff/debuff indicator strip.',
+    ),
   ],
   'b2b-saas': [
-    item('domainComponents', 'DataGrid', 'High-density sortable, filterable, virtualizable enterprise table.'),
-    item('domainComponents', 'CommandPalette', 'Cmd+K keyboard launcher for actions, records, and navigation.'),
-    item('domainComponents', 'MetricKpiCard', 'Tabular KPI display with period comparison delta and sparkline.'),
-    item('domainComponents', 'AuditTimeline', 'Chronological system event trail with actor and diff metadata.'),
+    item(
+      'domainComponents',
+      'DataGrid',
+      'High-density sortable, filterable, virtualizable enterprise table.',
+    ),
+    item(
+      'domainComponents',
+      'CommandPalette',
+      'Cmd+K keyboard launcher for actions, records, and navigation.',
+    ),
+    item(
+      'domainComponents',
+      'MetricKpiCard',
+      'Tabular KPI display with period comparison delta and sparkline.',
+    ),
+    item(
+      'domainComponents',
+      'AuditTimeline',
+      'Chronological system event trail with actor and diff metadata.',
+    ),
     item('domainComponents', 'RolePermissionMatrix', 'Structured RBAC permission toggle grid.'),
   ],
   hospitality: [
-    item('domainComponents', 'DateRangeStayPicker', 'Check-in/check-out calendar showing nightly rates and minimum stays.'),
-    item('domainComponents', 'RoomRateCard', 'Room gallery, occupancy specs, cancellation policy, and total stay price.'),
-    item('domainComponents', 'AmenityMatrix', 'Categorized property amenity checklist with accessible icons.'),
-    item('domainComponents', 'BookingSummaryBar', 'Sticky reservation breakdown with guest count, taxes, and confirm CTA.'),
+    item(
+      'domainComponents',
+      'DateRangeStayPicker',
+      'Check-in/check-out calendar showing nightly rates and minimum stays.',
+    ),
+    item(
+      'domainComponents',
+      'RoomRateCard',
+      'Room gallery, occupancy specs, cancellation policy, and total stay price.',
+    ),
+    item(
+      'domainComponents',
+      'AmenityMatrix',
+      'Categorized property amenity checklist with accessible icons.',
+    ),
+    item(
+      'domainComponents',
+      'BookingSummaryBar',
+      'Sticky reservation breakdown with guest count, taxes, and confirm CTA.',
+    ),
   ],
 };
 
 const TEMPLATES_MAP: Record<string, PlannedArchitectureItem[]> = {
   fintech: [
-    item('templates', 'AccountOverviewScreen', 'Home balance summary, quick actions, and recent transaction ledger.'),
-    item('templates', 'TransferFlowScreen', 'Step-by-step recipient selection, amount entry, and confirmation flow.'),
-    item('templates', 'AssetDetailScreen', 'Holdings performance chart, breakdown metrics, and order action bar.'),
+    item(
+      'templates',
+      'AccountOverviewScreen',
+      'Home balance summary, quick actions, and recent transaction ledger.',
+    ),
+    item(
+      'templates',
+      'TransferFlowScreen',
+      'Step-by-step recipient selection, amount entry, and confirmation flow.',
+    ),
+    item(
+      'templates',
+      'AssetDetailScreen',
+      'Holdings performance chart, breakdown metrics, and order action bar.',
+    ),
   ],
   'beauty-commerce': [
-    item('templates', 'EditorialHomeTemplate', 'Hero editorial feature, curated collections, and bestseller product grid.'),
-    item('templates', 'ProductDetailTemplate', 'Gallery, shade swatch selector, tax-included price, ingredients, and review breakdown.'),
-    item('templates', 'CheckoutTemplate', 'Bag summary, delivery options, and calm transparent payment confirmation.'),
+    item(
+      'templates',
+      'EditorialHomeTemplate',
+      'Hero editorial feature, curated collections, and bestseller product grid.',
+    ),
+    item(
+      'templates',
+      'ProductDetailTemplate',
+      'Gallery, shade swatch selector, tax-included price, ingredients, and review breakdown.',
+    ),
+    item(
+      'templates',
+      'CheckoutTemplate',
+      'Bag summary, delivery options, and calm transparent payment confirmation.',
+    ),
   ],
   game: [
-    item('templates', 'InventoryManagementTemplate', 'Equipment paperdoll, filterable inventory grid, and item comparison inspector.'),
-    item('templates', 'QuestJournalTemplate', 'Active quests list, objective progress panel, and reward claim view.'),
+    item(
+      'templates',
+      'InventoryManagementTemplate',
+      'Equipment paperdoll, filterable inventory grid, and item comparison inspector.',
+    ),
+    item(
+      'templates',
+      'QuestJournalTemplate',
+      'Active quests list, objective progress panel, and reward claim view.',
+    ),
   ],
   'b2b-saas': [
-    item('templates', 'AnalyticsDashboardTemplate', 'KPI strip, filter bar, primary visualization, and dense activity table.'),
-    item('templates', 'ResourceDetailTemplate', 'Entity header, tabbed inspector, audit timeline, and action bar.'),
-    item('templates', 'SettingsWorkspaceTemplate', 'Sidebar navigation with team roles, API keys, and billing forms.'),
+    item(
+      'templates',
+      'AnalyticsDashboardTemplate',
+      'KPI strip, filter bar, primary visualization, and dense activity table.',
+    ),
+    item(
+      'templates',
+      'ResourceDetailTemplate',
+      'Entity header, tabbed inspector, audit timeline, and action bar.',
+    ),
+    item(
+      'templates',
+      'SettingsWorkspaceTemplate',
+      'Sidebar navigation with team roles, API keys, and billing forms.',
+    ),
   ],
   universal: [
-    item('templates', 'AppShellTemplate', 'Responsive header, sidebar navigation, main workspace, and mobile drawer.'),
-    item('templates', 'FormWorkflowTemplate', 'Multi-section accessible form with inline validation and sticky footer actions.'),
-    item('templates', 'CollectionCatalogTemplate', 'Search, faceted filters, responsive card/table switcher, and pagination.'),
+    item(
+      'templates',
+      'AppShellTemplate',
+      'Responsive header, sidebar navigation, main workspace, and mobile drawer.',
+    ),
+    item(
+      'templates',
+      'FormWorkflowTemplate',
+      'Multi-section accessible form with inline validation and sticky footer actions.',
+    ),
+    item(
+      'templates',
+      'CollectionCatalogTemplate',
+      'Search, faceted filters, responsive card/table switcher, and pagination.',
+    ),
   ],
 };
 
@@ -474,12 +868,40 @@ export function planComponentArchitecture(
 
   const limits: Record<
     Exclude<ComponentScale, 'adaptive'>,
-    { foundations: number; primitives: number; components: number; patterns: number; domain: number; templates: number }
+    {
+      foundations: number;
+      primitives: number;
+      components: number;
+      patterns: number;
+      domain: number;
+      templates: number;
+    }
   > = {
     starter: { foundations: 6, primitives: 4, components: 8, patterns: 3, domain: 3, templates: 2 },
-    standard: { foundations: 8, primitives: 6, components: 14, patterns: 5, domain: 6, templates: 3 },
-    professional: { foundations: 8, primitives: 7, components: 20, patterns: 7, domain: 8, templates: 3 },
-    enterprise: { foundations: 8, primitives: 7, components: 24, patterns: 8, domain: 8, templates: 3 },
+    standard: {
+      foundations: 8,
+      primitives: 6,
+      components: 14,
+      patterns: 5,
+      domain: 6,
+      templates: 3,
+    },
+    professional: {
+      foundations: 8,
+      primitives: 7,
+      components: 20,
+      patterns: 7,
+      domain: 8,
+      templates: 3,
+    },
+    enterprise: {
+      foundations: 8,
+      primitives: 7,
+      components: 24,
+      patterns: 8,
+      domain: 8,
+      templates: 3,
+    },
   };
 
   const cap = limits[scaleResolved];
@@ -530,7 +952,11 @@ export function planComponentArchitecture(
       description: entry.description,
       anatomy: [...entry.anatomy],
       props: [
-        { name: 'variant', type: entry.variants.map((v) => `'${v}'`).join(' | ') || 'string', defaultValue: entry.variants[0] ?? 'primary' },
+        {
+          name: 'variant',
+          type: entry.variants.map((v) => `'${v}'`).join(' | ') || 'string',
+          defaultValue: entry.variants[0] ?? 'primary',
+        },
         { name: 'size', type: "'sm' | 'md' | 'lg'", defaultValue: 'md' },
         { name: 'disabled', type: 'boolean', defaultValue: false },
         { name: 'className', type: 'string', required: false },
@@ -600,7 +1026,16 @@ const BRAND_NAME_PREFIXES: Record<string, readonly string[]> = {
   universal: ['Foundry', 'Atlas', 'Canvas', 'Plinth', 'Frame', 'Mono', 'Axis', 'Kite'],
 };
 
-const BRAND_NAME_SUFFIXES = ['UI', 'System', 'Design', 'Studio', 'Kit', 'Form', 'Craft', 'Core'] as const;
+const BRAND_NAME_SUFFIXES = [
+  'UI',
+  'System',
+  'Design',
+  'Studio',
+  'Kit',
+  'Form',
+  'Craft',
+  'Core',
+] as const;
 
 const DOMAIN_PALETTES: Record<string, BrandPalette[]> = {
   'beauty-commerce': [
@@ -834,14 +1269,17 @@ export function generateBrandIdentity(brief: ProjectBrief): BrandIdentity {
     return {
       source: 'headless-omitted',
       omitted: true,
-      omissionReason: 'Headless system style selected: omitted decorative brand ornamentation in favor of neutral functional primitives.',
+      omissionReason:
+        'Headless system style selected: omitted decorative brand ornamentation in favor of neutral functional primitives.',
       projectId: brief.projectId,
       identityAnchorHash,
       name,
       slug: slugify(name),
       tagline: 'Unstyled accessible primitives',
-      philosophy: 'Behavior, keyboard navigation, and ARIA correctness without imposing brand visuals.',
-      story: 'Intentionally unbranded primitive layer designed to be themed by downstream brand systems.',
+      philosophy:
+        'Behavior, keyboard navigation, and ARIA correctness without imposing brand visuals.',
+      story:
+        'Intentionally unbranded primitive layer designed to be themed by downstream brand systems.',
       designPrinciples: [
         'Accessibility and keyboard ergonomics first',
         'Zero visual lock-in across host brands',
@@ -895,8 +1333,12 @@ export function generateBrandIdentity(brief: ProjectBrief): BrandIdentity {
       name: eb.name,
       slug: slugify(eb.name),
       tagline: eb.philosophy ?? `${eb.name} Design Language`,
-      philosophy: eb.philosophy ?? `Preserve and systematize ${eb.name}'s established visual and product identity.`,
-      story: eb.story ?? `Built directly around ${eb.name}'s existing brand assets to ensure faithful consistency across digital surfaces.`,
+      philosophy:
+        eb.philosophy ??
+        `Preserve and systematize ${eb.name}'s established visual and product identity.`,
+      story:
+        eb.story ??
+        `Built directly around ${eb.name}'s existing brand assets to ensure faithful consistency across digital surfaces.`,
       designPrinciples:
         eb.principles && eb.principles.length > 0
           ? [...eb.principles]
@@ -993,7 +1435,11 @@ export function generateBrandIdentity(brief: ProjectBrief): BrandIdentity {
     logoSvg: svgs.logoSvg,
     symbolSvg: svgs.symbolSvg,
     graphicStyle: {
-      motif: isEditorial ? 'organic ceramic arc' : isGame ? 'chamfered crest' : 'architectural hairline grid',
+      motif: isEditorial
+        ? 'organic ceramic arc'
+        : isGame
+          ? 'chamfered crest'
+          : 'architectural hairline grid',
       geometry: isEditorial ? 'organic' : isGame ? 'sharp' : 'architectural',
       contrastLevel: isGame ? 'bold' : 'refined',
       texture: isEditorial ? 'subtle warm paper grain' : 'clean matte',
@@ -1027,8 +1473,14 @@ export function generateBrandIdentity(brief: ProjectBrief): BrandIdentity {
           : 'Crisp, predictable transitions (160ms–220ms) that clarify state changes.',
     },
     uxWritingIdentity: {
-      voice: isEditorial ? 'Warm, refined, and reassuring' : isFintech ? 'Calm, transparent, and respectful' : 'Clear, direct, and helpful',
-      toneAdjectives: isEditorial ? ['warm', 'refined', 'transparent'] : ['clear', 'trustworthy', 'concise'],
+      voice: isEditorial
+        ? 'Warm, refined, and reassuring'
+        : isFintech
+          ? 'Calm, transparent, and respectful'
+          : 'Clear, direct, and helpful',
+      toneAdjectives: isEditorial
+        ? ['warm', 'refined', 'transparent']
+        : ['clear', 'trustworthy', 'concise'],
       guidelines: [
         'Lead buttons with specific action verbs instead of vague "OK" or "Submit".',
         'Explain errors with cause + next actionable step.',

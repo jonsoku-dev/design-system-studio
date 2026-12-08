@@ -3,14 +3,14 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { FailureStore } from '@dss/core-graph';
 import {
-  SelfImprovementLoop,
   type ImprovementTrigger,
   type LoopExecutionConfig,
   type LoopGovernanceContext,
   type LoopRunResult,
   type LoopStopReason,
+  SelfImprovementLoop,
 } from './loop.js';
-import { TelemetryStore, type TelemetryEvent } from './telemetry.js';
+import { type TelemetryEvent, TelemetryStore } from './telemetry.js';
 
 export const SCHEDULER_TRIGGERS = [
   'post-task',
@@ -298,7 +298,10 @@ export class TriggerScheduler {
     return output;
   }
 
-  start(options: { tickIntervalMs: number; trigger?: SchedulerTriggerInput }): TriggerSchedulerStatus {
+  start(options: {
+    tickIntervalMs: number;
+    trigger?: SchedulerTriggerInput;
+  }): TriggerSchedulerStatus {
     if (!Number.isFinite(options.tickIntervalMs) || options.tickIntervalMs <= 0) {
       throw new Error(
         `TriggerScheduler.start requires positive finite tickIntervalMs, got ${String(options.tickIntervalMs)}.`,

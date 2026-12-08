@@ -1,24 +1,17 @@
 import { createHash } from 'node:crypto';
 import type { FailureMatch, FailureRecordEntry, FailureStore, GraphUrn } from '@dss/core-graph';
-import {
-  buildApprovalReport,
-  type ApprovalReport,
-} from './approval-report.js';
+import { type ApprovalReport, buildApprovalReport } from './approval-report.js';
 import {
   assertNoGovernanceTampering,
   assertSeparationOfPowers,
   checkGovernanceTampering,
-  GovernanceTamperError,
-  SeparationOfPowersError,
   type GovernanceActionCategory,
   type GovernanceActorRecord,
+  GovernanceTamperError,
+  SeparationOfPowersError,
   type TamperViolation,
 } from './governance.js';
-import {
-  scrubSensitiveText,
-  type TelemetryEvent,
-  type TelemetrySignalType,
-} from './telemetry.js';
+import { scrubSensitiveText, type TelemetryEvent, type TelemetrySignalType } from './telemetry.js';
 
 export const IMPROVEMENT_TRIGGERS = [
   'post-task',
@@ -179,7 +172,7 @@ export function huntRecurringDefects(
 
     const clusterKey =
       event.defectKey ??
-      `${event.signalType}:${event.locale ?? 'any'}:${event.componentId ?? (event.tags?.[0] ?? 'general')}`;
+      `${event.signalType}:${event.locale ?? 'any'}:${event.componentId ?? event.tags?.[0] ?? 'general'}`;
     const list = clusters.get(clusterKey) ?? [];
     list.push(event);
     clusters.set(clusterKey, list);
@@ -198,9 +191,9 @@ export function huntRecurringDefects(
     const affectedComponents = [
       ...new Set(clusterEvents.map((e) => e.componentId).filter((c): c is string => Boolean(c))),
     ].sort();
-    const impactUrns = [
-      ...new Set(clusterEvents.flatMap((e) => e.targetUrns ?? [])),
-    ].sort((a, b) => a.localeCompare(b));
+    const impactUrns = [...new Set(clusterEvents.flatMap((e) => e.targetUrns ?? []))].sort((a, b) =>
+      a.localeCompare(b),
+    );
 
     const scopeKey = [
       ...new Set(clusterEvents.map((e) => (e.scopeId ?? 'plugin').trim() || 'plugin')),
@@ -257,7 +250,8 @@ export function huntRecurringDefects(
         `Replay failing telemetry scenario from events: ${clusterEvents.map((e) => e.id).join(', ')}.`,
         'Measure bounding box overflow and contrast/layout invariants.',
       ],
-      expectedAssertion: 'Zero overflow, zero visual regression, and zero test failures across all verified locales.',
+      expectedAssertion:
+        'Zero overflow, zero visual regression, and zero test failures across all verified locales.',
     };
 
     const crossLocaleRegressionMatrix: CrossLocaleCheckRow[] = [];
@@ -280,7 +274,10 @@ export function huntRecurringDefects(
       id: reportId,
       title: `Proactive Fix: ${safeClusterKey}`,
       summary: `Detected ${clusterEvents.length} recurring failures for "${safeClusterKey}" without waiting for user report (Q59).`,
-      problem: clusterEvents.map((e) => scrubSensitiveText(e.summary)).slice(0, 3).join(' | '),
+      problem: clusterEvents
+        .map((e) => scrubSensitiveText(e.summary))
+        .slice(0, 3)
+        .join(' | '),
       rootCause: rootCauseHypothesis,
       beforeAfterMetrics: [
         {
@@ -398,9 +395,7 @@ export function exploreFeatureCandidates(
   },
 ): FeatureCandidateFinding[] {
   const minFrequency = options?.minFrequency ?? 2;
-  const directionKeys = new Set(
-    (options?.directionChangingKeys ?? []).map((k) => k.toLowerCase()),
-  );
+  const directionKeys = new Set((options?.directionChangingKeys ?? []).map((k) => k.toLowerCase()));
   const nowIso = options?.nowIso ?? new Date().toISOString();
 
   const grouped = new Map<string, TelemetryEvent[]>();
@@ -423,9 +418,7 @@ export function exploreFeatureCandidates(
   )) {
     if (reqEvents.length < minFrequency) continue;
 
-    const scopeKey = [
-      ...new Set(reqEvents.map((e) => (e.scopeId ?? 'plugin').trim() || 'plugin')),
-    ]
+    const scopeKey = [...new Set(reqEvents.map((e) => (e.scopeId ?? 'plugin').trim() || 'plugin'))]
       .sort()
       .join(',');
     // M13 L6: Scrub PII/secrets from featureKey BEFORE computing slug/report.id/title
@@ -434,10 +427,7 @@ export function exploreFeatureCandidates(
     const idHash = shortIdentityHash(scopeKey, safeFeatureKey);
 
     const uniqueScopes = new Set(reqEvents.map((e) => e.scopeId)).size;
-    const explicitImpact = reqEvents.reduce(
-      (acc, e) => acc + (e.metrics?.['impactScore'] ?? 1),
-      0,
-    );
+    const explicitImpact = reqEvents.reduce((acc, e) => acc + (e.metrics?.['impactScore'] ?? 1), 0);
     const impactWeight = Number((explicitImpact / reqEvents.length).toFixed(2));
     const priorityScore = Number(
       (reqEvents.length * 10 + uniqueScopes * 15 + impactWeight * 10).toFixed(2),
@@ -525,9 +515,7 @@ export function exploreFeatureCandidates(
           : 'Fits within current product goal; eligible for isolated experiment implementation (Q60).',
       evidenceEventIds: reqEvents.map((e) => e.id),
       approvalReport,
-      ...(blockedByGovernance
-        ? { blockedByGovernance: true, humanDiscussionRequired: true }
-        : {}),
+      ...(blockedByGovernance ? { blockedByGovernance: true, humanDiscussionRequired: true } : {}),
     });
   }
 
@@ -677,8 +665,7 @@ export class SelfImprovementLoop {
         action: effectiveAction ?? 'isolated_code_edit',
         actors: effectiveActors,
         isHumanApprover: options.governance?.isHumanApprover ?? options.isHumanApprover,
-        preApprovedPolicyId:
-          options.governance?.preApprovedPolicyId ?? options.preApprovedPolicyId,
+        preApprovedPolicyId: options.governance?.preApprovedPolicyId ?? options.preApprovedPolicyId,
         isolatedWorkspace:
           options.governance?.isolatedWorkspace ??
           options.isolatedWorkspace ??
@@ -941,9 +928,7 @@ export class SelfImprovementLoop {
         }
       }
 
-      const fingerprint = createHash('sha256')
-        .update(stepOut.evidenceFingerprint)
-        .digest('hex');
+      const fingerprint = createHash('sha256').update(stepOut.evidenceFingerprint).digest('hex');
 
       if (config.stopOnNoNewEvidence && seenEvidence.has(fingerprint)) {
         stopReason = 'no_new_evidence';

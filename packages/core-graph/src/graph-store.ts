@@ -2,12 +2,6 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   createEdgeId,
-  isEdgeRelation,
-  isEntityKind,
-  isGraphScope,
-  isGraphUrn,
-  isVerificationStatus,
-  parseGraphUrn,
   type EdgeRelation,
   type EntityKind,
   type GraphDocument,
@@ -15,6 +9,12 @@ import {
   type GraphNode,
   type GraphScope,
   type GraphUrn,
+  isEdgeRelation,
+  isEntityKind,
+  isGraphScope,
+  isGraphUrn,
+  isVerificationStatus,
+  parseGraphUrn,
   type TripleGraphBundle,
   type VerificationStatus,
 } from './contracts.js';
@@ -216,9 +216,7 @@ export class TripleGraphStore {
   upsertNode(node: GraphNode): GraphNode {
     const parsed = parseGraphUrn(node.id);
     if (parsed.scope !== node.scope || parsed.kind !== node.kind) {
-      throw new Error(
-        `Node URN ${node.id} does not match scope=${node.scope} kind=${node.kind}`,
-      );
+      throw new Error(`Node URN ${node.id} does not match scope=${node.scope} kind=${node.kind}`);
     }
     const normalized: GraphNode = {
       ...node,
@@ -277,11 +275,7 @@ export class TripleGraphStore {
     this.edgeScopes.delete(edge.id);
   }
 
-  private indexEdge(
-    edge: GraphEdge,
-    sourceScope: GraphScope,
-    targetScope: GraphScope,
-  ): void {
+  private indexEdge(edge: GraphEdge, sourceScope: GraphScope, targetScope: GraphScope): void {
     let outSet = this.outgoingIndex.get(edge.source);
     if (!outSet) {
       outSet = new Set<string>();
@@ -343,8 +337,7 @@ export class TripleGraphStore {
         );
       }
     }
-    const id =
-      edgeInput.id ?? createEdgeId(edgeInput.source, edgeInput.relation, edgeInput.target);
+    const id = edgeInput.id ?? createEdgeId(edgeInput.source, edgeInput.relation, edgeInput.target);
     const existing = this.edges.get(id);
     if (existing) {
       this.unindexEdge(existing);
@@ -611,9 +604,7 @@ export class TripleGraphStore {
     const digests = this.scopeDigests[scope];
     const sortedDigests =
       Object.keys(digests).length > 0
-        ? Object.fromEntries(
-            Object.entries(digests).sort(([a], [b]) => a.localeCompare(b)),
-          )
+        ? Object.fromEntries(Object.entries(digests).sort(([a], [b]) => a.localeCompare(b)))
         : undefined;
     return {
       scope,
@@ -648,10 +639,7 @@ export class TripleGraphStore {
     writeFileSync(filePath, this.serialize(), 'utf8');
   }
 
-  static fromJSON(
-    raw: unknown,
-    options?: { strictEndpoints?: boolean },
-  ): TripleGraphStore {
+  static fromJSON(raw: unknown, options?: { strictEndpoints?: boolean }): TripleGraphStore {
     if (!isRecord(raw)) {
       throw new Error('TripleGraphBundle must be a JSON object.');
     }
@@ -659,9 +647,7 @@ export class TripleGraphStore {
     const project = validateDocument(raw['project'], 'project');
     const knowledge = validateDocument(raw['knowledge'], 'knowledge');
     const designSystem = validateDocument(raw['designSystem'], 'design-system');
-    const crossLinks = Array.isArray(raw['crossLinks'])
-      ? raw['crossLinks'].map(validateEdge)
-      : [];
+    const crossLinks = Array.isArray(raw['crossLinks']) ? raw['crossLinks'].map(validateEdge) : [];
 
     const store = new TripleGraphStore({
       version,
@@ -700,10 +686,7 @@ export class TripleGraphStore {
     return store;
   }
 
-  static loadFromFile(
-    filePath: string,
-    options?: { strictEndpoints?: boolean },
-  ): TripleGraphStore {
+  static loadFromFile(filePath: string, options?: { strictEndpoints?: boolean }): TripleGraphStore {
     const content = readFileSync(filePath, 'utf8');
     return TripleGraphStore.fromJSON(JSON.parse(content), options);
   }

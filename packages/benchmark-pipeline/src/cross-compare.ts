@@ -1,13 +1,13 @@
 import {
-  CORE_COMPONENTS,
-  Q42_COMPARISON_AXES,
   type AnalyzedComponentRecord,
+  CORE_COMPONENTS,
   type ComponentCrossComparison,
   type CoreComponentName,
   type CrossComparisonReport,
   type LibraryAnalysisResult,
   type LibraryComponentComparisonCell,
   type PurposeRecommendation,
+  Q42_COMPARISON_AXES,
   type Q42ComparisonAxis,
 } from './types.js';
 
@@ -144,9 +144,7 @@ function buildLibraryCell(
   const constraints: string[] = [];
 
   if (!lib.redistributable) {
-    constraints.push(
-      `Non-redistributable (${lib.license.spdxId}); reference boundary only.`,
-    );
+    constraints.push(`Non-redistributable (${lib.license.spdxId}); reference boundary only.`);
   } else if (!comp) {
     constraints.push(`Does not ship standalone ${component} in analyzed core paths.`);
   } else {
@@ -167,13 +165,18 @@ function buildLibraryCell(
       );
     }
     if (strengths.length === 0) {
-      strengths.push(`Clean ${lib.category} implementation (${comp.sourceFiles.length} source file(s)).`);
+      strengths.push(
+        `Clean ${lib.category} implementation (${comp.sourceFiles.length} source file(s)).`,
+      );
     }
 
     if (lib.category === 'headless') {
       constraints.push('Requires full visual styling and token system on top.');
     }
-    if (!comp.supportsLoading && (component === 'Button' || component === 'Dialog' || component === 'Sheet')) {
+    if (
+      !comp.supportsLoading &&
+      (component === 'Button' || component === 'Dialog' || component === 'Sheet')
+    ) {
       constraints.push('Loading feedback must be composed by the design system.');
     }
     if (comp.stylingMechanisms.includes('styled-engine')) {

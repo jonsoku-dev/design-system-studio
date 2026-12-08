@@ -2,12 +2,12 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
 import {
   loadInterviewBaseline,
   REQUIRED_INTERVIEW_FILES,
   verifyInterviewBaseline,
 } from '@dss/core-graph';
+import { describe, expect, it } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const interviewDir = path.join(repoRoot, 'docs', 'interview');
@@ -135,9 +135,12 @@ describe('Interview baseline verification and import (P03)', () => {
       expect(report.valid).toBe(false);
 
       // Path traversal digest key must throw before reading outside interviewDir
-      parsed.files['../package.json'] = '0000000000000000000000000000000000000000000000000000000000000000';
+      parsed.files['../package.json'] =
+        '0000000000000000000000000000000000000000000000000000000000000000';
       writeFileSync(graphJsonPath, JSON.stringify(parsed, null, 2), 'utf8');
-      expect(() => verifyInterviewBaseline(tempDir)).toThrow(/path traversal|Unsafe interview digest key/i);
+      expect(() => verifyInterviewBaseline(tempDir)).toThrow(
+        /path traversal|Unsafe interview digest key/i,
+      );
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }

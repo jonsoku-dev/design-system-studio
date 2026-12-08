@@ -50,9 +50,7 @@ function deepEqual(a: unknown, b: unknown): boolean {
 }
 
 function escapeSegmentPattern(segmentPattern: string): string {
-  return segmentPattern
-    .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*/g, '[^.]+');
+  return segmentPattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^.]+');
 }
 
 export function matchesOwnershipPattern(pattern: string, propertyPath: string): boolean {
@@ -101,10 +99,7 @@ export function resolvePropertyOwnership(
   };
 }
 
-function isChannelAuthorized(
-  ownership: PropertyOwnership,
-  channel: EditChannel,
-): boolean {
+function isChannelAuthorized(ownership: PropertyOwnership, channel: EditChannel): boolean {
   if (ownership.owner === 'shared') return true;
   if (ownership.owner === channel) return true;
   if (ownership.allowOverrideBy?.includes(channel)) return true;
@@ -125,9 +120,7 @@ function computeImpactedUrns(
     return [...seedUrns].sort((a, b) => a.localeCompare(b));
   }
   const report = analyzeImpact(graphStore, [...seedUrns]);
-  return [...new Set([...seedUrns, ...report.allImpactedUrns])].sort((a, b) =>
-    a.localeCompare(b),
-  );
+  return [...new Set([...seedUrns, ...report.allImpactedUrns])].sort((a, b) => a.localeCompare(b));
 }
 
 export function mergeSpecChanges(input: SsotMergeInput): SsotMergeResult {
@@ -154,9 +147,7 @@ export function mergeSpecChanges(input: SsotMergeInput): SsotMergeResult {
     if (effective.length === 0) continue;
 
     // Check unauthorized single/multi channel edits against exclusive ownership
-    const unauthorized = effective.filter(
-      (p) => !isChannelAuthorized(ownership, p.change.channel),
-    );
+    const unauthorized = effective.filter((p) => !isChannelAuthorized(ownership, p.change.channel));
 
     const uniqueValues: unknown[] = [];
     for (const item of effective) {

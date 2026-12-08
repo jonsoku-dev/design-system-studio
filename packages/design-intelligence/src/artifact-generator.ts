@@ -9,21 +9,21 @@ import type {
 } from '@dss/core-graph';
 import { formatGraphUrn } from '@dss/core-graph';
 import {
+  type AntiSlopAuditReport,
   ARCHETYPE_PROFILES,
   auditAntiSlop,
+  type DesignArchetypeId,
   generateDesignMd,
   generateShadcnComponentsJson,
   generateShadcnRegistryManifest,
   generateTailwindV4ThemeCss,
   selectArchetypesForDomain,
-  type AntiSlopAuditReport,
-  type DesignArchetypeId,
 } from './anti-slop.js';
 import {
-  generateBrandIdentity,
-  planComponentArchitecture,
   type BrandIdentity,
   type ComponentArchitecturePlan,
+  generateBrandIdentity,
+  planComponentArchitecture,
 } from './architecture-and-brand.js';
 import {
   buildCultureProfile,
@@ -49,8 +49,8 @@ import {
 } from './npm-publisher.js';
 import {
   composeTypes,
-  matrixToDimensions,
   type DistributionAxis,
+  matrixToDimensions,
   type StyleModeAxis,
 } from './type-and-style.js';
 import type { ComponentScale, LocaleCode, ProjectBrief } from './types.js';
@@ -172,7 +172,11 @@ export interface ExtractedCodebaseReport {
 export interface SystemViolation {
   filePath: string;
   line: number;
-  rule: 'raw-color-literal' | 'hardcoded-radius' | 'inline-untokenized-style' | 'disallowed-component-duplication';
+  rule:
+    | 'raw-color-literal'
+    | 'hardcoded-radius'
+    | 'inline-untokenized-style'
+    | 'disallowed-component-duplication';
   severity: 'error' | 'warning';
   found: string;
   suggestion: string;
@@ -281,7 +285,10 @@ function buildTokenEntries(
       category: 'color',
       tier: 'semantic',
       value: direction?.tokens.colors.surface ?? palette.surface,
-      modes: { light: direction?.tokens.colors.surface ?? palette.surface, dark: palette.darkSurface },
+      modes: {
+        light: direction?.tokens.colors.surface ?? palette.surface,
+        dark: palette.darkSurface,
+      },
       description: 'Default page background surface',
     },
     {
@@ -290,7 +297,10 @@ function buildTokenEntries(
       category: 'color',
       tier: 'semantic',
       value: direction?.tokens.colors.surfaceElevated ?? palette.surfaceElevated,
-      modes: { light: direction?.tokens.colors.surfaceElevated ?? palette.surfaceElevated, dark: palette.darkSurfaceElevated },
+      modes: {
+        light: direction?.tokens.colors.surfaceElevated ?? palette.surfaceElevated,
+        dark: palette.darkSurfaceElevated,
+      },
       description: 'Elevated card/panel surface',
     },
     {
@@ -299,7 +309,10 @@ function buildTokenEntries(
       category: 'color',
       tier: 'semantic',
       value: direction?.tokens.colors.surfaceSubtle ?? palette.surfaceSubtle,
-      modes: { light: direction?.tokens.colors.surfaceSubtle ?? palette.surfaceSubtle, dark: palette.darkSurfaceElevated },
+      modes: {
+        light: direction?.tokens.colors.surfaceSubtle ?? palette.surfaceSubtle,
+        dark: palette.darkSurfaceElevated,
+      },
       description: 'Subtle secondary container surface',
     },
     {
@@ -317,7 +330,10 @@ function buildTokenEntries(
       category: 'color',
       tier: 'semantic',
       value: direction?.tokens.colors.inkMuted ?? palette.inkMuted,
-      modes: { light: direction?.tokens.colors.inkMuted ?? palette.inkMuted, dark: palette.darkInkMuted },
+      modes: {
+        light: direction?.tokens.colors.inkMuted ?? palette.inkMuted,
+        dark: palette.darkInkMuted,
+      },
       description: 'Secondary/metadata readable text color',
     },
     {
@@ -361,7 +377,8 @@ function buildTokenEntries(
       name: 'typography.font.display',
       category: 'typography',
       tier: 'primitive',
-      value: direction?.tokens.typography.displayFont ?? typography.primaryDisplayFont.fallbackStack,
+      value:
+        direction?.tokens.typography.displayFont ?? typography.primaryDisplayFont.fallbackStack,
       description: 'Display heading font stack',
     },
     {
@@ -393,12 +410,30 @@ function buildTokenEntries(
     { id: 'space-4', name: 'space.4', category: 'spacing', tier: 'primitive', value: '16px' },
     { id: 'space-6', name: 'space.6', category: 'spacing', tier: 'primitive', value: '24px' },
     { id: 'space-8', name: 'space.8', category: 'spacing', tier: 'primitive', value: '32px' },
-    { id: 'space-card-padding', name: 'space.cardPadding', category: 'spacing', tier: 'semantic', value: cardPad },
-    { id: 'space-section-gap', name: 'space.sectionGap', category: 'spacing', tier: 'semantic', value: sectionGap },
+    {
+      id: 'space-card-padding',
+      name: 'space.cardPadding',
+      category: 'spacing',
+      tier: 'semantic',
+      value: cardPad,
+    },
+    {
+      id: 'space-section-gap',
+      name: 'space.sectionGap',
+      category: 'spacing',
+      tier: 'semantic',
+      value: sectionGap,
+    },
     { id: 'radius-sm', name: 'radius.sm', category: 'radius', tier: 'semantic', value: radiusSm },
     { id: 'radius-md', name: 'radius.md', category: 'radius', tier: 'semantic', value: radiusMd },
     { id: 'radius-lg', name: 'radius.lg', category: 'radius', tier: 'semantic', value: radiusLg },
-    { id: 'radius-pill', name: 'radius.pill', category: 'radius', tier: 'primitive', value: '9999px' },
+    {
+      id: 'radius-pill',
+      name: 'radius.pill',
+      category: 'radius',
+      tier: 'primitive',
+      value: '9999px',
+    },
     {
       id: 'shadow-sm',
       name: 'shadow.sm',
@@ -1341,7 +1376,7 @@ export function Button({
   const padding = size === 'sm' ? '8px 14px' : size === 'lg' ? '14px 24px' : '11px 18px';
   const variantStyle = BUTTON_VARIANT_STYLES[variant] ?? BUTTON_VARIANT_STYLES.primary;
   const variantClass = BUTTON_VARIANT_CLASSES[variant] ?? BUTTON_VARIANT_CLASSES.primary;
-  const mergedClassName = ${isSourceCopy ? 'cn(variantClass, `dss-btn--${size}`, className)' : '[variantClass, `dss-btn--${size}`, className].filter(Boolean).join(\' \')'};
+  const mergedClassName = ${isSourceCopy ? 'cn(variantClass, `dss-btn--${size}`, className)' : "[variantClass, `dss-btn--${size}`, className].filter(Boolean).join(' ')"};
 
   return (
     <button
@@ -1420,10 +1455,7 @@ export function ${comp.name}({
 `;
 }
 
-function buildFigmaAssets(
-  spec: DesignSystemSpec,
-  typography: TypographySystem,
-): FigmaAssetsExport {
+function buildFigmaAssets(spec: DesignSystemSpec, typography: TypographySystem): FigmaAssetsExport {
   const colorVars = spec.tokens
     .filter((t) => t.category === 'color' || t.category === 'border')
     .map((t) => ({
@@ -1465,7 +1497,8 @@ function buildFigmaAssets(
     ],
     textStyles: typography.scale.map((s) => ({
       name: `Typography/${s.token}`,
-      fontFamily: s.token === 'numeric' ? typography.monoFont.family : typography.primaryBodyFont.family,
+      fontFamily:
+        s.token === 'numeric' ? typography.monoFont.family : typography.primaryBodyFont.family,
       fluidClamp: s.fluidClamp,
       lineHeight: s.lineHeight,
       letterSpacing: s.letterSpacing,
@@ -1787,7 +1820,9 @@ body {
           <tbody>
             ${spec.tokens
               .map(
-                (t) => `<tr data-searchable="${escapeHtml(`${t.name} ${t.category} ${String(t.value)}`)}">
+                (
+                  t,
+                ) => `<tr data-searchable="${escapeHtml(`${t.name} ${t.category} ${String(t.value)}`)}">
               <td><strong>${escapeHtml(t.name)}</strong></td>
               <td class="mono-val">${escapeHtml(t.category)}</td>
               <td class="mono-val">${t.category === 'color' ? `<span class="swatch-inline" style="background:${escapeHtml(String(t.value))}"></span>` : ''}${escapeHtml(String(t.value))}</td>
@@ -1805,7 +1840,9 @@ body {
           <tbody>
             ${spec.components
               .map(
-                (c) => `<tr data-searchable="${escapeHtml(`${c.name} ${c.category} ${c.description}`)}">
+                (
+                  c,
+                ) => `<tr data-searchable="${escapeHtml(`${c.name} ${c.category} ${c.description}`)}">
               <td><strong>${escapeHtml(c.name)}</strong></td>
               <td class="mono-val">${escapeHtml(c.category)}</td>
               <td>${escapeHtml(c.description)}</td>
@@ -1821,7 +1858,8 @@ body {
         <div class="icon-strip">
           ${graphics.icons
             .map(
-              (icon) => `<div class="icon-cell" data-searchable="${escapeHtml(icon.name)}">${icon.svg}<small class="mono-val">${escapeHtml(icon.name)}</small></div>`,
+              (icon) =>
+                `<div class="icon-cell" data-searchable="${escapeHtml(icon.name)}">${icon.svg}<small class="mono-val">${escapeHtml(icon.name)}</small></div>`,
             )
             .join('')}
         </div>
@@ -2068,7 +2106,10 @@ function buildServiceExampleHtml(
       <div>${brand.logoSvg}</div>
       <nav class="example-nav" aria-label="Primary navigation">
         ${content.tabs
-          .map((t, idx) => `<a href="#section-${idx + 1}"${idx === 0 ? ' aria-current="page"' : ''}>${escapeHtml(t)}</a>`)
+          .map(
+            (t, idx) =>
+              `<a href="#section-${idx + 1}"${idx === 0 ? ' aria-current="page"' : ''}>${escapeHtml(t)}</a>`,
+          )
           .join('\n        ')}
       </nav>
       <button type="button" class="example-cta">${escapeHtml(content.primaryCta)}</button>
@@ -2410,7 +2451,10 @@ export function generateDesignSystemBundle(
     purpose: `Deliver a cohesive ${input.brief.domain} design system calibrated for ${input.brief.locale}.`,
     chosen: `${architecture.scaleResolved} 6-layer architecture (${components.length} components) with ${typography.primaryDisplayFont.family} / ${typography.primaryBodyFont.family} and WCAG AA contrast tokens.`,
     alternatives: [
-      { option: 'Generic untailored UI kit', rejectedReason: 'Lacked domain-specific components and cultural typography rules.' },
+      {
+        option: 'Generic untailored UI kit',
+        rejectedReason: 'Lacked domain-specific components and cultural typography rules.',
+      },
     ],
     impact: ['tokens', 'components', 'docs-site', 'figma-assets'],
     verificationStatus: 'verified',
@@ -2506,8 +2550,22 @@ export function generateDesignSystemBundle(
   const shadcnComponentsJson = generateShadcnComponentsJson(spec, chosenArchetype);
   const shadcnRegistryManifest = generateShadcnRegistryManifest(spec, chosenArchetype);
 
-  const desktopExample = buildServiceExampleHtml('desktop', input.brief, spec, brand, uxWriting, chosenArchetype);
-  const mobileExample = buildServiceExampleHtml('mobile', input.brief, spec, brand, uxWriting, chosenArchetype);
+  const desktopExample = buildServiceExampleHtml(
+    'desktop',
+    input.brief,
+    spec,
+    brand,
+    uxWriting,
+    chosenArchetype,
+  );
+  const mobileExample = buildServiceExampleHtml(
+    'mobile',
+    input.brief,
+    spec,
+    brand,
+    uxWriting,
+    chosenArchetype,
+  );
   const antiSlopAudit = auditAntiSlop({
     html: desktopExample,
     css: `${tokensCss}\n${tailwindV4Css}`,
@@ -2536,16 +2594,36 @@ export function generateDesignSystemBundle(
   const tailwindV4CssPath = path.join(outputDir, 'tokens', 'tailwind-v4.css');
 
   writeTextFile(canonicalOutputDir, designMdPath, designMd, writtenFiles);
-  writeTextFile(canonicalOutputDir, path.join(outputDir, 'spec', 'design-system.spec.json'), `${JSON.stringify(spec, null, 2)}\n`, writtenFiles);
-  writeTextFile(canonicalOutputDir, path.join(outputDir, 'spec', 'ai-manifest.json'), `${JSON.stringify(aiManifest, null, 2)}\n`, writtenFiles);
+  writeTextFile(
+    canonicalOutputDir,
+    path.join(outputDir, 'spec', 'design-system.spec.json'),
+    `${JSON.stringify(spec, null, 2)}\n`,
+    writtenFiles,
+  );
+  writeTextFile(
+    canonicalOutputDir,
+    path.join(outputDir, 'spec', 'ai-manifest.json'),
+    `${JSON.stringify(aiManifest, null, 2)}\n`,
+    writtenFiles,
+  );
   writeTextFile(
     canonicalOutputDir,
     path.join(outputDir, 'spec', 'anti-slop-audit.json'),
     `${JSON.stringify(antiSlopAudit, null, 2)}\n`,
     writtenFiles,
   );
-  writeTextFile(canonicalOutputDir, path.join(outputDir, 'tokens', 'tokens.dtcg.json'), `${JSON.stringify(dtcgTokens, null, 2)}\n`, writtenFiles);
-  writeTextFile(canonicalOutputDir, path.join(outputDir, 'tokens', 'tokens.css'), tokensCss, writtenFiles);
+  writeTextFile(
+    canonicalOutputDir,
+    path.join(outputDir, 'tokens', 'tokens.dtcg.json'),
+    `${JSON.stringify(dtcgTokens, null, 2)}\n`,
+    writtenFiles,
+  );
+  writeTextFile(
+    canonicalOutputDir,
+    path.join(outputDir, 'tokens', 'tokens.css'),
+    tokensCss,
+    writtenFiles,
+  );
   writeTextFile(canonicalOutputDir, tailwindV4CssPath, tailwindV4Css, writtenFiles);
   writeTextFile(
     canonicalOutputDir,
@@ -2559,18 +2637,33 @@ export function generateDesignSystemBundle(
     `${JSON.stringify(shadcnRegistryManifest, null, 2)}\n`,
     writtenFiles,
   );
-  writeTextFile(canonicalOutputDir, path.join(outputDir, 'figma', 'figma-assets.json'), `${JSON.stringify(figmaAssets, null, 2)}\n`, writtenFiles);
+  writeTextFile(
+    canonicalOutputDir,
+    path.join(outputDir, 'figma', 'figma-assets.json'),
+    `${JSON.stringify(figmaAssets, null, 2)}\n`,
+    writtenFiles,
+  );
 
   // Components + barrel index + genuinely distinct distribution-mode deliverables
   const exportLines: string[] = [];
   const emittedComponents = components.slice(0, Math.min(components.length, 24));
   for (const comp of emittedComponents) {
     const tsx = renderReactComponentTsx(comp, styleMode, distribution, input.brief.locale);
-    writeTextFile(canonicalOutputDir, path.join(outputDir, 'components', `${comp.name}.tsx`), tsx, writtenFiles);
+    writeTextFile(
+      canonicalOutputDir,
+      path.join(outputDir, 'components', `${comp.name}.tsx`),
+      tsx,
+      writtenFiles,
+    );
     exportLines.push(`export { ${comp.name} } from './${comp.name}.js';`);
     exportLines.push(`export type { ${comp.name}Props } from './${comp.name}.js';`);
   }
-  writeTextFile(canonicalOutputDir, path.join(outputDir, 'components', 'index.ts'), `${exportLines.join('\n')}\n`, writtenFiles);
+  writeTextFile(
+    canonicalOutputDir,
+    path.join(outputDir, 'components', 'index.ts'),
+    `${exportLines.join('\n')}\n`,
+    writtenFiles,
+  );
 
   if (distribution === 'package') {
     const visibility = input.brief.visibility ?? 'public';
@@ -2601,8 +2694,18 @@ export function generateDesignSystemBundle(
       buildNpmPackageReadme({ brandName: brand.name, packageName, version }),
       writtenFiles,
     );
-    writeTextFile(canonicalOutputDir, path.join(outputDir, 'LICENSE'), buildMitLicenseText(brand.name), writtenFiles);
-    writeTextFile(canonicalOutputDir, path.join(outputDir, '.npmignore'), buildNpmIgnoreText(), writtenFiles);
+    writeTextFile(
+      canonicalOutputDir,
+      path.join(outputDir, 'LICENSE'),
+      buildMitLicenseText(brand.name),
+      writtenFiles,
+    );
+    writeTextFile(
+      canonicalOutputDir,
+      path.join(outputDir, '.npmignore'),
+      buildNpmIgnoreText(),
+      writtenFiles,
+    );
   } else if (distribution === 'source-copy') {
     const utilsTs = `/**
  * Self-contained className merge utility for ${brand.name} copy-paste components.
@@ -2611,8 +2714,18 @@ export function cn(...classes: Array<string | false | null | undefined>): string
   return classes.filter((value): value is string => typeof value === 'string' && value.trim().length > 0).join(' ');
 }
 `;
-    writeTextFile(canonicalOutputDir, path.join(outputDir, 'components', 'utils.ts'), utilsTs, writtenFiles);
-    writeTextFile(canonicalOutputDir, path.join(outputDir, 'components', 'tokens.local.css'), tokensCss, writtenFiles);
+    writeTextFile(
+      canonicalOutputDir,
+      path.join(outputDir, 'components', 'utils.ts'),
+      utilsTs,
+      writtenFiles,
+    );
+    writeTextFile(
+      canonicalOutputDir,
+      path.join(outputDir, 'components', 'tokens.local.css'),
+      tokensCss,
+      writtenFiles,
+    );
     const usageMd = `# ${brand.name} — Source-Copy Usage Guide
 
 This bundle is distributed in **source-copy** mode so your team owns 100% of the component source code with zero external design-system runtime lock-in.
@@ -2627,7 +2740,12 @@ This bundle is distributed in **source-copy** mode so your team owns 100% of the
 
 ${emittedComponents.map((c) => `- \`components/${c.name}.tsx\` — ${c.description}`).join('\n')}
 `;
-    writeTextFile(canonicalOutputDir, path.join(outputDir, 'SOURCE_COPY_USAGE.md'), usageMd, writtenFiles);
+    writeTextFile(
+      canonicalOutputDir,
+      path.join(outputDir, 'SOURCE_COPY_USAGE.md'),
+      usageMd,
+      writtenFiles,
+    );
   } else if (distribution === 'registry') {
     const registryCatalog = {
       $schema: 'https://ui.shadcn.com/schema/registry.json',
@@ -2663,9 +2781,24 @@ ${emittedComponents.map((c) => `- \`components/${c.name}.tsx\` — ${c.descripti
   }
 
   // Docs site + platform adapter
-  writeTextFile(canonicalOutputDir, path.join(outputDir, 'docs-site', 'index.html'), docs.html, writtenFiles);
-  writeTextFile(canonicalOutputDir, path.join(outputDir, 'docs-site', 'styles.css'), docs.css, writtenFiles);
-  writeTextFile(canonicalOutputDir, path.join(outputDir, 'docs-site', 'app.js'), docs.js, writtenFiles);
+  writeTextFile(
+    canonicalOutputDir,
+    path.join(outputDir, 'docs-site', 'index.html'),
+    docs.html,
+    writtenFiles,
+  );
+  writeTextFile(
+    canonicalOutputDir,
+    path.join(outputDir, 'docs-site', 'styles.css'),
+    docs.css,
+    writtenFiles,
+  );
+  writeTextFile(
+    canonicalOutputDir,
+    path.join(outputDir, 'docs-site', 'app.js'),
+    docs.js,
+    writtenFiles,
+  );
   writeTextFile(
     canonicalOutputDir,
     path.join(outputDir, 'docs-site', 'platform-adapters', 'mdx-docs.json'),
@@ -2674,8 +2807,18 @@ ${emittedComponents.map((c) => `- \`components/${c.name}.tsx\` — ${c.descripti
   );
 
   // Service example screens
-  writeTextFile(canonicalOutputDir, path.join(outputDir, 'examples', 'desktop.html'), desktopExample, writtenFiles);
-  writeTextFile(canonicalOutputDir, path.join(outputDir, 'examples', 'mobile.html'), mobileExample, writtenFiles);
+  writeTextFile(
+    canonicalOutputDir,
+    path.join(outputDir, 'examples', 'desktop.html'),
+    desktopExample,
+    writtenFiles,
+  );
+  writeTextFile(
+    canonicalOutputDir,
+    path.join(outputDir, 'examples', 'mobile.html'),
+    mobileExample,
+    writtenFiles,
+  );
 
   return {
     outputDir,
@@ -2715,7 +2858,10 @@ function collectSourceFiles(dir: string, extensions: ReadonlySet<string>): strin
 }
 
 export function extractFromCodebase(projectDir: string): ExtractedCodebaseReport {
-  const files = collectSourceFiles(projectDir, new Set(['.css', '.scss', '.ts', '.tsx', '.js', '.jsx']));
+  const files = collectSourceFiles(
+    projectDir,
+    new Set(['.css', '.scss', '.ts', '.tsx', '.js', '.jsx']),
+  );
   const tokenMap = new Map<string, TokenEntry>();
   const componentMap = new Map<string, ComponentSpec>();
   const rawHexOccurrences = new Map<string, string[]>();
@@ -2777,7 +2923,9 @@ export function extractFromCodebase(projectDir: string): ExtractedCodebaseReport
     }
 
     // 5. Exported React/UI components
-    for (const match of content.matchAll(/export\s+(?:default\s+)?(?:function|const)\s+([A-Z][A-Za-z0-9_]*)\b/g)) {
+    for (const match of content.matchAll(
+      /export\s+(?:default\s+)?(?:function|const)\s+([A-Z][A-Za-z0-9_]*)\b/g,
+    )) {
       const compName = match[1]!;
       if (!componentMap.has(compName)) {
         componentMap.set(compName, {
@@ -2817,7 +2965,9 @@ export function extractFromCodebase(projectDir: string): ExtractedCodebaseReport
     inconsistencies.push({
       kind: 'duplicate-near-color',
       detail: `Found ${rawHexOccurrences.size} distinct hardcoded hex literals across source files.`,
-      occurrences: [...rawHexOccurrences.entries()].map(([hex, filesList]) => `${hex} (${filesList.length}x)`),
+      occurrences: [...rawHexOccurrences.entries()].map(
+        ([hex, filesList]) => `${hex} (${filesList.length}x)`,
+      ),
       recommendation: 'Consolidate raw hex colors into semantic CSS custom properties.',
     });
   }
@@ -2851,7 +3001,8 @@ export function extractFromCodebase(projectDir: string): ExtractedCodebaseReport
       {
         id: 'decision-extraction',
         title: 'Initial codebase extraction',
-        purpose: 'Establish baseline inventory of existing tokens, components, and inconsistencies.',
+        purpose:
+          'Establish baseline inventory of existing tokens, components, and inconsistencies.',
         chosen: `Extracted ${tokenMap.size} tokens and ${componentMap.size} components from ${files.length} files.`,
         alternatives: [],
         impact: ['tokens', 'components'],
@@ -2875,7 +3026,10 @@ export function auditProjectAgainstSystem(
   projectDir: string,
   spec: DesignSystemSpec,
 ): ProjectAuditReport {
-  const files = collectSourceFiles(projectDir, new Set(['.css', '.scss', '.ts', '.tsx', '.js', '.jsx']));
+  const files = collectSourceFiles(
+    projectDir,
+    new Set(['.css', '.scss', '.ts', '.tsx', '.js', '.jsx']),
+  );
   const violations: SystemViolation[] = [];
   const knownComponentNames = new Set(spec.components.map((c) => c.name));
 
@@ -2899,7 +3053,8 @@ export function auditProjectAgainstSystem(
             rule: 'raw-color-literal',
             severity: 'error',
             found: hex,
-            suggestion: 'Replace raw hex literal with an approved semantic token such as var(--dss-color-brand-primary) or var(--dss-color-ink-primary).',
+            suggestion:
+              'Replace raw hex literal with an approved semantic token such as var(--dss-color-brand-primary) or var(--dss-color-ink-primary).',
           });
         }
       }
@@ -2918,7 +3073,11 @@ export function auditProjectAgainstSystem(
       }
 
       // 3. Untokenized inline style with pixel spacing/color
-      if (/style=\{\{[^}]*(?:padding|margin|background|color)\s*:\s*['"](?!var\(--dss-)/i.test(lineText)) {
+      if (
+        /style=\{\{[^}]*(?:padding|margin|background|color)\s*:\s*['"](?!var\(--dss-)/i.test(
+          lineText,
+        )
+      ) {
         violations.push({
           filePath: rel,
           line: lineNum,
@@ -2987,7 +3146,9 @@ export function generateMigrationGuide(
     if (!newTokens.has(name)) {
       removedTokens.push(name);
       breakingChanges.push(`Removed token "${name}" (CSS var ${tokenNameToCssVar(name)}).`);
-      codemodHints.push(`Search and replace "${tokenNameToCssVar(name)}" with its replacement token in ${newSpec.version}.`);
+      codemodHints.push(
+        `Search and replace "${tokenNameToCssVar(name)}" with its replacement token in ${newSpec.version}.`,
+      );
     }
   }
 
@@ -3038,7 +3199,11 @@ export function generateMigrationGuide(
     for (const nextVar of nextComp.variants) {
       const prevSet = prevVariants.get(nextVar.name);
       if (!prevSet) {
-        variantChanges.push({ component: name, detail: `Added variant axis "${nextVar.name}"`, breaking: false });
+        variantChanges.push({
+          component: name,
+          detail: `Added variant axis "${nextVar.name}"`,
+          breaking: false,
+        });
         continue;
       }
       const nextSet = new Set(nextVar.values);
@@ -3047,7 +3212,9 @@ export function generateMigrationGuide(
           const detail = `Removed variant value "${nextVar.name}=${oldVal}"`;
           variantChanges.push({ component: name, detail, breaking: true });
           breakingChanges.push(`${name}: ${detail}`);
-          codemodHints.push(`Replace <${name} ${nextVar.name}="${oldVal}"> with "${nextVar.defaultValue ?? nextVar.values[0] ?? 'default'}".`);
+          codemodHints.push(
+            `Replace <${name} ${nextVar.name}="${oldVal}"> with "${nextVar.defaultValue ?? nextVar.values[0] ?? 'default'}".`,
+          );
         }
       }
     }
@@ -3076,11 +3243,17 @@ export function generateMigrationGuide(
     '## Component API Changes',
     `- Added components: ${addedComponents.join(', ') || 'None'}`,
     `- Removed components: ${removedComponents.join(', ') || 'None'}`,
-    ...propChanges.map((p) => `- ${p.component}: ${p.detail}${p.breaking ? ' **[BREAKING]**' : ''}`),
-    ...variantChanges.map((v) => `- ${v.component}: ${v.detail}${v.breaking ? ' **[BREAKING]**' : ''}`),
+    ...propChanges.map(
+      (p) => `- ${p.component}: ${p.detail}${p.breaking ? ' **[BREAKING]**' : ''}`,
+    ),
+    ...variantChanges.map(
+      (v) => `- ${v.component}: ${v.detail}${v.breaking ? ' **[BREAKING]**' : ''}`,
+    ),
     '',
     '## Recommended Migration Steps',
-    ...(codemodHints.length > 0 ? codemodHints.map((h, idx) => `${idx + 1}. ${h}`) : ['1. Update package version and run visual + accessibility verification.']),
+    ...(codemodHints.length > 0
+      ? codemodHints.map((h, idx) => `${idx + 1}. ${h}`)
+      : ['1. Update package version and run visual + accessibility verification.']),
     '',
   ].join('\n');
 

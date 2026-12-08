@@ -19,7 +19,10 @@ export interface GitCommandResult {
   stderr: string;
 }
 
-export type GitRunner = (args: string[], options?: { cwd?: string; timeoutMs?: number }) => GitCommandResult;
+export type GitRunner = (
+  args: string[],
+  options?: { cwd?: string; timeoutMs?: number },
+) => GitCommandResult;
 
 export interface CloneBenchmarkOptions {
   workspaceRoot: string;
@@ -116,10 +119,7 @@ export function readWorkspaceManifest(workspaceRoot: string): WorkspaceManifest 
   };
 }
 
-export function writeWorkspaceManifest(
-  workspaceRoot: string,
-  manifest: WorkspaceManifest,
-): string {
+export function writeWorkspaceManifest(workspaceRoot: string, manifest: WorkspaceManifest): string {
   const baseDir = getBenchmarkWorkspaceRoot(workspaceRoot);
   mkdirSync(baseDir, { recursive: true });
   const manifestPath = path.join(baseDir, WORKSPACE_MANIFEST_FILENAME);

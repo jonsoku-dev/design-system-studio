@@ -109,7 +109,9 @@ function resolveBenchmarkWorkspace(cliArgs) {
 
   if (!cliArgs.noClone) {
     const targetDir = path.join(rootDir, '.benchmark-workspace');
-    console.log('[upstream-bench] No existing permitted OSS workspace found; cloning permitted MIT/Apache-2.0 repos into gitignored workspace...');
+    console.log(
+      '[upstream-bench] No existing permitted OSS workspace found; cloning permitted MIT/Apache-2.0 repos into gitignored workspace...',
+    );
     cloneBenchmarks(DEFAULT_OSS_BENCHMARKS, { workspaceRoot: rootDir });
     if (hasAnyPermittedRepo(targetDir)) {
       return { workspaceDir: targetDir, available: true, origin: 'fresh-clone' };
@@ -262,7 +264,9 @@ class CdpClient {
     });
     if (res.exceptionDetails) {
       throw new Error(
-        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Runtime exception',
+        res.exceptionDetails.exception?.description ||
+          res.exceptionDetails.text ||
+          'Runtime exception',
       );
     }
     return res.result?.value;
@@ -373,7 +377,14 @@ function resolveFileWithExts(basePath) {
     if (existsSync(cand) && statSync(cand).isFile()) return cand;
   }
   if (existsSync(basePath) && statSync(basePath).isDirectory()) {
-    for (const idx of ['index.tsx', 'index.ts', 'index.mts', 'index.mjs', 'index.jsx', 'index.js']) {
+    for (const idx of [
+      'index.tsx',
+      'index.ts',
+      'index.mts',
+      'index.mjs',
+      'index.jsx',
+      'index.js',
+    ]) {
       const cand = path.join(basePath, idx);
       if (existsSync(cand) && statSync(cand).isFile()) return cand;
     }
@@ -413,10 +424,7 @@ function resolvePackageEntry(pkgDir, pkg, subpath) {
       if (hit) return hit;
     }
   }
-  const subCandidates = [
-    path.join(pkgDir, 'src', cleanSub),
-    path.join(pkgDir, cleanSub),
-  ];
+  const subCandidates = [path.join(pkgDir, 'src', cleanSub), path.join(pkgDir, cleanSub)];
   for (const c of subCandidates) {
     const hit = resolveFileWithExts(c);
     if (hit) return hit;
@@ -628,9 +636,15 @@ createRoot(document.getElementById('upstream-root')!).render(<App />);
         };
       },
       renderHarnessSource(repoDir) {
-        const pBtn = JSON.stringify(path.join(repoDir, 'apps/v4/registry/new-york-v4/ui/button.tsx'));
-        const pDialog = JSON.stringify(path.join(repoDir, 'apps/v4/registry/new-york-v4/ui/dialog.tsx'));
-        const pTabs = JSON.stringify(path.join(repoDir, 'apps/v4/registry/new-york-v4/ui/tabs.tsx'));
+        const pBtn = JSON.stringify(
+          path.join(repoDir, 'apps/v4/registry/new-york-v4/ui/button.tsx'),
+        );
+        const pDialog = JSON.stringify(
+          path.join(repoDir, 'apps/v4/registry/new-york-v4/ui/dialog.tsx'),
+        );
+        const pTabs = JSON.stringify(
+          path.join(repoDir, 'apps/v4/registry/new-york-v4/ui/tabs.tsx'),
+        );
         return `import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button } from ${pBtn};
@@ -699,11 +713,21 @@ createRoot(document.getElementById('upstream-root')!).render(<App />);
         return createMonorepoResolvePlugin('mui-workspace', pkgMap);
       },
       renderHarnessSource(repoDir) {
-        const pBtn = JSON.stringify(path.join(repoDir, 'packages/mui-material/src/Button/index.js'));
-        const pDialog = JSON.stringify(path.join(repoDir, 'packages/mui-material/src/Dialog/index.js'));
-        const pDialogTitle = JSON.stringify(path.join(repoDir, 'packages/mui-material/src/DialogTitle/index.js'));
-        const pDialogContent = JSON.stringify(path.join(repoDir, 'packages/mui-material/src/DialogContent/index.js'));
-        const pDialogActions = JSON.stringify(path.join(repoDir, 'packages/mui-material/src/DialogActions/index.js'));
+        const pBtn = JSON.stringify(
+          path.join(repoDir, 'packages/mui-material/src/Button/index.js'),
+        );
+        const pDialog = JSON.stringify(
+          path.join(repoDir, 'packages/mui-material/src/Dialog/index.js'),
+        );
+        const pDialogTitle = JSON.stringify(
+          path.join(repoDir, 'packages/mui-material/src/DialogTitle/index.js'),
+        );
+        const pDialogContent = JSON.stringify(
+          path.join(repoDir, 'packages/mui-material/src/DialogContent/index.js'),
+        );
+        const pDialogActions = JSON.stringify(
+          path.join(repoDir, 'packages/mui-material/src/DialogActions/index.js'),
+        );
         const pTabs = JSON.stringify(path.join(repoDir, 'packages/mui-material/src/Tabs/index.js'));
         const pTab = JSON.stringify(path.join(repoDir, 'packages/mui-material/src/Tab/index.js'));
         return `import * as React from 'react';
@@ -778,10 +802,18 @@ createRoot(document.getElementById('upstream-root')!).render(<App />);
         };
       },
       renderHarnessSource(repoDir) {
-        const pShimmer = JSON.stringify(path.join(repoDir, 'apps/www/registry/magicui/shimmer-button.tsx'));
-        const pHover = JSON.stringify(path.join(repoDir, 'apps/www/registry/magicui/interactive-hover-button.tsx'));
-        const pRipple = JSON.stringify(path.join(repoDir, 'apps/www/registry/magicui/ripple-button.tsx'));
-        const pHeroDialog = JSON.stringify(path.join(repoDir, 'apps/www/registry/magicui/hero-video-dialog.tsx'));
+        const pShimmer = JSON.stringify(
+          path.join(repoDir, 'apps/www/registry/magicui/shimmer-button.tsx'),
+        );
+        const pHover = JSON.stringify(
+          path.join(repoDir, 'apps/www/registry/magicui/interactive-hover-button.tsx'),
+        );
+        const pRipple = JSON.stringify(
+          path.join(repoDir, 'apps/www/registry/magicui/ripple-button.tsx'),
+        );
+        const pHeroDialog = JSON.stringify(
+          path.join(repoDir, 'apps/www/registry/magicui/hero-video-dialog.tsx'),
+        );
         return `import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { ShimmerButton } from ${pShimmer};
@@ -855,9 +887,15 @@ createRoot(document.getElementById('upstream-root')!).render(<App />);
       },
       renderHarnessSource(repoDir) {
         const pCss = JSON.stringify(path.join(repoDir, 'packages/css/all.css'));
-        const pActionBtn = JSON.stringify(path.join(repoDir, 'packages/react/src/components/ActionButton/index.ts'));
-        const pDialog = JSON.stringify(path.join(repoDir, 'packages/react/src/components/Dialog/index.ts'));
-        const pTabs = JSON.stringify(path.join(repoDir, 'packages/react/src/components/Tabs/index.ts'));
+        const pActionBtn = JSON.stringify(
+          path.join(repoDir, 'packages/react/src/components/ActionButton/index.ts'),
+        );
+        const pDialog = JSON.stringify(
+          path.join(repoDir, 'packages/react/src/components/Dialog/index.ts'),
+        );
+        const pTabs = JSON.stringify(
+          path.join(repoDir, 'packages/react/src/components/Tabs/index.ts'),
+        );
         return `import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import ${pCss};
@@ -1049,11 +1087,21 @@ createRoot(document.getElementById('upstream-root')!).render(<App />);
         return createMonorepoResolvePlugin('astryx-workspace', pkgMap);
       },
       renderHarnessSource(effectiveRepoDir) {
-        const pResetCss = JSON.stringify(path.join(effectiveRepoDir, 'packages/core/src/reset.css'));
-        const pAstryxCss = JSON.stringify(path.join(effectiveRepoDir, 'packages/core/dist/astryx.css'));
-        const pBtn = JSON.stringify(path.join(effectiveRepoDir, 'packages/core/dist/Button/index.js'));
-        const pDialog = JSON.stringify(path.join(effectiveRepoDir, 'packages/core/dist/Dialog/index.js'));
-        const pTabs = JSON.stringify(path.join(effectiveRepoDir, 'packages/core/dist/TabList/index.js'));
+        const pResetCss = JSON.stringify(
+          path.join(effectiveRepoDir, 'packages/core/src/reset.css'),
+        );
+        const pAstryxCss = JSON.stringify(
+          path.join(effectiveRepoDir, 'packages/core/dist/astryx.css'),
+        );
+        const pBtn = JSON.stringify(
+          path.join(effectiveRepoDir, 'packages/core/dist/Button/index.js'),
+        );
+        const pDialog = JSON.stringify(
+          path.join(effectiveRepoDir, 'packages/core/dist/Dialog/index.js'),
+        );
+        const pTabs = JSON.stringify(
+          path.join(effectiveRepoDir, 'packages/core/dist/TabList/index.js'),
+        );
         return `import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import ${pResetCss};
@@ -1339,7 +1387,9 @@ async function run() {
   // Strict license pre-flight check
   for (const target of DEFAULT_OSS_BENCHMARKS) {
     if (RESTRICTED_IDS.has(target.id)) {
-      throw new Error(`Security boundary violation: restricted ID "${target.id}" appeared in OSS benchmark list.`);
+      throw new Error(
+        `Security boundary violation: restricted ID "${target.id}" appeared in OSS benchmark list.`,
+      );
     }
     const lic = licenseById.get(target.id);
     if (!lic || lic.redistributionAllowed !== true || !PERMITTED_SPDX.has(lic.spdxId)) {
@@ -1351,9 +1401,10 @@ async function run() {
 
   const wsInfo = resolveBenchmarkWorkspace(cliArgs);
   const manifestPath = wsInfo.workspaceDir ? path.join(wsInfo.workspaceDir, 'manifest.json') : null;
-  const manifest = manifestPath && existsSync(manifestPath)
-    ? JSON.parse(readFileSync(manifestPath, 'utf8'))
-    : null;
+  const manifest =
+    manifestPath && existsSync(manifestPath)
+      ? JSON.parse(readFileSync(manifestPath, 'utf8'))
+      : null;
 
   const tempRoot = mkdtempSync(path.join(os.tmpdir(), 'dss-upstream-bench-'));
   const sandboxDir = path.join(tempRoot, 'sandbox');
@@ -1371,7 +1422,9 @@ async function run() {
 
   try {
     if (wsInfo.available && wsInfo.workspaceDir) {
-      console.log(`[upstream-bench] Using read-only permitted OSS workspace (origin=${wsInfo.origin}).`);
+      console.log(
+        `[upstream-bench] Using read-only permitted OSS workspace (origin=${wsInfo.origin}).`,
+      );
       console.log('[upstream-bench] Installing isolated runtime peer deps in temporary sandbox...');
       writeFileSync(
         path.join(sandboxDir, 'package.json'),
@@ -1426,7 +1479,15 @@ async function run() {
 
       const installRes = spawnSync(
         'npm',
-        ['install', '--no-save', '--no-audit', '--no-fund', '--prefer-offline', '--legacy-peer-deps', ...peerDeps],
+        [
+          'install',
+          '--no-save',
+          '--no-audit',
+          '--no-fund',
+          '--prefer-offline',
+          '--legacy-peer-deps',
+          ...peerDeps,
+        ],
         { cwd: sandboxDir, encoding: 'utf8', timeout: 180_000 },
       );
       if (installRes.status !== 0) {
@@ -1604,7 +1665,12 @@ async function run() {
           );
         } catch (err) {
           let rawMsg;
-          if (err && typeof err === 'object' && Array.isArray(err.errors) && err.errors.length > 0) {
+          if (
+            err &&
+            typeof err === 'object' &&
+            Array.isArray(err.errors) &&
+            err.errors.length > 0
+          ) {
             const total = err.errors.length;
             const summary = err.errors
               .slice(0, 2)
@@ -1985,20 +2051,23 @@ async function run() {
         ? JSON.parse(readFileSync(RUNTIME_JSON_PATH, 'utf8'))
         : null;
 
-      const cleanRoomResults = (existing?.cleanRoomReconstructedSpecimens?.results ?? existing?.results ?? []).map(
-        (r) => ({
-          ...r,
-          evidenceType: 'clean-room-reconstructed-specimen',
-        }),
-      );
-      const cleanRoomSummary = existing?.cleanRoomReconstructedSpecimens?.summary ?? existing?.summary ?? {
-        avgDomNodes: 0,
-        avgFrameMs: 0,
-        minContrastAcrossAll: 0,
-        keyboardPassCount: 0,
-        reducedMotionPassCount: 0,
-        zeroOverflowCount: 0,
-      };
+      const cleanRoomResults = (
+        existing?.cleanRoomReconstructedSpecimens?.results ??
+        existing?.results ??
+        []
+      ).map((r) => ({
+        ...r,
+        evidenceType: 'clean-room-reconstructed-specimen',
+      }));
+      const cleanRoomSummary = existing?.cleanRoomReconstructedSpecimens?.summary ??
+        existing?.summary ?? {
+          avgDomNodes: 0,
+          avgFrameMs: 0,
+          minContrastAcrossAll: 0,
+          keyboardPassCount: 0,
+          reducedMotionPassCount: 0,
+          zeroOverflowCount: 0,
+        };
       const cleanRoomMethodology =
         existing?.cleanRoomReconstructedSpecimens?.methodology ??
         existing?.methodology ??
@@ -2014,14 +2083,16 @@ async function run() {
         upstreamSourceExecution: upstreamTrack,
         cleanRoomReconstructedSpecimens: {
           specimenCount: cleanRoomResults.length,
-          allPassed: existing?.cleanRoomReconstructedSpecimens?.allPassed ?? existing?.allPassed ?? true,
+          allPassed:
+            existing?.cleanRoomReconstructedSpecimens?.allPassed ?? existing?.allPassed ?? true,
           methodology: cleanRoomMethodology,
           evidenceType: 'clean-room-reconstructed-specimen',
           summary: cleanRoomSummary,
           results: cleanRoomResults,
         },
         specimenCount: cleanRoomResults.length,
-        allPassed: existing?.cleanRoomReconstructedSpecimens?.allPassed ?? existing?.allPassed ?? true,
+        allPassed:
+          existing?.cleanRoomReconstructedSpecimens?.allPassed ?? existing?.allPassed ?? true,
         summary: cleanRoomSummary,
         results: cleanRoomResults,
       };
@@ -2065,7 +2136,9 @@ async function run() {
       }
     }
     for (const r of restrictedItems) {
-      console.log(`  - ${r.libraryId}: ${r.evidenceType} (redistributable=${r.redistributable}, executed=${r.executed})`);
+      console.log(
+        `  - ${r.libraryId}: ${r.evidenceType} (redistributable=${r.redistributable}, executed=${r.executed})`,
+      );
     }
   } finally {
     if (cdp) await cdp.close().catch(() => {});

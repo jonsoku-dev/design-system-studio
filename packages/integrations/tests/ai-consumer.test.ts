@@ -1,14 +1,14 @@
-import { describe, expect, it } from 'vitest';
 import type { DesignSystemSpec } from '@dss/core-graph';
 import {
   auditForViolations,
-  canComposeFromExisting,
   CommonSpecDiscoveryIndex,
+  canComposeFromExisting,
   createCommonSpecEnvelope,
   handleMissingComponent,
   runAiConsumerPipeline,
   searchExistingComponents,
 } from '@dss/integrations';
+import { describe, expect, it } from 'vitest';
 
 function makeBeautySpec(): DesignSystemSpec {
   return {
@@ -23,8 +23,20 @@ function makeBeautySpec(): DesignSystemSpec {
     },
     principles: ['Reuse primitives before inventing new ones', 'Tokens only for color and spacing'],
     tokens: [
-      { id: 'color.brand.primary', name: 'Primary', category: 'color', tier: 'semantic', value: '#C84B31' },
-      { id: 'spacing.md', name: 'Spacing MD', category: 'spacing', tier: 'semantic', value: '16px' },
+      {
+        id: 'color.brand.primary',
+        name: 'Primary',
+        category: 'color',
+        tier: 'semantic',
+        value: '#C84B31',
+      },
+      {
+        id: 'spacing.md',
+        name: 'Spacing MD',
+        category: 'spacing',
+        tier: 'semantic',
+        value: '16px',
+      },
       { id: 'radius.md', name: 'Radius MD', category: 'radius', tier: 'semantic', value: '8px' },
     ],
     components: [
@@ -128,9 +140,7 @@ describe('7-Step AI Consumer Pipeline (Q26) & Missing Component C->D Flow (Q27)'
       proposedNewComponents: [
         { name: 'ActionButton', description: 'Primary submit trigger button', props: ['label'] },
       ],
-      componentPropUsages: [
-        { componentId: 'button', props: {}, variants: { tone: 'neon' } },
-      ],
+      componentPropUsages: [{ componentId: 'button', props: {}, variants: { tone: 'neon' } }],
     });
 
     expect(audit.compliant).toBe(false);

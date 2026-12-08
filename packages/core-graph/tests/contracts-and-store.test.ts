@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
 import {
   formatGraphUrn,
   isGraphUrn,
@@ -9,6 +8,7 @@ import {
   TripleGraphStore,
   tryParseGraphUrn,
 } from '@dss/core-graph';
+import { describe, expect, it } from 'vitest';
 
 describe('Graph URN contracts & TripleGraphStore (Q51, Q52)', () => {
   it('formats and parses canonical URNs across all three scopes', () => {
@@ -183,9 +183,33 @@ describe('Graph URN contracts & TripleGraphStore (Q51, Q52)', () => {
     });
 
     store.upsertNodes([
-      { id: tmplUrn, scope: 'design-system', kind: 'Template', slug: 'checkout-screen', version: '1.0.0', title: 'Checkout Screen', status: 'verified' },
-      { id: compUrn, scope: 'design-system', kind: 'Component', slug: 'button', version: '1.0.0', title: 'Button', status: 'verified' },
-      { id: tokenUrn, scope: 'design-system', kind: 'DesignToken', slug: 'color.primary', version: '1.0.0', title: 'Primary Color', status: 'verified' },
+      {
+        id: tmplUrn,
+        scope: 'design-system',
+        kind: 'Template',
+        slug: 'checkout-screen',
+        version: '1.0.0',
+        title: 'Checkout Screen',
+        status: 'verified',
+      },
+      {
+        id: compUrn,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'button',
+        version: '1.0.0',
+        title: 'Button',
+        status: 'verified',
+      },
+      {
+        id: tokenUrn,
+        scope: 'design-system',
+        kind: 'DesignToken',
+        slug: 'color.primary',
+        version: '1.0.0',
+        title: 'Primary Color',
+        status: 'verified',
+      },
     ]);
     store.addEdges([
       { source: compUrn, relation: 'depends_on', target: tokenUrn },
@@ -209,13 +233,44 @@ describe('Graph URN contracts & TripleGraphStore (Q51, Q52)', () => {
 
   it('maintains adjacency indexes, validates strictEndpoints while preserving cross-graph links, and isolates true SCC cycles in topologicalSort', () => {
     const strictStore = new TripleGraphStore({ strictEndpoints: true });
-    const reqUrn = formatGraphUrn({ scope: 'project', kind: 'Requirement', slug: 'req-a', version: '1.0.0' });
-    const compUrn = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'comp-a', version: '1.0.0' });
-    const missingUrn = formatGraphUrn({ scope: 'knowledge', kind: 'KnowledgePattern', slug: 'missing', version: '1.0.0' });
+    const reqUrn = formatGraphUrn({
+      scope: 'project',
+      kind: 'Requirement',
+      slug: 'req-a',
+      version: '1.0.0',
+    });
+    const compUrn = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Component',
+      slug: 'comp-a',
+      version: '1.0.0',
+    });
+    const missingUrn = formatGraphUrn({
+      scope: 'knowledge',
+      kind: 'KnowledgePattern',
+      slug: 'missing',
+      version: '1.0.0',
+    });
 
     strictStore.upsertNodes([
-      { id: reqUrn, scope: 'project', kind: 'Requirement', slug: 'req-a', version: '1.0.0', title: 'Req A', status: 'verified' },
-      { id: compUrn, scope: 'design-system', kind: 'Component', slug: 'comp-a', version: '1.0.0', title: 'Comp A', status: 'verified' },
+      {
+        id: reqUrn,
+        scope: 'project',
+        kind: 'Requirement',
+        slug: 'req-a',
+        version: '1.0.0',
+        title: 'Req A',
+        status: 'verified',
+      },
+      {
+        id: compUrn,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'comp-a',
+        version: '1.0.0',
+        title: 'Comp A',
+        status: 'verified',
+      },
     ]);
 
     // Cross-graph link between existing nodes succeeds and resolves via resolveNode
@@ -231,7 +286,15 @@ describe('Graph URN contracts & TripleGraphStore (Q51, Q52)', () => {
 
     // Non-strict fromJSON preserves dangling edges and reports validation warnings
     const looseStore = new TripleGraphStore();
-    looseStore.upsertNode({ id: compUrn, scope: 'design-system', kind: 'Component', slug: 'comp-a', version: '1.0.0', title: 'Comp A', status: 'verified' });
+    looseStore.upsertNode({
+      id: compUrn,
+      scope: 'design-system',
+      kind: 'Component',
+      slug: 'comp-a',
+      version: '1.0.0',
+      title: 'Comp A',
+      status: 'verified',
+    });
     looseStore.addEdge({ source: compUrn, relation: 'derives_from', target: missingUrn });
     const reloadedLoose = TripleGraphStore.fromJSON(looseStore.toJSON());
     expect(reloadedLoose.getDanglingEdges()).toHaveLength(1);
@@ -242,18 +305,83 @@ describe('Graph URN contracts & TripleGraphStore (Q51, Q52)', () => {
 
     // Tarjan SCC isolates ONLY true cycle members (excludes non-cyclic downstream node)
     const cycleStore = new TripleGraphStore();
-    const u = formatGraphUrn({ scope: 'design-system', kind: 'DesignToken', slug: 'u', version: '1.0.0' });
-    const a = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'a', version: '1.0.0' });
-    const b = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'b', version: '1.0.0' });
-    const downstream = formatGraphUrn({ scope: 'design-system', kind: 'Template', slug: 'downstream', version: '1.0.0' });
-    const selfLoop = formatGraphUrn({ scope: 'design-system', kind: 'Component', slug: 'self-loop', version: '1.0.0' });
+    const u = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'DesignToken',
+      slug: 'u',
+      version: '1.0.0',
+    });
+    const a = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Component',
+      slug: 'a',
+      version: '1.0.0',
+    });
+    const b = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Component',
+      slug: 'b',
+      version: '1.0.0',
+    });
+    const downstream = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Template',
+      slug: 'downstream',
+      version: '1.0.0',
+    });
+    const selfLoop = formatGraphUrn({
+      scope: 'design-system',
+      kind: 'Component',
+      slug: 'self-loop',
+      version: '1.0.0',
+    });
 
     cycleStore.upsertNodes([
-      { id: u, scope: 'design-system', kind: 'DesignToken', slug: 'u', version: '1.0.0', title: 'U', status: 'verified' },
-      { id: a, scope: 'design-system', kind: 'Component', slug: 'a', version: '1.0.0', title: 'A', status: 'verified' },
-      { id: b, scope: 'design-system', kind: 'Component', slug: 'b', version: '1.0.0', title: 'B', status: 'verified' },
-      { id: downstream, scope: 'design-system', kind: 'Template', slug: 'downstream', version: '1.0.0', title: 'Downstream', status: 'verified' },
-      { id: selfLoop, scope: 'design-system', kind: 'Component', slug: 'self-loop', version: '1.0.0', title: 'Self Loop', status: 'verified' },
+      {
+        id: u,
+        scope: 'design-system',
+        kind: 'DesignToken',
+        slug: 'u',
+        version: '1.0.0',
+        title: 'U',
+        status: 'verified',
+      },
+      {
+        id: a,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'a',
+        version: '1.0.0',
+        title: 'A',
+        status: 'verified',
+      },
+      {
+        id: b,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'b',
+        version: '1.0.0',
+        title: 'B',
+        status: 'verified',
+      },
+      {
+        id: downstream,
+        scope: 'design-system',
+        kind: 'Template',
+        slug: 'downstream',
+        version: '1.0.0',
+        title: 'Downstream',
+        status: 'verified',
+      },
+      {
+        id: selfLoop,
+        scope: 'design-system',
+        kind: 'Component',
+        slug: 'self-loop',
+        version: '1.0.0',
+        title: 'Self Loop',
+        status: 'verified',
+      },
     ]);
     cycleStore.addEdges([
       { source: a, relation: 'depends_on', target: u },

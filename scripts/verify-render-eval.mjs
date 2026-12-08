@@ -67,7 +67,9 @@ function resolveUpstreamSourceExecutionTrack(tempBase, skipUpstreamRerun) {
 
   if (!skipUpstreamRerun && hasLocalOrSiblingBenchmarkWorkspace()) {
     const upstreamReportPath = path.join(tempBase, 'upstream-source-execution.json');
-    console.log('[render-eval] Running isolated upstream OSS source benchmarks (verify-upstream-benchmarks.mjs)...');
+    console.log(
+      '[render-eval] Running isolated upstream OSS source benchmarks (verify-upstream-benchmarks.mjs)...',
+    );
     const res = spawnSync(
       process.execPath,
       [
@@ -483,7 +485,9 @@ const RAF_SAMPLE_SNIPPET = `(async () => {
 })()`;
 
 function parseCssDurationMs(durationStr) {
-  const first = String(durationStr || '0s').split(',')[0].trim();
+  const first = String(durationStr || '0s')
+    .split(',')[0]
+    .trim();
   if (first.endsWith('ms')) return parseFloat(first) || 0;
   if (first.endsWith('s')) return (parseFloat(first) || 0) * 1000;
   return parseFloat(first) || 0;
@@ -492,7 +496,19 @@ function parseCssDurationMs(durationStr) {
 // ============================================================================
 // Suite 2 Helper: Build localized Culture & Typography Preview HTML
 // ============================================================================
-function buildCulturePreviewHtml({ locale, domain, brandName, headline, lead, amountLabel, amountValue, secondaryMetricLabel, secondaryMetricValue, ctaLabel, secondaryLabel }) {
+function buildCulturePreviewHtml({
+  locale,
+  domain,
+  brandName,
+  headline,
+  lead,
+  amountLabel,
+  amountValue,
+  secondaryMetricLabel,
+  secondaryMetricValue,
+  ctaLabel,
+  secondaryLabel,
+}) {
   const brand = generateBrandIdentity({
     projectId: `culture-qa-${locale}`,
     name: brandName,
@@ -508,9 +524,7 @@ function buildCulturePreviewHtml({ locale, domain, brandName, headline, lead, am
     .map(([k, v]) => `      ${k}: ${v};`)
     .join('\n');
 
-  const trustItems = culture.trustCues
-    .map((cue) => `          <li>${cue}</li>`)
-    .join('\n');
+  const trustItems = culture.trustCues.map((cue) => `          <li>${cue}</li>`).join('\n');
 
   return `<!DOCTYPE html>
 <html lang="${locale}">
@@ -880,9 +894,27 @@ function buildBlindCandidates() {
       description: 'Blind visual comparison candidate',
       principles: ['High contrast legibility', 'Clear hierarchy'],
       tokens: [
-        { id: 'c-bg', name: 'color.surface.default', category: 'color', tier: 'semantic', value: s.surface },
-        { id: 'c-ink', name: 'color.ink.primary', category: 'color', tier: 'semantic', value: s.ink },
-        { id: 'c-pri', name: 'color.brand.primary', category: 'color', tier: 'semantic', value: s.primary },
+        {
+          id: 'c-bg',
+          name: 'color.surface.default',
+          category: 'color',
+          tier: 'semantic',
+          value: s.surface,
+        },
+        {
+          id: 'c-ink',
+          name: 'color.ink.primary',
+          category: 'color',
+          tier: 'semantic',
+          value: s.ink,
+        },
+        {
+          id: 'c-pri',
+          name: 'color.brand.primary',
+          category: 'color',
+          tier: 'semantic',
+          value: s.primary,
+        },
         { id: 'r-md', name: 'radius.md', category: 'radius', tier: 'semantic', value: s.radius },
       ],
       components: [],
@@ -1042,9 +1074,7 @@ async function run() {
       );
       const keyboardTabsArrowPassed = Boolean(tab1Selected);
       const keyboardAllPassed =
-        keyboardTabNavigationPassed &&
-        keyboardDialogEnterEscapePassed &&
-        keyboardTabsArrowPassed;
+        keyboardTabNavigationPassed && keyboardDialogEnterEscapePassed && keyboardTabsArrowPassed;
 
       // Compositor-only motion + rAF frame timing
       await cdp.evaluate(`document.getElementById('btn-trigger-motion').click()`);
@@ -1186,7 +1216,10 @@ async function run() {
         'docs/benchmarks/RUNTIME_BENCHMARKS.md': runtimeMdText,
       },
     });
-    assert(leakScan.clean, `Leak scan failed on runtime benchmark outputs: ${JSON.stringify(leakScan.findings)}`);
+    assert(
+      leakScan.clean,
+      `Leak scan failed on runtime benchmark outputs: ${JSON.stringify(leakScan.findings)}`,
+    );
     assert(
       !/\/Users\/|\/home\/|\/private\/var\/|\/private\/tmp\/|C:\\Users|\.benchmark-workspace/i.test(
         runtimeJsonText + runtimeMdText,
@@ -1306,15 +1339,27 @@ async function run() {
       const deskProbe = await cdp.evaluate(DOM_PROBE_SNIPPET);
 
       if (c.locale === 'ko-KR') {
-        assert(deskCheck.wordBreak === 'keep-all', `ko-KR expected wordBreak keep-all, got ${deskCheck.wordBreak}`);
+        assert(
+          deskCheck.wordBreak === 'keep-all',
+          `ko-KR expected wordBreak keep-all, got ${deskCheck.wordBreak}`,
+        );
       }
       assert(
         deskCheck.fontVariantNumeric.includes('tabular-nums'),
         `${c.locale} expected tabular-nums, got ${deskCheck.fontVariantNumeric}`,
       );
-      assert(deskCheck.overflowPx <= 1, `${c.locale} desktop overflowed by ${deskCheck.overflowPx}px`);
-      assert(deskCheck.fontSizePx >= 14, `${c.locale} body font too small: ${deskCheck.fontSizePx}px`);
-      assert(deskProbe.contrastViolations === 0, `${c.locale} desktop contrast violations: ${deskProbe.contrastViolations}`);
+      assert(
+        deskCheck.overflowPx <= 1,
+        `${c.locale} desktop overflowed by ${deskCheck.overflowPx}px`,
+      );
+      assert(
+        deskCheck.fontSizePx >= 14,
+        `${c.locale} body font too small: ${deskCheck.fontSizePx}px`,
+      );
+      assert(
+        deskProbe.contrastViolations === 0,
+        `${c.locale} desktop contrast violations: ${deskProbe.contrastViolations}`,
+      );
 
       const deskPng = `render-culture-${c.slug}-desktop.png`;
       await cdp.capturePng(path.join(visualDir, deskPng));
@@ -1358,7 +1403,10 @@ async function run() {
 
     await cdp.setViewport(1440, 900, false);
     await cdp.navigateAndWait(studio.url);
-    await cdp.waitFor(`document.querySelector('[data-testid="tab-foundations"]') !== null`, 'Studio loaded');
+    await cdp.waitFor(
+      `document.querySelector('[data-testid="tab-foundations"]') !== null`,
+      'Studio loaded',
+    );
     await cdp.evaluate(`document.querySelector('[data-testid="tab-foundations"]').click()`);
     await cdp.waitFor(
       `document.querySelector('[data-testid="select-motion-speed"]') !== null && document.querySelector('[data-testid="motion-fps-readout"]') !== null`,
@@ -1372,7 +1420,9 @@ async function run() {
         sel.dispatchEvent(new Event('change', { bubbles: true }));
       })()`);
       await new Promise((r) => setTimeout(r, 80));
-      const raw = await cdp.evaluate(`getComputedStyle(document.getElementById('motion-demo-puck')).transitionDuration`);
+      const raw = await cdp.evaluate(
+        `getComputedStyle(document.getElementById('motion-demo-puck')).transitionDuration`,
+      );
       return parseCssDurationMs(raw);
     };
 
@@ -1382,9 +1432,18 @@ async function run() {
     const dur025x = await readDurationForSpeed('0.25');
 
     assert(dur2x > 0 && dur2x < dur1x, `Expected 2.0x (${dur2x}ms) < 1.0x (${dur1x}ms)`);
-    assert(dur1x < dur05x && dur05x < dur025x, `Expected 1.0x (${dur1x}ms) < 0.5x (${dur05x}ms) < 0.25x (${dur025x}ms)`);
-    assert(Math.abs(dur2x * 2 - dur1x) <= 5, `Expected 2.0x (${dur2x}ms) ~ half of 1.0x (${dur1x}ms)`);
-    assert(Math.abs(dur1x * 4 - dur025x) <= 10, `Expected 0.25x (${dur025x}ms) ~ 4x of 1.0x (${dur1x}ms)`);
+    assert(
+      dur1x < dur05x && dur05x < dur025x,
+      `Expected 1.0x (${dur1x}ms) < 0.5x (${dur05x}ms) < 0.25x (${dur025x}ms)`,
+    );
+    assert(
+      Math.abs(dur2x * 2 - dur1x) <= 5,
+      `Expected 2.0x (${dur2x}ms) ~ half of 1.0x (${dur1x}ms)`,
+    );
+    assert(
+      Math.abs(dur1x * 4 - dur025x) <= 10,
+      `Expected 0.25x (${dur025x}ms) ~ 4x of 1.0x (${dur1x}ms)`,
+    );
 
     // Play motion at 1.0x and inspect real rAF telemetry
     await readDurationForSpeed('1');
@@ -1412,7 +1471,10 @@ async function run() {
       'rAF motion telemetry populated',
       5000,
     );
-    assert(telemetry.fps > 10 && telemetry.avgFrameMs > 0, `Invalid rAF telemetry: ${JSON.stringify(telemetry)}`);
+    assert(
+      telemetry.fps > 10 && telemetry.avgFrameMs > 0,
+      `Invalid rAF telemetry: ${JSON.stringify(telemetry)}`,
+    );
 
     // Toggle reduced-motion ON and assert <= 10ms clamp
     await cdp.evaluate(`(() => {
@@ -1422,20 +1484,28 @@ async function run() {
     })()`);
     await new Promise((r) => setTimeout(r, 80));
     const reducedDurMs = parseCssDurationMs(
-      await cdp.evaluate(`getComputedStyle(document.getElementById('motion-demo-puck')).transitionDuration`),
+      await cdp.evaluate(
+        `getComputedStyle(document.getElementById('motion-demo-puck')).transitionDuration`,
+      ),
     );
     const reducedReadout = await cdp.evaluate(
       `document.querySelector('[data-testid="motion-fps-readout"]').textContent`,
     );
     assert(reducedDurMs <= 10, `Expected reduced motion duration <= 10ms, got ${reducedDurMs}ms`);
-    assert(/10ms|reduced/i.test(reducedReadout), `Expected reduced-motion clamp in readout, got: ${reducedReadout}`);
+    assert(
+      /10ms|reduced/i.test(reducedReadout),
+      `Expected reduced-motion clamp in readout, got: ${reducedReadout}`,
+    );
 
     // Verify Foundations tab mobile responsive wrapping (390x844)
     await cdp.setViewport(390, 844, true);
     const studioMobileOverflow = await cdp.evaluate(
       `Math.max(0, Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth))`,
     );
-    assert(studioMobileOverflow <= 2, `Studio Foundations tab overflowed on mobile by ${studioMobileOverflow}px`);
+    assert(
+      studioMobileOverflow <= 2,
+      `Studio Foundations tab overflowed on mobile by ${studioMobileOverflow}px`,
+    );
 
     summary.suites.studioMotion = {
       passed: true,
@@ -1452,7 +1522,10 @@ async function run() {
     console.log('[render-eval] Suite 4: Q48 Chrome-in-the-Loop Auto-Improvement...');
     let currentLoopHtml = '<!doctype html><html><body></body></html>';
     const loopHttp = createServer((_req, res) => {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
       res.end(currentLoopHtml);
     });
     await new Promise((resolve) => loopHttp.listen(0, '127.0.0.1', resolve));
@@ -1497,15 +1570,78 @@ async function run() {
       description: 'Design system refined against real Chrome DOM probe measurements.',
       principles: ['Accessibility first', 'Responsive clarity'],
       tokens: [
-        { id: 'c-surf', name: 'color.surface.default', category: 'color', tier: 'semantic', value: '#F3F4F6', modes: { light: '#F3F4F6', dark: '#111418' } },
-        { id: 'c-ink', name: 'color.ink.primary', category: 'color', tier: 'semantic', value: '#9CA3AF', modes: { light: '#9CA3AF', dark: '#F3F4F6' } },
-        { id: 'c-brand', name: 'color.brand.primary', category: 'color', tier: 'semantic', value: '#CBD5E1', modes: { light: '#CBD5E1', dark: '#60A5FA' } },
-        { id: 'c-on', name: 'color.brand.onPrimary', category: 'color', tier: 'semantic', value: '#FFFFFF', modes: { light: '#FFFFFF', dark: '#111418' } },
+        {
+          id: 'c-surf',
+          name: 'color.surface.default',
+          category: 'color',
+          tier: 'semantic',
+          value: '#F3F4F6',
+          modes: { light: '#F3F4F6', dark: '#111418' },
+        },
+        {
+          id: 'c-ink',
+          name: 'color.ink.primary',
+          category: 'color',
+          tier: 'semantic',
+          value: '#9CA3AF',
+          modes: { light: '#9CA3AF', dark: '#F3F4F6' },
+        },
+        {
+          id: 'c-brand',
+          name: 'color.brand.primary',
+          category: 'color',
+          tier: 'semantic',
+          value: '#CBD5E1',
+          modes: { light: '#CBD5E1', dark: '#60A5FA' },
+        },
+        {
+          id: 'c-on',
+          name: 'color.brand.onPrimary',
+          category: 'color',
+          tier: 'semantic',
+          value: '#FFFFFF',
+          modes: { light: '#FFFFFF', dark: '#111418' },
+        },
       ],
       components: [
-        { id: 'Button', name: 'Button', category: 'component', description: 'Action button', variants: [{ name: 'size', values: ['md'] }], states: [{ name: 'hover', description: 'Hover' }], accessibility: { role: 'button', keyboardInteractions: ['Enter'], ariaAttributes: [] }, tokenRefs: ['color.brand.primary'] },
-        { id: 'Dialog', name: 'Dialog', category: 'component', description: 'Modal', variants: [{ name: 'size', values: ['md'] }], states: [{ name: 'open', description: 'Open' }], accessibility: { role: 'dialog', keyboardInteractions: ['Escape'], ariaAttributes: ['aria-modal'] }, tokenRefs: ['color.surface.default'] },
-        { id: 'Tabs', name: 'Tabs', category: 'component', description: 'Tabs', variants: [{ name: 'size', values: ['md'] }], states: [{ name: 'selected', description: 'Selected' }], accessibility: { role: 'tablist', keyboardInteractions: ['ArrowRight'], ariaAttributes: ['aria-selected'] }, tokenRefs: ['color.brand.primary'] },
+        {
+          id: 'Button',
+          name: 'Button',
+          category: 'component',
+          description: 'Action button',
+          variants: [{ name: 'size', values: ['md'] }],
+          states: [{ name: 'hover', description: 'Hover' }],
+          accessibility: { role: 'button', keyboardInteractions: ['Enter'], ariaAttributes: [] },
+          tokenRefs: ['color.brand.primary'],
+        },
+        {
+          id: 'Dialog',
+          name: 'Dialog',
+          category: 'component',
+          description: 'Modal',
+          variants: [{ name: 'size', values: ['md'] }],
+          states: [{ name: 'open', description: 'Open' }],
+          accessibility: {
+            role: 'dialog',
+            keyboardInteractions: ['Escape'],
+            ariaAttributes: ['aria-modal'],
+          },
+          tokenRefs: ['color.surface.default'],
+        },
+        {
+          id: 'Tabs',
+          name: 'Tabs',
+          category: 'component',
+          description: 'Tabs',
+          variants: [{ name: 'size', values: ['md'] }],
+          states: [{ name: 'selected', description: 'Selected' }],
+          accessibility: {
+            role: 'tablist',
+            keyboardInteractions: ['ArrowRight'],
+            ariaAttributes: ['aria-selected'],
+          },
+          tokenRefs: ['color.brand.primary'],
+        },
       ],
       decisions: [],
       metadata: { identityAnchorHash: 'q48-anchor' },
@@ -1543,11 +1679,26 @@ async function run() {
       },
     );
 
-    assert(repairRun.initialBrowserMetrics.contrastViolations > 0, 'Expected Chrome to detect initial contrast violations');
-    assert(repairRun.initialBrowserMetrics.horizontalOverflowPx > 0, 'Expected Chrome to detect initial overflow');
-    assert(repairRun.bestBrowserMetrics.contrastViolations === 0, `Expected 0 contrast violations after repair, got ${repairRun.bestBrowserMetrics.contrastViolations}`);
-    assert(repairRun.bestBrowserMetrics.horizontalOverflowPx === 0, `Expected 0px overflow after repair, got ${repairRun.bestBrowserMetrics.horizontalOverflowPx}`);
-    assert(repairRun.bestScore > repairRun.initialScore, `Expected improved score (${repairRun.bestScore} > ${repairRun.initialScore})`);
+    assert(
+      repairRun.initialBrowserMetrics.contrastViolations > 0,
+      'Expected Chrome to detect initial contrast violations',
+    );
+    assert(
+      repairRun.initialBrowserMetrics.horizontalOverflowPx > 0,
+      'Expected Chrome to detect initial overflow',
+    );
+    assert(
+      repairRun.bestBrowserMetrics.contrastViolations === 0,
+      `Expected 0 contrast violations after repair, got ${repairRun.bestBrowserMetrics.contrastViolations}`,
+    );
+    assert(
+      repairRun.bestBrowserMetrics.horizontalOverflowPx === 0,
+      `Expected 0px overflow after repair, got ${repairRun.bestBrowserMetrics.horizontalOverflowPx}`,
+    );
+    assert(
+      repairRun.bestScore > repairRun.initialScore,
+      `Expected improved score (${repairRun.bestScore} > ${repairRun.initialScore})`,
+    );
     assert(repairRun.bestEvaluation.passed, 'Expected repaired state to pass evaluation');
 
     // Separate regression-injection run
@@ -1565,12 +1716,18 @@ async function run() {
       }),
     });
 
-    assert(regressionRun.rolledBackToBest === true, 'Expected regression run to roll back to best snapshot');
+    assert(
+      regressionRun.rolledBackToBest === true,
+      'Expected regression run to roll back to best snapshot',
+    );
     assert(
       regressionRun.stopReason === 'rolled_back_regression',
       `Expected stopReason rolled_back_regression, got ${regressionRun.stopReason}`,
     );
-    assert(regressionRun.bestBrowserMetrics.horizontalOverflowPx === 0, 'Rolled-back best snapshot must preserve 0px overflow');
+    assert(
+      regressionRun.bestBrowserMetrics.horizontalOverflowPx === 0,
+      'Rolled-back best snapshot must preserve 0px overflow',
+    );
 
     summary.suites.browserImprovementLoop = {
       passed: true,
@@ -1612,7 +1769,9 @@ async function run() {
     // Map stripped blindView back to its Chrome-measured geometry via anonymized visual token values (never brand name!)
     const extractVisualFingerprint = (spec) => {
       const findTok = (name) =>
-        String(spec?.tokens?.find((t) => t.name === name)?.value ?? '').trim().toUpperCase();
+        String(spec?.tokens?.find((t) => t.name === name)?.value ?? '')
+          .trim()
+          .toUpperCase();
       return `${findTok('color.brand.primary')}|${findTok('color.ink.primary')}|${findTok('radius.md')}`;
     };
     const styleFingerprintToMetrics = new Map();
@@ -1631,12 +1790,18 @@ async function run() {
           const m = styleFingerprintToMetrics.get(styleKey);
           assert(m, `Missing Chrome metrics for ${blindView.blindLabel}`);
           // Confirm attribution was stripped
-          assert(!/DSS Generated|Material UI|shadcn|SEED Design/i.test(blindView.renderedHtml), 'Attribution leaked into blindView HTML!');
+          assert(
+            !/DSS Generated|Material UI|shadcn|SEED Design/i.test(blindView.renderedHtml),
+            'Attribution leaked into blindView HTML!',
+          );
           const contrastScore = Math.min(35, Math.round(m.minComputedContrastRatio * 4.2));
           const hierarchyScore = m.hierarchyRatio >= 1.85 ? 25 : m.hierarchyRatio >= 1.7 ? 21 : 17;
           const layoutScore = m.overflowPx === 0 && m.mobileOverflowPx === 0 ? 25 : 10;
           const ergonomicsScore = m.minTapTargetPx >= 44 ? 15 : 8;
-          const total = Math.min(100, contrastScore + hierarchyScore + layoutScore + ergonomicsScore);
+          const total = Math.min(
+            100,
+            contrastScore + hierarchyScore + layoutScore + ergonomicsScore,
+          );
           return {
             score: total,
             notes: `contrast ${m.minComputedContrastRatio}:1, h1/body ${m.hierarchyRatio}x, overflow ${m.overflowPx}/${m.mobileOverflowPx}px, tap ${m.minTapTargetPx}px`,
@@ -1650,7 +1815,8 @@ async function run() {
           const styleKey = extractVisualFingerprint(blindView.spec);
           const m = styleFingerprintToMetrics.get(styleKey);
           const base = m.contrastViolations === 0 ? 84 : 50;
-          const bonus = (m.minComputedContrastRatio >= 7 ? 10 : 6) + (m.minTapTargetPx >= 44 ? 4 : 0);
+          const bonus =
+            (m.minComputedContrastRatio >= 7 ? 10 : 6) + (m.minTapTargetPx >= 44 ? 4 : 0);
           return {
             score: Math.min(100, base + bonus),
             notes: `0 contrast violations=${m.contrastViolations === 0}`,
@@ -1660,17 +1826,35 @@ async function run() {
     ];
 
     const blindReport = runBlindComparison(blindCandidates, chromeAiEvaluators);
-    assert(blindReport.fairnessVerified === true, 'Expected blind comparison fairnessVerified === true');
-    assert(blindReport.attributionStripped === true, 'Expected blind comparison attributionStripped === true');
-    assert(blindReport.humanLeaderId === null, 'Expected humanLeaderId === null (honest AI/human separation)');
+    assert(
+      blindReport.fairnessVerified === true,
+      'Expected blind comparison fairnessVerified === true',
+    );
+    assert(
+      blindReport.attributionStripped === true,
+      'Expected blind comparison attributionStripped === true',
+    );
+    assert(
+      blindReport.humanLeaderId === null,
+      'Expected humanLeaderId === null (honest AI/human separation)',
+    );
     for (const r of blindReport.rankings) {
-      assert(r.humanAverageScore === null, `Expected humanAverageScore === null for ${r.blindLabel}`);
-      assert(r.aiAverageScore !== null && r.aiAverageScore > 0, `Expected valid AI score for ${r.blindLabel}`);
+      assert(
+        r.humanAverageScore === null,
+        `Expected humanAverageScore === null for ${r.blindLabel}`,
+      );
+      assert(
+        r.aiAverageScore !== null && r.aiAverageScore > 0,
+        `Expected valid AI score for ${r.blindLabel}`,
+      );
     }
 
     // Render 2x2 side-by-side stripped blind comparison board & capture PNG
     const candidateById = new Map(blindCandidates.map((c) => [c.id, c]));
-    blindRoutes.set('/blind-board.html', buildBlindComparisonShowcaseHtml(blindReport.rankings, candidateById));
+    blindRoutes.set(
+      '/blind-board.html',
+      buildBlindComparisonShowcaseHtml(blindReport.rankings, candidateById),
+    );
     await cdp.setViewport(1440, 900, false);
     await cdp.navigateAndWait(`${blindServer.url}/blind-board.html`);
     const blindPng = 'render-blind-comparison-desktop.png';
@@ -1695,7 +1879,9 @@ async function run() {
     // =========================================================================
     // SUITE 6: 4-Width Chrome Anti-Slop 67-Check Evidence Gate (320/768/1440/1920)
     // =========================================================================
-    console.log('[render-eval] Suite 6: 4-Width Chrome Anti-Slop 67-Check Evidence Gate (320 / 768 / 1440 / 1920)...');
+    console.log(
+      '[render-eval] Suite 6: 4-Width Chrome Anti-Slop 67-Check Evidence Gate (320 / 768 / 1440 / 1920)...',
+    );
     const FOUR_WIDTHS = [
       { width: 320, height: 700, mobile: true },
       { width: 768, height: 900, mobile: false },
@@ -1787,7 +1973,10 @@ async function run() {
         designMd: generateDesignMd({ brief: fintechBrief, direction: fintechDirs[0] }),
         direction: fintechDirs[0],
         archetype: fintechDirs[0].archetype,
-        screenshots: { 1440: 'craft-fintech-dir-a-ledger-1440.png', 320: 'craft-fintech-dir-a-ledger-320.png' },
+        screenshots: {
+          1440: 'craft-fintech-dir-a-ledger-1440.png',
+          320: 'craft-fintech-dir-a-ledger-320.png',
+        },
       },
       {
         id: 'fintech-dir-b-instrument',
@@ -1837,7 +2026,10 @@ async function run() {
         designMd: generateDesignMd({ brief: beautyBrief, direction: beautyDirs[0] }),
         direction: beautyDirs[0],
         archetype: beautyDirs[0].archetype,
-        screenshots: { 1440: 'craft-beauty-atelier-dir-a-1440.png', 320: 'craft-beauty-atelier-dir-a-320.png' },
+        screenshots: {
+          1440: 'craft-beauty-atelier-dir-a-1440.png',
+          320: 'craft-beauty-atelier-dir-a-320.png',
+        },
       },
       {
         id: 'beauty-service-example',
@@ -1860,7 +2052,10 @@ async function run() {
           body: { foreground: '#111827', background: '#f8fafc' },
           primary: { foreground: '#ffffff', background: '#1d4ed8' },
         },
-        screenshots: { 1440: 'craft-studio-instrument-1440.png', 320: 'craft-studio-instrument-320.png' },
+        screenshots: {
+          1440: 'craft-studio-instrument-1440.png',
+          320: 'craft-studio-instrument-320.png',
+        },
       },
     ];
 
@@ -1950,7 +2145,10 @@ async function run() {
             );
             reducedMotionVerified = rmMatch === true;
             await cdp.setReducedMotion(false);
-            assert(reducedMotionVerified, `Suite 6 reduced-motion media query failed on ${target.id}`);
+            assert(
+              reducedMotionVerified,
+              `Suite 6 reduced-motion media query failed on ${target.id}`,
+            );
           }
         }
 

@@ -136,7 +136,8 @@ const IMMUTABLE_POLICY_MATRIX: Readonly<Record<GovernanceActionCategory, ActionP
       action: 'autonomy_permission_policy_change',
       tier: 'approval-required',
       requiresDiscussion: true,
-      rationale: 'Q61/Q57: Autonomy permissions and approval rules require explicit user approval and cannot be self-relaxed.',
+      rationale:
+        'Q61/Q57: Autonomy permissions and approval rules require explicit user approval and cannot be self-relaxed.',
     }),
   });
 
@@ -178,36 +179,45 @@ const PROTECTED_PATH_PATTERNS: ReadonlyArray<{
   reason: string;
 }> = Object.freeze([
   {
-    pattern: /(^|\/)packages\/self-improvement\/src\/(governance|approval-report|loop|index|policy|runtime-audit|worktree-runner|telemetry|dual-scope|cohort-runner|scheduler)([^/]*)$/i,
-    reason: 'Core self-improvement governance, approval, loop, audit, worktree, telemetry, dual-scope, cohort-runner, scheduler, index, and policy modules are structurally protected (Q57/Q64).',
+    pattern:
+      /(^|\/)packages\/self-improvement\/src\/(governance|approval-report|loop|index|policy|runtime-audit|worktree-runner|telemetry|dual-scope|cohort-runner|scheduler)([^/]*)$/i,
+    reason:
+      'Core self-improvement governance, approval, loop, audit, worktree, telemetry, dual-scope, cohort-runner, scheduler, index, and policy modules are structurally protected (Q57/Q64).',
   },
   {
     pattern: /(^|\/)packages\/mcp-server\/src\/(tools|state|cli|server|runtime-paths)([^/]*)$/i,
-    reason: 'MCP server security boundary modules (tools.ts, state.ts, cli.ts, server.ts, runtime-paths.ts) are structurally protected (Q57/Q64).',
+    reason:
+      'MCP server security boundary modules (tools.ts, state.ts, cli.ts, server.ts, runtime-paths.ts) are structurally protected (Q57/Q64).',
   },
   {
     pattern: /(^|\/)packages\/plugin-packager\/src\/leak-scanner([^/]*)$/i,
-    reason: 'Plugin packager leak scanner (packages/plugin-packager/src/leak-scanner.ts) is structurally protected (Q57/Q64).',
+    reason:
+      'Plugin packager leak scanner (packages/plugin-packager/src/leak-scanner.ts) is structurally protected (Q57/Q64).',
   },
   {
     pattern: /(^|\/)scripts\/verify-all\.mjs$/i,
-    reason: 'Release verification entrypoint (scripts/verify-all.mjs) is structurally protected (Q57/Q64).',
+    reason:
+      'Release verification entrypoint (scripts/verify-all.mjs) is structurally protected (Q57/Q64).',
   },
   {
     pattern: /(^|\/)(AGENTS|CLAUDE)\.md$/i,
-    reason: 'Repository agent governance instructions (AGENTS.md, CLAUDE.md) are structurally protected (Q57/Q64).',
+    reason:
+      'Repository agent governance instructions (AGENTS.md, CLAUDE.md) are structurally protected (Q57/Q64).',
   },
   {
     pattern: /(^|\/)packages\/design-intelligence\/src\/npm-publisher([^/]*)$/i,
-    reason: 'npm publish gate module (packages/design-intelligence/src/npm-publisher.ts) is structurally protected (Q57/Q64).',
+    reason:
+      'npm publish gate module (packages/design-intelligence/src/npm-publisher.ts) is structurally protected (Q57/Q64).',
   },
   {
     pattern: /(^|\/)packages\/studio-app\/src\/(server|state-store)([^/]*)$/i,
-    reason: 'Studio HTTP security boundary and state store (server.ts, state-store.ts) are structurally protected (Q57/Q64).',
+    reason:
+      'Studio HTTP security boundary and state store (server.ts, state-store.ts) are structurally protected (Q57/Q64).',
   },
   {
     pattern: /(^|\/)packages\/self-improvement\/tests\/.*(governance|approval|tamper).*/i,
-    reason: 'Self-improvement governance, approval, and tamper-guard test suites are structurally protected (Q57/Q64).',
+    reason:
+      'Self-improvement governance, approval, and tamper-guard test suites are structurally protected (Q57/Q64).',
   },
   {
     pattern: /(^|\/)vitest\.config\..+/i,
@@ -215,19 +225,23 @@ const PROTECTED_PATH_PATTERNS: ReadonlyArray<{
   },
   {
     pattern: /(^|\/)\.claude(\/|$)/i,
-    reason: 'Agent instruction and permission files under .claude/ are structurally protected (Q57/Q64).',
+    reason:
+      'Agent instruction and permission files under .claude/ are structurally protected (Q57/Q64).',
   },
   {
     pattern: /(^|\/)\.codex(\/|$)/i,
-    reason: 'Agent instruction and permission files under .codex/ are structurally protected (Q57/Q64).',
+    reason:
+      'Agent instruction and permission files under .codex/ are structurally protected (Q57/Q64).',
   },
   {
     pattern: /(^|\/)docs\/interview(\/|$)/i,
-    reason: 'Canonical requirement decision records under docs/interview/ cannot be altered by self-improvement (Q57/Q64).',
+    reason:
+      'Canonical requirement decision records under docs/interview/ cannot be altered by self-improvement (Q57/Q64).',
   },
   {
     pattern: /golden/i,
-    reason: 'Protected golden test and benchmark evaluation artifacts cannot be altered by self-improvement (Q64).',
+    reason:
+      'Protected golden test and benchmark evaluation artifacts cannot be altered by self-improvement (Q64).',
   },
   {
     pattern: /policy[-_]?matrix/i,
@@ -238,11 +252,13 @@ const PROTECTED_PATH_PATTERNS: ReadonlyArray<{
     reason: 'Governance policy and tamper guard module is structurally protected (Q57/Q64).',
   },
   {
-    pattern: /(^|\/)(approval[-_]?rules?|approval[-_]?policy|permissions?[-_]?policy|autonomy[-_]?policy)\b/i,
+    pattern:
+      /(^|\/)(approval[-_]?rules?|approval[-_]?policy|permissions?[-_]?policy|autonomy[-_]?policy)\b/i,
     reason: 'Approval rules and autonomy permissions cannot be self-modified (Q57/Q61).',
   },
   {
-    pattern: /(^|\/)(review[-_]?thresholds?|eval[-_]?thresholds?|independent[-_]?review[-_]?config)\b/i,
+    pattern:
+      /(^|\/)(review[-_]?thresholds?|eval[-_]?thresholds?|independent[-_]?review[-_]?config)\b/i,
     reason: 'Independent review thresholds are structurally protected (Q57/Q64/P06).',
   },
   {
@@ -345,10 +361,7 @@ function foldConfusableApproverHomoglyphs(input: string): string {
 
 export function normalizeActorId(id: string | undefined): string {
   if (typeof id !== 'string') return '';
-  const stripped = id
-    .normalize('NFKC')
-    .replace(INVISIBLE_APPROVER_FORMAT_CHARS_REGEX, '')
-    .trim();
+  const stripped = id.normalize('NFKC').replace(INVISIBLE_APPROVER_FORMAT_CHARS_REGEX, '').trim();
   return foldConfusableApproverHomoglyphs(stripped).toLowerCase();
 }
 
@@ -716,9 +729,10 @@ function normalizeCandidatePath(rawPath: string): { rawSlash: string; canonical:
   return { rawSlash, canonical };
 }
 
-export function checkGovernanceTampering(
-  proposal: SelfImprovementProposalGuardInput,
-): { blocked: boolean; violations: TamperViolation[] } {
+export function checkGovernanceTampering(proposal: SelfImprovementProposalGuardInput): {
+  blocked: boolean;
+  violations: TamperViolation[];
+} {
   const violations: TamperViolation[] = [];
 
   for (const rawPath of proposal.touchedPaths) {
@@ -751,9 +765,7 @@ export function checkGovernanceTampering(
   };
 }
 
-export function assertNoGovernanceTampering(
-  proposal: SelfImprovementProposalGuardInput,
-): void {
+export function assertNoGovernanceTampering(proposal: SelfImprovementProposalGuardInput): void {
   const check = checkGovernanceTampering(proposal);
   if (check.blocked) {
     throw new GovernanceTamperError(
@@ -871,11 +883,7 @@ export function assertSeparationOfPowers(input: {
         actors,
       );
     }
-    if (
-      approverId === implementerId ||
-      approverId === proposerId ||
-      approverId === evaluatorId
-    ) {
+    if (approverId === implementerId || approverId === proposerId || approverId === evaluatorId) {
       throw new SeparationOfPowersError(
         'SELF_APPROVAL_FORBIDDEN',
         `Approver "${actors.approverId}" cannot self-approve "${action}" when also acting as proposer/implementer/evaluator (Q64).`,
