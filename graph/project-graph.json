@@ -4510,7 +4510,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/ui-html.ts",
-        "sha256": "72f5994e451b6bfcf34647168d0c6dc57e2a3a1676ed3bf006fcd266a7c84093",
+        "sha256": "7c5b1d4ff9affe82ba481a90fb724361e795acc228ea11afbbbd6d588917d620",
         "tags": [
           "source-module",
           "studio-app"
@@ -4600,7 +4600,7 @@
         "summary": "Runs live headless Chrome CDP two-track runtime benchmarks, culture/typography/motion checks, browser improvement loop, and blind comparison.",
         "status": "verified",
         "sourcePath": "scripts/verify-render-eval.mjs",
-        "sha256": "3c535d95df2fead9088e2fb80d7065256dadf035c03c778daa4cd0cbf6a649df",
+        "sha256": "99cc73ada4569d722d0c01c965e39779a498401f82011fcea5973966bbe894cc",
         "tags": [
           "m7",
           "script"
