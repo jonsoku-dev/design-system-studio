@@ -4,9 +4,9 @@ import path from 'node:path';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import type { ZipArchiveEntry, ZipBuildResult, ZipInputEntry } from './types.js';
 
-export const DETERMINISTIC_ZIP_TIMESTAMP_ISO = '2026-12-06T00:00:00Z';
-// DOS date for 2026-12-06: ((2026 - 1980) << 9) | (12 << 5) | 6 = 0x5D86
-export const DETERMINISTIC_DOS_DATE = ((2026 - 1980) << 9) | (12 << 5) | 6;
+export const DETERMINISTIC_ZIP_TIMESTAMP_ISO = '2026-12-08T00:00:00Z';
+// DOS date for 2026-12-08: ((2026 - 1980) << 9) | (12 << 5) | 8 = 0x5D88
+export const DETERMINISTIC_DOS_DATE = ((2026 - 1980) << 9) | (12 << 5) | 8;
 // DOS time for 00:00:00
 export const DETERMINISTIC_DOS_TIME = 0x0000;
 
@@ -71,7 +71,7 @@ function compareCodeUnits(a: string, b: string): number {
 /**
  * Builds a deterministic, reproducible ZIP archive buffer:
  * - Sorted relative POSIX paths
- * - Fixed timestamp 2026-12-06T00:00:00Z
+ * - Fixed timestamp 2026-12-08T00:00:00Z
  * - Normalized Unix permissions (0644 / 0755)
  * - Zero macOS xattrs or resource forks
  */

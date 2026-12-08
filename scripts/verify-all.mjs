@@ -198,7 +198,7 @@ function renderVerificationReport({
     `| Claude Code | \`${claude.fileName}\` | ${claude.sizeBytes} | ${claude.fileCount} | \`${claude.sha256}\` | \`${claude.reproducibleMatch}\` | PASS (0 violations, license boundary verified=\`${claude.leakScan.licenseBoundaryVerified}\`) |`,
     `| Codex | \`${codex.fileName}\` | ${codex.sizeBytes} | ${codex.fileCount} | \`${codex.sha256}\` | \`${codex.reproducibleMatch}\` | PASS (0 violations, license boundary verified=\`${codex.leakScan.licenseBoundaryVerified}\`) |`,
     '',
-    '- Deterministic ZIP settings: sorted POSIX paths, fixed timestamp `2026-12-06T00:00:00Z`, normalized Unix permissions (`0644`/`0755`), 0 macOS resource forks, 0 external runtime npm dependencies.',
+    '- Deterministic ZIP settings: sorted POSIX paths, fixed timestamp `2026-12-08T00:00:00Z`, normalized Unix permissions (`0644`/`0755`), 0 macOS resource forks, 0 external runtime npm dependencies.',
     '- Leak scanner inspected raw `.zip` bytes and confirmed zero occurrences of `.benchmark-workspace/<repo>`, raw OSS library clones, `docs/interview/*`, absolute local user-directory paths (macOS/Linux/Windows home prefixes), credentials, `.audit/`, `decisions.tsv`, verification screenshots, or copied restricted Toss TDS / LINE code/assets.',
     '- **Zero Upstream Source Code in Release Archives**: Both `dist/releases/v1.0.1/*.zip` archives contain ZERO upstream OSS source code or temporary React `node_modules/` — only clean metadata and summarized two-track benchmark metrics inside `runtime/knowledge/v1.0.0/runtime-benchmarks.json`.',
     '',
