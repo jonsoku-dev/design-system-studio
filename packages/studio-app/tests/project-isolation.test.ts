@@ -12,7 +12,7 @@ type Brief = { prompt?: string; domain?: DomainKind; locale?: LocaleCode; brandN
 /** `full` introduces a project. `short` is the least a later call has to say to mean the same project. */
 const PROJECTS: Array<{ full: Brief & { prompt: string }; short: Brief }> = [
   { full: { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', brandName: '한결 페이' }, short: { brandName: '한결 페이' } },
-  { full: { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', brandName: '바른 은행' }, short: { brandName: '바른 은행' } },
+  { full: { prompt: '브랜드명: 바른 은행 정산 앱', domain: 'fintech', locale: 'ko-KR', brandName: '바른 은행' }, short: { brandName: '바른 은행' } },
   {
     full: { prompt: 'Learning', domain: 'education', locale: 'en-US', brandName: 'Acme' },
     short: { brandName: 'Acme', domain: 'education' },
@@ -24,7 +24,7 @@ const PROJECTS: Array<{ full: Brief & { prompt: string }; short: Brief }> = [
   { full: { prompt: '学習サービス', domain: 'education', locale: 'ja-JP' }, short: { domain: 'education', locale: 'ja-JP' } },
   { full: { prompt: 'Modern web design system', domain: 'universal', locale: 'en-US' }, short: { domain: 'universal', locale: 'en-US' } },
 ];
-const ACTIONS = ['generate', 'propose', 'generateDirection', 'remix', 'pickDirection', 'feedback', 'undoFeedback', 'restart'] as const;
+const ACTIONS = ['generate', 'propose', 'generateDirection', 'remix', 'pickDirection', 'feedback', 'undoFeedback', 'undoAfterPropose', 'audit', 'restart'] as const;
 const FORMS = ['full', 'short', 'reworded'] as const;
 type Step = { project: number; action: (typeof ACTIONS)[number]; form: (typeof FORMS)[number] };
 
@@ -69,6 +69,17 @@ function runWorkspace(steps: Step[]): Map<number, unknown[]> {
       ]);
       if (action === 'feedback' || action === 'undoFeedback') store.applyEmotionalFeedback({ feedback: '답답해' });
       if (action === 'undoFeedback') store.undoSsot();
+      if (action === 'undoAfterPropose') {
+        store.applyEmotionalFeedback({ feedback: '답답해' });
+        store.applyEmotionalFeedback({ feedback: '좀 더 쫀득하게' });
+        store.generateDirections(reworded);
+        proposed.add(index);
+        store.undoSsot();
+      }
+      if (action === 'audit') {
+        const { checks } = store.runAntiSlopAudit();
+        results.get(index)!.push(checks.map((check) => [check.id, check.status, check.detail]));
+      }
     }
   }
   store.close();

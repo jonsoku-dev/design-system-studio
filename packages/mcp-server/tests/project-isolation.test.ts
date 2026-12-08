@@ -14,7 +14,8 @@ const PROJECTS: Array<{ full: Record<string, unknown>; short: Record<string, unk
     short: { systemName: '한결 페이' },
   },
   {
-    full: { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', systemName: '바른 은행' },
+    // The prompt has a name label that reads differently from the stated name.
+    full: { prompt: '브랜드명: 바른 은행 정산 앱', domain: 'fintech', locale: 'ko-KR', systemName: '바른 은행' },
     short: { systemName: '바른 은행' },
   },
   {
@@ -36,7 +37,20 @@ const PROJECTS: Array<{ full: Record<string, unknown>; short: Record<string, unk
   // Unnamed, with the domain and locale a call without a brief would default to.
   { full: { prompt: 'Modern web design system' }, short: { domain: 'universal', locale: 'en-US' } },
 ];
-const ACTIONS = ['generate', 'propose', 'generateDirection', 'feedback', 'directionFeedback', 'remix', 'pickDirection', 'rename'] as const;
+const ACTIONS = [
+  'generate',
+  'propose',
+  'generateDirection',
+  'feedback',
+  'directionFeedback',
+  'remix',
+  'pickDirection',
+  'rename',
+  'rollback',
+  'edit',
+  'decide',
+  'evaluate',
+] as const;
 const FORMS = ['full', 'short', 'reworded'] as const;
 type Step = { project: number; action: (typeof ACTIONS)[number]; form: (typeof FORMS)[number] };
 
@@ -67,6 +81,7 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
       introduced.add(project);
       const generate = async (extra: Record<string, unknown> = {}, stated: Record<string, unknown> = brief) => {
         const made = await call('dss_generate_system', { ...stated, scale: 'starter', ...extra });
+        if (stated === brief && brief['systemName']) expect(made['systemName']).toBe(full['systemName']);
         results.set(project, [
           ...(results.get(project) ?? []),
           {
@@ -78,11 +93,35 @@ async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
             decisions: made['spec'].decisions.map((d: { title: string }) => d.title),
           },
         ]);
+        return made;
       };
       if (action === 'generate') await generate();
       if (action === 'rename') {
         await generate();
         await generate({}, { systemName: `Renamed ${project}` });
+      }
+      if (action === 'rollback') {
+        const { revision } = await generate();
+        await call('dss_apply_feedback', { feedback: '답답해' });
+        await call('dss_history_rollback', { action: 'rollback', targetRevision: revision });
+      }
+      if (action === 'edit') {
+        await generate();
+        await call('dss_apply_feedback', { feedback: '답답해' });
+        await call('dss_edit_ssot', {
+          edits: [{ propertyPath: 'tokens.color-brand-primary', value: '#0F4C81', channel: 'studio', rationale: 'Test' }],
+        });
+      }
+      if (action === 'decide') {
+        await generate();
+        await call('dss_apply_feedback', { feedback: '좀 더 쫀득하게' });
+        await call('dss_record_decision', { title: 'Keep it', purpose: 'Test', chosen: 'Yes', alternatives: [] });
+      }
+      if (action === 'evaluate') {
+        await generate();
+        const { evaluation } = await call('dss_evaluate_design', {});
+        expect(evaluation.overallScore).toBeTypeOf('number');
+        results.get(project)!.push({ score: evaluation.overallScore });
       }
       if (action === 'feedback') {
         await generate();

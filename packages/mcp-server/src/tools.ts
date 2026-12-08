@@ -42,9 +42,11 @@ import {
   commitGeneration,
   commitProposal,
   deterministicHash,
+  findDirectionOfSpec,
   findDirectionsRecord,
   overlayTokens,
   resolveProject,
+  restoreFeedback,
   type ProjectRequest,
   extractFromCodebase,
   finalizeInterviewToBrief,
@@ -748,7 +750,7 @@ function resolveBrief(args: Record<string, unknown>, continued?: ProjectBrief | 
     asString(args['systemName']) ??
     asString(args['brandName']) ??
     asString(args['name']) ??
-    extractExplicitBrandNameFromPrompt(prompt) ??
+    (statedPrompt ? extractExplicitBrandNameFromPrompt(statedPrompt) : undefined) ??
     sameProject?.name;
 
   return {
@@ -838,13 +840,9 @@ function resolveRenderedHtml(args: Record<string, unknown>, state: StudioRuntime
   const html = asString(args['renderedHtml']) ?? asString(args['html']);
   if (html) return html;
   const dirId = asString(args['directionId']);
-  if (dirId) {
-    const matched = state.directions.find((d) => d.id === dirId);
-    if (matched) return matched.prototypeHtml;
-  }
-  if (state.directions.length > 0) {
-    return state.directions[state.directions.length - 1]!.prototypeHtml;
-  }
+  const direction =
+    state.directions.find((d) => d.id === dirId) ?? findDirectionOfSpec(state.projects, spec);
+  if (direction) return direction.prototypeHtml;
   return `<!doctype html><html><body><header role="banner"><nav aria-label="Main"></nav></header><main><h1>${spec.name}</h1><p>${spec.description}</p><button type="button" style="min-height:44px;padding:10px 16px;">Action</button></main></body></html>`;
 }
 
@@ -1303,12 +1301,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         );
 
         state.activeCandidateSource = 'spec';
-        state.projects = commitGeneration(state.projects, resolved, {
-          directions: [],
-          directionId: null,
-          generatedFrom: [],
-          feedback: [],
-        });
+        state.projects = commitGeneration(state.projects, resolved, {});
         state.directions = findDirectionsRecord(state.projects)?.directions ?? state.directions;
 
         const rev = state.pushSpecRevision(
@@ -1590,6 +1583,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         if (!found) {
           throw new Error(`Revision ${targetRevision} not found in session history.`);
         }
+        restoreFeedback(state.projects, found.spec, found.feedback);
         const restored = state.pushSpecRevision(
           found.spec,
           'dss_history_rollback',
