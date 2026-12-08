@@ -130,6 +130,16 @@ export interface StudioFigmaSyncRecord {
 
 export type StudioProjectBrief = Pick<ProjectBrief, 'prompt' | 'domain' | 'locale' | 'name'>;
 
+/** Everything Studio remembers about one project. */
+export interface StudioProject {
+  brief: StudioProjectBrief;
+  directions: DirectionCandidate[];
+  diversityReport: DirectionDiversityReport | null;
+  lastRemix: RemixResult | null;
+  /** The direction last generated from or remixed. */
+  directionId: string | null;
+}
+
 export interface PersistedStudioState {
   schemaVersion: '1.0.0';
   workspaceId: string;
@@ -137,13 +147,8 @@ export interface PersistedStudioState {
   activeSpec: DesignSystemSpec;
   history: StudioHistoryEntry[];
   undoStack: StudioUndoSnapshot[];
-  directions: DirectionCandidate[];
-  directionsBrief?: StudioProjectBrief;
-  chosenDirectionId?: string;
   /** Most recently used first. */
-  projects?: StudioProjectBrief[];
-  diversityReport: DirectionDiversityReport | null;
-  lastRemix: RemixResult | null;
+  projects: StudioProject[];
   lastFeedback: EmotionalFeedbackInterpretation | null;
   lastGeneratedBundle: StudioGeneratedBundleSummary | null;
   lastAntiSlopAudit?: AntiSlopAuditReport | null;

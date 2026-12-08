@@ -381,7 +381,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
       min-width: 0; overflow-wrap: anywhere;
     }
     .source-card code { overflow-wrap: anywhere; word-break: break-word; }
-    .source-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .source-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
     .source-head h4 { margin: 0; font-size: 14px; }
 
     .data-table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0; }
@@ -428,7 +428,6 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
       .telemetry-cell { border-right: none; border-bottom: 1px solid var(--border); }
       .right-inspector { border-left: none; border-top: 1px solid var(--border); overflow: visible; }
       .bottom-bar { grid-template-columns: minmax(0, 1fr); padding: 8px 10px; gap: 6px; }
-      .source-head { flex-wrap: wrap; }
       .motion-puck.is-active { transform: translateX(80px); }
     }
     @media (prefers-reduced-motion: reduce) {

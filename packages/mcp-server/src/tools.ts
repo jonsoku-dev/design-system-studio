@@ -859,7 +859,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             mode: { type: 'string', enum: ['quick', 'guided', 'deep', 'autonomous'] },
             locale: { type: 'string', description: 'Optional explicit locale override (e.g. ko-KR, ja-JP, en-US).' },
             projectId: { type: 'string', description: 'Optional explicit projectId for finalized ProjectBrief.' },
-            systemName: { type: 'string', description: 'Optional explicit design system or brand name.' },
+            systemName: {
+              type: 'string',
+              description:
+                'Design system or brand name. Pass it whenever the user names the system: a prompt is read for a name only after a label such as "brand name:" or "브랜드명:".',
+            },
             brandName: { type: 'string', description: 'Optional explicit brand name alias for systemName.' },
             sessionId: { type: 'string', description: 'Existing interview session ID to answer/finalize.' },
             answers: { type: 'object', description: 'Map of questionId -> answer string.' },
@@ -980,7 +984,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             prompt: { type: 'string' },
             domain: { type: 'string' },
             locale: { type: 'string' },
-            systemName: { type: 'string', description: 'Optional explicit design system or brand name.' },
+            systemName: {
+              type: 'string',
+              description:
+                'Design system or brand name. Pass it whenever the user names the system: a prompt is read for a name only after a label such as "brand name:" or "브랜드명:".',
+            },
             brandName: { type: 'string', description: 'Optional explicit brand name alias for systemName.' },
             brief: { type: 'object' },
             outDir: { type: 'string', description: 'Optional directory to write interactive HTML prototypes.' },
@@ -1235,7 +1243,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             prompt: { type: 'string' },
             domain: { type: 'string' },
             locale: { type: 'string' },
-            systemName: { type: 'string', description: 'Optional explicit design system or brand name.' },
+            systemName: {
+              type: 'string',
+              description:
+                'Design system or brand name. Pass it whenever the user names the system: a prompt is read for a name only after a label such as "brand name:" or "브랜드명:".',
+            },
             brandName: { type: 'string', description: 'Optional explicit brand name alias for systemName.' },
             brief: { type: 'object' },
             scale: { type: 'string', enum: ['starter', 'standard', 'professional', 'enterprise', 'adaptive'] },
