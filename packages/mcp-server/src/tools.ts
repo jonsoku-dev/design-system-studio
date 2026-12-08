@@ -150,6 +150,7 @@ import {
   persistGovernanceState,
   saveApprovalReport,
   syncGovernanceStateFromDisk,
+  type PendingFeedbackBriefScope,
   type StudioRuntimeState,
 } from './state.js';
 
@@ -751,6 +752,17 @@ function resolveBrief(args: Record<string, unknown>, fallbackPrompt = 'Modern we
   };
 }
 
+function briefMatchesScope(brief: ProjectBrief, scope: PendingFeedbackBriefScope | null): boolean {
+  if (!scope) return true;
+  const slug = brief.name ? slugify(brief.name) : undefined;
+  return (
+    (scope.projectId === undefined || scope.projectId === brief.projectId) &&
+    (scope.domain === undefined || scope.domain === brief.domain) &&
+    (scope.locale === undefined || scope.locale === brief.locale) &&
+    (scope.systemSlug === undefined || slug === undefined || scope.systemSlug === slug)
+  );
+}
+
 function resolveSpec(args: Record<string, unknown>, state: StudioRuntimeState): DesignSystemSpec {
   const inlineSpec = asRecord(args['spec']);
   if (inlineSpec) {
@@ -1264,7 +1276,13 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           }
           chosenDirection = found;
         } else {
-          chosenDirection = state.directions[state.directions.length - 1];
+          // A call that states no brief continues the proposed directions; any other brief must match theirs.
+          const statesBrief = ['brief', 'prompt', 'domain', 'locale', 'projectId'].some(
+            (key) => args[key] !== undefined,
+          );
+          if (!statesBrief || briefMatchesScope(brief, state.lastDirectionsBriefScope)) {
+            chosenDirection = state.directions[state.directions.length - 1];
+          }
         }
 
         const pendingTargetsDirection =
@@ -1277,36 +1295,12 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           directionId !== state.pendingFeedbackTargetId;
 
         const requestedSlug = brief.name ? slugify(brief.name) : undefined;
-        const pendingScope = state.pendingFeedbackBriefScope;
-        const briefMatchesPending = (() => {
-          if (pendingScope) {
-            if (pendingScope.projectId !== undefined && pendingScope.projectId !== brief.projectId) {
-              return false;
-            }
-            if (pendingScope.domain !== undefined && pendingScope.domain !== brief.domain) {
-              return false;
-            }
-            if (pendingScope.locale !== undefined && pendingScope.locale !== brief.locale) {
-              return false;
-            }
-            if (
-              pendingScope.systemSlug !== undefined &&
-              requestedSlug !== undefined &&
-              pendingScope.systemSlug !== requestedSlug
-            ) {
-              return false;
-            }
-          }
-          if (
-            state.pendingFeedbackTargetId &&
-            !pendingTargetsDirection &&
-            requestedSlug !== undefined &&
-            requestedSlug !== state.pendingFeedbackTargetId
-          ) {
-            return false;
-          }
-          return true;
-        })();
+        const briefMatchesPending =
+          briefMatchesScope(brief, state.pendingFeedbackBriefScope) &&
+          (!state.pendingFeedbackTargetId ||
+            pendingTargetsDirection ||
+            requestedSlug === undefined ||
+            requestedSlug === state.pendingFeedbackTargetId);
 
         const shouldApplyPendingFeedback =
           state.pendingFeedbackTokens.size > 0 &&
@@ -1344,10 +1338,13 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         );
 
         state.activeCandidateSource = 'spec';
-        state.pendingFeedbackTokens.clear();
-        state.pendingFeedbackDecisions = [];
-        state.pendingFeedbackTargetId = null;
-        state.pendingFeedbackBriefScope = null;
+        // Feedback recorded for another project stays pending until that project is generated again.
+        if (briefMatchesPending) {
+          state.pendingFeedbackTokens.clear();
+          state.pendingFeedbackDecisions = [];
+          state.pendingFeedbackTargetId = null;
+          state.pendingFeedbackBriefScope = null;
+        }
 
         const rev = state.pushSpecRevision(
           report.spec,
@@ -1362,6 +1359,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           systemName: report.spec.name,
           version: report.spec.version,
           urn: report.spec.urn,
+          appliedDirectionId: chosenDirection?.id ?? null,
           tokenCount: report.spec.tokens.length,
           componentCount: report.spec.components.length,
           writtenFilesCount: report.writtenFiles.length,

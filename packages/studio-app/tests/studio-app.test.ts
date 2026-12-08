@@ -2844,4 +2844,55 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     expect(symCssPrep.data.code).toBe('NPM_BUNDLE_SYMLINK_REJECTED');
     expect(existsSync(path.join(bundleDir, 'dist', 'SecretLeak.js'))).toBe(false);
   }, 30_000);
+
+  it('M21 regressions: /api/generate/system ignores directions made for another brief and rejects an unknown directionId', async () => {
+    type Generated = { spec: { tokens: Array<{ name: string; value: unknown }> } };
+    const projectA = { prompt: 'Treasury reconciliation console', domain: 'fintech', locale: 'en-US' };
+    const projectB = { prompt: '日本の学習サービス', domain: 'education', locale: 'ja-JP' };
+    const post = <T>(url: string, pathname: string, body: Record<string, unknown>) =>
+      requestJson<T>(url, pathname, { method: 'POST', body });
+    const tokenValues = (g: Generated) => g.spec.tokens.map((t) => [t.name, t.value]);
+
+    const freshServer = await startTrackedServer(createTempProjectDir('dss-studio-m21-fresh-'));
+    const freshA = await post<Generated>(freshServer.url, '/api/generate/system', projectA);
+    const freshB = await post<Generated>(freshServer.url, '/api/generate/system', projectB);
+    expect([freshA.status, freshB.status]).toEqual([200, 200]);
+
+    const projectDir = createTempProjectDir('dss-studio-m21-');
+    const server = await startTrackedServer(projectDir);
+    const proposed = await post<{ directions: Array<{ id: string }> }>(
+      server.url,
+      '/api/generate/directions',
+      projectA,
+    );
+    expect(proposed.status).toBe(200);
+
+    const unknown = await post<{ error: string }>(server.url, '/api/generate/system', {
+      ...projectA,
+      directionId: 'non-existent-direction',
+    });
+    expect(unknown.status).toBe(404);
+    expect(unknown.data.error).toContain('non-existent-direction');
+
+    const directedA = await post<Generated>(server.url, '/api/generate/system', projectA);
+    expect(tokenValues(directedA.data)).not.toEqual(tokenValues(freshA.data));
+
+    const otherB = await post<Generated>(server.url, '/api/generate/system', projectB);
+    expect(tokenValues(otherB.data)).toEqual(tokenValues(freshB.data));
+
+    await server.close();
+    const restarted = await startTrackedServer(projectDir);
+    const restartedB = await post<Generated>(restarted.url, '/api/generate/system', projectB);
+    expect(tokenValues(restartedB.data)).toEqual(tokenValues(freshB.data));
+
+    const remix = await post<{ candidate: { id: string } }>(restarted.url, '/api/generate/remix', {
+      selection: { atmosphereFrom: proposed.data.directions[0]!.id, colorsFrom: proposed.data.directions[1]!.id },
+    });
+    expect(remix.status).toBe(200);
+    const fromRemix = await post<Generated>(restarted.url, '/api/generate/system', {
+      ...projectA,
+      directionId: remix.data.candidate.id,
+    });
+    expect(fromRemix.status).toBe(200);
+  }, 30_000);
 });

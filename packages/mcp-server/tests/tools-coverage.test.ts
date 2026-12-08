@@ -2808,4 +2808,77 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       await cleanServer.close();
     }
   }, 45_000);
+
+  it('M21 regressions: cached directions and pending feedback stay with the project they were made for', async () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'dss-m21-mcp-'));
+    tempDirs.push(tmp);
+    const workspaceRoot = path.join(tmp, 'workspace');
+    mkdirSync(workspaceRoot, { recursive: true });
+
+    type Generated = {
+      appliedDirectionId: string | null;
+      spec: { tokens: Array<{ name: string; value: unknown }> };
+    };
+    const projectA = {
+      prompt: 'Treasury reconciliation console',
+      brief: { projectId: 'project-a', domain: 'fintech', locale: 'en-US', prompt: 'Treasury reconciliation console' },
+    };
+    const projectB = {
+      prompt: '日本の学習サービス',
+      brief: { projectId: 'project-b', domain: 'education', locale: 'ja-JP', prompt: '日本の学習サービス' },
+    };
+    let run = 0;
+    const openSession = () => {
+      run += 1;
+      const server = createMcpServer({ workspaceRoot, stateDir: path.join(tmp, `state-${run}`) });
+      const call = async <T>(tool: string, args: Record<string, unknown>): Promise<T> => {
+        const res = await server.callTool(tool, args);
+        expect(res.isError, `${tool}: ${JSON.stringify(res.content)}`).toBe(false);
+        return res.structuredContent as T;
+      };
+      return { server, call };
+    };
+    const tokenValues = (g: Generated) => g.spec.tokens.map((t) => [t.name, t.value]);
+
+    const fresh = openSession();
+    const session = openSession();
+    const feedbackSession = openSession();
+    try {
+      const freshB = await fresh.call<Generated>('dss_generate_system', projectB);
+      expect(freshB.appliedDirectionId).toBeNull();
+
+      const proposed = await session.call<{ directions: Array<{ id: string }> }>('dss_propose_directions', projectA);
+      const lastDirectionId = proposed.directions.at(-1)!.id;
+
+      const leakedB = await session.call<Generated>('dss_generate_system', projectB);
+      expect(tokenValues(leakedB)).toEqual(tokenValues(freshB));
+      expect(leakedB.appliedDirectionId).toBeNull();
+
+      const matchingA = await session.call<Generated>('dss_generate_system', projectA);
+      expect(matchingA.appliedDirectionId).toBe(lastDirectionId);
+      const continuedA = await session.call<Generated>('dss_generate_system', { scale: 'starter' });
+      expect(continuedA.appliedDirectionId).toBe(lastDirectionId);
+      const explicitB = await session.call<Generated>('dss_generate_system', {
+        ...projectB,
+        directionId: lastDirectionId,
+      });
+      expect(explicitB.appliedDirectionId).toBe(lastDirectionId);
+
+      await feedbackSession.call('dss_generate_system', projectA);
+      const feedback = await feedbackSession.call<{
+        tokenDeltas: Array<{ property: string; after: unknown }>;
+      }>('dss_apply_feedback', { feedback: '너무 AI 같아, 답답해' });
+      expect(feedback.tokenDeltas.length).toBeGreaterThan(0);
+      const interleavedB = await feedbackSession.call<Generated>('dss_generate_system', projectB);
+      expect(tokenValues(interleavedB)).toEqual(tokenValues(freshB));
+      const resumedA = await feedbackSession.call<Generated>('dss_generate_system', projectA);
+      for (const delta of feedback.tokenDeltas) {
+        expect(resumedA.spec.tokens.find((t) => t.name === delta.property)?.value).toBe(delta.after);
+      }
+    } finally {
+      await fresh.server.close();
+      await session.server.close();
+      await feedbackSession.server.close();
+    }
+  }, 45_000);
 });

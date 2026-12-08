@@ -144,7 +144,7 @@ const POLICY_COVERAGE = {
       'docs/release/v1.0.0/VERIFICATION_REPORT.md',
     ],
     evidenceSuites: ['M1', 'M4', 'M7'],
-    gap: 'Verified via runtime-audit.ts and scripts/verify-governance-evidence.mjs against live Orca run receipts (docs/release/v1.0.0/GOVERNANCE_AUDIT.md, 0 violations).',
+    gap: 'Verified via runtime-audit.ts and scripts/verify-governance-evidence.mjs against Orca run receipts through M20 (docs/release/v1.0.0/GOVERNANCE_AUDIT.md, 0 violations). From M21, Claude Opus 5.5 coordinates under a user-approved exception recorded in the same file.',
   },
   P05: {
     status: 'verified',
@@ -167,7 +167,7 @@ const POLICY_COVERAGE = {
       'docs/release/v1.0.0/VERIFICATION_REPORT.md',
     ],
     evidenceSuites: ['M1', 'M4', 'M7'],
-    gap: 'Verified via runtime-audit.ts and scripts/verify-governance-evidence.mjs confirming all non-review implementation workers ran on antigravity/gemini-4-neon with 0 unauthorized fallbacks (docs/release/v1.0.0/GOVERNANCE_AUDIT.md).',
+    gap: 'Verified via runtime-audit.ts and scripts/verify-governance-evidence.mjs confirming all non-review implementation workers through M20 ran on antigravity/gemini-4-neon with 0 unauthorized fallbacks (docs/release/v1.0.0/GOVERNANCE_AUDIT.md). M21 was implemented by Claude Opus 5.5 under a user-approved exception recorded in the same file.',
   },
   P06: {
     status: 'verified',

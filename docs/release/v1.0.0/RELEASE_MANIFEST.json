@@ -31,8 +31,8 @@
       "fileName": "design-system-studio-claude-v1.0.0.zip",
       "relativePath": "dist/releases/v1.0.0/design-system-studio-claude-v1.0.0.zip",
       "sha256FileName": "design-system-studio-claude-v1.0.0.zip.sha256",
-      "sha256": "e9aabc49efba7de1af542ab355577c2d4eb2b0c8edaf135165b2630f056b210c",
-      "sizeBytes": 1098485,
+      "sha256": "184b6479f56d5a6c42ddd10f43441fb6cf5d99bd56420555902374e4eaf354b5",
+      "sizeBytes": 1098880,
       "fileCount": 22,
       "entries": [
         ".claude-plugin/icon.png",
@@ -63,7 +63,7 @@
         "archiveLabel": "design-system-studio-claude-v1.0.0.zip",
         "scannedEntries": 22,
         "scannedTextEntries": 21,
-        "scannedTextBytes": 4690031,
+        "scannedTextBytes": 4690988,
         "licenseBoundaryVerified": true,
         "violations": []
       },
@@ -74,8 +74,8 @@
       "fileName": "design-system-studio-codex-v1.0.0.zip",
       "relativePath": "dist/releases/v1.0.0/design-system-studio-codex-v1.0.0.zip",
       "sha256FileName": "design-system-studio-codex-v1.0.0.zip.sha256",
-      "sha256": "47b03f746833425ec6773b09d5d0646f66c7952e7f1f411620d13e3286ee28ae",
-      "sizeBytes": 1102678,
+      "sha256": "e84346897b2ca282fdc9a25d65d5761ad524670576fc1fc83124cfecd9a30d9f",
+      "sizeBytes": 1103073,
       "fileCount": 22,
       "entries": [
         ".agents/plugins/marketplace.json",
@@ -106,7 +106,7 @@
         "archiveLabel": "design-system-studio-codex-v1.0.0.zip",
         "scannedEntries": 22,
         "scannedTextEntries": 21,
-        "scannedTextBytes": 4689623,
+        "scannedTextBytes": 4690580,
         "licenseBoundaryVerified": true,
         "violations": []
       },
