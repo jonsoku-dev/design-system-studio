@@ -3227,4 +3227,38 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(other.feedbackApplied).toBe(false);
     });
   }, 45_000);
+
+  it('M28 regressions: a new name renames the current project, and each direction keeps its feedback', async () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'dss-m28-mcp-'));
+    tempDirs.push(tmp);
+    const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, 'state') });
+    const call = async (tool: string, args: Record<string, unknown>) => {
+      const res = await server.callTool(tool, args);
+      expect(res.isError, `${tool}: ${JSON.stringify(res.content)}`).toBe(false);
+      return res.structuredContent as Record<string, any>;
+    };
+    try {
+      await call('dss_generate_system', { prompt: 'Modern web design system' });
+      await call('dss_propose_directions', { prompt: '핀테크 송금 앱', domain: 'fintech', locale: 'ko-KR', systemName: 'Xpay' });
+      await call('dss_generate_system', { directionId: 'direction-a' });
+      await call('dss_apply_feedback', { feedback: '답답해' });
+      const withFeedback = await call('dss_generate_system', { systemName: 'Xpay' });
+      const other = await call('dss_generate_system', { systemName: 'Xpay', directionId: 'direction-b' });
+      const back = await call('dss_generate_system', { systemName: 'Xpay', directionId: 'direction-a' });
+      expect([withFeedback['feedbackApplied'], other['feedbackApplied'], back['feedbackApplied']]).toEqual([true, false, true]);
+      expect(back['spec'].tokens).toEqual(withFeedback['spec'].tokens);
+
+      const renamed = await call('dss_generate_system', { systemName: 'Newname' });
+      expect([renamed['spec'].metadata.domain, renamed['appliedDirectionId']]).toEqual(['fintech', 'direction-a']);
+      expect(renamed['spec'].tokens).toEqual(back['spec'].tokens);
+
+      const folders = [];
+      for (const projectId of ['team.a', 'team-a', 'Team-A']) {
+        folders.push((await call('dss_generate_system', { prompt: 'x', brief: { projectId } }))['outputDir'].toLowerCase());
+      }
+      expect(new Set(folders).size).toBe(3);
+    } finally {
+      await server.close();
+    }
+  }, 45_000);
 });

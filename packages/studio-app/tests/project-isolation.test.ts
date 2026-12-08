@@ -22,8 +22,9 @@ const PROJECTS: Array<{ full: Brief & { prompt: string }; short: Brief }> = [
     short: { brandName: 'Acme', domain: 'fintech' },
   },
   { full: { prompt: '学習サービス', domain: 'education', locale: 'ja-JP' }, short: { domain: 'education', locale: 'ja-JP' } },
+  { full: { prompt: 'Modern web design system', domain: 'universal', locale: 'en-US' }, short: { domain: 'universal', locale: 'en-US' } },
 ];
-const ACTIONS = ['generate', 'propose', 'generateDirection', 'remix', 'pickDirection', 'restart'] as const;
+const ACTIONS = ['generate', 'propose', 'generateDirection', 'remix', 'pickDirection', 'feedback', 'undoFeedback', 'restart'] as const;
 const FORMS = ['full', 'short', 'reworded'] as const;
 type Step = { project: number; action: (typeof ACTIONS)[number]; form: (typeof FORMS)[number] };
 
@@ -55,7 +56,7 @@ function runWorkspace(steps: Step[]): Map<number, unknown[]> {
     if (action === 'remix') {
       store.remix({ selection: { atmosphereFrom: 'direction-a', colorsFrom: 'direction-c' } });
     }
-    if (action === 'generate' || action === 'generateDirection' || action === 'pickDirection') {
+    if (!['propose', 'remix', 'restart'].includes(action)) {
       const picksDirection = action === 'generateDirection' || (action === 'pickDirection' && proposed.has(index));
       const { outputDir, spec } = store.generateSystem({
         ...brief,
@@ -66,6 +67,8 @@ function runWorkspace(steps: Step[]): Map<number, unknown[]> {
         ...(results.get(index) ?? []),
         { name: spec.name, folder: path.relative(projectDir, outputDir), tokens: spec.tokens.map((t) => [t.name, t.value]) },
       ]);
+      if (action === 'feedback' || action === 'undoFeedback') store.applyEmotionalFeedback({ feedback: '답답해' });
+      if (action === 'undoFeedback') store.undoSsot();
     }
   }
   store.close();

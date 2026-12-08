@@ -2976,4 +2976,38 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       name: '한결 페이',
     });
   }, 30_000);
+
+  it('M28 regressions: Studio keeps feedback on regeneration, drops undone feedback, and renames the current project', async () => {
+    const server = await startTrackedServer(createTempProjectDir('dss-studio-m28-'));
+    type Generated = { spec: { tokens: Array<{ name: string; value: unknown }>; metadata: Record<string, unknown> } };
+    const post = async <T>(pathname: string, body: Record<string, unknown>): Promise<T> => {
+      const res = await requestJson<T>(server.url, pathname, { method: 'POST', body });
+      expect(res.status).toBe(200);
+      return res.data;
+    };
+    const generate = (body: Record<string, unknown>) => post<Generated>('/api/generate/system', body);
+    const pay = { prompt: '한국 핀테크 앱', domain: 'fintech', locale: 'ko-KR', brandName: '한결' };
+
+    const before = await generate(pay);
+    await post('/api/generate/feedback', { feedback: '답답해' });
+    const after = await generate(pay);
+    expect(after.spec.tokens).not.toEqual(before.spec.tokens);
+    expect((await generate(pay)).spec.tokens).toEqual(after.spec.tokens);
+    await post('/api/generate/feedback', { feedback: '좀 더 쫀득하게' });
+    await post('/api/ssot/undo', {});
+    expect((await generate(pay)).spec.tokens).toEqual(after.spec.tokens);
+
+    const unnamed = { prompt: '한국 핀테크 앱', domain: 'fintech', locale: 'ko-KR' };
+    const fresh = await startTrackedServer(createTempProjectDir('dss-studio-m28-rename-'));
+    const call = (pathname: string, body: Record<string, unknown>) =>
+      requestJson<Generated>(fresh.url, pathname, { method: 'POST', body });
+    await call('/api/generate/system', unnamed);
+    await call('/api/generate/directions', { prompt: '뷰티', domain: 'beauty-commerce', locale: 'ja-JP', brandName: '静謐' });
+    await call('/api/generate/system', { directionId: 'direction-b' });
+    const renamed = await call('/api/generate/system', { brandName: '새이름' });
+    expect([renamed.data.spec.metadata['domain'], renamed.data.spec.metadata['directionId']]).toEqual([
+      'beauty-commerce',
+      'direction-b',
+    ]);
+  }, 30_000);
 });
