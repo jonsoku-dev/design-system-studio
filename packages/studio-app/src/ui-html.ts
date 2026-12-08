@@ -244,6 +244,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
       display: inline-block; padding: 2px 7px; border-radius: var(--radius-sm);
       border: 1px solid var(--border); font-family: var(--mono); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
     }
+    .badge, .data-table th { overflow-wrap: break-word; }
     .badge-ok { background: rgba(52,211,153,.12); border-color: rgba(52,211,153,.35); color: var(--ok); }
     .badge-warn { background: rgba(226,168,59,.14); border-color: rgba(226,168,59,.4); color: var(--warn); }
     .badge-muted { background: var(--bg); color: var(--muted); }
