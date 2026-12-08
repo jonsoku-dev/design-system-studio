@@ -4003,7 +4003,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/tools.ts",
-        "sha256": "d86837ee7a10c154f52e9a7d63d26197b5c0ed79fe994a7b579f3a4daded5b43",
+        "sha256": "0e288bdfd0812124a1391540d12670f654717aeb2b4c2152871dbef8a5ef2086",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4456,7 +4456,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/state-store.ts",
-        "sha256": "e8a4063fe97ea4e06ac819392837e43621f8bd25dc4b14cd053f52351ce7d90d",
+        "sha256": "17cb035935644dfbfe04bc586df7545eba36e6ba37b7d84cf68cc291cc04dbee",
         "tags": [
           "source-module",
           "studio-app"
@@ -4474,7 +4474,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/types.ts",
-        "sha256": "bee20dd8e7156402bda61f6c137979f0b9f45ec8ec92ae2cac409b93944d7ca9",
+        "sha256": "720e5c4dbf8c9a4cd5a32e8c54f63921c9b3488e600c1d74aaa00989804730bd",
         "tags": [
           "source-module",
           "studio-app"
@@ -4546,7 +4546,7 @@
         "summary": "Synchronizes interview baseline, workspace modules, knowledge v1.0.0, project graph JSON, and coverage matrix.",
         "status": "verified",
         "sourcePath": "scripts/sync-project-graph.mjs",
-        "sha256": "1bfa75dc6e12751b30ec6f218f4d6599b219019ebc5b09b05966ca383a1f8de3",
+        "sha256": "29951b2596f31d06c85ddf4dd03c096bb19fe1d36fa6a9e9a0a268833a331f12",
         "tags": [
           "graph-sync",
           "script"
@@ -4564,7 +4564,7 @@
         "summary": "Runs all automated end-to-end verification stages (including isolated upstream OSS source execution) and renders VERIFICATION_REPORT.md.",
         "status": "verified",
         "sourcePath": "scripts/verify-all.mjs",
-        "sha256": "5b183fa757eed041533bc497532bd319b84619b167eadfc7d1ab6413f517ddec",
+        "sha256": "202d0b5e835ff4cd328d994c122ddfd4b4bf93309911e1bc2a165923dbc8daf2",
         "tags": [
           "m7",
           "script"
@@ -4582,7 +4582,7 @@
         "summary": "Audits live Orca orchestration receipts and orphan review-snapshot isolation against P04/P05/P06/Q47/Q64.",
         "status": "verified",
         "sourcePath": "scripts/verify-governance-evidence.mjs",
-        "sha256": "78fafb4c31ddd9ed83ff0865764a1b75020a1cc94a2799c154325d5633e887a1",
+        "sha256": "9b3838d17205ee7427a043bd3ffcbbb6b2ac21dd8c16fdd299c180c93c02e32a",
         "tags": [
           "m7",
           "script"
@@ -4737,7 +4737,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M1 / M4 / M7",
-          "gap": "Verified via runtime-audit.ts and scripts/verify-governance-evidence.mjs against live Orca run receipts (docs/release/v1.0.0/GOVERNANCE_AUDIT.md, 0 violations)."
+          "gap": "Verified via runtime-audit.ts and scripts/verify-governance-evidence.mjs against Orca run receipts through M20 (docs/release/v1.0.0/GOVERNANCE_AUDIT.md, 0 violations). From M21, Claude Opus 5.5 coordinates under a user-approved exception recorded in the same file."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -4766,7 +4766,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M1 / M4 / M7",
-          "gap": "Verified via runtime-audit.ts and scripts/verify-governance-evidence.mjs confirming all non-review implementation workers ran on antigravity/gemini-4-neon with 0 unauthorized fallbacks (docs/release/v1.0.0/GOVERNANCE_AUDIT.md)."
+          "gap": "Verified via runtime-audit.ts and scripts/verify-governance-evidence.mjs confirming all non-review implementation workers through M20 ran on antigravity/gemini-4-neon with 0 unauthorized fallbacks (docs/release/v1.0.0/GOVERNANCE_AUDIT.md). M21 was implemented by Claude Opus 5.5 under a user-approved exception recorded in the same file."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -5336,7 +5336,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/tools-coverage.test.ts",
-        "sha256": "65223ef9c7a1f91c613961e7c13bf9d38597b0c1441b39e5d400deebc0bac153",
+        "sha256": "ea8e9eee8b70b0bbbe020c5a7904c23897b25e99eadaa710acae3ef2c7563e6c",
         "tags": [
           "mcp-server",
           "vitest"
@@ -5444,7 +5444,7 @@
         "summary": "Vitest test suite in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/tests/studio-app.test.ts",
-        "sha256": "12a34172b05e9d2ba57502ecc968af2b665c244fbeab49d8ca85d18e17a8b6e6",
+        "sha256": "879ebf007020c46b52afac67800b592102510968940bac32ec334bc2b6b3e761",
         "tags": [
           "studio-app",
           "vitest"
