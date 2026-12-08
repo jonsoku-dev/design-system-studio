@@ -640,30 +640,59 @@ const QUOTED_NAME = [
   '『([^』\\n]{2,48})』',
 ].join('|');
 
+const UI_NOUN =
+  '(?:버튼|라벨|문구|텍스트|탭|화면|페이지|메뉴|링크|컴포넌트|기능|ボタン|ラベル|タブ|画面|ページ|メニュー|リンク|button|label|text|tab|screen|page|section|menu|link|field|component|token|feature)';
+
+/**
+ * Reads a name only where the prompt says it is one: after a label ("브랜드명은 …", "brand name: …") or with a naming
+ * word ("…라는 서비스", "a kit called …"). Other quoted text is usually a UI label or a tone word, not a name.
+ */
 export function extractExplicitBrandNameFromPrompt(prompt: string): string | undefined {
   const text = prompt.normalize('NFC').trim();
-  const quotedName = (match: RegExpMatchArray | null): string | undefined => {
-    const candidate = match?.slice(1).find((group) => group !== undefined)?.trim();
-    return candidate && isValidExplicitBrandCandidate(candidate) ? candidate : undefined;
-  };
-
-  const labelled = quotedName(
-    text.match(new RegExp(`(?:${BRAND_LABEL}|named|called)\\s*[:：]?\\s*(?:${QUOTED_NAME})`, 'iu')),
-  );
-  if (labelled) return labelled;
-
-  const unquoted = text
-    .match(new RegExp(`${BRAND_LABEL}\\s*[:：]\\s*([\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}\\s._+#&!'’・-]{1,40})`, 'iu'))?.[1]
-    // A period ends the name after a whole word ("Acme. Build..."), but not after an abbreviation ("St. Marks").
-    ?.split(/\n|(?<=\p{L}{3})\.\s/u)[0]
-    ?.replace(/[.\s]+$/, '');
-  if (unquoted && isValidExplicitBrandCandidate(unquoted)) return unquoted;
-
-  for (const match of text.matchAll(new RegExp(QUOTED_NAME, 'gu'))) {
-    const name = quotedName(match);
-    if (name) return name;
+  const nameChars = "[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M} ._+#&!'’・-]{1,40}";
+  const patterns = [
+    `${BRAND_LABEL}\\s*(?:은|는|は|is)?\\s*[:：]?\\s*(?:${QUOTED_NAME})`,
+    `${BRAND_LABEL}\\s*(?:은|는)\\s*(${nameChars}?)(?:입니다|이에요|예요|이고|이며|이다)`,
+    `${BRAND_LABEL}\\s*は\\s*(${nameChars}?)(?:です|で[、,]|だ)`,
+    `${BRAND_LABEL}(?:\\s*[:：]\\s*|\\s+is\\s+)(${nameChars})`,
+    `(?<!${UI_NOUN}\\s+)\\b(?:named|called)\\s+(?:${QUOTED_NAME})`,
+    `(?:${QUOTED_NAME})(?:이?라는|という)(?!\\s*${UI_NOUN})`,
+  ];
+  for (const pattern of patterns) {
+    const candidate = text
+      .match(new RegExp(pattern, 'iu'))
+      ?.slice(1)
+      .find((group) => group !== undefined)
+      // The name ends at a sentence break ("Acme. Build…", not "St. Marks" or "J. Crew") or at " for …".
+      ?.split(/(?<!\b(?:St|Dr|Mr|Mrs|Ms|\p{Lu}))\.\s|\sfor\s/u)[0]
+      ?.replace(/[.\s]+$/, '');
+    if (candidate && isValidExplicitBrandCandidate(candidate)) return candidate;
   }
   return undefined;
+}
+
+type ProjectIdentity = Pick<ProjectBrief, 'domain' | 'locale' | 'name'> & { projectId?: string };
+
+/**
+ * Finds the earlier project that a brief continues. `earlier` is ordered most recent first. Domain and locale must
+ * match. A name or project ID separates projects only when both sides have one.
+ */
+export function findContinuedProject<P>(
+  stated: ProjectIdentity,
+  earlier: readonly P[],
+  identityOf: (project: P) => ProjectIdentity,
+): P | undefined {
+  const slug = stated.name ? slugify(stated.name) : undefined;
+  const matches = earlier.filter((project) => {
+    const known = identityOf(project);
+    return (
+      known.domain === stated.domain &&
+      known.locale === stated.locale &&
+      (!stated.projectId || !known.projectId || known.projectId === stated.projectId) &&
+      (!slug || !known.name || slugify(known.name) === slug)
+    );
+  });
+  return (slug ? matches.find((project) => identityOf(project).name) : undefined) ?? matches[0];
 }
 
 export function createInterviewSession(

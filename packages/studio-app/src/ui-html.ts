@@ -13,6 +13,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
   <title>Design System Studio — Authoring Workbench</title>
   <style>
     :root {
+      color-scheme: dark;
       --bg: #0B0C0E;
       --panel: #12151B;
       --panel-alt: #171B22;
@@ -484,6 +485,9 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
               <textarea id="input-prompt" data-testid="input-prompt">20대 여성을 위한 미니멀하고 고급스러운 뷰티 커머스 디자인 시스템</textarea>
             </label>
             <div class="form-grid">
+              <label class="field">System Name (optional)
+                <input id="input-system-name" data-testid="input-system-name" type="text" autocomplete="off" placeholder="e.g. 한결 페이" />
+              </label>
               <label class="field">Interview Mode
                 <select id="select-mode" data-testid="select-mode">
                   <option value="guided" selected>Guided (Default 3-7 Qs)</option>

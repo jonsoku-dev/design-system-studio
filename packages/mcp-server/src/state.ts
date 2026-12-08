@@ -32,6 +32,7 @@ import {
   planNpmPublish,
   PreferenceStore,
   ReferencePathTraversalError,
+  slugify,
   type DirectionCandidate,
   type InterviewSession,
   type NpmPublishCommandRunner,
@@ -108,11 +109,20 @@ export interface PersistedGovernanceState {
   humanPublishTokens: Record<string, HumanPublishTokenRecord>;
 }
 
-export interface PendingFeedbackBriefScope {
-  projectId?: string;
-  domain?: string;
-  locale?: string;
-  systemSlug?: string;
+export interface PendingFeedback {
+  /** ID of the direction or spec the feedback was given on. */
+  targetId: string;
+  tokens: Map<string, TokenEntry>;
+  decisions: DecisionRationale[];
+}
+
+/** Everything the session knows about one project. */
+export interface SessionProject {
+  brief: ProjectBrief;
+  directions: DirectionCandidate[];
+  /** The direction last generated from. */
+  directionId: string | null;
+  feedback: PendingFeedback | null;
 }
 
 export interface StudioRuntimeState {
@@ -140,12 +150,10 @@ export interface StudioRuntimeState {
   interviews: Map<string, InterviewSession>;
   directions: DirectionCandidate[];
   activeSpec: DesignSystemSpec | null;
-  pendingFeedbackTokens: Map<string, TokenEntry>;
-  pendingFeedbackDecisions: DecisionRationale[];
-  pendingFeedbackTargetId: string | null;
-  lastBrief: ProjectBrief | null;
-  lastDirectionsBrief: ProjectBrief | null;
-  pendingFeedbackBriefScope: PendingFeedbackBriefScope | null;
+  /** Most recently used first. */
+  projects: SessionProject[];
+  /** The project that owns `directions`. */
+  directionsProject: SessionProject | null;
   activeCandidateSource: 'direction' | 'spec';
   specHistory: SpecRevisionEntry[];
   pendingMerges: Map<string, { mergeResult: SsotMergeResult; spec: DesignSystemSpec }>;
@@ -750,6 +758,29 @@ export function persistGovernanceState(state: StudioRuntimeState): void {
   }
 }
 
+/** Finds the project a generated spec, or a spec synthesized from a direction, belongs to. */
+export function findProjectOfSpec(state: StudioRuntimeState, spec: DesignSystemSpec): SessionProject | undefined {
+  if (state.directions.some((direction) => direction.id === spec.id)) {
+    return state.directionsProject ?? undefined;
+  }
+  return state.projects.find(
+    ({ brief }) =>
+      brief.projectId === spec.metadata?.['projectId'] &&
+      brief.domain === spec.metadata?.['domain'] &&
+      brief.locale === spec.metadata?.['locale'] &&
+      (spec.metadata?.['autoNamed'] === true || (brief.name !== undefined && slugify(brief.name) === spec.id)),
+  );
+}
+
+/** Makes a project the current one, and its directions the current directions if it has any. */
+export function activateProject(state: StudioRuntimeState, project: SessionProject): void {
+  state.projects = [project, ...state.projects.filter((other) => other !== project)];
+  if (project.directions.length > 0) {
+    state.directions = project.directions;
+    state.directionsProject = project;
+  }
+}
+
 export function saveApprovalReport(state: StudioRuntimeState, report: ApprovalReport): void {
   state.approvalReports.set(report.id, report);
   persistGovernanceState(state);
@@ -1211,12 +1242,8 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
     interviews: new Map(),
     directions: [],
     activeSpec: null,
-    pendingFeedbackTokens: new Map(),
-    pendingFeedbackDecisions: [],
-    pendingFeedbackTargetId: null,
-    lastBrief: null,
-    lastDirectionsBrief: null,
-    pendingFeedbackBriefScope: null,
+    projects: [],
+    directionsProject: null,
     activeCandidateSource: 'spec',
     specHistory,
     pendingMerges: new Map(),
@@ -1239,10 +1266,8 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
       state.activeSpec = cloned;
       state.activeCandidateSource = 'spec';
       if (actor !== 'emotional-feedback' && actor !== 'dss_generate_system') {
-        state.pendingFeedbackTokens.clear();
-        state.pendingFeedbackDecisions = [];
-        state.pendingFeedbackTargetId = null;
-        state.pendingFeedbackBriefScope = null;
+        const project = findProjectOfSpec(state, cloned);
+        if (project) project.feedback = null;
       }
 
       // Keep CommonSpecDiscoveryIndex updated so dss_ai_consume can find the latest system

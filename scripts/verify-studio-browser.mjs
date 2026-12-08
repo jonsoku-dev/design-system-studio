@@ -471,6 +471,21 @@ async function run() {
       `document.getElementById('header-system-name')?.textContent !== 'Loading…'`,
       'Studio reloaded bootstrap',
     );
+    const restoredForm = await cdp.evaluate(`(async () => {
+      const { currentBrief } = await (await fetch('/api/state')).json();
+      const value = (id) => document.getElementById(id).value;
+      return {
+        currentBrief,
+        matches:
+          Boolean(currentBrief) &&
+          value('input-prompt') === currentBrief.prompt &&
+          value('select-domain') === currentBrief.domain &&
+          value('select-locale') === currentBrief.locale &&
+          value('input-system-name') === (currentBrief.name ?? ''),
+      };
+    })()`);
+    assert(restoredForm.matches, `Generate form must be restored after a reload, got: ${JSON.stringify(restoredForm)}`);
+    recordAssertion('tab-generate', 'Generate form restored after reload', JSON.stringify(restoredForm.currentBrief));
     // Re-enter out-of-band operatorSecret + human operator name into the topbar inputs after Page.reload
     await cdp.evaluate(`(() => {
       const nameEl = document.querySelector('[data-testid="input-operator-name"]');
