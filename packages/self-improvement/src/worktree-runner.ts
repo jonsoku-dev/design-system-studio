@@ -945,7 +945,6 @@ export function runIsolatedWorktreeExperiment(
 
   let worktreeAdded = false;
   let gitMetadataTampered = false;
-  let cleanedUp = false;
 
   try {
     // H1 + H2 + H3 + L5: Two-step --no-checkout worktree add followed by explicit checkout
@@ -1305,7 +1304,5 @@ export function runIsolatedWorktreeExperiment(
     } catch {
       // Ignore if not a git repo
     }
-    cleanedUp = true;
-    void cleanedUp;
   }
 }

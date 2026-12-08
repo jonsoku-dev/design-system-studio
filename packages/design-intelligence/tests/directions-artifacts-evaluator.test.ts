@@ -355,8 +355,10 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     // Validate Docs site + Interactive Playground + MDX adapter + parseable JS
     const docsHtml = readFileSync(path.join(outDir, 'docs-site/index.html'), 'utf8');
     const docsJs = readFileSync(path.join(outDir, 'docs-site/app.js'), 'utf8');
+    // oxlint-disable typescript/no-implied-eval -- parses the generated script without running it
     expect(() => new Function(docsJs)).not.toThrow();
     expect(() => new Function(directions[0]!.js)).not.toThrow();
+    // oxlint-enable typescript/no-implied-eval
     expect(docsHtml).toContain('Interactive Playground');
     expect(docsHtml).toContain('docs-search');
     expect(docsHtml).toContain('Accessibility &amp; Contrast Report');

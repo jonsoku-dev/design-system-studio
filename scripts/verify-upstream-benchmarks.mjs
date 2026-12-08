@@ -1623,7 +1623,7 @@ async function run() {
             },
             plugins: [spec.createPlugin(effectiveRepoDir)],
             logLevel: 'silent',
-            ...(spec.esbuildOptions || {}),
+            ...spec.esbuildOptions,
           });
 
           const jsBytes = statSync(outJsPath).size;

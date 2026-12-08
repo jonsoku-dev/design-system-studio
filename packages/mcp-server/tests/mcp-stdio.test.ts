@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import rootPackage from '../../../package.json' with { type: 'json' };
 import {
   createMcpServer,
-  encodeFramedMessage,
   type FramingMode,
   type JsonRpcResponse,
   runMcpStdio,
@@ -611,8 +610,6 @@ describe('MCP Server over real child stdio', () => {
     });
 
     input.write('not-valid-json\n');
-    const validPing = encodeFramedMessage({ jsonrpc: '2.0', id: 7, result: {} }, 'ndjson');
-    void validPing;
     input.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' })}\n`);
     input.end();
 

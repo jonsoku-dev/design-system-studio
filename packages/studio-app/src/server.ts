@@ -62,7 +62,7 @@ function sendHtml(
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',
     'Content-Length': Buffer.byteLength(html),
-    ...(extraHeaders ?? {}),
+    ...extraHeaders,
   });
   res.end(html);
 }

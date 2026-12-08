@@ -32,9 +32,9 @@ function discoverPackages() {
     if (!existsSync(pkgJsonPath)) continue;
     const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
     const allDeps = {
-      ...(pkg.dependencies ?? {}),
-      ...(pkg.devDependencies ?? {}),
-      ...(pkg.peerDependencies ?? {}),
+      ...pkg.dependencies,
+      ...pkg.devDependencies,
+      ...pkg.peerDependencies,
     };
     const localDeps = Object.keys(allDeps)
       .filter((dep) => dep.startsWith('@dss/'))

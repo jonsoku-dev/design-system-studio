@@ -2817,7 +2817,7 @@ export function recordFailureToStore(
       cause: entry.cause,
       retryCondition: entry.retryCondition,
       environmentContext: {
-        ...(entry.environmentContext ?? {}),
+        ...entry.environmentContext,
         failureClassification:
           entry.category === 'personal-preference' ? 'personal-preference' : 'general-defect',
       },

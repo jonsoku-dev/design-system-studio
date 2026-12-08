@@ -1632,7 +1632,7 @@ export function prepareNpmPackage(
   // Always preserve fail-safe private: true lock and any configured publishConfig.registry when preparing a package,
   // but NEVER preserve bundleDependencies/bundledDependencies from an existing package.json (R10 M1).
   const mergedPublishConfig: Record<string, unknown> = {
-    ...(existingPublishConfig ?? {}),
+    ...existingPublishConfig,
     ...(baseManifest['publishConfig'] as Record<string, unknown>),
   };
   const sanitizedExistingPkg: Record<string, unknown> = existingPkg ? { ...existingPkg } : {};

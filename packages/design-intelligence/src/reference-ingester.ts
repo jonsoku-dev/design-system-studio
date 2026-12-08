@@ -1925,7 +1925,7 @@ export function createHttpWebFetcher(options: HttpWebFetcherOptions): DomainWebF
         method: 'GET',
         headers: {
           Accept: 'application/json, text/html;q=0.9, text/plain;q=0.5',
-          ...(options.headers ?? {}),
+          ...options.headers,
         },
         signal: AbortSignal.timeout(timeoutMs),
       },
@@ -2233,7 +2233,7 @@ export class HttpImageGenerationProvider implements ImageGenerationProvider {
     }
     this.name = options.name?.trim() || 'http-image-generation-provider';
     this.endpointUrl = options.endpointUrl.trim();
-    this.headers = { ...(options.headers ?? {}) };
+    this.headers = { ...options.headers };
     this.timeoutMs = options.timeoutMs ?? 15_000;
     this.maxBytes = options.maxBytes ?? DEFAULT_MAX_HTTP_RESPONSE_BYTES;
     this.allowPrivateNetwork = options.allowPrivateNetwork === true;

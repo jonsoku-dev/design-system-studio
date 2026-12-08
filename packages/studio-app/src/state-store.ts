@@ -639,15 +639,6 @@ function hasProtectedBundleDirSegment(relativePath: string): boolean {
   return false;
 }
 
-function isInsideCanonicalRoot(candidate: string, root: string): boolean {
-  const canonicalRoot = canonicalizeStudioPath(root, { rejectProtectedSymlinkTargets: false });
-  const canonicalCandidate = canonicalizeStudioPath(candidate, {
-    baseRoot: root,
-    rejectProtectedSymlinkTargets: true,
-  });
-  return isWithinOrEqualStudioPath(canonicalCandidate, canonicalRoot);
-}
-
 const PLACEHOLDER_PUBLISH_ACTORS: ReadonlySet<string> = new Set([
   'studio-operator',
   'cli-operator',
@@ -656,12 +647,6 @@ const PLACEHOLDER_PUBLISH_ACTORS: ReadonlySet<string> = new Set([
   'unknown',
   'anonymous',
 ]);
-
-function isNonHumanStudioActor(actor: string | undefined): boolean {
-  const trimmed = (actor ?? '').trim();
-  if (!trimmed) return true;
-  return isNonHumanApproverId(trimmed);
-}
 
 function isDisallowedPublishActor(actor: string | undefined): boolean {
   const trimmed = (actor ?? '').trim();
@@ -2665,7 +2650,7 @@ export class StudioStateStore {
           }
           if (upd.updateState.tokenOverrides) {
             existingState.tokenOverrides = {
-              ...(existingState.tokenOverrides ?? {}),
+              ...existingState.tokenOverrides,
               ...upd.updateState.tokenOverrides,
             };
           }
@@ -3536,7 +3521,7 @@ export class StudioStateStore {
               autoApplyLowRisk: false,
             }
           : {}),
-        ...(input.permissions ?? {}),
+        ...input.permissions,
         autoApplyLowRisk: false,
       },
       allowedPaths: confinedAllowedPaths,

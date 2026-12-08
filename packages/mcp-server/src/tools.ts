@@ -6,7 +6,6 @@ import {
   realpathSync,
   writeFileSync,
 } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {
   type CustomBenchmarkRegistrationInput,
@@ -470,7 +469,7 @@ function assertNotProtectedStudioDir(
   }
 }
 
-export function resolveSafeStateHistoryPath(
+function resolveSafeStateHistoryPath(
   rawPath: string,
   state: StudioRuntimeState,
   label = 'historyPath',
@@ -4827,9 +4826,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       openWorldHint: true,
     },
   };
-
-  // Keep os imported usage clean if needed for future temp defaults
-  void os;
 
   const map = new Map<string, RegisteredMcpTool>();
   for (const tool of tools) {

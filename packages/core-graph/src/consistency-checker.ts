@@ -1,4 +1,4 @@
-import type { EntityKind, GraphNode, GraphUrn } from './contracts.js';
+import type { EntityKind, GraphUrn } from './contracts.js';
 import type { TripleGraphStore } from './graph-store.js';
 
 export interface GuardedAutoBlock {

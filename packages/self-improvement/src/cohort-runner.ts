@@ -272,7 +272,7 @@ export async function runMultiVersionCohortEvaluation(
         rawOutcome = await task.evaluator(versionSpec);
       } else if (versionSpec.taskOutcomes && versionSpec.taskOutcomes[task.id]) {
         rawOutcome = {
-          ...(versionSpec.profile ?? {}),
+          ...versionSpec.profile,
           ...versionSpec.taskOutcomes[task.id],
         };
       } else if (versionSpec.profile) {

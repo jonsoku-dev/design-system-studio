@@ -12,7 +12,6 @@ import {
   type DesignArchetypeId,
   fixAntiSlopIssues,
   generateBrandIdentity,
-  generateDesignMd,
   generateDesignSystemBundle,
   generateShadcnComponentsJson,
   generateShadcnRegistryManifest,

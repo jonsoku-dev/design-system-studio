@@ -134,7 +134,7 @@ export interface StudioFigmaSyncRecord {
   tokenUpdateCount?: number;
 }
 
-export type StudioProjectBrief = Pick<ProjectBrief, 'prompt' | 'domain' | 'locale' | 'name'>;
+type StudioProjectBrief = Pick<ProjectBrief, 'prompt' | 'domain' | 'locale' | 'name'>;
 
 /** A project record with what the Studio Generate tab shows. `directions` includes the remixed candidate. */
 export interface StudioProject extends ProjectRecord {

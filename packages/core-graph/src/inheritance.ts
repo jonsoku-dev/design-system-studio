@@ -263,9 +263,9 @@ export function createInheritedSystem(
       protectedPaths: config.protectedPaths ? [...config.protectedPaths] : [],
       requireApprovalForBreaking: config.requireApprovalForBreaking ?? true,
     },
-    tokenOverrides: { ...(config.tokenOverrides ?? {}) },
+    tokenOverrides: { ...config.tokenOverrides },
     localTokens: [...(config.localTokens ?? [])],
-    componentOverrides: { ...(config.componentOverrides ?? {}) },
+    componentOverrides: { ...config.componentOverrides },
     localComponents: [...(config.localComponents ?? [])],
     appliedUpstreamPaths: [],
     adoptedUpstreamPaths: [],
@@ -461,8 +461,8 @@ export function applySelectiveUpdate(
     ...child.componentOverrides,
   };
   const nextSnapshot: UpstreamEntitySnapshot = {
-    tokens: { ...(child.adoptedUpstreamSnapshot?.tokens ?? {}) },
-    components: { ...(child.adoptedUpstreamSnapshot?.components ?? {}) },
+    tokens: { ...child.adoptedUpstreamSnapshot?.tokens },
+    components: { ...child.adoptedUpstreamSnapshot?.components },
   };
   const adoptedPathSet = new Set<string>(child.adoptedUpstreamPaths ?? child.appliedUpstreamPaths);
   const excludedPathSet = new Set<string>(child.excludedUpstreamPaths ?? []);

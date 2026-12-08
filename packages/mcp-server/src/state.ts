@@ -18,14 +18,12 @@ import {
 } from '@dss/benchmark-pipeline';
 import {
   ChangeDetector,
-  type DecisionRationale,
   type DesignSystemSpec,
   FailureStore,
   type GraphEdge,
   type GraphNode,
   type KnowledgeCatalog,
   type SsotMergeResult,
-  type TokenEntry,
   TripleGraphStore,
 } from '@dss/core-graph';
 import {
@@ -1037,7 +1035,7 @@ export function issueHumanApprovalToken(
   return token;
 }
 
-export function validateHumanApprovalToken(
+function validateHumanApprovalToken(
   state: StudioRuntimeState,
   input: { token: string | undefined; reportId: string; contentHash: string; decidedBy: string },
 ): HumanApprovalTokenRecord | null {
