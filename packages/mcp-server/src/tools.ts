@@ -703,22 +703,34 @@ function asStringArray(value: unknown): string[] | undefined {
   return value.filter((item): item is string => typeof item === 'string');
 }
 
-function resolveBrief(args: Record<string, unknown>, fallbackPrompt = 'Modern web design system'): ProjectBrief {
+/** `continued` is the brief of the cached directions this call builds on; stated arguments override it. */
+function resolveBrief(args: Record<string, unknown>, continued?: ProjectBrief | null): ProjectBrief {
   const briefArg = asRecord(args['brief']);
+  const statedDomain = asString(briefArg?.['domain']) ?? asString(args['domain']);
+  const statedProjectId = asString(briefArg?.['projectId']) ?? asString(args['projectId']);
+  const sameProject =
+    continued &&
+    (statedDomain === undefined || statedDomain === continued.domain) &&
+    (statedProjectId === undefined || statedProjectId === continued.projectId)
+      ? continued
+      : undefined;
+
   const prompt =
     asString(briefArg?.['prompt']) ??
     asString(args['prompt']) ??
-    fallbackPrompt;
+    sameProject?.prompt ??
+    'Modern web design system';
 
   const classified = classifyInputSpecificity(prompt);
   const domain =
-    (asString(briefArg?.['domain']) ??
-      asString(args['domain']) ??
+    (statedDomain ??
+      continued?.domain ??
       classified.signals.domain ??
       'universal') as DomainKind;
   const locale =
     (asString(briefArg?.['locale']) ??
       asString(args['locale']) ??
+      continued?.locale ??
       classified.signals.locale ??
       'ko-KR') as LocaleCode;
 
@@ -727,29 +739,55 @@ function resolveBrief(args: Record<string, unknown>, fallbackPrompt = 'Modern we
     asString(args['systemName']) ??
     asString(args['brandName']) ??
     asString(args['name']) ??
-    extractExplicitBrandNameFromPrompt(prompt);
+    extractExplicitBrandNameFromPrompt(prompt) ??
+    sameProject?.name;
 
   return {
+    ...sameProject,
     projectId:
-      asString(briefArg?.['projectId']) ??
-      asString(args['projectId']) ??
+      statedProjectId ??
+      (sameProject?.locale === locale ? sameProject.projectId : undefined) ??
       `proj-${slugify(domain)}-${slugify(locale)}`,
     ...(explicitName ? { name: explicitName } : {}),
     prompt,
     domain,
     locale,
-    targetAudience: asString(briefArg?.['targetAudience']) ?? classified.signals.audience,
-    platforms: asStringArray(briefArg?.['platforms']) ?? (classified.signals.platforms.length > 0 ? classified.signals.platforms : ['web', 'mobile']),
+    targetAudience:
+      asString(briefArg?.['targetAudience']) ?? sameProject?.targetAudience ?? classified.signals.audience,
+    platforms:
+      asStringArray(briefArg?.['platforms']) ??
+      sameProject?.platforms ??
+      (classified.signals.platforms.length > 0 ? classified.signals.platforms : ['web', 'mobile']),
     accessibilityTarget:
       asString(briefArg?.['accessibilityTarget']) ??
+      sameProject?.accessibilityTarget ??
       classified.signals.accessibilityTargets[0] ??
       'WCAG-AA',
-    constraints: asStringArray(briefArg?.['constraints']) ?? classified.signals.constraints,
-    typePresetIds: asStringArray(briefArg?.['typePresetIds']) ?? asStringArray(args['typePresetIds']),
-    styleIds: asStringArray(briefArg?.['styleIds']) ?? asStringArray(args['styleIds']),
-    brandFamilyId: asString(briefArg?.['brandFamilyId']) ?? asString(args['brandFamilyId']),
-    visibility: (asString(briefArg?.['visibility']) as KnowledgeVisibility | undefined) ?? 'public',
+    constraints:
+      asStringArray(briefArg?.['constraints']) ?? sameProject?.constraints ?? classified.signals.constraints,
+    typePresetIds:
+      asStringArray(briefArg?.['typePresetIds']) ??
+      asStringArray(args['typePresetIds']) ??
+      sameProject?.typePresetIds,
+    styleIds: asStringArray(briefArg?.['styleIds']) ?? asStringArray(args['styleIds']) ?? sameProject?.styleIds,
+    brandFamilyId:
+      asString(briefArg?.['brandFamilyId']) ?? asString(args['brandFamilyId']) ?? sameProject?.brandFamilyId,
+    visibility:
+      (asString(briefArg?.['visibility']) as KnowledgeVisibility | undefined) ??
+      sameProject?.visibility ??
+      'public',
   };
+}
+
+function briefScope(brief: ProjectBrief | null): PendingFeedbackBriefScope | null {
+  return (
+    brief && {
+      projectId: brief.projectId,
+      domain: brief.domain,
+      locale: brief.locale,
+      systemSlug: brief.name ? slugify(brief.name) : undefined,
+    }
+  );
 }
 
 function briefMatchesScope(brief: ProjectBrief, scope: PendingFeedbackBriefScope | null): boolean {
@@ -945,12 +983,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const diversity = validateDirectionDiversity(candidates);
         state.directions = candidates;
         state.activeCandidateSource = 'direction';
-        state.lastDirectionsBriefScope = {
-          projectId: brief.projectId,
-          domain: brief.domain,
-          locale: brief.locale,
-          systemSlug: brief.name ? slugify(brief.name) : undefined,
-        };
+        state.lastDirectionsBrief = brief;
         state.pendingFeedbackTokens.clear();
         state.pendingFeedbackDecisions = [];
         state.pendingFeedbackTargetId = null;
@@ -1181,9 +1214,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         }
         state.pendingFeedbackTargetId = result.updatedSpec.id;
         state.pendingFeedbackBriefScope = targetedDirection
-          ? state.lastDirectionsBriefScope
-            ? { ...state.lastDirectionsBriefScope }
-            : null
+          ? briefScope(state.lastDirectionsBrief)
           : {
               projectId:
                 typeof spec.metadata?.['projectId'] === 'string' ? spec.metadata['projectId'] : undefined,
@@ -1227,7 +1258,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       definition: {
         name: 'dss_generate_system',
         description:
-          'Generate a complete Design System bundle (SSOT spec, AI manifest, DTCG tokens, CSS custom properties, React TSX components, branded Docs Site + Playground, Figma assets JSON, and desktop/mobile service examples).',
+          'Generate a complete Design System bundle (SSOT spec, AI manifest, DTCG tokens, CSS custom properties, React TSX components, branded Docs Site + Playground, Figma assets JSON, and desktop/mobile service examples). Continues the last proposed directions when you pass directionId or no brief. A brief with the same domain and locale also counts as the same project, so give each separate project its own systemName or brief.projectId.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -1250,7 +1281,12 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         },
       },
       handler: (args, state) => {
-        const brief = resolveBrief(args);
+        const directionId = asString(args['directionId']);
+        // A call that names a direction or states no brief continues the brief the directions were proposed for.
+        const statesBrief = ['brief', 'prompt', 'domain', 'locale', 'projectId'].some(
+          (key) => args[key] !== undefined,
+        );
+        const brief = resolveBrief(args, directionId || !statesBrief ? state.lastDirectionsBrief : null);
         const scale = (asString(args['scale']) as ComponentScale | undefined) ?? 'adaptive';
         const distributionArg = asString(args['distribution']);
         if (
@@ -1265,7 +1301,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         }
         const distribution = distributionArg as DistributionAxis | undefined;
         const version = asString(args['version']) ?? '1.0.0';
-        const directionId = asString(args['directionId']);
         let chosenDirection: DirectionCandidate | undefined;
         if (directionId) {
           const found = state.directions.find((d) => d.id === directionId);
@@ -1275,14 +1310,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             );
           }
           chosenDirection = found;
-        } else {
-          // A call that states no brief continues the proposed directions; any other brief must match theirs.
-          const statesBrief = ['brief', 'prompt', 'domain', 'locale', 'projectId'].some(
-            (key) => args[key] !== undefined,
-          );
-          if (!statesBrief || briefMatchesScope(brief, state.lastDirectionsBriefScope)) {
-            chosenDirection = state.directions[state.directions.length - 1];
-          }
+        } else if (!statesBrief || briefMatchesScope(brief, briefScope(state.lastDirectionsBrief))) {
+          chosenDirection = state.directions[state.directions.length - 1];
         }
 
         const pendingTargetsDirection =

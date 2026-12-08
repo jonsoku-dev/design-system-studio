@@ -2881,4 +2881,52 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       await feedbackSession.server.close();
     }
   }, 45_000);
+
+  it('M22 regression: generating from a directionId keeps the proposed brief', async () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'dss-m22-mcp-'));
+    tempDirs.push(tmp);
+    const server = createMcpServer({ workspaceRoot: tmp, stateDir: path.join(tmp, 'state') });
+    const generate = async (args: Record<string, unknown>) => {
+      const res = await server.callTool('dss_generate_system', args);
+      expect(res.isError, JSON.stringify(res.content)).toBe(false);
+      const data = res.structuredContent as {
+        outputDir: string;
+        systemName: string;
+        spec: { metadata?: Record<string, unknown> };
+      };
+      return {
+        ...data,
+        html: readFileSync(path.join(data.outputDir, 'examples', 'desktop.html'), 'utf8'),
+      };
+    };
+    try {
+      const proposed = await server.callTool('dss_propose_directions', {
+        prompt: 'Hospital patient intake portal',
+        brief: { projectId: 'kenko-intake' },
+        domain: 'healthcare',
+        locale: 'ja-JP',
+        systemName: 'Kenko',
+      });
+      expect(proposed.isError).toBe(false);
+
+      for (const args of [
+        { directionId: 'direction-a' },
+        { directionId: 'direction-a', systemName: 'Kenko' },
+        { directionId: 'direction-a', prompt: 'Generate the full system' },
+        { scale: 'starter' },
+      ]) {
+        const result = await generate(args);
+        expect(result.systemName, JSON.stringify(args)).toBe('Kenko');
+        expect(result.html, JSON.stringify(args)).toContain('lang="ja-JP"');
+        expect(path.basename(result.outputDir), JSON.stringify(args)).toBe('kenko-intake');
+      }
+
+      const other = await generate({ directionId: 'direction-a', domain: 'education', locale: 'en-US' });
+      expect(other.systemName).not.toBe('Kenko');
+      expect(other.html).toContain('lang="en-US"');
+      expect(path.basename(other.outputDir)).not.toBe('kenko-intake');
+    } finally {
+      await server.close();
+    }
+  }, 45_000);
 });

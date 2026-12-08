@@ -2153,7 +2153,7 @@ export class StudioStateStore {
     const diversity = validateDirectionDiversity(directions);
 
     this.state.directions = directions;
-    this.state.directionsBrief = { domain: brief.domain, locale: brief.locale, name: brief.name };
+    this.state.directionsBrief = { prompt, domain: brief.domain, locale: brief.locale, name: brief.name };
     this.state.diversityReport = diversity;
     this.state.lastRemix = null;
 
@@ -2228,16 +2228,25 @@ export class StudioStateStore {
   }
 
   generateSystem(input: GenerateSystemInput): GeneratedBundleReport {
+    // A request that names a direction or states no brief continues the brief the directions were proposed for.
+    const statesBrief = Boolean(input.prompt?.trim() || input.domain || input.locale);
+    const scope = this.state.directionsBrief;
+    const continued = input.directionId || !statesBrief ? scope : undefined;
+    const sameProject =
+      !input.domain || input.domain === continued?.domain ? continued : undefined;
+    const domain = input.domain ?? continued?.domain;
+    const locale = input.locale ?? continued?.locale;
     const prompt =
       input.prompt?.trim() ||
-      `Design system for ${input.domain ?? 'fintech'} in ${input.locale ?? 'ko-KR'}`;
+      sameProject?.prompt ||
+      `Design system for ${domain ?? 'fintech'} in ${locale ?? 'ko-KR'}`;
     const session = createInterviewSession(prompt, 'autonomous');
     const derivedBrief = finalizeInterviewToBrief(session, `proj-${this.state.workspaceId}`);
     const brief: ProjectBrief = {
       ...derivedBrief,
-      domain: input.domain ?? derivedBrief.domain,
-      locale: input.locale ?? derivedBrief.locale,
-      name: input.brandName?.trim() || derivedBrief.name,
+      domain: domain ?? derivedBrief.domain,
+      locale: locale ?? derivedBrief.locale,
+      name: input.brandName?.trim() || derivedBrief.name || sameProject?.name,
     };
 
     const remixed = this.state.lastRemix?.candidate;
@@ -2251,19 +2260,14 @@ export class StudioStateStore {
           `Direction "${input.directionId}" not found. Generate directions first or omit "directionId".`,
         );
       }
-    } else {
-      // A request that states no brief continues the proposed directions; any other brief must match theirs.
-      const statesBrief = Boolean(input.prompt?.trim() || input.domain || input.locale);
-      const scope = this.state.directionsBrief;
-      if (
-        !statesBrief ||
-        !scope ||
-        (scope.domain === brief.domain &&
-          scope.locale === brief.locale &&
-          (!scope.name || !brief.name || slugify(scope.name) === slugify(brief.name)))
-      ) {
-        chosenDirection = remixed ?? this.state.directions[0];
-      }
+    } else if (
+      !statesBrief ||
+      !scope ||
+      (scope.domain === brief.domain &&
+        scope.locale === brief.locale &&
+        (!scope.name || !brief.name || slugify(scope.name) === slugify(brief.name)))
+    ) {
+      chosenDirection = remixed ?? this.state.directions[0];
     }
 
     const knowledge = this.knowledgeService.load();

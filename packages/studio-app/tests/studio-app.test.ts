@@ -2895,4 +2895,25 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     });
     expect(fromRemix.status).toBe(200);
   }, 30_000);
+
+  it('M22 regression: /api/generate/system keeps the proposed brief when only a directionId is sent', async () => {
+    const server = await startTrackedServer(createTempProjectDir('dss-studio-m22-'));
+    const proposed = await requestJson<{ directions: Array<{ id: string }> }>(server.url, '/api/generate/directions', {
+      method: 'POST',
+      body: { prompt: 'Hospital patient intake portal', domain: 'healthcare', locale: 'ja-JP', brandName: 'Kenko' },
+    });
+    expect(proposed.status).toBe(200);
+    for (const body of [{ directionId: proposed.data.directions[0]!.id }, {}]) {
+      const generated = await requestJson<{ outputDir: string; spec: { name: string } }>(
+        server.url,
+        '/api/generate/system',
+        { method: 'POST', body },
+      );
+      expect(generated.status).toBe(200);
+      expect(generated.data.spec.name).toBe('Kenko');
+      expect(readFileSync(path.join(generated.data.outputDir, 'examples', 'desktop.html'), 'utf8')).toContain(
+        'lang="ja-JP"',
+      );
+    }
+  }, 30_000);
 });

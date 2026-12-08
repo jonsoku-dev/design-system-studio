@@ -35,6 +35,7 @@ import {
   type DirectionCandidate,
   type InterviewSession,
   type NpmPublishCommandRunner,
+  type ProjectBrief,
 } from '@dss/design-intelligence';
 import {
   CommonSpecDiscoveryIndex,
@@ -142,7 +143,7 @@ export interface StudioRuntimeState {
   pendingFeedbackTokens: Map<string, TokenEntry>;
   pendingFeedbackDecisions: DecisionRationale[];
   pendingFeedbackTargetId: string | null;
-  lastDirectionsBriefScope: PendingFeedbackBriefScope | null;
+  lastDirectionsBrief: ProjectBrief | null;
   pendingFeedbackBriefScope: PendingFeedbackBriefScope | null;
   activeCandidateSource: 'direction' | 'spec';
   specHistory: SpecRevisionEntry[];
@@ -1212,7 +1213,7 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
     pendingFeedbackTokens: new Map(),
     pendingFeedbackDecisions: [],
     pendingFeedbackTargetId: null,
-    lastDirectionsBriefScope: null,
+    lastDirectionsBrief: null,
     pendingFeedbackBriefScope: null,
     activeCandidateSource: 'spec',
     specHistory,

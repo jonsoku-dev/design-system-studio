@@ -9,6 +9,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />${sessionMeta}
+  <link rel="icon" href="data:," />
   <title>Design System Studio — Authoring Workbench</title>
   <style>
     :root {
@@ -419,6 +420,8 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
       .components-split { grid-template-columns: minmax(0, 1fr); }
       .data-table { display: block; overflow-x: auto; }
       .toast { left: 12px; right: 12px; }
+      .graph-node-row { flex-wrap: wrap; }
+      .node-main { flex-basis: calc(100% - 18px); }
       code { overflow-wrap: anywhere; }
       .telemetry-cell { border-right: none; border-bottom: 1px solid var(--border); }
       .right-inspector { border-left: none; border-top: 1px solid var(--border); overflow: visible; }

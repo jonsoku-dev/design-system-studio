@@ -29,7 +29,7 @@ Follow this progressive, anti-slop workflow to turn any natural-language request
 2. Translate subjective cues ("너무 AI 같아", "좀 더 일본 서비스스럽게", "쫀득한 인터랙션", "답답해") via `dss_apply_feedback`, showing concrete token/layout/motion deltas and CSS diff.
 
 ## Step 5: Generate Full Bundle (`DESIGN.md` + Tailwind v4 + shadcn/ui) & Proof-Gate Audit
-1. Call `dss_generate_system` with the chosen `directionId`, `scale` (`adaptive` default), `distribution` (`source-copy`, `package`, or `registry`), `outDir`, and `systemName` whenever the user specifies a brand or system name.
+1. Call `dss_generate_system` with the chosen `directionId`, `scale` (`adaptive` default), `distribution` (`source-copy`, `package`, or `registry`), `outDir`, and `systemName` whenever the user specifies a brand or system name. The proposed brief carries over with `directionId`. Give each separate project its own `systemName` or `brief.projectId`: briefs with the same domain and locale otherwise count as one project.
 2. Confirm the bundle emits:
    - `DESIGN.md` (mandatory direction protocol — missing `DESIGN.md` = `Draft (no DESIGN.md)`)
    - `tokens/tokens.css` + `tokens/tailwind-v4.css` (`@theme` + shadcn CSS custom properties from the same `--dss-*` SSOT)
