@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.mjs", ".versionrc.cjs"],
+      "ignoreDependencies": ["commit-and-tag-version"]
+    },
+    "packages/*": {},
+    "packages/benchmark-pipeline": { "entry": ["src/bin.ts"] },
+    "packages/mcp-server": {
+      "entry": ["src/cli-entry.ts", "src/mcp-entry.ts"],
+      "ignoreDependencies": ["@dss/studio-app"]
+    },
+    "packages/plugin-packager": { "ignoreDependencies": ["@dss/*"] }
+  }
+}

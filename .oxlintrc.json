@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "options": { "typeAware": true },
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["docs", "graph", "knowledge"],
+  "rules": {
+    // The input filters match control and invisible characters on purpose.
+    "no-control-regex": "off",
+    "no-misleading-character-class": "off",
+    // Copying before a loop is required where the body deletes entries, for example credential headers.
+    "unicorn/no-useless-spread": "off",
+    // Token values and metadata are `unknown` in the spec, so these report every String(value).
+    "typescript/no-base-to-string": "off",
+    "typescript/restrict-template-expressions": "off",
+    // `'WCAG-AA' | string` is kept as documentation.
+    "typescript/no-redundant-type-constituents": "off",
+    // The default order is what every string sort here wants.
+    "typescript/require-array-sort-compare": "off"
+  }
+}

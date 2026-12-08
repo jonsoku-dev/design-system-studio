@@ -2,7 +2,7 @@
 
 ## 준비
 
-Node.js 22.12 이상과 pnpm 10이 필요합니다.
+Node.js 22.22.1 이상과 pnpm 10이 필요합니다.
 
 ```sh
 pnpm install
@@ -42,8 +42,25 @@ fix(mcp-server): keep feedback when a project is regenerated
 
 | 시점 | 하는 일 |
 | --- | --- |
-| 커밋할 때 | 커밋 메시지 검사 |
-| 푸시할 때 | 빌드, 타입 검사, 전체 테스트 (1~2분) |
+| 커밋할 때 | 커밋하는 파일 자동 정렬과 검사, 커밋 메시지 검사 |
+| 푸시할 때 | 빌드, 코드 검사, 타입 검사, 전체 테스트 (1~2분) |
+
+`main`에 푸시하거나 PR을 올리면 GitHub Actions(`.github/workflows/ci.yml`)가 Linux에서 같은 검사를 하고, 그래프와 Rust 코드도 확인합니다. 브라우저와 Claude Code, Codex가 필요한 검증은 릴리즈할 때 로컬에서만 돌립니다.
+
+## 코드 형식과 검사
+
+```sh
+pnpm run format   # 자동으로 고치기
+pnpm run lint     # 검사만 하기 (먼저 pnpm run build 필요)
+```
+
+| 도구 | 맡은 일 | 설정 |
+| --- | --- | --- |
+| Biome | 코드 형식, import 순서 | `biome.json` |
+| oxlint | 버그가 되기 쉬운 코드 | `.oxlintrc.json` |
+| knip | 쓰지 않는 파일, export, 의존성 | `knip.json` |
+
+Biome의 린터는 oxlint와 겹쳐서 껐습니다. 끈 oxlint 규칙의 이유는 `.oxlintrc.json`에 적혀 있습니다.
 
 ## 릴리즈
 
