@@ -338,7 +338,15 @@ async function run() {
       summary: 'Recognized 5 skills (design-system-studio, ds-audit, ds-create, ds-graph, ds-improve) and 1 MCP server (design-system-studio)',
     });
 
-    const cMcpList = runCmd('claude', ['mcp', 'list'], { env: claudeEnv });
+    // Claude Code 2.1.339 and later start plugin servers only in a trusted folder. Trust an empty folder in the
+    // throwaway config: https://code.claude.com/docs/en/permissions.md#what-runs-before-you-trust-a-folder
+    const trustedDir = path.join(realpathSync(claudeCfgDir), 'trusted-folder');
+    mkdirSync(trustedDir);
+    const claudeJsonPath = path.join(claudeCfgDir, '.claude.json');
+    const claudeJson = existsSync(claudeJsonPath) ? JSON.parse(readFileSync(claudeJsonPath, 'utf8')) : {};
+    claudeJson.projects = { ...claudeJson.projects, [trustedDir]: { hasTrustDialogAccepted: true } };
+    writeFileSync(claudeJsonPath, JSON.stringify(claudeJson));
+    const cMcpList = runCmd('claude', ['mcp', 'list'], { env: claudeEnv, cwd: trustedDir });
     assert(cMcpList.exitCode === 0, `claude mcp list failed: ${cMcpList.stderr}`);
     assert(
       cMcpList.stdout.includes('design-system-studio') && cMcpList.stdout.includes('Connected'),
