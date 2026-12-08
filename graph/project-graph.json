@@ -3623,7 +3623,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/intake.ts",
-        "sha256": "04146073aa476c798ad44146dd2c0b1b47312e33d531796177ead0610604c254",
+        "sha256": "635598eabb188b69a255476d1a159dcc1ae9e13eb811b2794864ab77bc13dd78",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3967,7 +3967,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/state.ts",
-        "sha256": "ad1a40031cc01aa1de1d65282dc4fe5eb6056a5ce53e6bcc1d7fdb75616f8d80",
+        "sha256": "6cb02505e914d218c4eb67a4863c76ca11b341177e2c63eebc7a63ed0340b9e2",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4003,7 +4003,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/tools.ts",
-        "sha256": "6752fc782fa55bc501272fb438c84a41cf5bc9cfc9059f3827e07de8da88e749",
+        "sha256": "224d4f41591e887e1c7350f8553192ee287d6802b368cbab59435beb7ede27a6",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4456,7 +4456,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/state-store.ts",
-        "sha256": "f2a7f7fa1132902f4ff2149a4b2c6c9c89487204ac4104c7a3075dd4b3d0266e",
+        "sha256": "7d15332745a2710ebe4395d6bce41803fd8b35bb2daacd7079a01b0ccf340536",
         "tags": [
           "source-module",
           "studio-app"
@@ -4510,7 +4510,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/ui-html.ts",
-        "sha256": "cb8cf58e3d77100128ccb9799634ec4c3cef9e3cb102d56703fea7f2b0c171eb",
+        "sha256": "2b9003478a4991481fe1f6f04c71fc700d96301db31e4aaa95f36189d2fadd7d",
         "tags": [
           "source-module",
           "studio-app"
@@ -5192,7 +5192,7 @@
         "summary": "Vitest test suite in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/tests/intake-preferences-types.test.ts",
-        "sha256": "75e7a3dc162f3372c92e8f3f8846341440ae4103e2312b9a58aa7935721ba435",
+        "sha256": "8a63cc50dbe78d96004e300d9931af1661d668ec4b907ddd1fc8b90604842ba5",
         "tags": [
           "design-intelligence",
           "vitest"
@@ -5336,7 +5336,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/project-isolation.test.ts",
-        "sha256": "14e4dafe7c4ef289641c9a1207a422f302e43b4b1854b09d31133582305c3499",
+        "sha256": "f7d3fb0fdcc5b31a847ad6c837c79f6c6c1106e797a2c803b7a8dc39680893a3",
         "tags": [
           "mcp-server",
           "vitest"
@@ -5354,7 +5354,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/tools-coverage.test.ts",
-        "sha256": "bff5480245765e500300afee5f295ed681a2bd367c0fa748e1c92bfc53ea97f2",
+        "sha256": "a0aa925c4b437fa86ee36df9b7031ad27eced04e14c3d2ac4962d19f95f25018",
         "tags": [
           "mcp-server",
           "vitest"
@@ -5462,7 +5462,7 @@
         "summary": "Vitest test suite in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/tests/project-isolation.test.ts",
-        "sha256": "53a02baf67c47faa7b27d99f45c63e496440f995b662d4da8da3d615cfa081ca",
+        "sha256": "12bf8256ec768d67197f462ea09f931ab3cc24ffd7cf5108b128c59da20a15fb",
         "tags": [
           "studio-app",
           "vitest"
