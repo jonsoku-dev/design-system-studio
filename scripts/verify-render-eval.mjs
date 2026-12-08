@@ -423,7 +423,7 @@ function buildDomProbeSnippet(expectedWidth = 0) {
     minTap = Math.min(minTap, Math.round(Math.min(r.width, r.height)));
   }
   if (minTap === 999) minTap = 0;
-  const targetWidth = ${expectedWidth} > 0 ? Math.min(window.innerWidth, ${expectedWidth}) : window.innerWidth;
+  const targetWidth = ${expectedWidth} > 0 ? Math.min(document.documentElement.clientWidth, ${expectedWidth}) : document.documentElement.clientWidth;
   const overflowPx = Math.max(0, Math.round(document.documentElement.scrollWidth - targetWidth));
   const roles = Array.from(new Set(Array.from(document.querySelectorAll('[role]')).map((el) => el.getAttribute('role')).filter(Boolean)));
   const h1 = document.querySelector('h1');
@@ -1066,7 +1066,7 @@ async function run() {
       // Mobile overflow check
       await cdp.setViewport(390, 844, true);
       const mobileOverflowPx = await cdp.evaluate(
-        `Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth))`,
+        `Math.max(0, Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth))`,
       );
 
       const passed =
@@ -1300,7 +1300,7 @@ async function run() {
           fontFamily: bodyStyle.fontFamily,
           fontSizePx: parseFloat(bodyStyle.fontSize),
           fontVariantNumeric: numStyle.fontVariantNumeric,
-          overflowPx: Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth)),
+          overflowPx: Math.max(0, Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth)),
         };
       })()`);
       const deskProbe = await cdp.evaluate(DOM_PROBE_SNIPPET);
@@ -1325,7 +1325,7 @@ async function run() {
       await cdp.navigateAndWait(`${cultureServer.url}/culture-${c.slug}.html`);
       const mobOverflow = await cdp.evaluate(`(async () => {
         await document.fonts.ready;
-        return Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth));
+        return Math.max(0, Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth));
       })()`);
       assert(mobOverflow <= 1, `${c.locale} mobile overflowed by ${mobOverflow}px`);
 
@@ -1433,7 +1433,7 @@ async function run() {
     // Verify Foundations tab mobile responsive wrapping (390x844)
     await cdp.setViewport(390, 844, true);
     const studioMobileOverflow = await cdp.evaluate(
-      `Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth))`,
+      `Math.max(0, Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth))`,
     );
     assert(studioMobileOverflow <= 2, `Studio Foundations tab overflowed on mobile by ${studioMobileOverflow}px`);
 
@@ -1604,7 +1604,7 @@ async function run() {
       await cdp.setViewport(390, 844, true);
       await cdp.navigateAndWait(`${blindServer.url}/${c.id}.html`);
       const mobOverflow = await cdp.evaluate(
-        `Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth))`,
+        `Math.max(0, Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth))`,
       );
       measuredById.set(c.id, { ...desk, mobileOverflowPx: mobOverflow });
     }
@@ -1903,7 +1903,7 @@ async function run() {
             await new Promise((r) => setTimeout(r, 250));
           }
           const overflowPx = await cdp.evaluate(
-            `Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth))`,
+            `Math.max(0, Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth))`,
           );
           assert(
             overflowPx === 0,

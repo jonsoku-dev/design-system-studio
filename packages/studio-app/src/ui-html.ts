@@ -402,10 +402,11 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
     .toast[data-tone="ok"] { border-color: var(--ok); }
 
     @media (max-width: 900px) {
-      .workbench { height: auto; min-height: 100vh; overflow: visible; grid-template-rows: auto 1fr auto; }
+      .workbench { height: auto; min-height: 100vh; overflow: visible; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr); }
       .topbar { flex-wrap: wrap; padding: 10px 12px; gap: 8px; }
+      .topbar-right, .panel-head, .bottom-tabs { flex-wrap: wrap; }
       .workbench-badge, #header-counts { display: none; }
-      .body-grid { grid-template-columns: 1fr; overflow: visible; }
+      .body-grid { grid-template-columns: minmax(0, 1fr); overflow: visible; }
       .left-rail {
         flex-direction: row; flex-wrap: nowrap; overflow-x: auto;
         border-right: none; border-bottom: 1px solid var(--border);
@@ -414,10 +415,13 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
       .rail-section-label { display: none; }
       .nav-btn { width: auto; white-space: nowrap; flex-shrink: 0; padding: 6px 10px; font-size: 12px; }
       .center-canvas { padding: 12px; overflow: visible; min-width: 0; }
-      .components-split { grid-template-columns: 1fr; }
+      .components-split { grid-template-columns: minmax(0, 1fr); }
+      .data-table { display: block; overflow-x: auto; }
+      .toast { left: 12px; right: 12px; }
+      code { overflow-wrap: anywhere; }
       .telemetry-cell { border-right: none; border-bottom: 1px solid var(--border); }
       .right-inspector { border-left: none; border-top: 1px solid var(--border); overflow: visible; }
-      .bottom-bar { grid-template-columns: 1fr; padding: 8px 10px; gap: 6px; }
+      .bottom-bar { grid-template-columns: minmax(0, 1fr); padding: 8px 10px; gap: 6px; }
       .bottom-drawer-content { white-space: normal; }
     }
     @media (prefers-reduced-motion: reduce) {
