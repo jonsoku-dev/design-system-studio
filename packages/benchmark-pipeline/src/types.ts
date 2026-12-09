@@ -278,7 +278,8 @@ export type LeakCode =
   | 'ABSOLUTE_LOCAL_PATH'
   | 'BENCHMARK_WORKSPACE_LEAK'
   | 'NON_PUBLIC_VISIBILITY'
-  | 'RESTRICTED_CONTENT_COPY';
+  | 'RESTRICTED_CONTENT_COPY'
+  | 'UNREADABLE_JSON';
 
 export interface LeakFinding {
   severity: 'error';

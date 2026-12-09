@@ -752,36 +752,21 @@ export function scanKnowledgeForLeaks(
       const content = readFileSync(filePath, 'utf8');
       checkText(relLoc, content);
 
-      if (filePath.endsWith('catalog.json')) {
-        try {
-          const parsed = JSON.parse(content) as KnowledgeCatalog;
-          scanCatalogStructured(parsed, relLoc, findings);
-        } catch {}
+      const scanStructured = STRUCTURED_SCANS.find(([suffix]) => filePath.endsWith(suffix))?.[1];
+      if (!scanStructured) continue;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(content);
+      } catch (error) {
+        findings.push({
+          severity: 'error',
+          code: 'UNREADABLE_JSON',
+          location: relLoc,
+          detail: `Could not check the structure: ${(error as Error).message}`,
+        });
+        continue;
       }
-      if (filePath.endsWith('analyses.json')) {
-        try {
-          const parsed = JSON.parse(content) as LibraryAnalysisResult[];
-          if (Array.isArray(parsed)) {
-            scanAnalysesStructured(parsed, relLoc, findings);
-          }
-        } catch {}
-      }
-      if (filePath.endsWith('comparisons.json')) {
-        try {
-          const parsed = JSON.parse(content) as CrossComparisonReport;
-          if (parsed && Array.isArray(parsed.comparisons)) {
-            scanComparisonsStructured(parsed, relLoc, findings);
-          }
-        } catch {}
-      }
-      if (filePath.endsWith('licenses.json')) {
-        try {
-          const parsed = JSON.parse(content) as LicenseInspectionResult[];
-          if (Array.isArray(parsed)) {
-            scanLicensesStructured(parsed, relLoc, findings);
-          }
-        } catch {}
-      }
+      scanStructured(parsed, relLoc, findings);
     }
   }
 
@@ -828,6 +813,36 @@ export function scanKnowledgeForLeaks(
     findings,
   };
 }
+
+const STRUCTURED_SCANS: Array<
+  [suffix: string, scan: (parsed: unknown, location: string, findings: LeakFinding[]) => void]
+> = [
+  [
+    'catalog.json',
+    (parsed, location, findings) =>
+      scanCatalogStructured(parsed as KnowledgeCatalog, location, findings),
+  ],
+  [
+    'analyses.json',
+    (parsed, location, findings) => {
+      if (Array.isArray(parsed)) scanAnalysesStructured(parsed, location, findings);
+    },
+  ],
+  [
+    'comparisons.json',
+    (parsed, location, findings) => {
+      const report = parsed as CrossComparisonReport | null;
+      if (report && Array.isArray(report.comparisons))
+        scanComparisonsStructured(report, location, findings);
+    },
+  ],
+  [
+    'licenses.json',
+    (parsed, location, findings) => {
+      if (Array.isArray(parsed)) scanLicensesStructured(parsed, location, findings);
+    },
+  ],
+];
 
 function scanComparisonsStructured(
   report: CrossComparisonReport,

@@ -265,6 +265,16 @@ export function Dialog({ open, defaultOpen, onOpenChange, modal }: { open?: bool
     expect(leakResult.findings).toEqual([]);
   });
 
+  it('refuses to clear a knowledge file whose structure it cannot read', () => {
+    const dir = createTempDir();
+    writeFileSync(path.join(dir, 'catalog.json'), '{"patterns": [');
+    const result = scanKnowledgeForLeaks({ directories: [dir] });
+    expect(result.clean).toBe(false);
+    expect(result.findings).toEqual([
+      expect.objectContaining({ code: 'UNREADABLE_JSON', location: 'catalog.json' }),
+    ]);
+  });
+
   it('extracts MUI-style Button size tokens, Select Menu/Popover+native prop, and workspace package version', () => {
     const repoDir = createTempDir();
     mkdirSync(path.join(repoDir, 'packages', 'mui-material', 'src', 'Button'), { recursive: true });
