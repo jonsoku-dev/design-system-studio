@@ -3034,7 +3034,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         // unused out-of-band humanApprovalToken on ALL dss_improve_decide transitions (including
         // 'on_hold', 'discussing', 'needs_improvement', 'pending', 'approved', and 'rejected').
         const allowedNext = VALID_APPROVAL_TRANSITIONS[existing.status];
-        if (!providedToken && !allowedNext.includes(nextStatus)) {
+        if (!allowedNext.includes(nextStatus)) {
           throw new InvalidApprovalTransitionError(
             existing.status,
             nextStatus,

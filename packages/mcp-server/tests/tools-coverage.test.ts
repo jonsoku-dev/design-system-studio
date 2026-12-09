@@ -545,6 +545,13 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       reportId: wtExpPayload.approvalReport.id,
       issuedTo: 'Aiko Tanaka',
     });
+    const invalidTransition = await server.callTool('dss_improve_decide', {
+      reportId: wtExpPayload.approvalReport.id,
+      nextStatus: 'on_hold',
+      decidedBy: 'Aiko Tanaka',
+      humanApprovalToken: aikoResumeTok,
+    });
+    expect(invalidTransition.isError, 'a refused transition must not spend the token').toBe(true);
     const aikoResume = await server.callTool('dss_improve_decide', {
       reportId: wtExpPayload.approvalReport.id,
       nextStatus: 'pending',

@@ -2740,14 +2740,13 @@ export class StudioStateStore {
           : { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy },
       );
     }
-    record.usedAt = Date.now();
-
     const updated = applyApprovalDecision(existing, {
       nextStatus: input.nextStatus,
       decidedBy,
       note: input.note,
       isHumanApprover: input.nextStatus === 'approved',
     });
+    record.usedAt = Date.now();
 
     this.state.approvalReports[idx] = updated;
 

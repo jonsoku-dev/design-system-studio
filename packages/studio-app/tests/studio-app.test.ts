@@ -2383,6 +2383,22 @@ describe('@dss/studio-app local web Studio server & UI', () => {
       },
     );
     expect(placeholderOptIn.status).toBe(403);
+
+    const { data: issued } = await requestJson<{ token: string }>(
+      server.url,
+      '/api/approvals/issue-token',
+      { method: 'POST', headers: session.headers, body: { reportId, issuedTo: 'Alice Kim' } },
+    );
+    const decide = (nextStatus: string) =>
+      requestJson(server.url, '/api/self-improvement/decide', {
+        method: 'POST',
+        headers: session.headers,
+        body: { reportId, nextStatus, decidedBy: 'Alice Kim', humanApprovalToken: issued.token },
+      });
+    expect((await decide('pending')).status).not.toBe(200);
+    expect((await decide('on_hold')).status, 'a refused transition must not spend the token').toBe(
+      200,
+    );
   });
 
   it('allows default .dss-studio/generated/<slug> bundles (M3), blocks post-token .npmrc injection (H2), and blocks dangling/protected symlinks (H3)', async () => {
