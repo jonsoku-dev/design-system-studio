@@ -699,23 +699,10 @@ export interface IngestedReferenceResult {
   error?: string;
 }
 
-interface RawExtractedData {
-  sourceFormat: IngestedReferenceSignals['sourceFormat'];
-  title?: string;
-  colors: string[];
-  fontFamilies: string[];
-  cssCustomProperties: Record<string, string>;
-  tokenKeys: string[];
-  componentExports: string[];
-  propNames: string[];
-  ariaRoles: string[];
-  headings: string[];
-  textExcerpts: string[];
-  motionCues: string[];
-  structuralCues: IngestedStructuralCues;
-  svgStats?: IngestedSvgStats;
-  pdfText?: string;
-}
+type RawExtractedData = Omit<
+  IngestedReferenceSignals,
+  'includedAspects' | 'excludedAspects' | 'byAspect'
+>;
 
 function emptyRawData(
   sourceFormat: IngestedReferenceSignals['sourceFormat'] = 'metadata',

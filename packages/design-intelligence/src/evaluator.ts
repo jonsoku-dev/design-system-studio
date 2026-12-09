@@ -829,13 +829,7 @@ export function evaluateDesignSystem(
     craftsmanship: makeDim('craftsmanship', craftScore, craftEvidence, craftIssues),
   };
 
-  let weightedSum = 0;
-  let totalWeight = 0;
-  for (const dim of EVALUATION_DIMENSIONS) {
-    weightedSum += dimensions[dim].score * dimensions[dim].weight;
-    totalWeight += dimensions[dim].weight;
-  }
-  const overallScore = Number((weightedSum / totalWeight).toFixed(2));
+  const overallScore = weightedOverallScore(dimensions);
 
   // Non-bypassable Q30 accessibility minimum floor (even for experimental projects!)
   const a11yFloorViolated =
@@ -1579,6 +1573,22 @@ function defaultDeterministicRefiner(
   };
 }
 
+function weightedOverallScore(
+  dimensions: Record<EvaluationDimension, DimensionEvaluation>,
+): number {
+  let weightedSum = 0;
+  let totalWeight = 0;
+  for (const dim of EVALUATION_DIMENSIONS) {
+    weightedSum += dimensions[dim].score * dimensions[dim].weight;
+    totalWeight += dimensions[dim].weight;
+  }
+  return Number((weightedSum / totalWeight).toFixed(2));
+}
+
+function cloneImprovementState(state: AutoImprovementState): AutoImprovementState {
+  return { spec: structuredClone(state.spec), renderedHtml: state.renderedHtml };
+}
+
 export function runAutoImprovementLoop(
   initialState: AutoImprovementState,
   config: AutoImprovementConfig,
@@ -1592,19 +1602,13 @@ export function runAutoImprovementLoop(
   const costPerIteration = config.costPerIteration ?? 10;
   const refineStep = config.refineStep ?? defaultDeterministicRefiner;
 
-  let currentState: AutoImprovementState = {
-    spec: structuredClone(initialState.spec),
-    renderedHtml: initialState.renderedHtml,
-  };
+  let currentState: AutoImprovementState = cloneImprovementState(initialState);
   const initialEval = evaluateDesignSystem(
     currentState.spec,
     currentState.renderedHtml,
     config.purpose,
   );
-  let bestState: AutoImprovementState = {
-    spec: structuredClone(currentState.spec),
-    renderedHtml: currentState.renderedHtml,
-  };
+  let bestState: AutoImprovementState = cloneImprovementState(currentState);
   let bestEval = initialEval;
   let bestIteration = 0;
   let prevScore = initialEval.overallScore;
@@ -1676,10 +1680,7 @@ export function runAutoImprovementLoop(
 
     if (regressed) {
       rolledBackToBest = true;
-      currentState = {
-        spec: structuredClone(bestState.spec),
-        renderedHtml: bestState.renderedHtml,
-      };
+      currentState = cloneImprovementState(bestState);
       history.push({
         iteration: iter,
         score: candidateEval.overallScore,
@@ -1698,10 +1699,7 @@ export function runAutoImprovementLoop(
 
     currentState = candidateState;
     if (clearedA11yViolation || candidateEval.overallScore > bestEval.overallScore) {
-      bestState = {
-        spec: structuredClone(candidateState.spec),
-        renderedHtml: candidateState.renderedHtml,
-      };
+      bestState = cloneImprovementState(candidateState);
       bestEval = candidateEval;
       bestIteration = iter;
     }
@@ -1901,13 +1899,7 @@ export function applyBrowserMetricsToEvaluation(
     );
   }
 
-  let weightedSum = 0;
-  let totalWeight = 0;
-  for (const dim of EVALUATION_DIMENSIONS) {
-    weightedSum += dimensions[dim].score * dimensions[dim].weight;
-    totalWeight += dimensions[dim].weight;
-  }
-  const overallScore = Number((weightedSum / totalWeight).toFixed(2));
+  const overallScore = weightedOverallScore(dimensions);
 
   const a11yFloorViolated =
     baseEval.a11yFloorViolated ||
@@ -1997,10 +1989,7 @@ export async function runBrowserVerifiedImprovementLoop(
   const maxCostUnits = config.maxCostUnits ?? 100;
   const costPerIteration = config.costPerIteration ?? 10;
 
-  let currentState: AutoImprovementState = {
-    spec: structuredClone(initialState.spec),
-    renderedHtml: initialState.renderedHtml,
-  };
+  let currentState: AutoImprovementState = cloneImprovementState(initialState);
 
   const initialBrowserMetrics = await config.browserProbe(currentState, 0);
   const initialBaseEval = evaluateDesignSystem(
@@ -2010,10 +1999,7 @@ export async function runBrowserVerifiedImprovementLoop(
   );
   const initialEval = applyBrowserMetricsToEvaluation(initialBaseEval, initialBrowserMetrics);
 
-  let bestState: AutoImprovementState = {
-    spec: structuredClone(currentState.spec),
-    renderedHtml: currentState.renderedHtml,
-  };
+  let bestState: AutoImprovementState = cloneImprovementState(currentState);
   let bestEval = initialEval;
   let bestBrowserMetrics = initialBrowserMetrics;
   let bestIteration = 0;
@@ -2101,10 +2087,7 @@ export async function runBrowserVerifiedImprovementLoop(
 
     if (regressed) {
       rolledBackToBest = true;
-      currentState = {
-        spec: structuredClone(bestState.spec),
-        renderedHtml: bestState.renderedHtml,
-      };
+      currentState = cloneImprovementState(bestState);
       history.push({
         iteration: iter,
         score: candidateEval.overallScore,
@@ -2122,10 +2105,7 @@ export async function runBrowserVerifiedImprovementLoop(
 
     currentState = candidateState;
     if (clearedA11yOrBlocking || candidateEval.overallScore > bestEval.overallScore) {
-      bestState = {
-        spec: structuredClone(candidateState.spec),
-        renderedHtml: candidateState.renderedHtml,
-      };
+      bestState = cloneImprovementState(candidateState);
       bestEval = candidateEval;
       bestBrowserMetrics = candidateMetrics;
       bestIteration = iter;
