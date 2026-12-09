@@ -4,22 +4,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashContent } from './change-detector.js';
 
-/**
- * Optional Native Rust Batch Accelerator Bridge (`native/dss-fast`)
- *
- * Design rationale (profile-first boundary):
- * - Multi-threaded directory-wide batch workloads (`hash-tree`, `scan-leaks`, `audit-tokens`)
- *   perform hundreds to thousands of file reads + SHA-256 / pattern scans across a tree.
- *   Dispatching the entire batch in a single child-process call amortizes process spawn cost
- *   (~3-6ms) across all files and utilizes every CPU core via `std::thread::scope`.
- * - Small single-call operations (single URN parsing, small graph BFS/DFS impact queries,
- *   or <100-file checks) intentionally remain in V8 TypeScript because child-process spawn +
- *   JSON serialization overhead exceeds V8 JIT execution time below the batch threshold.
- * - Reversibility: set `DSS_RUST_DISABLE=1` to force the pure-JS reference implementation
- *   immediately, or omit the compiled release binary (`native/dss-fast/target/release/dss-fast`)
- *   for automatic transparent fallback (`engine: 'js-fallback'`).
- */
-
 export const DEFAULT_BATCH_EXCLUDES: readonly string[] = [
   'node_modules',
   '.git',
@@ -118,8 +102,6 @@ export function resolveRustBinaryPath(options?: {
     );
   }
 
-  // Both packages/core-graph/src/rust-bridge.ts and packages/core-graph/dist/rust-bridge.js
-  // sit three levels below the monorepo root. Never fall back to untrusted process.cwd().
   candidates.push(
     path.resolve(
       moduleDir,
@@ -253,15 +235,15 @@ function decodeUtf8Text(buf: Buffer): string | null {
 
 function isAsciiWordChar(code: number): boolean {
   return (
-    (code >= 48 && code <= 57) || // 0-9
-    (code >= 65 && code <= 90) || // A-Z
-    (code >= 97 && code <= 122) || // a-z
-    code === 95 // _
+    (code >= 48 && code <= 57) ||
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    code === 95
   );
 }
 
 function isSkTokenChar(code: number): boolean {
-  return isAsciiWordChar(code) || code === 45; // -
+  return isAsciiWordChar(code) || code === 45;
 }
 
 function isAsciiAlphaNum(code: number): boolean {

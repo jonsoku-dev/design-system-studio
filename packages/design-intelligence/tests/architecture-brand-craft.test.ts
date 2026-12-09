@@ -95,7 +95,6 @@ describe('component architecture & brand identity (Q7, Q19-Q21)', () => {
     expect(headlessBrand.source).toBe('headless-omitted');
     expect(headlessBrand.omitted).toBe(true);
 
-    // Q7: same projectId stays anchored across revisions; different projects produce distinct identities
     const genRev1 = generateBrandIdentity({
       projectId: 'fintech-alpha',
       prompt: 'Fintech app v1',

@@ -56,7 +56,6 @@ describe('@dss/plugin-packager', () => {
 
     expect(iconA.equals(iconB)).toBe(true);
     expect(iconA.equals(iconCodex)).toBe(false);
-    // Valid PNG signature + 512x512 IHDR dimensions
     expect(iconA.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     expect(iconA.subarray(12, 16).toString('ascii')).toBe('IHDR');
     expect(iconA.readUInt32BE(16)).toBe(512);
@@ -77,7 +76,6 @@ describe('@dss/plugin-packager', () => {
       },
       { archivePath: 'a-first.json', content: Buffer.from('{"ok":true}\n', 'utf8') },
     ];
-    // Reverse input order to prove sorting determinism
     const entriesB = [...entriesA].reverse();
 
     const builtA = writeDeterministicZip(entriesA, path.join(dirA, 'out.zip'));
@@ -120,7 +118,6 @@ describe('@dss/plugin-packager', () => {
       'utf8',
     );
 
-    // 1. Clean archive including restricted license boundary metadata passes
     const cleanZip = buildDeterministicZipBuffer([
       { archivePath: 'README.md', content: Buffer.from('# Design System Studio\n', 'utf8') },
       {
@@ -133,7 +130,6 @@ describe('@dss/plugin-packager', () => {
     expect(cleanScan.licenseBoundaryVerified).toBe(true);
     expect(cleanScan.violations).toEqual([]);
 
-    // 2. Dirty archive fails every forbidden leak category
     const dirtyZip = buildDeterministicZipBuffer([
       {
         archivePath: '.benchmark-workspace/radix-ui/Button.tsx',
@@ -212,7 +208,6 @@ describe('@dss/plugin-packager', () => {
   it('executes bundled runtime/{cli,mcp-server,studio-server}.mjs in empty temp cwds with zero side effects and byte-0 JSON-RPC stdout', async () => {
     const bundleDir = makeTempDir('dss-bundled-c1-');
     await bundlePluginRuntimes({ workspaceRoot, outDir: bundleDir });
-    // Simulate extracted plugin WITH bundled runtime/knowledge/v1.0.0/catalog.json & knowledge-graph.json (HIGH #3 & #5)
     cpSync(
       path.join(workspaceRoot, 'knowledge', 'v1.0.0'),
       path.join(bundleDir, 'runtime', 'knowledge', 'v1.0.0'),
@@ -227,7 +222,6 @@ describe('@dss/plugin-packager', () => {
     const emptyCwd = makeTempDir('dss-empty-cwd-');
     const studioStateDir = makeTempDir('dss-empty-studio-state-');
 
-    // 1. cli.mjs --help, version, and directions WITHOUT --workspace
     const helpRes = spawnSync(process.execPath, [cliScript, '--help'], {
       cwd: emptyCwd,
       encoding: 'utf8',
@@ -264,7 +258,6 @@ describe('@dss/plugin-packager', () => {
     expect(readdirSync(emptyCwd)).toEqual([]);
     expect(readdirSync(path.join(bundleDir, 'runtime')).sort()).toEqual(runtimeSnapshotBefore);
 
-    // 2. mcp-server.mjs raw JSON-RPC over stdio WITHOUT --workspace (initialize + tools/list + dss_graph_status + dss_studio_status)
     const mcpResult = await new Promise<{
       stdout: string;
       stderr: string;
@@ -337,23 +330,19 @@ describe('@dss/plugin-packager', () => {
     };
     expect(initResp.result?.serverInfo?.name).toBe('design-system-studio');
     expect(toolsResp.result?.tools?.length).toBe(48);
-    // HIGH #3: workspaceRoot resolves to user emptyCwd (NOT plugin bundleDir/runtime), while knowledgeDir resolves from plugin runtime
     expect(realpathSync(studioStatusResp.result?.structuredContent?.workspaceRoot ?? '')).toBe(
       realpathSync(emptyCwd),
     );
     expect(realpathSync(studioStatusResp.result?.structuredContent?.knowledgeDir ?? '')).toBe(
       realpathSync(path.join(bundleDir, 'runtime', 'knowledge', 'v1.0.0')),
     );
-    // HIGH #5: single-scope knowledge-graph.json loads >= 90 nodes with 0 loadWarnings
     expect(
       graphStatusResp.result?.structuredContent?.counts?.byScope?.knowledge,
     ).toBeGreaterThanOrEqual(90);
     expect(graphStatusResp.result?.structuredContent?.loadWarnings).toEqual([]);
-    // Zero stray files created in BOTH emptyCwd and plugin runtime/
     expect(readdirSync(emptyCwd)).toEqual([]);
     expect(readdirSync(path.join(bundleDir, 'runtime')).sort()).toEqual(runtimeSnapshotBefore);
 
-    // 3. studio-server.mjs direct execution no-op + startStudioServer import
     const studioDirect = spawnSync(process.execPath, [studioScript], {
       cwd: emptyCwd,
       encoding: 'utf8',
@@ -384,11 +373,8 @@ describe('@dss/plugin-packager', () => {
       await handle.close();
     }
     expect(readdirSync(emptyCwd)).toEqual([]);
-    // L8: Read-only Studio startup + GET /api/state + close MUST create 0 files in studioStateDir too!
     expect(readdirSync(studioStateDir)).toEqual([]);
 
-    // 4. H9: Running bundled Codex runtime/mcp-server.mjs from cwd = plugin root (containing .codex-plugin/plugin.json)
-    // BOTH with DSS_WORKSPACE=userDir and WITHOUT DSS_WORKSPACE MUST create 0 stray files inside bundleDir!
     mkdirSync(path.join(bundleDir, '.codex-plugin'), { recursive: true });
     writeFileSync(
       path.join(bundleDir, '.codex-plugin', 'plugin.json'),
@@ -509,7 +495,6 @@ describe('@dss/plugin-packager', () => {
     expect(codexEntries).toContain('LICENSE');
     expect(codexEntries).toContain('VERSION');
 
-    // M11 + M14 L5: Install docs clearly state DSS_WORKSPACE is Required and document DSS_STUDIO_OPERATOR_SECRET
     const installClaudeMd = readFileSync(
       path.join(workspaceRoot, 'plugins', 'claude', 'INSTALL_CLAUDE.ko.md'),
       'utf8',

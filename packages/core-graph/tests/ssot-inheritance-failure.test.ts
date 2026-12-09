@@ -73,7 +73,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       ],
       graphStore: store,
       proposals: [
-        // Non-conflicting edit by authorized channel
         {
           propertyPath: 'tokens.spacing.md',
           change: {
@@ -83,7 +82,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
             timestamp: '2026-12-06T11:00:00Z',
           },
         },
-        // Ownership violation: code edits figma-only token
         {
           propertyPath: 'tokens.color.brand',
           change: {
@@ -94,7 +92,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
             timestamp: '2026-12-06T11:01:00Z',
           },
         },
-        // Classic Q28 3-way conflict on button radius (Studio 12px, Figma 16px, Code 8px)
         {
           propertyPath: 'components.button.radius',
           targetUrns: [buttonUrn],
@@ -167,14 +164,12 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
   });
 
   it('matches multi-wildcard ownership patterns (including trailing .* and interior *) with specificity precedence', () => {
-    // Trailing .* without interior wildcard (including nested subtrees)
     expect(matchesOwnershipPattern('tokens.color.*', 'tokens.color.brand')).toBe(true);
     expect(matchesOwnershipPattern('tokens.color.*', 'tokens.color.brand.primary')).toBe(true);
     expect(matchesOwnershipPattern('tokens.color.*', 'tokens.color')).toBe(false);
     expect(matchesOwnershipPattern('tokens.color.*', 'tokens.color.')).toBe(false);
     expect(matchesOwnershipPattern('tokens.color.*', 'tokens.color2.brand')).toBe(false);
 
-    // Earlier * combined with trailing .*
     expect(matchesOwnershipPattern('components.*.radius.*', 'components.button.radius.sm')).toBe(
       true,
     );
@@ -199,7 +194,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       true,
     );
 
-    // Multi-wildcard without trailing .*
     expect(
       matchesOwnershipPattern(
         'components.*.states.*.color',
@@ -225,7 +219,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       ),
     ).toBe(false);
 
-    // Leading wildcard + trailing .* and escaped regex metacharacters
     expect(matchesOwnershipPattern('*.color.*', 'tokens.color.brand')).toBe(true);
     expect(matchesOwnershipPattern('*.color.*', 'tokens.color.brand.500')).toBe(true);
     expect(matchesOwnershipPattern('*.color.*', 'a.b.color.brand')).toBe(false);
@@ -238,7 +231,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     expect(matchesOwnershipPattern('', 'tokens.color.brand')).toBe(false);
     expect(matchesOwnershipPattern('tokens.color.*', '')).toBe(false);
 
-    // Specificity precedence: exact > more literal chars / fewer wildcards > broader wildcard
     const rules = [
       { propertyPath: 'components.*.radius.*', owner: 'figma' as const },
       { propertyPath: 'components.a.radius.*', owner: 'studio' as const },
@@ -287,7 +279,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
         },
       ],
       proposals: [
-        // Unauthorized Figma edit on code-owned components.*.behavior.*
         {
           propertyPath: 'components.button.behavior.loading',
           change: {
@@ -297,7 +288,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
             timestamp: '2026-12-06T12:00:00Z',
           },
         },
-        // Authorized Figma edit on figma-owned components.*.radius.*
         {
           propertyPath: 'components.card.radius.sm',
           change: {
@@ -307,7 +297,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
             timestamp: '2026-12-06T12:01:00Z',
           },
         },
-        // Unauthorized code edit on figma-owned components.*.states.*.color
         {
           propertyPath: 'components.button.states.hover.color',
           change: {
@@ -317,7 +306,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
             timestamp: '2026-12-06T12:02:00Z',
           },
         },
-        // Unmatched property falls back to shared and auto-merges
         {
           propertyPath: 'components.button.states.hover.opacity',
           change: {
@@ -353,7 +341,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       ]),
     );
 
-    // Concurrent edit with autoResolveByExclusiveOwner respects multi-wildcard owner
     const autoResolved = mergeSpecChanges({
       baseProperties: { 'components.card.radius.sm': '6px' },
       ownershipRules: [{ propertyPath: 'components.*.radius.*', owner: 'figma' }],
@@ -492,7 +479,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       advancePinnedVersion: false,
     });
 
-    // spacing.xl applied, color.primary override preserved, radius.button skipped, pinnedVersion kept at 1.0.0
     expect(selective.appliedPaths).toEqual(['tokens.spacing.xl']);
     expect(selective.skippedPaths).toEqual(['tokens.color.primary', 'tokens.radius.button']);
     expect(selective.preservedOverrides).toContain('tokens.color.primary');
@@ -555,13 +541,11 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       tags: ['bottom-sheet', 'scrim'],
     });
 
-    // Graph SSOT linkage verified
     expect(graphStore.getNode(defect.urn!)?.kind).toBe('FailureRecord');
     expect(graphStore.getOutgoingEdges(defect.urn!, 'records_failure')[0]?.target).toBe(
       bottomSheetUrn,
     );
 
-    // Pre-work lookup excludes personal preferences by default (Q50)
     const similarDefault = failureStore.findSimilarFailures({
       text: 'Bottom sheet focus trap iOS accessibility',
       targetUrns: [bottomSheetUrn],
@@ -576,7 +560,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     });
     expect(similarAll).toHaveLength(2);
 
-    // Environment change triggers retry condition re-evaluation (Q65)
     const evalResult = failureStore.evaluateRetryConditions(
       { safariVersion: '18' },
       { graphStore },
@@ -686,7 +669,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       environmentContext: { safariVersion: '16' },
     });
 
-    // 1. react=18 and unrelated branch change MUST NOT trigger any record
     const blockedEval = store.evaluateRetryConditions({
       react: '18',
       branch: 'feature/unrelated',
@@ -705,7 +687,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       ]),
     );
 
-    // 2. Changing react to 19 satisfies all negated react conditions, but NOT unreferencedEnv
     const react19Eval = store.evaluateRetryConditions({
       react: '19',
       branch: 'feature/unrelated',
@@ -715,12 +696,10 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     );
     expect(react19Eval.stillBlocked.map((r) => r.id)).toEqual([unreferencedEnv.id]);
 
-    // 3. Re-evaluating again MUST NOT re-report already 'reevaluate-eligible' records
     const secondEval = store.evaluateRetryConditions({ react: '20' });
     expect(secondEval.newlyEligible).toHaveLength(0);
     expect(secondEval.stillBlocked.map((r) => r.id)).toEqual([unreferencedEnv.id]);
 
-    // 4. Changing safariVersion (in environmentContext) unlocks unreferencedEnv, then resolving stops reporting
     const safariEval = store.evaluateRetryConditions({ safariVersion: '18' });
     expect(safariEval.newlyEligible.map((e) => e.record.id)).toEqual([unreferencedEnv.id]);
     store.markResolved(unreferencedEnv.id);
@@ -755,30 +734,25 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       environmentContext: { node: '20', react: '18', safari: '16' },
     });
 
-    // 1. Only one side of AND matches (node=22, react=18) -> BOTH records MUST remain blocked
     const partialAnd = store.evaluateRetryConditions({ node: '22', react: '18', safari: '16' });
     expect(partialAnd.newlyEligible).toHaveLength(0);
     expect(partialAnd.stillBlocked.map((r) => r.id).sort()).toEqual(
       [andOnly.id, andOrCombo.id].sort(),
     );
 
-    // 2. Omitting the second AND key (react missing) -> BOTH records MUST remain blocked
     const missingKeyAnd = store.evaluateRetryConditions({ node: '22', safari: '16' });
     expect(missingKeyAnd.newlyEligible).toHaveLength(0);
     expect(missingKeyAnd.stillBlocked.map((r) => r.id).sort()).toEqual(
       [andOnly.id, andOrCombo.id].sort(),
     );
 
-    // 3. Changing react to a non-matching value (17 instead of 19) -> BOTH remain blocked
     const wrongValueAnd = store.evaluateRetryConditions({ node: '22', react: '17', safari: '16' });
     expect(wrongValueAnd.newlyEligible).toHaveLength(0);
 
-    // 4. Satisfying the second OR branch (safari=18) unlocks ONLY andOrCombo (NOT andOnly!)
     const orBranchHit = store.evaluateRetryConditions({ node: '20', react: '18', safari: '18' });
     expect(orBranchHit.newlyEligible.map((e) => e.record.id)).toEqual([andOrCombo.id]);
     expect(orBranchHit.stillBlocked.map((r) => r.id)).toEqual([andOnly.id]);
 
-    // 5. Satisfying ALL AND clauses (node=22 AND react=19) unlocks andOnly
     const fullAndHit = store.evaluateRetryConditions({ node: '22', react: '19' });
     expect(fullAndHit.newlyEligible.map((e) => e.record.id)).toEqual([andOnly.id]);
     expect(fullAndHit.stillBlocked).toHaveLength(0);
@@ -816,28 +790,22 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       environmentContext: { react: '18', node: '20' },
     });
 
-    // 1. browser=webkit missing from currentEnvironment -> missingKeyRecord stays blocked;
-    //    node=20 fails groupedRecord even though react=19 matches inside the parens;
-    //    react=19 does NOT match semver 19.0.0.
     const eval1 = store.evaluateRetryConditions({ react: '19', node: '20' });
     expect(eval1.newlyEligible).toHaveLength(0);
     expect(eval1.stillBlocked.map((r) => r.id).sort()).toEqual(
       [missingKeyRecord.id, semverRecord.id, groupedRecord.id].sort(),
     );
 
-    // 2. Providing node=22 satisfies (react=19 or vue=4) and node=22 only
     const eval2 = store.evaluateRetryConditions({ react: '19', node: '22' });
     expect(eval2.newlyEligible.map((e) => e.record.id)).toEqual([groupedRecord.id]);
     expect(eval2.stillBlocked.map((r) => r.id).sort()).toEqual(
       [missingKeyRecord.id, semverRecord.id].sort(),
     );
 
-    // 3. Providing exact semver react=19.0.0 satisfies semverRecord
     const eval3 = store.evaluateRetryConditions({ react: '19.0.0' });
     expect(eval3.newlyEligible.map((e) => e.record.id)).toEqual([semverRecord.id]);
     expect(eval3.stillBlocked.map((r) => r.id)).toEqual([missingKeyRecord.id]);
 
-    // 4. Providing both react=19 and browser=webkit unlocks missingKeyRecord
     const eval4 = store.evaluateRetryConditions({ react: '19', browser: 'webkit' });
     expect(eval4.newlyEligible.map((e) => e.record.id)).toEqual([missingKeyRecord.id]);
     expect(eval4.stillBlocked).toHaveLength(0);
@@ -901,7 +869,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
           tier: 'semantic',
           value: '#0033cc',
         },
-        // color.accent REMOVED (breaking because localComponents references it!)
         {
           id: 'radius.button',
           name: 'Button Radius',
@@ -927,7 +894,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       components: [
         {
           ...baseV1.components[0]!,
-          // Breaking signature update: removed `size` prop & removed `ghost` variant value
           props: [{ name: 'variant', type: 'string' }],
           variants: [{ name: 'variant', values: ['primary', 'secondary'] }],
         },
@@ -961,7 +927,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       'tokens.color.accent',
     ]);
 
-    // 1. Without approval, breaking changes are BLOCKED even if included
     const blocked = applySelectiveUpdate(baseV1, baseV2, child, {
       includePaths: ['tokens.color.accent', 'components.button', 'tokens.spacing.xl'],
       advancePinnedVersion: false,
@@ -977,13 +942,11 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       blocked.effectiveSpec.components.find((c) => c.id === 'button')?.props.map((p) => p.name),
     ).toContain('size');
 
-    // Persisted selective adoption with advancePinnedVersion: false survives future resolveEffectiveSpec(baseV1, updatedChild)
     const resolvedAgainstV1 = resolveEffectiveSpec(baseV1, blocked.updatedChild);
     expect(resolvedAgainstV1.tokens.find((t) => t.id === 'spacing.xl')?.value).toBe('32px');
     expect(resolvedAgainstV1.tokens.find((t) => t.id === 'radius.button')?.value).toBe('8px');
     expect(resolvedAgainstV1.tokens.find((t) => t.id === 'color.accent')?.value).toBe('#00aa88');
 
-    // 2. Selective adoption with advancePinnedVersion: true keeps excluded changes pinned (NOT silently re-adopted!)
     const pinnedSelective = applySelectiveUpdate(baseV1, baseV2, child, {
       includePaths: ['tokens.spacing.xl'],
       excludePaths: ['tokens.radius.button', 'tokens.spacing.xxl'],
@@ -1001,7 +964,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     expect(resolvedAgainstV2.tokens.find((t) => t.id === 'spacing.xxl')).toBeUndefined();
     expect(resolvedAgainstV2.tokens.find((t) => t.id === 'color.accent')?.value).toBe('#00aa88');
 
-    // 3. Explicit per-path breaking approval unlocks only the approved breaking path
     const partialApproved = applySelectiveUpdate(baseV1, baseV2, child, {
       includePaths: ['tokens.color.accent', 'components.button'],
       approvedBreakingPaths: ['components.button'],
@@ -1015,7 +977,6 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
         ?.props.map((p) => p.name),
     ).toEqual(['variant']);
 
-    // 4. Full approvalGranted: true unlocks all breaking changes
     const fullyApproved = applySelectiveUpdate(baseV1, baseV2, child, {
       includePaths: ['tokens.color.accent', 'components.button'],
       approvalGranted: true,
@@ -1067,32 +1028,26 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       environmentContext: { react: '18', vue: '3' },
     });
 
-    // Missing react key MUST NOT satisfy not/unless/(...) or relational comparisons
     const missingEnv = store.evaluateRetryConditions({ node: '22' });
     expect(missingEnv.newlyEligible).toHaveLength(0);
 
-    // react=18 blocks not (react=18), unless (react=18), !(react=18 or vue=3), and relational >= / >
     const at18 = store.evaluateRetryConditions({ react: '18', vue: '4' });
     expect(at18.newlyEligible).toHaveLength(0);
 
-    // react=18.2.0 MUST stay blocked for "react > 18.2.0" (and react >= 19.0.0), while unlocking not/unless (react=18)
     const at182 = store.evaluateRetryConditions({ react: '18.2.0', vue: '4' });
     expect(at182.newlyEligible.map((e) => e.record.id).sort()).toEqual(
       [notGroupRec.id, unlessGroupRec.id, bangGroupRec.id].sort(),
     );
     expect(at182.stillBlocked.map((r) => r.id).sort()).toEqual([gtRec.id, gteRec.id].sort());
 
-    // react=18.3.0 satisfies "react > 18.2.0" while keeping "react >= 19.0.0" blocked
     const at183 = store.evaluateRetryConditions({ react: '18.3.0' });
     expect(at183.newlyEligible.map((e) => e.record.id)).toEqual([gtRec.id]);
     expect(at183.stillBlocked.map((r) => r.id)).toEqual([gteRec.id]);
 
-    // react=19.1.0 satisfies "react >= 19.0.0"
     const at191 = store.evaluateRetryConditions({ react: '19.1.0' });
     expect(at191.newlyEligible.map((e) => e.record.id)).toEqual([gteRec.id]);
     expect(at191.stillBlocked).toHaveLength(0);
 
-    // Numeric semver comparison (18.10.0 > 18.2.0) and <= / < operators
     const store2 = new FailureStore();
     const numericGt = store2.recordFailure({
       ...baseInput,
@@ -1154,14 +1109,12 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       environmentContext: { react: '18', node: '20' },
     });
 
-    // 1. react != 18.0 MUST be false (blocked) for 18.0.0; react >= 19 && node != 18 MUST be false for { react: '18', node: '20' }
     const step1 = store.evaluateRetryConditions({ react: '18.0.0', node: '20' });
     expect(step1.newlyEligible.map((e) => e.record.id)).toEqual([notGteRec.id]);
     expect(step1.stillBlocked.map((r) => r.id)).toEqual(
       expect.arrayContaining([eqRec.id, neqRec.id, gteRec.id, andOpRec.id, orOpRec.id]),
     );
 
-    // 2. Prerelease 20.0.0-beta.1 satisfies >= 19.0.0, so not (react >= 19) MUST remain blocked!
     const storePre = new FailureStore();
     const preNotGte = storePre.recordFailure({
       ...baseInput,
@@ -1196,18 +1149,15 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     expect(preEval.stillBlocked.map((r) => r.id)).toEqual([preNotGte2.id]);
     expect(preGte.id).toBeTruthy();
 
-    // 3. react = 19.0 matches 19.0.0, react != 18.0 passes for 19.0.0, and && stays blocked when node=18.0.0
     const step2 = store.evaluateRetryConditions({ react: '19.0.0', node: '18.0.0' });
     expect(step2.newlyEligible.map((e) => e.record.id).sort()).toEqual(
       [eqRec.id, neqRec.id, gteRec.id, orOpRec.id].sort(),
     );
     expect(step2.stillBlocked.map((r) => r.id)).toEqual([andOpRec.id]);
 
-    // 4. react >= 19 && node != 18 unlocks once react='19.0.0' and node='20'
     const step3 = store.evaluateRetryConditions({ react: '19.0.0', node: '20' });
     expect(step3.newlyEligible.map((e) => e.record.id)).toEqual([andOpRec.id]);
 
-    // 5. || operator unlocks when only right side satisfies
     const storeOr = new FailureStore();
     const orOnly = storeOr.recordFailure({
       ...baseInput,
@@ -1251,15 +1201,12 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
       environmentContext: { status: 'not-started' },
     });
 
-    // Wrong values MUST NOT unlock status = not-started or do-not-track = 1,
-    // while status = done DOES unlock not (status = not-started)
     const wrongEval = store.evaluateRetryConditions({ status: 'done', 'do-not-track': '0' });
     expect(wrongEval.newlyEligible.map((e) => e.record.id)).toEqual([negatedHyphenRec.id]);
     expect(wrongEval.stillBlocked.map((r) => r.id).sort()).toEqual(
       [statusRec.id, dntRec.id].sort(),
     );
 
-    // Exact hyphenated values MUST unlock both records
     const matchEval = store.evaluateRetryConditions({ status: 'not-started', 'do-not-track': '1' });
     expect(matchEval.newlyEligible.map((e) => e.record.id).sort()).toEqual(
       [statusRec.id, dntRec.id].sort(),

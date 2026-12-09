@@ -402,7 +402,7 @@ export interface FigmaReadbackSnapshot {
 }
 
 export interface FigmaGraphPreview {
-  property_mapping: Record<string, string>; // key: `${node_id}:${field}` -> spec propertyPath (e.g. "tokens.color.primary")
+  property_mapping: Record<string, string>;
   property_urns?: Record<string, GraphUrn[]>;
   pairing_graph_hash?: string;
   current_graph_hash?: string;
@@ -507,8 +507,6 @@ export function collectSpecOwnershipRules(
     }
   }
 
-  // Expand multi-wildcard rules (e.g. "components.*.props.*") against concrete property paths
-  // so downstream SSOT merge resolves exact ownership deterministically.
   const expanded = [...rules];
   const existingExact = new Set(rules.map((r) => r.propertyPath));
   for (const propPath of candidatePropertyPaths) {
@@ -754,9 +752,6 @@ export function ingestLiveChangeSync(
     }
   }
 
-  // M9 + M13 H1: Integrity failures (non-active listener, epoch reset, feed gap, truncated batch,
-  // graph/web hash mismatch, or pending binding repair) hard-block automatic mutation of spec
-  // tokens/components until explicit human resolution.
   const cleanApplyBlocked =
     listenerBlocked ||
     epochReset ||
@@ -941,8 +936,6 @@ export function reconcileOfflineDisconnect(
   const detector = options.changeDetector ?? new ChangeDetector();
   const localProperties = extractSpecPropertyMap(localSpec);
 
-  // Reconcile over the union of synced snapshot and latest readback keys so untracked
-  // local-only component properties are not spuriously reported as offline divergence.
   const allPaths = new Set<string>([
     ...Object.keys(lastSyncedSnapshot.properties),
     ...Object.keys(latestReadback.properties),

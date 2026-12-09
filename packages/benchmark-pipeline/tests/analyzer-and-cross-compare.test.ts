@@ -129,7 +129,6 @@ export function Dialog({ open, defaultOpen, onOpenChange, modal }: { open?: bool
       { branch: 'main' },
     );
 
-    // All 12 Q41 dimensions must be populated
     for (const dim of Q41_DIMENSIONS) {
       expect(analysis.dimensions[dim]).toBeDefined();
       expect(analysis.dimensions[dim].summary.length).toBeGreaterThan(10);
@@ -158,7 +157,6 @@ export function Dialog({ open, defaultOpen, onOpenChange, modal }: { open?: bool
     expect(analysis.antiPatterns.length).toBeGreaterThanOrEqual(1);
     expect(analysis.decisions[0]?.sources?.some((s) => s.includes('1234567890ab'))).toBe(true);
 
-    // Cross-library comparison including a restricted reference
     const tossRef = DEFAULT_RESTRICTED_REFERENCES[0]!;
     const tossLicense = inspectRestrictedReference(tossRef);
     const tossAnalysis = analyzeRestrictedReference(tossRef, tossLicense);
@@ -227,7 +225,6 @@ export function Dialog({ open, defaultOpen, onOpenChange, modal }: { open?: bool
       expect(restricted.componentsAnalyzed).toEqual([]);
     }
 
-    // Factual accuracy assertions on published MUI Button/Select & Radix Primitives version
     const muiAnalysis = analyses.find((a) => a.sourceId === 'material-ui');
     const muiButtonComp = muiAnalysis?.components.find((c) => c.canonicalName === 'Button');
     expect(muiButtonComp?.sizeTokens).toEqual(['small', 'medium', 'large']);

@@ -4,7 +4,6 @@ const INVISIBLE_APPROVER_FORMAT_CHARS_REGEX =
   /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF\uFFA0\p{Cf}]/gu;
 
 const CONFUSABLE_APPROVER_HOMOGLYPH_MAP: Readonly<Record<string, string>> = {
-  // Cyrillic lowercase confusables
   '\u0430': 'a',
   '\u0435': 'e',
   '\u043E': 'o',
@@ -16,7 +15,6 @@ const CONFUSABLE_APPROVER_HOMOGLYPH_MAP: Readonly<Record<string, string>> = {
   '\u0458': 'j',
   '\u0455': 's',
   '\u04CF': 'l',
-  // Cyrillic uppercase confusables
   '\u0410': 'A',
   '\u0412': 'B',
   '\u0415': 'E',
@@ -32,7 +30,6 @@ const CONFUSABLE_APPROVER_HOMOGLYPH_MAP: Readonly<Record<string, string>> = {
   '\u0408': 'J',
   '\u0405': 'S',
   '\u04C0': 'I',
-  // Greek lowercase confusables
   '\u03B1': 'a',
   '\u03B5': 'e',
   '\u03B9': 'i',
@@ -43,7 +40,6 @@ const CONFUSABLE_APPROVER_HOMOGLYPH_MAP: Readonly<Record<string, string>> = {
   '\u03C4': 't',
   '\u03C5': 'u',
   '\u03C7': 'x',
-  // Greek uppercase confusables
   '\u0391': 'A',
   '\u0392': 'B',
   '\u0395': 'E',
@@ -78,11 +74,9 @@ const NON_HUMAN_APPROVER_PATTERN =
 
 const BOT_BRACKET_SUFFIX_PATTERN = /\[bot\]/i;
 const UNICODE_LETTER_PATTERN = /\p{L}/u;
-// Matches dotted model version numbers such as "Fable 5.2", "Opus 5.5", "Gemini 2.5", "v4.1"
 const DOTTED_MODEL_VERSION_PATTERN = /(?:\b|v)\d+\.\d+(?![a-z0-9])/i;
 
 const NON_HUMAN_EXACT_TOKENS: ReadonlySet<string> = new Set([
-  // Automation / agent / bot roles
   'antigravity',
   'anthropic',
   'codex',
@@ -100,7 +94,6 @@ const NON_HUMAN_EXACT_TOKENS: ReadonlySet<string> = new Set([
   'copilot',
   'cursor',
   'devin',
-  // Unspaced/CamelCase bot & product handles
   'claudecode',
   'claudeopus',
   'claudesonnet',
@@ -111,14 +104,12 @@ const NON_HUMAN_EXACT_TOKENS: ReadonlySet<string> = new Set([
   'snykbot',
   'cibot',
   'o4mini',
-  // CI / dependency bots
   'dependabot',
   'renovate',
   'circleci',
   'jenkins',
   'buildkite',
   'teamcity',
-  // Model families (standalone or with version/tier words)
   'opus',
   'sonnet',
   'haiku',
@@ -136,11 +127,9 @@ const NON_HUMAN_EXACT_TOKENS: ReadonlySet<string> = new Set([
   'o4',
 ]);
 
-// Matches model/agent tokens fused directly to digits without separators (e.g. gpt4, gpt4o, opus5, worker1, claude3, fable5, kimi2)
 const NON_HUMAN_FUSED_DIGIT_TOKEN_PATTERN =
   /^(?:gpt|opus|sonnet|haiku|claude|fable|kimi|gemini|grok|llama|mistral|qwen|deepseek|codex|antigravity|anthropic|copilot|cursor|devin|chatgpt|openai|llm|bot|agent|worker|assistant|automation|auto|orchestrator|system|ai|o[134])\d+[a-z0-9]*$/i;
 
-// Model/product/tier words that identify "Claude ..." as an AI product rather than a human name like "Claude Martin"
 const CLAUDE_NON_HUMAN_COMPANION_TOKENS: ReadonlySet<string> = new Set([
   'code',
   'opus',
@@ -185,9 +174,6 @@ const CLAUDE_NON_HUMAN_COMPANION_TOKENS: ReadonlySet<string> = new Set([
   'llm',
 ]);
 
-// M14 L2 + M15b: Full parity with npm-publisher.ts — automation/model/tool companion tokens
-// that identify "ai"/"auto" as non-human, while permitting multi-word human names
-// like "Ai Tanaka" and "Auto Nakamura".
 const AI_AUTO_COMPANION_TOKENS: ReadonlySet<string> = new Set([
   'agent',
   'bot',
@@ -324,7 +310,6 @@ function checkTokenSequenceNonHuman(tokens: readonly string[], normalizedRaw: st
     if (/^o[134](?:mini|pro|preview|high|turbo|nano|\d.*)$/i.test(tok)) return true;
   }
 
-  // Compound CI/bot handles & multi-token model names
   for (let i = 0; i < tokens.length; i += 1) {
     const cur = tokens[i]!;
     const next = tokens[i + 1];
@@ -340,10 +325,6 @@ function checkTokenSequenceNonHuman(tokens: readonly string[], normalizedRaw: st
     }
   }
 
-  // M14 L2: Reject 'ai' / 'auto' ONLY when it is the entire name (tokens.length === 1),
-  // contains digits/punctuation (e.g. "ai-1", "ai-reviewer", "auto_2"),
-  // OR is paired with an automation/model/tech token, while permitting multi-word human names
-  // like "Ai Tanaka" and "Auto Nakamura".
   if (tokens.includes('ai') || tokens.includes('auto')) {
     if (tokens.length === 1) return true;
     if (/[^\p{L}\s]/u.test(normalizedRaw)) return true;
@@ -364,8 +345,6 @@ function checkTokenSequenceNonHuman(tokens: readonly string[], normalizedRaw: st
     }
   }
 
-  // Claude product/model phrases ("Claude", "Claude Code", "Claude Opus 5.5", "Claude Fable", "claude-3", "claude_1"),
-  // while explicitly allowing genuine multi-word human names like "Claude Martin".
   if (tokens.includes('claude')) {
     if (tokens.length === 1) return true;
     for (let i = 0; i < tokens.length; i += 1) {
@@ -390,11 +369,8 @@ function checkTokenSequenceNonHuman(tokens: readonly string[], normalizedRaw: st
 
 function isNonHumanApproverCandidate(normalized: string): boolean {
   if (normalized.length === 0) return true;
-  // M13 M3: Require at least one Unicode letter so non-ASCII human names (e.g. "김철수", "田中愛子")
-  // are accepted while empty/punctuation/numeric-only IDs are rejected.
   if (!UNICODE_LETTER_PATTERN.test(normalized)) return true;
   if (BOT_BRACKET_SUFFIX_PATTERN.test(normalized)) return true;
-  // M13 L1: Reject dotted model version labels (e.g. "Fable 5.2", "Opus 5.5")
   if (DOTTED_MODEL_VERSION_PATTERN.test(normalized)) return true;
 
   const tokens = normalized
@@ -404,7 +380,6 @@ function isNonHumanApproverCandidate(normalized: string): boolean {
   if (tokens.length === 0) return true;
   if (checkTokenSequenceNonHuman(tokens, normalized)) return true;
 
-  // Also inspect CamelCase-split tokens (e.g. "ClaudeCode" -> ["claude", "code"], "ClaudeBot" -> ["claude", "bot"])
   const camelSplitTokens = normalized
     .replace(/([\p{Ll}\p{N}])([\p{Lu}])/gu, '$1 $2')
     .toLowerCase()

@@ -103,7 +103,6 @@ function statContainedEntry(
   if (!realTarget) return null;
 
   const isRootEntry = path.resolve(rootDir) === fullPath;
-  // Skip symlinks pointing back to rootDir so entries are never duplicated
   if (!isRootEntry && realTarget === realRoot) return null;
 
   try {
@@ -206,9 +205,7 @@ function safeCollectDirs(
           ignoredDirNames,
         );
       }
-    } catch {
-      // Ignore transient filesystem entries
-    }
+    } catch {}
   }
 }
 
@@ -450,8 +447,6 @@ export class LiveChangeWatcher {
         safeCollectFiles(this.rootDir, watchRel, this.trackedPaths, visitedRealDirs, realRoot);
       }
     } else if (!this.includeGitDiff || !existsSync(path.join(this.rootDir, '.git'))) {
-      // In non-git directories (or when git-diff is disabled) with watchPaths omitted,
-      // collect initial files under rootDir so pre-existing files are baselined and edits report 'modified'.
       safeCollectFiles(
         this.rootDir,
         '.',
@@ -644,7 +639,6 @@ export class LiveChangeWatcher {
       if (entry.kind !== 'deleted') {
         containedRealPath = resolveContainedRealPath(realRoot, fullPath);
         if (!containedRealPath) {
-          // Carbon R6 D7: Skip escaping/dangling symlinks — never read, hash, or emit
           continue;
         }
         try {
@@ -692,7 +686,6 @@ export class LiveChangeWatcher {
         continue;
       }
 
-      // Only emit if content SHA-256 hash actually changed since the previous scan
       if (prevKnownHash === currentHash) {
         continue;
       }
@@ -839,16 +832,12 @@ export class LiveChangeWatcher {
     const visitedRealDirs = new Set<string>();
     const realRoot = resolveRealRoot(this.rootDir);
 
-    // Seed rootDir first when watching root so root-pointing symlinks in subdirectories
-    // are deduplicated by canonical realpath before any subdirectory recursion.
     const shouldWatchRootDirectly =
       existsSync(this.rootDir) &&
       (this.watchPaths.length === 0 || this.watchPaths.some((p) => p === '' || p === '.'));
     if (shouldWatchRootDirectly) {
       dirs.add(this.rootDir);
     }
-    // Always seed realRoot in visitedRealDirs before recursing subdirectories so a symlink
-    // pointing back to rootDir is never watched a second time.
     visitedRealDirs.add(realRoot);
 
     const collectRootChildDirs = (ignoredDirNames: ReadonlySet<string>): void => {
@@ -875,9 +864,7 @@ export class LiveChangeWatcher {
               ignoredDirNames,
             );
           }
-        } catch {
-          // Ignore transient entries
-        }
+        } catch {}
       }
     };
 
@@ -903,8 +890,6 @@ export class LiveChangeWatcher {
       const dirRel = normalizeRelPath(path.relative(this.rootDir, dir));
       if (dirRel.startsWith('..')) continue;
       if (dirRel.length > 0) {
-        // Also discover newly created subdirectories under watched parent directories
-        // even when options.watchPaths was omitted and only trackedRelativePaths was supplied.
         safeCollectDirs(this.rootDir, dirRel, dirs, visitedRealDirs, realRoot, this.maxWatchedDirs);
       } else {
         dirs.add(this.rootDir);
@@ -930,9 +915,7 @@ export class LiveChangeWatcher {
         if (!this.running) return;
         try {
           this.scanOnce('fs-watch');
-        } catch {
-          // Ignore transient filesystem errors during debounced fs.watch scan
-        }
+        } catch {}
       },
       Math.max(0, this.debounceMs),
     );
@@ -941,14 +924,11 @@ export class LiveChangeWatcher {
   private syncDirectoryWatchers(): void {
     if (!this.running || !this.useFsWatch) return;
 
-    // Tear down watchers for directories that no longer exist
     for (const [watchedDir, watcher] of [...this.watchers.entries()]) {
       if (!existsSync(watchedDir)) {
         try {
           watcher.close();
-        } catch {
-          // Ignore already-closed watchers
-        }
+        } catch {}
         this.watchers.delete(watchedDir);
       }
     }
@@ -989,7 +969,6 @@ export class LiveChangeWatcher {
               if (entryExists) {
                 const containedRealPath = resolveContainedRealPath(realRoot, fullPath);
                 if (!containedRealPath) {
-                  // Carbon R6 D7: Reject escaping/dangling file or directory symlinks in fs.watch
                   return;
                 }
                 try {
@@ -1001,27 +980,19 @@ export class LiveChangeWatcher {
                       this.trackedPaths.add(rel);
                     }
                   } else if (st.isDirectory() && containedRealPath !== realRoot) {
-                    // Never add directories to trackedPaths (would cause EISDIR on file read);
-                    // record discovered subdir, collect any files inside, and attach child watchers cleanly.
                     this.discoveredWatchDirs.add(rel);
                     safeCollectFiles(this.rootDir, rel, this.trackedPaths);
                     this.syncDirectoryWatchers();
                   }
-                } catch {
-                  // Entry may have been deleted/renamed transiently; scanOnce handles deletions
-                }
+                } catch {}
               }
             }
           }
           this.scheduleDebouncedScan();
         });
-        watcher.on('error', () => {
-          // Gracefully ignore transient watcher errors during directory teardown
-        });
+        watcher.on('error', () => {});
         this.watchers.set(dir, watcher);
-      } catch {
-        // Directory unavailable for fs.watch; fallback polling / scanOnce remains active
-      }
+      } catch {}
     }
   }
 
@@ -1034,8 +1005,6 @@ export class LiveChangeWatcher {
     if (!this.baselineInitialized) {
       this.captureBaseline();
     } else if (!this.includeGitDiff || !existsSync(path.join(this.rootDir, '.git'))) {
-      // Seed hashes for any pre-existing non-git files discovered before start()
-      // so editing them emits 'modified' instead of 'added'.
       const missingPaths = [...this.trackedPaths].filter(
         (rel) => !Object.prototype.hasOwnProperty.call(this.previousFileHashes, rel),
       );
@@ -1057,9 +1026,7 @@ export class LiveChangeWatcher {
         if (!this.running) return;
         try {
           this.scanOnce('poll');
-        } catch {
-          // Ignore transient filesystem errors during poll scan
-        }
+        } catch {}
       }, this.pollIntervalMs);
     }
 
@@ -1079,9 +1046,7 @@ export class LiveChangeWatcher {
     for (const watcher of this.watchers.values()) {
       try {
         watcher.close();
-      } catch {
-        // Ignore already-closed watchers
-      }
+      } catch {}
     }
     this.watchers.clear();
     return this.getStatus();

@@ -9,7 +9,6 @@ import {
   slugify,
 } from './types.js';
 
-/** Counts badges, allowing one status badge per table body row. */
 export function countBadgesBeyondRowStatus(html: string, badge: RegExp): number {
   const rest = html.replace(/<tbody\b[^>]*>[\s\S]*?<\/tbody>/gi, (tbody) =>
     tbody.replace(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi, (row) => row.replace(badge, '')),
@@ -502,8 +501,6 @@ export function selectArchetypesForDomain(
   return ['press', 'ledger', 'instrument'];
 }
 
-// --- WCAG 2.2 Accessible Color Solver ---
-
 interface HslColor {
   h: number;
   s: number;
@@ -851,7 +848,6 @@ export function solveAccessibleColorPair(input: SolveAccessibleColorPairInput): 
   } else if (lighter) {
     chosenHex = lighter.hex;
   } else {
-    // Neither pure black nor pure white with preserved hue reached targetRatio (e.g., mid-gray fixed color with 7.0 AAA).
     const blackRaw = calculateRawContrastRatio('#000000', fixed) ?? 1;
     const whiteRaw = calculateRawContrastRatio('#FFFFFF', fixed) ?? 1;
     chosenHex = blackRaw >= whiteRaw ? '#000000' : '#FFFFFF';
@@ -875,8 +871,6 @@ export function solveAccessibleColorPair(input: SolveAccessibleColorPairInput): 
     adjusted: finalFg !== fg || finalBg !== bg,
   };
 }
-
-// --- Tailwind v4 + shadcn/ui Single-Source Token & Registry Emitters ---
 
 function readSpecToken(spec: DesignSystemSpec, names: string[], fallback: string): string {
   for (const name of names) {
@@ -1232,8 +1226,6 @@ export function generateShadcnRegistryManifest(
   };
 }
 
-// --- DESIGN.md Direction Protocol ---
-
 export interface GenerateDesignMdInput {
   spec?: DesignSystemSpec;
   brand?: BrandIdentity;
@@ -1407,8 +1399,6 @@ export function validateDesignMd(markdown?: string | null): DesignMdValidationRe
   };
 }
 
-// --- 6-Contract, 67-Check Anti-Slop Auditor ---
-
 export type AntiSlopContractId =
   | 'Direction'
   | 'Structure'
@@ -1431,7 +1421,6 @@ export interface AntiSlopCheckDefinition {
 }
 
 export const ANTI_SLOP_CHECKS: readonly AntiSlopCheckDefinition[] = [
-  // Direction (D01..D12): 5 automated + 7 evidence = 12
   {
     id: 'D01',
     contract: 'Direction',
@@ -1517,7 +1506,6 @@ export const ANTI_SLOP_CHECKS: readonly AntiSlopCheckDefinition[] = [
     severity: 'warning',
   },
 
-  // Structure (S01..S12): 6 automated + 6 evidence = 12
   {
     id: 'S01',
     contract: 'Structure',
@@ -1603,7 +1591,6 @@ export const ANTI_SLOP_CHECKS: readonly AntiSlopCheckDefinition[] = [
     severity: 'warning',
   },
 
-  // Writing (W01..W10): 4 automated + 6 evidence = 10
   {
     id: 'W01',
     contract: 'Writing',
@@ -1676,7 +1663,6 @@ export const ANTI_SLOP_CHECKS: readonly AntiSlopCheckDefinition[] = [
     severity: 'warning',
   },
 
-  // Accessibility (A01..A12): 6 automated + 6 evidence = 12
   {
     id: 'A01',
     contract: 'Accessibility',
@@ -1762,7 +1748,6 @@ export const ANTI_SLOP_CHECKS: readonly AntiSlopCheckDefinition[] = [
     severity: 'error',
   },
 
-  // Motion & Media (M01..M10): 4 automated + 6 evidence = 10
   {
     id: 'M01',
     contract: 'Motion & Media',
@@ -1834,7 +1819,6 @@ export const ANTI_SLOP_CHECKS: readonly AntiSlopCheckDefinition[] = [
     severity: 'warning',
   },
 
-  // Evidence Gate (E01..E11): 0 automated + 11 evidence = 11
   {
     id: 'E01',
     contract: 'Evidence Gate',
@@ -2777,8 +2761,6 @@ export function auditAntiSlop(input: AntiSlopAuditInput): AntiSlopAuditReport {
   return report;
 }
 
-// --- Safe Mechanical Auto-Fixer ---
-
 export interface FixAntiSlopInput {
   html?: string;
   css?: string;
@@ -2846,7 +2828,6 @@ export function fixAntiSlopIssues(input: FixAntiSlopInput): FixAntiSlopResult {
   const nextTokens = structuredClone(originalTokens);
   const plannedChanges: PlannedAntiSlopChange[] = [];
 
-  // 1. Replace generic indigo/violet-pink gradient clichés with solid archetype surface/primary tone
   const replaceSlopGradients = (source: string, target: 'html' | 'css'): string => {
     const match = source.match(SLOP_GRADIENT_REGEX);
     if (!match) return source;
@@ -2863,7 +2844,6 @@ export function fixAntiSlopIssues(input: FixAntiSlopInput): FixAntiSlopResult {
   nextCss = replaceSlopGradients(nextCss, 'css');
   nextHtml = replaceSlopGradients(nextHtml, 'html');
 
-  // 2. Remove decorative floating blur orb CSS/HTML overlays
   const blurCssRegex = /filter\s*:\s*blur\(\s*(?:[3-9]\d|\d{3,})px\s*\)\s*;?/gi;
   if (blurCssRegex.test(nextCss)) {
     plannedChanges.push({
@@ -2888,7 +2868,6 @@ export function fixAntiSlopIssues(input: FixAntiSlopInput): FixAntiSlopResult {
     nextHtml = nextHtml.replace(orbElementRegex, '');
   }
 
-  // 3. Fix failing foreground/background pairs with WCAG 2.2 solver
   if (nextTokens.body) {
     const solved = solveAccessibleColorPair({
       foreground: nextTokens.body.foreground,
@@ -2926,7 +2905,6 @@ export function fixAntiSlopIssues(input: FixAntiSlopInput): FixAntiSlopResult {
     }
   }
 
-  // 4. Append @media (prefers-reduced-motion: reduce) if missing from CSS
   if (nextCss.trim().length > 0 && !/prefers-reduced-motion\s*:\s*reduce/i.test(nextCss)) {
     const reducedBlock =
       '\n@media (prefers-reduced-motion: reduce) {\n  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }\n}\n';
@@ -2940,7 +2918,6 @@ export function fixAntiSlopIssues(input: FixAntiSlopInput): FixAntiSlopResult {
     nextCss = `${nextCss.trimEnd()}${reducedBlock}`;
   }
 
-  // 5. Draft concrete DESIGN.md if missing or invalid
   const mdValidation = validateDesignMd(nextDesignMd);
   if (!mdValidation.valid) {
     const generatedMd = generateDesignMd({
@@ -2991,8 +2968,6 @@ export function fixAntiSlopIssues(input: FixAntiSlopInput): FixAntiSlopResult {
     tokens: shouldApply ? nextTokens : originalTokens,
   };
 }
-
-// --- Principle 5: Skill Install Risk Scanner ---
 
 export type SkillInstallRiskTier = 'low' | 'medium' | 'high';
 

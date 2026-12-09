@@ -136,7 +136,6 @@ function sanitizeGuardedBlockBody(body: string): string {
     sanitizedLines.push(line.replace(AUTO_MARKER_INLINE_REGEX, '&lt;!--$1--&gt;'));
   }
 
-  // Prevent an unclosed fence inside replacement text from swallowing the real end marker
   if (activeFence) {
     sanitizedLines.push(activeFence.char.repeat(activeFence.length));
   }
@@ -448,11 +447,6 @@ export function checkConsistency(
   const allNodes = store.listNodes();
   const changedSet = new Set<GraphUrn>(options?.changedSourceUrns ?? []);
 
-  // 1. Check Documentation nodes for:
-  //    - documented_not_implemented
-  //    - doc_references_deleted_api
-  //    - stale_media_or_guide
-  //    - human review flags when referenced sources changed
   for (const docNode of allNodes.filter((n) => n.kind === 'Documentation')) {
     const docEdges = store.getOutgoingEdges(docNode.id);
     const changedTargets: GraphUrn[] = [];
@@ -543,7 +537,6 @@ export function checkConsistency(
     }
   }
 
-  // 2. Implemented but not documented
   for (const implNode of allNodes.filter((n) => IMPLEMENTATION_KINDS.has(n.kind))) {
     if (implNode.metadata?.['deleted'] === true || implNode.metadata?.['internalOnly'] === true) {
       continue;
@@ -561,7 +554,6 @@ export function checkConsistency(
     }
   }
 
-  // 3. Orphan tests without requirement or decision link
   for (const testNode of allNodes.filter((n) => n.kind === 'TestCase')) {
     const linkedRequirement = hasReachableRequirementOrDecision(store, testNode.id, 4);
     if (!linkedRequirement) {
@@ -574,7 +566,6 @@ export function checkConsistency(
     }
   }
 
-  // 4. Stale or failed verification evidence
   for (const evNode of allNodes.filter((n) => n.kind === 'VerificationEvidence')) {
     if (evNode.status === 'failed') {
       pushIssue(

@@ -380,7 +380,6 @@ describe('ChangeDetector (Q53) and ImpactEngine (Q54)', () => {
     expect(renameEvent.targetUrns).toEqual(
       [primaryColor, renamedDestNode].sort((a, b) => a.localeCompare(b)),
     );
-    // Downstream impact reaches button via oldPath's primaryColor URN
     const impact = analyzeImpact(store, renameEvent.targetUrns);
     expect(impact.affectedComponents).toContain(button);
 
@@ -416,10 +415,10 @@ describe('ChangeDetector (Q53) and ImpactEngine (Q54)', () => {
     const local = {
       capturedAt: '2026-12-06T11:00:00Z',
       fileHashes: {
-        'tokens/color.json': 'hash-local-color', // local-only change
-        'docs/color-guide.md': 'hash-base-guide', // unchanged locally
-        'tokens/shared.json': 'hash-local-shared', // bidirectional conflict!
-        'tokens/converged.json': 'hash-same-v2', // same change on both sides
+        'tokens/color.json': 'hash-local-color',
+        'docs/color-guide.md': 'hash-base-guide',
+        'tokens/shared.json': 'hash-local-shared',
+        'tokens/converged.json': 'hash-same-v2',
       },
       nodeFingerprints: {},
       externalVersions: {},
@@ -431,21 +430,20 @@ describe('ChangeDetector (Q53) and ImpactEngine (Q54)', () => {
     const remote = {
       capturedAt: '2026-12-06T11:30:00Z',
       fileHashes: {
-        'tokens/color.json': 'hash-base-color', // unchanged remotely
-        'docs/color-guide.md': 'hash-remote-guide', // remote-only change
-        'tokens/shared.json': 'hash-remote-shared', // bidirectional conflict!
-        'tokens/converged.json': 'hash-same-v2', // same change on both sides
+        'tokens/color.json': 'hash-base-color',
+        'docs/color-guide.md': 'hash-remote-guide',
+        'tokens/shared.json': 'hash-remote-shared',
+        'tokens/converged.json': 'hash-same-v2',
       },
       nodeFingerprints: {},
       externalVersions: {},
       remoteRevisions: {
-        'figma:file-brand-1': 'rev-2', // remote Figma revision update
+        'figma:file-brand-1': 'rev-2',
       },
     };
 
     const report = new ChangeDetector().reconcileOfflineSnapshots(base, local, remote, { store });
 
-    // Only tokens/shared.json is a true bidirectional conflict
     expect(report.conflicts.map((c) => c.target)).toEqual(['tokens/shared.json']);
     expect(report.conflicts[0]?.status).toBe('conflict');
 
@@ -456,7 +454,6 @@ describe('ChangeDetector (Q53) and ImpactEngine (Q54)', () => {
     const converged = report.divergedTargets.find((d) => d.target === 'tokens/converged.json');
     expect(converged?.status).toBe('synced');
 
-    // Remote Figma revision event resolves targetUrns and feeds analyzeImpact
     const figmaDiv = report.divergedTargets.find((d) => d.target === 'figma:file-brand-1');
     expect(figmaDiv?.status).toBe('remote_only');
     expect(figmaDiv?.targetUrns).toEqual([primaryColor]);
@@ -591,16 +588,12 @@ describe('ChangeDetector (Q53) and ImpactEngine (Q54)', () => {
       { source: evUrn, relation: 'verifies', target: baseToken },
     ]);
 
-    // Project origin change must NOT report local design-system nodes (baseToken, localButton) as external systems,
-    // and MUST deduplicate consumer-app (spec + button -> single distinct system)
     const projectImpact = analyzeImpact(store, [req]);
     expect(projectImpact.affectedExternalSystems).toEqual([extAdminSpec, extAppSpec]);
 
-    // Local change inside consumer-app itself must NOT treat consumer-app as an external system
     const localExtImpact = analyzeImpact(store, [extAppSpec]);
     expect(localExtImpact.affectedExternalSystems).toEqual([]);
 
-    // Invalidate then supersede upon re-verification
     invalidateEvidence(store, [baseToken], { reason: 'Token updated' });
     expect(store.getIncomingEdges(evUrn, 'invalidates')).toHaveLength(1);
 
@@ -611,7 +604,6 @@ describe('ChangeDetector (Q53) and ImpactEngine (Q54)', () => {
     expect(supersededEdges).toHaveLength(1);
     expect(supersededEdges[0]?.metadata?.['superseded']).toBe(true);
 
-    // Even if direct verifies edge is removed, superseded invalidates edge must not propagate impact
     store.removeEdge(store.getOutgoingEdges(evUrn, 'verifies')[0]!.id);
     const postSupersedeImpact = analyzeImpact(store, [baseToken]);
     expect(postSupersedeImpact.affectedEvidence).not.toContain(evUrn);

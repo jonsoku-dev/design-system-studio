@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Writes the tool reference from the MCP server itself. Run `pnpm run build` in the repository root first.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,7 +10,6 @@ const tools = server.listTools();
 await server.close();
 rmSync(workspaceRoot, { recursive: true, force: true });
 
-// The source cites internal decision IDs such as (Q30) or "Q62 ApprovalReports".
 const text = (value) =>
   value
     .replace(/ \((?:[PQ]\d+[-/–, ]*)+\)/g, '')

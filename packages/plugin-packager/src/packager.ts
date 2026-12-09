@@ -58,7 +58,6 @@ function collectPluginArchiveEntries(
     throw new Error(`Plugin source directory missing: ${pluginSrcDir}`);
   }
 
-  // 1. All files from plugins/<host>/ (manifests, .mcp.json, skills/**, README.md, INSTALL_*.ko.md, icons)
   for (const absFile of walkDirFiles(pluginSrcDir)) {
     const rel = toPosixRelative(pluginSrcDir, absFile);
     entries.push({
@@ -67,7 +66,6 @@ function collectPluginArchiveEntries(
     });
   }
 
-  // 2. Self-contained bundled ESM runtime files
   for (const artifact of bundledArtifacts) {
     entries.push({
       archivePath: artifact.relativePath,
@@ -78,7 +76,6 @@ function collectPluginArchiveEntries(
     });
   }
 
-  // 3. Published versioned knowledge catalog (runtime/knowledge/v1.0.0/*)
   const knowledgeDir = path.join(workspaceRoot, 'knowledge', `v${KNOWLEDGE_VERSION}`);
   if (!existsSync(knowledgeDir)) {
     throw new Error(`Published knowledge directory missing: ${knowledgeDir}`);
@@ -91,7 +88,6 @@ function collectPluginArchiveEntries(
     });
   }
 
-  // 4. Root LICENSE and VERSION files
   const licensePath = path.join(workspaceRoot, 'LICENSE');
   if (!existsSync(licensePath)) {
     throw new Error(`Root LICENSE file missing: ${licensePath}`);
@@ -288,11 +284,6 @@ function buildBothHostsOnce(
   return out;
 }
 
-/**
- * Builds reproducible Claude & Codex plugin distribution archives, verifies
- * dual-build byte-identical SHA-256 reproducibility and zero archive leaks,
- * and emits CHECKSUMS.sha256, RELEASE_MANIFEST.json, and INSTALL_GUIDE.ko.md.
- */
 export async function buildReleaseArtifacts(
   options: BuildReleaseOptions,
 ): Promise<BuildReleaseResult> {
@@ -310,11 +301,9 @@ export async function buildReleaseArtifacts(
 
   mkdirSync(outputDir, { recursive: true });
 
-  // Pass 1: Bundle runtimes and build final archives into outputDir
   const bundlePass1 = await bundlePluginRuntimes({ workspaceRoot });
   const pass1 = buildBothHostsOnce(workspaceRoot, version, outputDir, bundlePass1.artifacts);
 
-  // Pass 2 (Reproducibility Proof): Re-bundle & rebuild in isolated temp directory and verify identical SHA-256
   const reproducibilityMatch: Record<PluginTargetHost, boolean> = {
     claude: true,
     codex: true,
@@ -340,7 +329,6 @@ export async function buildReleaseArtifacts(
     }
   }
 
-  // Leak scan both final archives directly from their .zip bytes
   const archives = {} as Record<PluginTargetHost, PackagedArchiveRecord>;
   const checksumLines: string[] = [];
 

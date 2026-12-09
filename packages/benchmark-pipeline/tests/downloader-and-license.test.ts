@@ -213,7 +213,6 @@ describe('downloader path containment & git strategies', () => {
       defaultGitRunner(['config', '--get', 'submodule.recurse'], { cwd: repoDir }).stdout,
     ).toBe('false');
 
-    // Run cloneBenchmarkRepo against the existing repo using the real defaultGitRunner
     const outcome = cloneBenchmarkRepo(SAMPLE_TARGET, { workspaceRoot: root });
     expect(outcome.entry.status).toBe('cloned');
     expect(outcome.entry.cloneStrategy).toBe('existing');
@@ -225,7 +224,6 @@ describe('license inspector', () => {
   it('classifies MIT, Apache-2.0 (with NOTICE copyright), and BSD-3-Clause as redistributable-knowledge-only', () => {
     const root = createTempDir();
 
-    // MIT repo
     const mitDir = path.join(root, 'mit-repo');
     mkdirSync(mitDir, { recursive: true });
     writeFileSync(
@@ -244,7 +242,6 @@ describe('license inspector', () => {
     expect(mitRes.guardRules.allowSourceCodeCopy).toBe(false);
     expect(mitRes.guardRules.allowAbstractKnowledgePublication).toBe(true);
 
-    // Apache-2.0 repo with NOTICE file
     const apacheDir = path.join(root, 'apache-repo');
     mkdirSync(apacheDir, { recursive: true });
     writeFileSync(
@@ -258,14 +255,12 @@ describe('license inspector', () => {
     expect(apacheRes.redistributionAllowed).toBe(true);
     expect(apacheRes.copyrightNotice).toBe('Copyright 2025 Example Apache Corp');
 
-    // Unknown / missing license treated strictly as restricted
     const emptyDir = path.join(root, 'empty-repo');
     mkdirSync(emptyDir, { recursive: true });
     const unknownRes = inspectRepoLicense(SAMPLE_TARGET, emptyDir);
     expect(unknownRes.classification).toBe('unknown-restricted');
     expect(unknownRes.redistributionAllowed).toBe(false);
 
-    // GPL license treated as restricted
     expect(detectLicenseFromText('GNU GENERAL PUBLIC LICENSE Version 3')?.permissive).toBe(false);
   });
 
@@ -299,7 +294,6 @@ describe('license inspector', () => {
     expect(evaluateSpdxExpression('Apache-2.0 WITH LLVM-exception')?.permissive).toBe(true);
     expect(evaluateSpdxExpression('MIT AND (BSD-3-Clause OR CC-BY-NC-4.0)')?.permissive).toBe(true);
 
-    // Even when root LICENSE has MIT text, root package.json declaring MIT AND CC-BY-NC-4.0 MUST fail closed
     const root = createTempDir();
     const mixedDir = path.join(root, 'mixed-spdx');
     mkdirSync(mixedDir, { recursive: true });
@@ -320,7 +314,6 @@ describe('license inspector', () => {
   it('inspects all analyzed packages/*/package.json manifests and flags non-permissive sub-packages', () => {
     const root = createTempDir();
 
-    // Monorepo where alphabetical first package is MIT, but a later package is non-permissive
     const monoDir = path.join(root, 'mono-restricted');
     mkdirSync(path.join(monoDir, 'packages', 'aaa-core'), { recursive: true });
     mkdirSync(path.join(monoDir, 'packages', 'zzz-enterprise'), { recursive: true });
@@ -350,7 +343,6 @@ describe('license inspector', () => {
       ),
     ).toBe(true);
 
-    // Monorepo where all sub-packages are permissive and root LICENSE is verbatim MIT succeeds
     const cleanMonoDir = path.join(root, 'mono-clean');
     mkdirSync(path.join(cleanMonoDir, 'packages', 'aaa-core'), { recursive: true });
     mkdirSync(path.join(cleanMonoDir, 'packages', 'zzz-utils'), { recursive: true });
@@ -398,7 +390,6 @@ SOFTWARE.
   });
 
   it('triages MIT + Commons Clause, GPL-3.0, split-license, proprietary-pro, credit-metered, clean MIT, and unverified fail-closed', () => {
-    // 1. MIT + Commons Clause MUST NOT be classified as permissive MIT!
     const commonsText = `
       MIT License
       Permission is hereby granted, free of charge, without restriction...
@@ -418,7 +409,6 @@ SOFTWARE.
     expect(commonsTriage.commercialSaaSAllowed).toBe(false);
     expect(commonsTriage.selfHostedKitResaleAllowed).toBe(false);
 
-    // 2. Copyleft GPL-3.0
     const gplTriage = triageLicenseCompliance({
       name: 'BlenderScriptKit',
       licenseText: 'GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007',
@@ -427,7 +417,6 @@ SOFTWARE.
     expect(gplTriage.category).toBe('copyleft-gpl');
     expect(gplTriage.redistributionAllowed).toBe(false);
 
-    // 3. Split license (MIT code + restricted sounds/assets/brand)
     const splitText = `
       MIT License
       Code is licensed under MIT, however bundled sounds and brand assets are restricted and all rights reserved.
@@ -442,7 +431,6 @@ SOFTWARE.
     expect(splitTriage.redistributionAllowed).toBe(false);
     expect(splitTriage.selfHostedKitResaleAllowed).toBe(false);
 
-    // 4. Proprietary Pro tier
     const proTriage = triageLicenseCompliance({
       name: 'FancyProBlocks',
       readmeText: 'Includes Pro tier blocks — commercial license required for production use.',
@@ -450,7 +438,6 @@ SOFTWARE.
     expect(proTriage.category).toBe('proprietary-pro');
     expect(proTriage.redistributionAllowed).toBe(false);
 
-    // 5. Hosted credit-metered dependency
     const creditTriage = triageLicenseCompliance({
       name: 'CloudGenUI',
       pricingNotes: 'Hosted API requires paid credits per generation (credit-metered billing).',
@@ -459,7 +446,6 @@ SOFTWARE.
     expect(creditTriage.creditDependency).toBe(true);
     expect(creditTriage.redistributionAllowed).toBe(false);
 
-    // 6. Clean MIT with full license text obtained
     const mitTriage = triageLicenseCompliance({
       name: 'CleanPrimitive',
       licenseText:
@@ -472,7 +458,6 @@ SOFTWARE.
     expect(mitTriage.selfHostedKitResaleAllowed).toBe(true);
     expect(mitTriage.creditDependency).toBe(false);
 
-    // 7. Missing license full text fails closed as unverified even if licenseField says MIT
     const unverifiedTriage = triageLicenseCompliance({
       name: 'MissingLicenseFileKit',
       licenseField: 'MIT',
@@ -481,7 +466,6 @@ SOFTWARE.
     expect(unverifiedTriage.redistributionAllowed).toBe(false);
     expect(unverifiedTriage.warnings.length).toBeGreaterThan(0);
 
-    // Repo inspection with split license text reports split-license-restricted-assets
     const root = createTempDir();
     const splitDir = path.join(root, 'split-repo');
     mkdirSync(splitDir, { recursive: true });
@@ -492,7 +476,6 @@ SOFTWARE.
   });
 
   it('H4 regression: fails closed on modified MIT (NON-COMMERCIAL rider) and MIT WITH Commons-Clause', () => {
-    // 1. Modified MIT text with NON-COMMERCIAL rider MUST NOT be permissive
     const nonCommercialMitText = `
       MIT License
 
@@ -527,12 +510,10 @@ SOFTWARE.
     expect(readmeNcTriage.commercialSaaSAllowed).toBe(false);
     expect(readmeNcTriage.selfHostedKitResaleAllowed).toBe(false);
 
-    // 2. SPDX expression MIT WITH Commons-Clause MUST fail closed
     const commonsSpdx = evaluateSpdxExpression('MIT WITH Commons-Clause');
     expect(commonsSpdx?.permissive).toBe(false);
     expect(evaluateSpdxExpression('MIT WITH Non-Commercial')?.permissive).toBe(false);
 
-    // 3. inspectRepoLicense fails closed on BOTH repos
     const root = createTempDir();
 
     const ncRepoDir = path.join(root, 'mit-non-commercial');
@@ -651,7 +632,6 @@ SOFTWARE.
       expect(inspected.classification).toBe('restricted-reference-only');
     }
 
-    // Standard verbatim permissive licenses (including Apache-2.0 and BSD-3 endorse clause) MUST remain permissive
     const apacheText =
       'Apache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/LICENSE-2.0\nYou may not use this file except in compliance with the License.\n';
     const bsd3Text =
@@ -697,7 +677,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`;
 
-    // Verbatim full MIT, BSD-2, BSD-3, ISC, and Apache-2.0 remain permissive
     expect(detectLicenseFromText(fullMit)?.permissive).toBe(true);
     expect(
       detectLicenseFromText(
@@ -710,7 +689,6 @@ SOFTWARE.`;
       )?.permissive,
     ).toBe(true);
 
-    // (a) Compound SPDX AND with non-permissive license MUST NEVER become split-license with commercialSaaSAllowed=true
     const compoundCases = [
       'MIT AND BUSL-1.1',
       'MIT AND SSPL-1.0',
@@ -737,7 +715,6 @@ SOFTWARE.`;
       );
     }
 
-    // (b) Specific R6 riders + completely novel unknown extra clauses at start OR end MUST fail closed
     const r6Riders = [
       'The components may not be redistributed as part of a UI kit or component library.',
       'You may not use this Software to build a product that competes with Acme.',
@@ -765,7 +742,6 @@ SOFTWARE.`;
       }
     }
 
-    // Unknown extra clause specifically yields restricted-modified-license classification
     const novelModified = `${fullMit}\n\nAddendum: Distribution requires monthly written approval from Example Legal.\n`;
     const novelDetected = detectLicenseFromText(novelModified);
     expect(novelDetected?.permissive).toBe(false);
@@ -783,7 +759,6 @@ SOFTWARE.`;
     expect(novelInspected.classification).toBe('restricted-modified-license');
     expect(novelInspected.redistributionAllowed).toBe(false);
 
-    // (c) Riders / Commons Clause / unknown extra clauses AFTER 12,000 characters MUST NOT be ignored
     const padding = `\n${' '.repeat(13000)}\n`;
     const lateCommons = `${fullMit}${padding}"Commons Clause" License Condition v1.0: The Software itself may not be sold.\n`;
     const lateRider = `${fullMit}${padding}You may not use this Software to build a product that competes with Acme.\n`;
@@ -802,7 +777,6 @@ SOFTWARE.`;
       expect(triaged.selfHostedKitResaleAllowed).toBe(false);
     }
 
-    // Late rider past 12,000 chars in README.md inspected by inspectRepoLicense MUST also fail closed
     const lateReadmeRepo = path.join(root, 'late-readme-rider');
     mkdirSync(lateReadmeRepo, { recursive: true });
     writeFileSync(path.join(lateReadmeRepo, 'LICENSE'), fullMit, 'utf8');
@@ -817,7 +791,6 @@ SOFTWARE.`;
   });
 
   it('Carbon R6 D1 regression: enforces strict SPDX WITH exception allowlist in evaluateSpdxExpression, triageLicenseCompliance, and inspectRepoLicense', () => {
-    // Allowlisted permissive exception remains permissive
     const allowedSpdx = evaluateSpdxExpression('Apache-2.0 WITH LLVM-exception');
     expect(allowedSpdx?.permissive).toBe(true);
 
@@ -855,7 +828,6 @@ SOFTWARE.`;
     expect(allowedTriage.commercialSaaSAllowed).toBe(true);
     expect(allowedTriage.selfHostedKitResaleAllowed).toBe(true);
 
-    // Unlisted WITH exceptions MUST fail closed in all three inspection paths
     const root = createTempDir();
     for (const expr of ['MIT WITH BSL-1.1', 'MIT WITH Evaluation-Only']) {
       const spdx = evaluateSpdxExpression(expr);
@@ -928,7 +900,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`;
 
-    // 1. Custom "you may not copy" LICENSE + package.json "license": "MIT" MUST fail closed
     const customDir = path.join(root, 'custom-license');
     mkdirSync(customDir, { recursive: true });
     writeFileSync(
@@ -946,7 +917,6 @@ SOFTWARE.`;
     expect(customRes.classification).toBe('unknown-restricted');
     expect(customRes.spdxId).toBe('CUSTOM-UNVERIFIED');
 
-    // 2. Empty LICENSE + package.json "license": "MIT" MUST fail closed
     const emptyLicDir = path.join(root, 'empty-license');
     mkdirSync(emptyLicDir, { recursive: true });
     writeFileSync(path.join(emptyLicDir, 'LICENSE'), '   \n\t  ', 'utf8');
@@ -960,7 +930,6 @@ SOFTWARE.`;
     expect(emptyLicRes.classification).toBe('unknown-restricted');
     expect(emptyLicRes.spdxId).toBe('CUSTOM-UNVERIFIED');
 
-    // 3. package.json-only "MIT" with ZERO license text files MUST fail closed
     const pkgOnlyDir = path.join(root, 'pkg-only-mit');
     mkdirSync(pkgOnlyDir, { recursive: true });
     writeFileSync(
@@ -973,7 +942,6 @@ SOFTWARE.`;
     expect(pkgOnlyRes.classification).toBe('unknown-restricted');
     expect(pkgOnlyRes.licenseFilesFound).toHaveLength(0);
 
-    // 4. LICENSE-BUSL (even alongside canonical LICENSE-MIT) MUST be discovered and fail closed
     const buslDir = path.join(root, 'busl-repo');
     mkdirSync(buslDir, { recursive: true });
     writeFileSync(path.join(buslDir, 'LICENSE-MIT'), canonicalMit, 'utf8');
@@ -1019,7 +987,6 @@ SOFTWARE.`;
     const buslText =
       'Business Source License 1.1\nAdditional Use Grant: Production use requires a commercial license.\n';
 
-    // 1. Root canonical MIT LICENSE + symlinked LICENSE-BUSL -> redistributionAllowed: false
     const symlinkBuslDir = path.join(root, 'symlink-busl');
     mkdirSync(path.join(symlinkBuslDir, 'legal'), { recursive: true });
     writeFileSync(path.join(symlinkBuslDir, 'LICENSE'), canonicalMit, 'utf8');
@@ -1033,7 +1000,6 @@ SOFTWARE.`;
     expect(symlinkBuslRes.licenseFilesFound).toContain('LICENSE-BUSL');
     expect(symlinkBuslRes.redistributionAllowed).toBe(false);
 
-    // 2. Root canonical MIT LICENSE + dangling symlink LICENSE-EXTRA -> redistributionAllowed: false
     const danglingDir = path.join(root, 'dangling-symlink');
     mkdirSync(danglingDir, { recursive: true });
     writeFileSync(path.join(danglingDir, 'LICENSE'), canonicalMit, 'utf8');
@@ -1046,7 +1012,6 @@ SOFTWARE.`;
     expect(danglingRes.redistributionAllowed).toBe(false);
     expect(danglingRes.spdxId).toBe('CUSTOM-UNVERIFIED');
 
-    // 3. Root canonical MIT LICENSE + LICENSES/BUSL-1.1.txt -> redistributionAllowed: false
     const licensesDirRepo = path.join(root, 'licenses-dir-busl');
     mkdirSync(path.join(licensesDirRepo, 'LICENSES'), { recursive: true });
     writeFileSync(path.join(licensesDirRepo, 'LICENSE'), canonicalMit, 'utf8');
@@ -1055,7 +1020,6 @@ SOFTWARE.`;
     expect(licensesDirRes.licenseFilesFound).toContain('LICENSES/BUSL-1.1.txt');
     expect(licensesDirRes.redistributionAllowed).toBe(false);
 
-    // 4. Root canonical MIT LICENSE + packages/ee/LICENSE with BUSL-1.1 -> redistributionAllowed: false
     const nestedBuslDir = path.join(root, 'nested-ee-busl');
     mkdirSync(path.join(nestedBuslDir, 'packages', 'ee'), { recursive: true });
     writeFileSync(path.join(nestedBuslDir, 'LICENSE'), canonicalMit, 'utf8');
@@ -1064,7 +1028,6 @@ SOFTWARE.`;
     expect(nestedBuslRes.licenseFilesFound).toContain('packages/ee/LICENSE');
     expect(nestedBuslRes.redistributionAllowed).toBe(false);
 
-    // 5. Root canonical MIT LICENSE + packages/ui/LICENSE with canonical MIT -> redistributionAllowed: true
     const nestedMitDir = path.join(root, 'nested-ui-mit');
     mkdirSync(path.join(nestedMitDir, 'packages', 'ui'), { recursive: true });
     writeFileSync(path.join(nestedMitDir, 'LICENSE'), canonicalMit, 'utf8');
@@ -1158,7 +1121,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`;
 
-    // 1. Escaping symlink packages/ee/package.json -> outside MIT package.json MUST still fail closed
     const outsidePkg = path.join(outsideDir, 'outside-package.json');
     writeFileSync(outsidePkg, JSON.stringify({ name: '@outside/pkg', license: 'MIT' }), 'utf8');
 
@@ -1173,7 +1135,6 @@ SOFTWARE.`;
       true,
     );
 
-    // 2. Dangling symlink packages/ee/package.json -> nonexistent target MUST fail closed
     const danglingRepo = path.join(root, 'dangling-subpkg-manifest');
     mkdirSync(path.join(danglingRepo, 'packages', 'ee'), { recursive: true });
     writeFileSync(path.join(danglingRepo, 'LICENSE'), canonicalMit, 'utf8');

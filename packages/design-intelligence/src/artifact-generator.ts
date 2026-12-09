@@ -2636,7 +2636,6 @@ export function generateDesignSystemBundle(
     writtenFiles,
   );
 
-  // Components + barrel index + genuinely distinct distribution-mode deliverables
   const exportLines: string[] = [];
   const emittedComponents = components.slice(0, Math.min(components.length, 24));
   for (const comp of emittedComponents) {
@@ -2772,7 +2771,6 @@ ${emittedComponents.map((c) => `- \`components/${c.name}.tsx\` — ${c.descripti
     );
   }
 
-  // Docs site + platform adapter
   writeTextFile(
     canonicalOutputDir,
     path.join(outputDir, 'docs-site', 'index.html'),
@@ -2798,7 +2796,6 @@ ${emittedComponents.map((c) => `- \`components/${c.name}.tsx\` — ${c.descripti
     writtenFiles,
   );
 
-  // Service example screens
   writeTextFile(
     canonicalOutputDir,
     path.join(outputDir, 'examples', 'desktop.html'),
@@ -2864,7 +2861,6 @@ export function extractFromCodebase(projectDir: string): ExtractedCodebaseReport
     const content = readFileSync(filePath, 'utf8');
     const rel = path.relative(projectDir, filePath);
 
-    // 1. CSS custom properties
     for (const match of content.matchAll(/(--[a-zA-Z0-9_-]+)\s*:\s*([^;}\n]+);/g)) {
       const varName = match[1]!;
       const value = match[2]!.trim();
@@ -2893,7 +2889,6 @@ export function extractFromCodebase(projectDir: string): ExtractedCodebaseReport
       }
     }
 
-    // 2. Raw hex colors
     for (const match of content.matchAll(/#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b/g)) {
       const hex = match[0].toLowerCase();
       const list = rawHexOccurrences.get(hex) ?? [];
@@ -2901,7 +2896,6 @@ export function extractFromCodebase(projectDir: string): ExtractedCodebaseReport
       rawHexOccurrences.set(hex, list);
     }
 
-    // 3. Border radii
     for (const match of content.matchAll(/border-?radius\s*[:=]\s*['"]?(\d+px)/gi)) {
       const val = match[1]!;
       const list = rawRadiiOccurrences.get(val) ?? [];
@@ -2909,12 +2903,10 @@ export function extractFromCodebase(projectDir: string): ExtractedCodebaseReport
       rawRadiiOccurrences.set(val, list);
     }
 
-    // 4. Font families
     for (const match of content.matchAll(/font-family\s*:\s*([^;}\n]+)/gi)) {
       rawFontFamilies.add(match[1]!.trim());
     }
 
-    // 5. Exported React/UI components
     for (const match of content.matchAll(
       /export\s+(?:default\s+)?(?:function|const)\s+([A-Z][A-Za-z0-9_]*)\b/g,
     )) {
@@ -2934,7 +2926,6 @@ export function extractFromCodebase(projectDir: string): ExtractedCodebaseReport
     }
   }
 
-  // Promote discovered raw hex colors into primitive tokens if not already captured
   let colorIdx = 1;
   for (const [hex, occ] of rawHexOccurrences.entries()) {
     const alreadyExists = [...tokenMap.values()].some((t) => String(t.value).toLowerCase() === hex);
@@ -3027,7 +3018,6 @@ export function auditProjectAgainstSystem(
 
   for (const filePath of files) {
     const rel = path.relative(projectDir, filePath);
-    // Skip generated token definitions themselves
     if (rel.endsWith('tokens.css') || rel.endsWith('tokens.dtcg.json')) continue;
 
     const lines = readFileSync(filePath, 'utf8').split(/\r?\n/);
@@ -3035,7 +3025,6 @@ export function auditProjectAgainstSystem(
       const lineText = lines[i]!;
       const lineNum = i + 1;
 
-      // 1. Raw hex color literal outside var(--dss-...)
       const hexMatches = lineText.match(/#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b/g);
       if (hexMatches && !lineText.includes('--dss-')) {
         for (const hex of hexMatches) {
@@ -3051,7 +3040,6 @@ export function auditProjectAgainstSystem(
         }
       }
 
-      // 2. Hardcoded border-radius literal
       const radiusMatch = lineText.match(/border-?[rR]adius\s*[:=]\s*['"]?(\d+px)/);
       if (radiusMatch && !lineText.includes('var(--dss-radius')) {
         violations.push({
@@ -3064,7 +3052,6 @@ export function auditProjectAgainstSystem(
         });
       }
 
-      // 3. Untokenized inline style with pixel spacing/color
       if (
         /style=\{\{[^}]*(?:padding|margin|background|color)\s*:\s*['"](?!var\(--dss-)/i.test(
           lineText,
@@ -3080,7 +3067,6 @@ export function auditProjectAgainstSystem(
         });
       }
 
-      // 4. Disallowed component duplication
       const dupDecl = lineText.match(/(?:export\s+)?(?:function|const)\s+([A-Z][A-Za-z0-9_]*)\b/);
       if (dupDecl?.[1] && knownComponentNames.has(dupDecl[1])) {
         violations.push({
@@ -3186,7 +3172,6 @@ export function generateMigrationGuide(
       }
     }
 
-    // Variant value removals
     const prevVariants = new Map(prevComp.variants.map((v) => [v.name, new Set(v.values)]));
     for (const nextVar of nextComp.variants) {
       const prevSet = prevVariants.get(nextVar.name);

@@ -175,7 +175,6 @@ export interface TokenizedSearchText {
 export function tokenizeSearchText(text: string): TokenizedSearchText {
   const normalized = text
     .normalize('NFKC')
-    // Split camelCase / PascalCase boundaries before lowercasing
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
     .toLowerCase();
@@ -191,7 +190,6 @@ export function tokenizeSearchText(text: string): TokenizedSearchText {
     orderedPrimary.push(seg);
     primary.add(seg);
 
-    // Generate 2-gram and 3-gram sub-tokens for unspaced CJK compounds (ko/ja) of length >= 4
     if (CJK_RUN_RE.test(seg) && seg.length >= 4) {
       for (let i = 0; i <= seg.length - 2; i += 1) {
         subTokens.add(seg.slice(i, i + 2));
@@ -225,7 +223,6 @@ function findContiguousSequenceIndex(
   return -1;
 }
 
-// Step 1 (Q26): Discover available design systems
 export function discoverSystems(
   index: CommonSpecDiscoveryIndex,
   query: CommonSpecDiscoveryQuery = {},
@@ -233,7 +230,6 @@ export function discoverSystems(
   return index.discover(query);
 }
 
-// Step 2 (Q26): Inspect design principles and boundaries
 export function inspectPrinciples(envelope: CommonSpecEnvelope): PrinciplesSummary {
   const ownershipSummary: Record<string, 'figma' | 'code' | 'shared'> = {};
   if (envelope.spec.propertyOwnership) {
@@ -251,7 +247,6 @@ export function inspectPrinciples(envelope: CommonSpecEnvelope): PrinciplesSumma
   };
 }
 
-// Step 3 (Q26): Search existing components & patterns to avoid duplicate creation
 export function searchExistingComponents(
   spec: DesignSystemSpec,
   query: ComponentSearchQuery,
@@ -300,7 +295,6 @@ export function searchExistingComponents(
       }
     }
 
-    // Check unspaced CJK query sub-tokens against component primary tokens (e.g. "제출버튼" -> "제출", "버튼")
     const matchedQuerySubTokens: string[] = [];
     for (const sub of fullQueryTokens.subTokens) {
       if (compPrimary.has(sub) && !matchedPrimary.includes(sub)) {
@@ -313,7 +307,6 @@ export function searchExistingComponents(
     ];
     if (totalMatchedTerms.length === 0) continue;
 
-    // Count supporting structural/intent matches (terms OUTSIDE the component's bare name/id)
     const supportingPrimaryMatches = matchedPrimary.filter((t) => !identityTokenSet.has(t));
     const supportingSubMatches = matchedQuerySubTokens.filter((t) => !identityTokenSet.has(t));
     const supportingPropMatches = [...requiredPropTokens].filter((t) =>
@@ -324,7 +317,6 @@ export function searchExistingComponents(
       supportingSubMatches.length > 0 ||
       supportingPropMatches.length > 0;
 
-    // Word-boundary exact/phrase matching on component name or id
     const nameMatchIdx = findContiguousSequenceIndex(
       intentTokens.orderedPrimary,
       nameTokens.orderedPrimary,
@@ -362,8 +354,6 @@ export function searchExistingComponents(
 
     let rawScore = 0.55 * recall + 0.35 * jaccard + nameBoost;
 
-    // Penalize compound phrases (e.g., "credit card form", "クレジットカードフォーム")
-    // when only a generic component name matched without supporting intent/structural evidence
     const isMultiTermQuery = intentTokens.orderedPrimary.length >= 2;
     const isUnspacedCompoundQuery =
       intentTokens.orderedPrimary.length === 1 &&
@@ -372,13 +362,10 @@ export function searchExistingComponents(
 
     if (!isExactFullIntentMatch && !hasStructuralSupport) {
       if (isUnspacedCompoundQuery) {
-        // e.g. "クレジットカードフォーム" matching only generic "カード" without supporting terms
         rawScore *= 0.3;
       } else if (isMultiTermQuery && boundaryMatchIdx !== -1 && !isHeadNounMatch) {
-        // e.g. "credit card form" where "card" is a modifier, not the head noun "form"
         rawScore *= 0.35;
       } else if (intentTokens.orderedPrimary.length >= 3) {
-        // 3+ word compound phrase matching only a single bare generic noun with no structural support
         rawScore *= 0.45;
       }
     }
@@ -397,7 +384,6 @@ export function searchExistingComponents(
   return matches.sort((a, b) => b.score - a.score || a.component.id.localeCompare(b.component.id));
 }
 
-// Steps 4 & 5 (Q26): Compose with existing components and allowed design tokens
 export function composeWithAllowedTokens(
   spec: DesignSystemSpec,
   request: CompositionRequest,
@@ -450,7 +436,6 @@ export function composeWithAllowedTokens(
   };
 }
 
-// Step 6 (Q26): Audit for design system violations and duplicate component creation
 export function auditForViolations(
   spec: DesignSystemSpec,
   usage: AiUsageAuditInput,
@@ -548,7 +533,6 @@ export function auditForViolations(
   };
 }
 
-// Q27 Step C: Check whether existing components can be composed to satisfy the missing capability
 export function canComposeFromExisting(
   spec: DesignSystemSpec,
   request: MissingComponentRequest,
@@ -581,7 +565,6 @@ export function canComposeFromExisting(
   };
 }
 
-// Step 7 (Q26 & Q27 C -> D): Try composition first; if insufficient, emit scoped proposal with approval gate
 export function handleMissingComponent(
   spec: DesignSystemSpec,
   request: MissingComponentRequest,

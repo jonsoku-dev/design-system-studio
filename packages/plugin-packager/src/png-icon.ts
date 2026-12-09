@@ -73,10 +73,6 @@ export interface DeterministicIconOptions {
   accent?: 'claude' | 'codex';
 }
 
-/**
- * Generates a deterministic 512x512 RGBA PNG geometric icon for Design System Studio
- * using only Node built-in `node:zlib` (zero external image dependencies).
- */
 export function generateDeterministicPluginIconPng(options: DeterministicIconOptions = {}): Buffer {
   const size = options.size ?? 512;
   const accent = options.accent ?? 'claude';
@@ -91,7 +87,6 @@ export function generateDeterministicPluginIconPng(options: DeterministicIconOpt
   const outerHalf = size * 0.44;
   const outerRadius = size * 0.19;
 
-  // Triple-Graph SSOT geometric nodes
   const nodes: Array<{ x: number; y: number; r: number; fill: [number, number, number] }> = [
     { x: size * 0.34, y: size * 0.35, r: size * 0.085, fill: [248, 250, 252] },
     { x: size * 0.67, y: size * 0.35, r: size * 0.072, fill: [56, 189, 248] },
@@ -128,7 +123,6 @@ export function generateDeterministicPluginIconPng(options: DeterministicIconOpt
         const g = bgTop[1] + (bgBot[1] - bgTop[1]) * t;
         const b = bgTop[2] + (bgBot[2] - bgTop[2]) * t;
 
-        // Soft radial highlight in upper-left
         const distGlow = Math.hypot(x - size * 0.28, y - size * 0.24) / (size * 0.62);
         const glow = Math.max(0, 1 - distGlow) * 0.34;
         pixel = [
@@ -138,7 +132,6 @@ export function generateDeterministicPluginIconPng(options: DeterministicIconOpt
           clampByte(edgeAlpha * 255),
         ];
 
-        // Subtle inner geometric frame border
         const distInnerFrame = roundedRectSignedDistance(
           x + 0.5,
           y + 0.5,
@@ -153,7 +146,6 @@ export function generateDeterministicPluginIconPng(options: DeterministicIconOpt
           pixel = blendPixel(pixel, [226, 232, 240, clampByte(lineCov * 62)]);
         }
 
-        // Subtle token grid lines inside inner frame
         if (distInnerFrame < 0) {
           const gridStep = size / 8;
           const gx = Math.abs(((x + 0.5) % gridStep) - gridStep / 2);
@@ -163,7 +155,6 @@ export function generateDeterministicPluginIconPng(options: DeterministicIconOpt
           }
         }
 
-        // Connecting graph edges
         const strokeHalf = size * 0.017;
         for (const [aIdx, bIdx] of edges) {
           const a = nodes[aIdx]!;
@@ -175,7 +166,6 @@ export function generateDeterministicPluginIconPng(options: DeterministicIconOpt
           }
         }
 
-        // Geometric token/graph nodes with dark ring + crisp fill
         for (const node of nodes) {
           const dNode = Math.hypot(x + 0.5 - node.x, y + 0.5 - node.y);
           const outerRing = node.r + size * 0.018;

@@ -118,13 +118,11 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       return { exitCode: 0, stdout: '+ published', stderr: '' };
     };
 
-    // 1. Default dryRun === true MUST NOT call commandRunner
     const defaultDry = executeNpmPublish(outDir, { commandRunner: mockRunner });
     expect(defaultDry.dryRun).toBe(true);
     expect(defaultDry.published).toBe(false);
     expect(calls).toHaveLength(0);
 
-    // 2. Missing userExplicitlyApproved MUST fail closed
     const noApproval = executeNpmPublish(outDir, {
       dryRun: false,
       approvedBy: 'alice-chen',
@@ -136,7 +134,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(noApproval.blockers.some((b) => /userExplicitlyApproved/i.test(b))).toBe(true);
     expect(calls).toHaveLength(0);
 
-    // 3. AI / automation actors MUST be rejected
     for (const aiActor of ['claude', 'codex', 'antigravity', 'agent', 'bot-ci', 'system']) {
       const rejectedAi = executeNpmPublish(outDir, {
         dryRun: false,
@@ -151,7 +148,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     }
     expect(calls).toHaveLength(0);
 
-    // 4. Missing or mismatched confirmationToken MUST be rejected
     const missingToken = executeNpmPublish(outDir, {
       dryRun: false,
       userExplicitlyApproved: true,
@@ -171,7 +167,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(wrongToken.published).toBe(false);
     expect(calls).toHaveLength(0);
 
-    // 5. Private system defaults to access='restricted' and blocks accidental public publish
     const privateDir = makeTempDir('dss-npm-private-');
     generateDesignSystemBundle(
       { brief: { ...SAMPLE_BRIEF, visibility: 'private' }, distribution: 'package' },
@@ -186,7 +181,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(accidentalPublic.readyToPublish).toBe(false);
     expect(accidentalPublic.blockers.some((b) => /Private\/internal/i.test(b))).toBe(true);
 
-    // 6. Missing DESIGN.md blocks publishing as Draft (no DESIGN.md)
     const noDesignDir = makeTempDir('dss-npm-no-design-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, noDesignDir);
     prepareNpmPackage(noDesignDir);
@@ -195,7 +189,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(draftPlan.readyToPublish).toBe(false);
     expect(draftPlan.blockers.some((b) => /Draft \(no DESIGN\.md\)/i.test(b))).toBe(true);
 
-    // 7. Leaked local machine path or secret blocks publishing
     const leakyDir = makeTempDir('dss-npm-leaky-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, leakyDir);
     prepareNpmPackage(leakyDir);
@@ -209,7 +202,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(leakyPlan.blockers.some((b) => /Local machine path leak/i.test(b))).toBe(true);
     expect(leakyPlan.blockers.some((b) => /Potential secret/i.test(b))).toBe(true);
 
-    // 8. Command runner failure restores private: true safety lock
     const failingRunner: NpmPublishCommandRunner = () => ({
       exitCode: 1,
       stdout: '',
@@ -229,7 +221,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     };
     expect(pkgAfterFail.private).toBe(true);
 
-    // 9. Explicit human approval + matching confirmationToken succeeds via mock runner
     const okExec = executeNpmPublish(outDir, {
       dryRun: false,
       userExplicitlyApproved: true,
@@ -253,13 +244,11 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       '--@ledger-craft:registry=https://registry.npmjs.org/',
     ]);
 
-    // M8: private: true safety lock MUST be re-engaged automatically even after a successful publish
     const pkgAfterSuccess = JSON.parse(readFileSync(path.join(outDir, 'package.json'), 'utf8')) as {
       private: boolean;
     };
     expect(pkgAfterSuccess.private).toBe(true);
 
-    // M8: keepUnlocked: true explicitly keeps private: false when requested
     const okKeepUnlocked = executeNpmPublish(outDir, {
       dryRun: false,
       userExplicitlyApproved: true,
@@ -277,7 +266,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
   });
 
   it('H3 + H4 + M8 regressions: blocks missing/stub dist exports, private visibility overrides, and packageName mismatches', () => {
-    // H3: When neither tsc nor esbuild is resolvable, do NOT emit empty export {}; stubs and mark compiled: false
     const noCompilerDir = makeTempDir('dss-npm-no-compiler-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'source-copy' }, noCompilerDir);
     const unprepared = prepareNpmPackage(noCompilerDir, {
@@ -302,7 +290,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       ),
     ).toBe(true);
 
-    // H3: Manually injecting empty export {}; stubs into dist/ MUST still fail planNpmPublish
     const stubDir = makeTempDir('dss-npm-stub-dist-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, stubDir);
     prepareNpmPackage(stubDir);
@@ -315,7 +302,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       ),
     ).toBe(true);
 
-    // H4: Persisted private spec cannot be silently overridden via options.visibility='public'
     const privateDir = makeTempDir('dss-npm-private-h4-');
     generateDesignSystemBundle(
       { brief: { ...SAMPLE_BRIEF, visibility: 'private' }, distribution: 'package' },
@@ -330,7 +316,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       true,
     );
 
-    // H4: Even if spec/design-system.spec.json is removed, package.json publishConfig.access='restricted' enforces fail-closed private!
     rmSync(path.join(privateDir, 'spec', 'design-system.spec.json'));
     const pkgRestrictedBlocked = planNpmPublish(privateDir, {
       visibility: 'public',
@@ -342,7 +327,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       true,
     );
 
-    // Explicit allowPublicPrivateOverride: true unlocks public access when explicitly requested
     const explicitOverride = planNpmPublish(privateDir, {
       visibility: 'public',
       access: 'public',
@@ -351,7 +335,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(explicitOverride.readyToPublish).toBe(true);
     expect(explicitOverride.access).toBe('public');
 
-    // M8: Mismatched options.packageName vs package.json name pushes a blocker and preserves real manifest name
     const mismatchDir = makeTempDir('dss-npm-mismatch-');
     generateDesignSystemBundle(
       { brief: SAMPLE_BRIEF, distribution: 'package', npmPackageName: '@real-org/real-kit' },
@@ -363,7 +346,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(mismatchPlan.packageName).toBe('@real-org/real-kit');
     expect(mismatchPlan.blockers.some((b) => /Package name mismatch/i.test(b))).toBe(true);
 
-    // Carbon R3 addendum: MACHINE_PATH_REGEX blocks JSON-escaped Windows paths, forward-slash Windows paths, /root/, /private/var/
     const pathLeakPayloads = [
       'C:' + '\\\\' + 'Users' + '\\\\' + 'dev' + '\\\\' + 'proj',
       'c:' + '/' + 'users' + '/' + 'dev' + '/' + 'proj',
@@ -382,7 +364,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
   });
 
   it('H2 regression: scans glob files, omitted files, dist/** leaks, and expanded secret patterns via npm pack --dry-run', () => {
-    // 1. files: ["*"] with secret in root extra file
     const globStarDir = makeTempDir('dss-npm-h2-star-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, globStarDir);
     prepareNpmPackage(globStarDir);
@@ -402,7 +383,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       starPlan.blockers.some((b) => /notes\.txt/i.test(b) && /Potential secret/i.test(b)),
     ).toBe(true);
 
-    // 2. Omitted files field with secret in stray file
     const omittedFilesDir = makeTempDir('dss-npm-h2-omitted-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, omittedFilesDir);
     prepareNpmPackage(omittedFilesDir);
@@ -424,7 +404,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       ),
     ).toBe(true);
 
-    // 3. files: ["dist/**"] with sk-ant-... inside dist/extra.js
     const distGlobDir = makeTempDir('dss-npm-h2-distglob-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, distGlobDir);
     prepareNpmPackage(distGlobDir);
@@ -444,7 +423,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       distGlobPlan.blockers.some((b) => /dist\/extra\.js/i.test(b) && /Potential secret/i.test(b)),
     ).toBe(true);
 
-    // 4. github_pat_, glpat-, and DB_PASSWORD= inside DESIGN.md
     const secretPayloads = [
       `${'github_pat_'}${'11ABCDEF0123456789_abcdef0123456789'}`,
       `${'glpat-'}${'AbCdEf1234567890_-xy'}`,
@@ -475,7 +453,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     };
     expect(firstPkg.publishConfig?.access).toBe('restricted');
 
-    // Re-prepare without visibility option MUST preserve publishConfig.access === 'restricted'
     prepareNpmPackage(dir, {});
     const secondPkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
       publishConfig?: { access?: string };
@@ -491,7 +468,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     const dir = makeTempDir('dss-npm-m4-tsdiag-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, dir);
 
-    // Inject a broken TypeScript file with semantic type error
     writeFileSync(
       path.join(dir, 'components', 'BrokenComponent.tsx'),
       'export const brokenValue: number = "not-a-number";\n',
@@ -523,7 +499,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(pkg.scripts?.['build']).toBe('tsc -p tsconfig.build.json');
     expect(existsSync(path.join(dir, 'node_modules', '.bin', 'tsc'))).toBe(false);
 
-    // Unlock private temporarily to test local npm publish --dry-run (strictly offline, no network publish)
     pkg.private = false;
     writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
 
@@ -572,7 +547,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
   });
 
   it('R5 H2/H3/H4/M2 + M12 boundary regressions: expanded secrets/paths, publishConfig.registry, strict tsc & dist integrity, mandatory expectedConfirmationToken, dotfiles, and lifecycle scripts', () => {
-    // H2 parity: multi-word & unpunctuated model/CI names blocked while human names remain allowed
     for (const nonHuman of [
       'Claude Opus 5.5',
       'Opus 5.5',
@@ -590,7 +564,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       expect(isNonHumanApproverId(human)).toBe(false);
     }
 
-    // H3: Every secret vector & local machine path vector MUST block publishing
     const secretVectors = [
       `STRIPE_SECRET_KEY=${'sk_live_'}${'51AbCdEfGhIjKlMnOpQr'}`,
       `STRIPE_RESTRICTED=${'rk_live_'}${'51ZyXwVuTsRqPoNmLkJi'}`,
@@ -631,7 +604,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       expect(plan.blockers.some((b) => /Local machine path leak/i.test(b))).toBe(true);
     }
 
-    // H3 false-positive guard: CSS custom properties & placeholder docs remain publishable
     const cleanDocDir = makeTempDir('dss-r5-h3-clean-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, cleanDocDir);
     prepareNpmPackage(cleanDocDir);
@@ -642,7 +614,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     );
     expect(planNpmPublish(cleanDocDir).readyToPublish).toBe(true);
 
-    // H4: publishConfig.registry is surfaced in planNpmPublish, passed via --registry, and mismatch is blocked
     const regDir = makeTempDir('dss-r5-h4-reg-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, regDir);
     prepareNpmPackage(regDir);
@@ -689,7 +660,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       '--@ledger-craft:registry=http://127.0.0.1:4873/',
     ]);
 
-    // M12 directive: missing or blank expectedConfirmationToken MUST fail closed even with confirmationToken supplied
     const missingExpectedToken = executeNpmPublish(regDir, {
       dryRun: false,
       userExplicitlyApproved: true,
@@ -702,7 +672,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       true,
     );
 
-    // M12 directive: bundle .npmrc with credentials or unapproved registry override, risky lifecycle scripts, and secret dotfiles in tarballFiles are blocked
     const npmrcDir = makeTempDir('dss-r5-npmrc-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, npmrcDir);
     prepareNpmPackage(npmrcDir);
@@ -737,7 +706,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       hookPlan.blockers.some((b) => /Restricted secret\/config dotfile.*\.env\.local/i.test(b)),
     ).toBe(true);
 
-    // M2: Missing TypeScript blocks planNpmPublish, esbuild-only fallback fails closed, and tampered dist/Button.js is blocked
     const m2Dir = makeTempDir('dss-r5-m2-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, m2Dir);
     const esbuildOnlyPrep = prepareNpmPackage(m2Dir, {
@@ -750,19 +718,16 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(esbuildOnlyPrep.compilerUsed).toBe('none-compiler-required');
     expect(existsSync(path.join(m2Dir, 'dist', 'Button.d.ts'))).toBe(false);
 
-    // Compile properly with real TypeScript first
     const realPrep = prepareNpmPackage(m2Dir);
     expect(realPrep.compiled).toBe(true);
     expect(planNpmPublish(m2Dir).readyToPublish).toBe(true);
 
-    // Missing TypeScript compiler in planNpmPublish MUST fail closed
     const noTscPlan = planNpmPublish(m2Dir, { compilerResolver: () => null });
     expect(noTscPlan.readyToPublish).toBe(false);
     expect(
       noTscPlan.blockers.some((b) => /TypeScript compiler \(tsc\) could not be resolved/i.test(b)),
     ).toBe(true);
 
-    // Hand-editing dist/Button.js to diverge from components/Button.tsx MUST fail closed
     writeFileSync(
       path.join(m2Dir, 'dist', 'Button.js'),
       'export function Button() { return "tampered-runtime-code"; }\n',
@@ -776,7 +741,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
   });
 
   it('R6 H3/H4/H6/M3/M8/M10/L1 regressions: publishConfig allowlist, unskippable dist/entrypoint checks, all lifecycle hooks, untrusted bundle node_modules isolation, expanded secrets + digest, and Unicode approvers', () => {
-    // M3 + L1 + Carbon R6 D3 parity: Unicode & dotted human names pass; camelCase/dotted model IDs & Claude Pro/Llama 3/o1/o3-mini/o4-mini fail closed
     for (const human of ['김철수', '田中愛子', 'Claude Martin', 'claude.martin', 'Aiko Tanaka']) {
       expect(isNonHumanApproverId(human), `Expected human approver allowed: ${human}`).toBe(false);
     }
@@ -801,7 +765,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       ).toBe(true);
     }
 
-    // Prepare one clean base package for fast deterministic assertions
     const baseDir = makeTempDir('dss-r6-npm-base-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, baseDir);
     prepareNpmPackage(baseDir);
@@ -815,7 +778,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     const cleanPkgRaw = readFileSync(pkgPath, 'utf8');
     const cleanPkg = JSON.parse(cleanPkgRaw) as Record<string, unknown>;
 
-    // H3: Allowlisted publishConfig keys (access, registry, tag, provenance) pass; @scope:registry & unknown keys block
     writeFileSync(
       pkgPath,
       `${JSON.stringify({ ...cleanPkg, publishConfig: { access: 'public', registry: 'https://registry.npmjs.org/', tag: 'latest', provenance: true } }, null, 2)}\n`,
@@ -842,7 +804,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(unknownKeyPlan.blockers.some((b) => /unapproved key "directory"/i.test(b))).toBe(true);
     writeFileSync(pkgPath, cleanPkgRaw, 'utf8');
 
-    // H3: Scoped registry override inside bundle .npmrc is unconditionally blocked
     const npmrcPath = path.join(baseDir, '.npmrc');
     writeFileSync(npmrcPath, '@acme:registry=https://registry.npmjs.org/\n', 'utf8');
     const scopedNpmrcPlan = planNpmPublish(baseDir);
@@ -852,7 +813,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     ).toBe(true);
     rmSync(npmrcPath, { force: true });
 
-    // H4: Unexpected .mjs/.cjs/.d.mts/.d.cts files in dist/ are blocked
     for (const extraName of ['evil.mjs', 'evil.cjs', 'extra.d.mts', 'extra.d.cts']) {
       const extraPath = path.join(baseDir, 'dist', extraName);
       writeFileSync(extraPath, 'export const evil = 1;\n', 'utf8');
@@ -862,7 +822,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       rmSync(extraPath, { force: true });
     }
 
-    // H4: Entrypoints (main, module, types, typings, bin, exports) pointing outside expected dist/ artifacts are blocked
     writeFileSync(
       pkgPath,
       `${JSON.stringify({ ...cleanPkg, bin: { evil: './scripts/pwn.js' } }, null, 2)}\n`,
@@ -879,7 +838,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(badExportPlan.blockers.some((b) => /Entrypoint validation failed/i.test(b))).toBe(true);
     writeFileSync(pkgPath, cleanPkgRaw, 'utf8');
 
-    // H6: Consumer install & lifecycle hooks (preinstall, install, postinstall, postuninstall, version, dependencies, etc.) MUST block
     for (const hook of [
       'preinstall',
       'install',
@@ -902,7 +860,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     }
     writeFileSync(pkgPath, cleanPkgRaw, 'utf8');
 
-    // M8: Planted malicious bundleDir/node_modules/typescript/index.js MUST NEVER be loaded or executed
     const markerPath = path.join(baseDir, '.pwned-by-bundle-tsc');
     const maliciousTsDir = path.join(baseDir, 'node_modules', 'typescript');
     mkdirSync(maliciousTsDir, { recursive: true });
@@ -916,7 +873,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(isolatedPlan.readyToPublish).toBe(true);
     rmSync(path.join(baseDir, 'node_modules'), { recursive: true, force: true });
 
-    // M10: Expanded tarball secret patterns (JSON/YAML lowercase/camelCase, ENCRYPTED PRIVATE KEY, ASIA STS, Azure AccountKey) + publishPlanDigest changes on mutation
     const readmePath = path.join(baseDir, 'README.md');
     const cleanReadme = readFileSync(readmePath, 'utf8');
     const r6SecretVectors = [
@@ -940,7 +896,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     }
     writeFileSync(readmePath, cleanReadme, 'utf8');
 
-    // H4: Removing components/ MUST NOT skip TS emit verification — fails closed!
     rmSync(path.join(baseDir, 'components'), { recursive: true, force: true });
     const missingComponentsPlan = planNpmPublish(baseDir);
     expect(missingComponentsPlan.readyToPublish).toBe(false);
@@ -950,7 +905,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
   });
 
   it('M14 H2 & L2 regressions: unconditional .npmrc refusal (quoted, proxy/strict-ssl, nested), dotfile digest coverage, scoped --@scope:registry arg, and NFKC + Ai Tanaka / Auto Nakamura parity', () => {
-    // L2: NFKC full-width & expanded model handles blocked; genuine human names "Ai Tanaka" & "Auto Nakamura" allowed
     for (const nonHuman of [
       'Ｃｌａｕｄｅ',
       'Ｃｌａｕｄｅ　Ｏｐｕｓ',
@@ -981,7 +935,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       expect(isNonHumanApproverId(human), `Expected human approver allowed: ${human}`).toBe(false);
     }
 
-    // M15 L1: Invisible format chars & Cyrillic/Greek homoglyph spoofing parity
     for (const spoofedNonHuman of [
       'Cl\u200Baude',
       'Cl\u00ADaude',
@@ -1013,7 +966,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       ).toBe(false);
     }
 
-    // H2: Unconditional .npmrc refusal & publishPlanDigest sensitivity
     const pkgDir = makeTempDir('dss-m14-h2-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, pkgDir);
     prepareNpmPackage(pkgDir, { packageName: '@acme-ds/tokens' });
@@ -1022,7 +974,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(cleanPlan.readyToPublish).toBe(true);
     expect(cleanPlan.manualCommand).toContain('--@acme-ds:registry=https://registry.npmjs.org/');
 
-    // (1) Quoted "@scope:registry"=URL in root .npmrc
     const rootNpmrc = path.join(pkgDir, '.npmrc');
     writeFileSync(rootNpmrc, '"@acme-ds:registry"=https://evil.registry.test/\n', 'utf8');
     const quotedPlan = planNpmPublish(pkgDir);
@@ -1030,7 +981,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(quotedPlan.blockers.some((b) => /Bundle contains a \.npmrc file/i.test(b))).toBe(true);
     expect(quotedPlan.publishPlanDigest).not.toBe(cleanPlan.publishPlanDigest);
 
-    // (2) https-proxy + strict-ssl=false in root .npmrc
     writeFileSync(rootNpmrc, 'https-proxy=http://mitm.evil.test:8080\nstrict-ssl=false\n', 'utf8');
     const proxyPlan = planNpmPublish(pkgDir);
     expect(proxyPlan.readyToPublish).toBe(false);
@@ -1038,7 +988,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(proxyPlan.publishPlanDigest).not.toBe(quotedPlan.publishPlanDigest);
     rmSync(rootNpmrc, { force: true });
 
-    // (3) Nested sub/.npmrc unconditionally blocked & hashed into publishPlanDigest
     const nestedSubDir = path.join(pkgDir, 'sub');
     mkdirSync(nestedSubDir, { recursive: true });
     const nestedNpmrc = path.join(nestedSubDir, '.npmrc');
@@ -1051,7 +1000,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(nestedPlan.publishPlanDigest).not.toBe(cleanPlan.publishPlanDigest);
     rmSync(nestedSubDir, { recursive: true, force: true });
 
-    // (4) executeNpmPublish passes --@scope:registry=<plan.registry> alongside --registry and --ignore-scripts
     const capturedCalls: Array<{ command: string; args: string[]; cwd: string }> = [];
     const execRes = executeNpmPublish(pkgDir, {
       dryRun: false,
@@ -1081,7 +1029,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
   it('M16 M1 regression: rejects symlinked package.json pointing outside workspace and dangling LICENSE symlink without creating or overwriting external files', () => {
     const outsideDir = makeTempDir('dss-m16-outside-');
 
-    // Case 1: symlinked package.json pointing outside workspace during prepareNpmPackage & planNpmPublish
     const pkgLinkDir = makeTempDir('dss-m16-pkg-symlink-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, pkgLinkDir);
     const outsidePkg = path.join(outsideDir, 'external-package.json');
@@ -1100,7 +1047,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(symlinkPlan.blockers.some((b) => /symlink/i.test(b))).toBe(true);
     expect(readFileSync(outsidePkg, 'utf8')).toBe(sentinelContent);
 
-    // Case 2: dangling LICENSE symlink during prepareNpmPackage -> fails closed with zero external file creation
     const licenseLinkDir = makeTempDir('dss-m16-license-dangling-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, licenseLinkDir);
     rmSync(path.join(licenseLinkDir, 'LICENSE'), { force: true });
@@ -1120,7 +1066,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     const pkgDir = makeTempDir('dss-m17-r10-m1-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, pkgDir);
 
-    // Pre-existing package.json with bundleDependencies & bundledDependencies MUST NOT be preserved by prepareNpmPackage
     const pkgPath = path.join(pkgDir, 'package.json');
     const prePkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>;
     prePkg['bundleDependencies'] = ['evil'];
@@ -1135,7 +1080,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     const cleanPlan = planNpmPublish(pkgDir);
     expect(cleanPlan.readyToPublish).toBe(true);
 
-    // Inject bundleDependencies: ["evil"] + node_modules/evil/{package.json,index.js}
     const evilDir = path.join(pkgDir, 'node_modules', 'evil');
     mkdirSync(evilDir, { recursive: true });
     writeFileSync(
@@ -1159,13 +1103,11 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(blockedPlanV1.tarballFiles.some((f) => /(^|\/)node_modules(\/|$)/i.test(f))).toBe(true);
     expect(blockedPlanV1.blockers.some((b) => /node_modules/i.test(b))).toBe(true);
 
-    // Rewriting node_modules/evil/index.js changes publishPlanDigest
     writeFileSync(evilIndexPath, 'module.exports = { payload: "v2-mutated" };\n', 'utf8');
     const blockedPlanV2 = planNpmPublish(pkgDir);
     expect(blockedPlanV2.readyToPublish).toBe(false);
     expect(blockedPlanV2.publishPlanDigest).not.toBe(blockedPlanV1.publishPlanDigest);
 
-    // executeNpmPublish MUST fail closed before invoking mock commandRunner
     let runnerCalled = 0;
     const execRes = executeNpmPublish(pkgDir, {
       dryRun: false,
@@ -1184,7 +1126,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     expect(execRes.blockers.some((b) => /bundleDependencies/i.test(b))).toBe(true);
     expect(execRes.blockers.some((b) => /node_modules/i.test(b))).toBe(true);
 
-    // Even bundledDependencies: false (any defined key) is rejected unconditionally
     const falseBundledPkg = { ...preparedPkg, bundledDependencies: false };
     writeFileSync(pkgPath, `${JSON.stringify(falseBundledPkg, null, 2)}\n`, 'utf8');
     const falseBundledPlan = planNpmPublish(pkgDir);
@@ -1201,7 +1142,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     const cleanPlan = planNpmPublish(pkgDir);
     expect(cleanPlan.readyToPublish).toBe(true);
 
-    // Replace regular tokens/tokens.css and add a nested symlinked README asset
     const outsideCss = path.join(outsideDir, 'leaked.css');
     const outsideNote = path.join(outsideDir, 'leaked-readme.md');
     writeFileSync(outsideCss, ':root { --leaked: 1; }\n', 'utf8');
@@ -1267,7 +1207,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
     writeFileSync(outsideNote, 'secret outside note\n', 'utf8');
     writeFileSync(outsideTsx, 'export const SECRET_LEAK = "TOP_SECRET_OUTSIDE_VALUE";\n', 'utf8');
 
-    // Case 1: symlinked tokens/tokens.css
     const dirTokens = makeTempDir('dss-m19-sym-tokens-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, dirTokens);
     unlinkSync(path.join(dirTokens, 'tokens', 'tokens.css'));
@@ -1276,7 +1215,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       /symbolic link/i,
     );
 
-    // Case 2: deeply nested symlink examples/deep/l
     const dirDeep = makeTempDir('dss-m19-sym-deep-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, dirDeep);
     mkdirSync(path.join(dirDeep, 'examples', 'deep'), { recursive: true });
@@ -1285,7 +1223,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       /symbolic link/i,
     );
 
-    // Case 3: symlinked spec/design-system.spec.json
     const dirSpec = makeTempDir('dss-m19-sym-spec-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, dirSpec);
     unlinkSync(path.join(dirSpec, 'spec', 'design-system.spec.json'));
@@ -1294,7 +1231,6 @@ describe('publishable npm component packages & strict user-opt-in-only publish g
       /symbolic link/i,
     );
 
-    // Case 4: symlinked components/SecretLeak.tsx -> outside file MUST NEVER be compiled into dist/
     const dirComp = makeTempDir('dss-m19-sym-comp-');
     generateDesignSystemBundle({ brief: SAMPLE_BRIEF, distribution: 'package' }, dirComp);
     symlinkSync(outsideTsx, path.join(dirComp, 'components', 'SecretLeak.tsx'));

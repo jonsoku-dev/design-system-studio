@@ -1381,7 +1381,6 @@ export function generateBrandIdentity(brief: ProjectBrief): BrandIdentity {
     };
   }
 
-  // Generate unique, projectId-anchored brand identity (Q7 + Q21)
   const prefixes = BRAND_NAME_PREFIXES[brief.domain] ?? BRAND_NAME_PREFIXES['universal']!;
   const prefix = prefixes[hash % prefixes.length]!;
   const suffix = BRAND_NAME_SUFFIXES[(hash >>> 4) % BRAND_NAME_SUFFIXES.length]!;

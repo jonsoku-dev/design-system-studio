@@ -292,14 +292,12 @@ function resolveCandidateNodes(
 ): GraphNode[] {
   const allNodes = store.listNodes();
 
-  // Direct URN match
   const urnMatch = query.match(/urn:dss:[a-z-]+:[A-Za-z]+:[a-zA-Z0-9._:/-]+@[a-zA-Z0-9._+-]+/);
   if (urnMatch?.[0]) {
     const exact = store.getNode(urnMatch[0] as GraphUrn);
     if (exact) return [exact];
   }
 
-  // Direct interview ID match (Q01-Q67, P01-P06, U0-U5, R1-R4)
   const idMatch = query.match(/\b([QP]\d{1,2}|[UR]\d)\b/i);
   if (idMatch?.[1]) {
     const rawId = idMatch[1].toUpperCase();

@@ -53,7 +53,6 @@ describe('Interview baseline verification and import (P03)', () => {
 
       const baseline = loadInterviewBaseline(tempDir);
       expect(baseline.verification.driftDetected).toBe(true);
-      // Sync policy: do not inherit verified status when interview sources drift
       expect(baseline.nodes.every((n) => n.status === 'stale')).toBe(true);
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
@@ -70,9 +69,7 @@ describe('Interview baseline verification and import (P03)', () => {
         edges: Array<{ source: string; relation: string; target: string }>;
       };
 
-      // Omit a required file from graph.json files digest map (file still exists on disk)
       delete parsed.files['round-4.md'];
-      // Add edges with unknown source and unknown target endpoints
       parsed.edges.push(
         { source: 'Q999', relation: 'see_also', target: 'Q01' },
         { source: 'Q01', relation: 'see_also', target: 'UNKNOWN_NODE' },
@@ -121,7 +118,6 @@ describe('Interview baseline verification and import (P03)', () => {
         edges: Array<{ source: string; relation: string; target: string }>;
       };
 
-      // Add ONLY a dangling edge with all file digests intact
       parsed.edges.push({ source: 'Q01', relation: 'see_also', target: 'GHOST_NODE' });
       writeFileSync(graphJsonPath, JSON.stringify(parsed, null, 2), 'utf8');
 
@@ -130,7 +126,6 @@ describe('Interview baseline verification and import (P03)', () => {
       expect(report.danglingEdges).toHaveLength(1);
       expect(report.valid).toBe(false);
 
-      // Path traversal digest key must throw before reading outside interviewDir
       parsed.files['../package.json'] =
         '0000000000000000000000000000000000000000000000000000000000000000';
       writeFileSync(graphJsonPath, JSON.stringify(parsed, null, 2), 'utf8');

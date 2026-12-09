@@ -102,7 +102,6 @@ export function analyzeImpact(
     head += 1;
     if (!current || current.depth >= maxDepth) continue;
 
-    // Downstream dependents: if X ->(depends_on|documents|tests|verifies|implements|derives_from|inherits_from|references)-> current
     for (const edge of store.getIncomingEdges(current.urn)) {
       if (!INCOMING_PROPAGATION_RELATIONS.has(edge.relation)) continue;
       if (visited.has(edge.source)) continue;
@@ -123,7 +122,6 @@ export function analyzeImpact(
       queue.push({ urn: edge.source, depth: current.depth + 1, path: nextPath });
     }
 
-    // Explicit invalidation edges: current ->(invalidates)-> evidence (ignore resolved/superseded)
     for (const edge of store.getOutgoingEdges(current.urn)) {
       if (!OUTGOING_PROPAGATION_RELATIONS.has(edge.relation)) continue;
       if (edge.metadata?.['resolved'] === true || edge.metadata?.['superseded'] === true) {
@@ -255,7 +253,6 @@ export function analyzeImpact(
     [...externalSystemBuckets.values()].map((b) => b.urn),
   );
 
-  // Minimal retest set: all directly/indirectly impacted TestCase/AcceptanceCriteria plus tests verifying affected evidence
   const minimalRetestSet = new Set<GraphUrn>(affectedTests);
   for (const evidenceUrn of affectedEvidence) {
     for (const edge of store.getIncomingEdges(evidenceUrn)) {

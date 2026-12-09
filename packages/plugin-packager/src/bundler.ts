@@ -92,12 +92,6 @@ function assertZeroMachinePaths(bundleText: string, relativePath: string): void 
   }
 }
 
-/**
- * Bundles the 3 self-contained ESM Node>=20 runtime entrypoints:
- * - runtime/mcp-server.mjs
- * - runtime/cli.mjs
- * - runtime/studio-server.mjs
- */
 export async function bundlePluginRuntimes(
   options: BundleRuntimeOptions,
 ): Promise<BundleRuntimeResult> {
@@ -167,9 +161,6 @@ export async function bundlePluginRuntimes(
   };
 }
 
-/**
- * Generates and writes deterministic 512x512 PNG icons into plugins/claude and plugins/codex.
- */
 export function writeDeterministicPluginIcons(workspaceRoot: string): {
   claudeIconPath: string;
   codexIconPath: string;

@@ -1076,7 +1076,6 @@ ${grammarCss}
     </main>`;
     }
 
-    // compact-rail-split (Direction C): Action-rail + quick-sheet + timeline
     return `    <div class="rail-workspace">
       <aside class="action-rail" aria-label="Action rail and quick sheet">
         <div class="proto-eyebrow">${escapeHtml(concept)}</div>
@@ -1819,7 +1818,6 @@ export function validateDirectionDiversity(
       const changedAxes: string[] = [];
       const unchangedAxes: string[] = [];
 
-      // 1. Typography system (parsed from actual CSS font-family, h1 scale, line-height)
       const typoDiff =
         (cssA.displayFont !== cssB.displayFont && Boolean(cssA.displayFont || cssB.displayFont)) ||
         (cssA.bodyFont !== cssB.bodyFont && Boolean(cssA.bodyFont || cssB.bodyFont)) ||
@@ -1831,7 +1829,6 @@ export function validateDirectionDiversity(
           Math.abs(cssA.bodyLineHeight - cssB.bodyLineHeight) >= 0.1);
       (typoDiff ? changedAxes : unchangedAxes).push('typography');
 
-      // 2. Spacing & density (parsed from actual CSS spacing declarations; rejects trivial 1-3px tweaks)
       const cardPadDiff =
         cssA.cardPadPx !== null &&
         cssB.cardPadPx !== null &&
@@ -1847,7 +1844,6 @@ export function validateDirectionDiversity(
       const densityDiff = cardPadDiff || sectionGapDiff || gridGapDiff;
       (densityDiff ? changedAxes : unchangedAxes).push('density');
 
-      // 3. Radius, border & elevation silhouette (parsed from actual CSS declarations)
       const radiusDiff =
         cssA.radiusMdPx !== null &&
         cssB.radiusMdPx !== null &&
@@ -1861,13 +1857,11 @@ export function validateDirectionDiversity(
           cssA.borderWidthPx !== cssB.borderWidthPx);
       (shapeDiff ? changedAxes : unchangedAxes).push('shape-and-elevation');
 
-      // 4. Layout grammar (parsed from ACTUAL HTML DOM skeleton + CSS grid-template-columns)
       const domDiff = domStructuralDivergence(domA, domB);
       const gridDiff = cssA.gridTemplates.join('|') !== cssB.gridTemplates.join('|');
       const layoutDiff = domDiff || gridDiff;
       (layoutDiff ? changedAxes : unchangedAxes).push('layout-grammar');
 
-      // 5. Interaction & motion dynamics (parsed from actual motion CSS)
       const motionDurationDiff =
         cssA.motionNormalMs !== null &&
         cssB.motionNormalMs !== null &&
@@ -1972,7 +1966,6 @@ export function remixDirections(
   const conflictsDetected: RemixConflict[] = [];
   const reconciliations: string[] = [];
 
-  // Rule conflict 1: Sharp editorial atmosphere vs heavy framed/pill silhouettes
   if (
     base.tokens.shape.radiusSmPx === 0 &&
     (buttonSource.tokens.shape.buttonSilhouette === 'pill-tactile' ||
@@ -1993,7 +1986,6 @@ export function remixDirections(
     );
   }
 
-  // Rule conflict 2: Dense layout paired with oversized airy typography
   if (
     tokens.layout.grammar === 'compact-rail-split' &&
     tokens.typography.headingScaleRatio >= 1.5
@@ -2010,7 +2002,6 @@ export function remixDirections(
     reconciliations.push('Adjusted heading scale ratio for compact layout legibility.');
   }
 
-  // Rule conflict 3: Motion adjustment
   if (selection.motionAdjustment === 'more-restrained') {
     tokens.motion = {
       dynamics: 'calm-decelerate',
@@ -2613,7 +2604,6 @@ export function interpretEmotionalFeedback(
     }
   }
 
-  // Fallback for general softer/warmer/crisper cues if no predefined phrase matched
   if (matchedCues.length === 0) {
     matchedCues.push('general-refinement');
     rationale.push(

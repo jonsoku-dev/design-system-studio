@@ -208,7 +208,6 @@ export function buildKnowledgeGraphStore(
     };
     store.upsertNode(node);
 
-    // Library documentation node
     const libDocUrn = formatGraphUrn({
       scope: 'knowledge',
       kind: 'Documentation',
@@ -236,7 +235,6 @@ export function buildKnowledgeGraphStore(
       createdAt: generatedAt,
     });
 
-    // Verification evidence node for license & analysis check
     const evidenceUrn = formatGraphUrn({
       scope: 'knowledge',
       kind: 'VerificationEvidence',
@@ -758,9 +756,7 @@ export function scanKnowledgeForLeaks(
         try {
           const parsed = JSON.parse(content) as KnowledgeCatalog;
           scanCatalogStructured(parsed, relLoc, findings);
-        } catch {
-          // Ignore parse errors; covered elsewhere
-        }
+        } catch {}
       }
       if (filePath.endsWith('analyses.json')) {
         try {
@@ -768,9 +764,7 @@ export function scanKnowledgeForLeaks(
           if (Array.isArray(parsed)) {
             scanAnalysesStructured(parsed, relLoc, findings);
           }
-        } catch {
-          // Ignore parse errors
-        }
+        } catch {}
       }
       if (filePath.endsWith('comparisons.json')) {
         try {
@@ -778,9 +772,7 @@ export function scanKnowledgeForLeaks(
           if (parsed && Array.isArray(parsed.comparisons)) {
             scanComparisonsStructured(parsed, relLoc, findings);
           }
-        } catch {
-          // Ignore parse errors
-        }
+        } catch {}
       }
       if (filePath.endsWith('licenses.json')) {
         try {
@@ -788,9 +780,7 @@ export function scanKnowledgeForLeaks(
           if (Array.isArray(parsed)) {
             scanLicensesStructured(parsed, relLoc, findings);
           }
-        } catch {
-          // Ignore parse errors
-        }
+        } catch {}
       }
     }
   }
@@ -1015,7 +1005,6 @@ export function publishKnowledgeBundle(options: PublishKnowledgeOptions): Publis
   const docsDir = path.join(repoRoot, 'docs', 'benchmarks');
   const librariesDir = path.join(docsDir, 'libraries');
 
-  // Render ALL JSON & Markdown payloads in memory BEFORE creating directories or writing any file
   const catalogJson = `${JSON.stringify(catalog, null, 2)}\n`;
   const graphJson = `${JSON.stringify(graph, null, 2)}\n`;
   const comparisonsJson = `${JSON.stringify(options.comparisons, null, 2)}\n`;
@@ -1058,7 +1047,6 @@ export function publishKnowledgeBundle(options: PublishKnowledgeOptions): Publis
     inMemoryDocuments[doc.relPath] = doc.content;
   }
 
-  // Pre-write fail-closed in-memory leak verification across ALL payloads and rendered docs
   const preCheck = scanKnowledgeForLeaks({
     catalog,
     graph,
@@ -1117,7 +1105,6 @@ export function publishKnowledgeBundle(options: PublishKnowledgeOptions): Publis
     track(doc.absPath);
   }
 
-  // Post-write full disk leak scan over knowledge/v<version> and docs/benchmarks
   const leakScan = scanKnowledgeForLeaks(
     {
       directories: [versionDir, docsDir],

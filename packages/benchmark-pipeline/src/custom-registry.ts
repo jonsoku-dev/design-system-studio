@@ -98,7 +98,6 @@ function validateRegistrationInput(input: CustomBenchmarkRegistrationInput): voi
   if (input.sourceKind === 'service-reference' && !/^https?:\/\//.test(input.location)) {
     throw new Error(`service-reference benchmark "${input.slug}" must use an http(s) URL.`);
   }
-  // Enforce Q45: local-library with personal/private visibility must never claim public redistributable by default
   if (input.visibility === 'public' && input.sourceKind === 'local-library') {
     throw new Error(
       `local-library benchmark "${input.slug}" cannot be registered as "public" visibility (local filesystem paths cannot be exported publicly). Use "personal" or "private".`,
@@ -211,7 +210,6 @@ export class CustomBenchmarkRegistry {
     const id = input.id ?? input.slug;
     const timestamp = this.now();
 
-    // Prevent accidental cross-visibility duplication for the same ID
     for (const otherVisibility of ['public', 'personal', 'private'] as const) {
       if (otherVisibility === input.visibility) continue;
       const otherDoc = this.readPartition(otherVisibility);
@@ -225,7 +223,6 @@ export class CustomBenchmarkRegistry {
 
     const patterns = (input.patterns ?? []).map((p) => {
       if (input.visibility !== 'public' && p.visibility === 'public') {
-        // Force derived patterns from personal/private sources to inherit non-public visibility
         return { ...p, visibility: input.visibility };
       }
       if (input.visibility === 'public' && p.visibility !== 'public') {

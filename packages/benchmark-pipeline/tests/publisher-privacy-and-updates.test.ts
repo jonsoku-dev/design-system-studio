@@ -179,7 +179,6 @@ describe('Q44 publisher & Export Leak Scanner', () => {
     });
     const comparisons = buildCrossComparisonReport([libA, restricted], { version: '1.0.0' });
 
-    // Pre-seed docs/benchmarks/README.md with custom human prose + auto blocks
     mkdirSync(path.join(repoRoot, 'docs', 'benchmarks'), { recursive: true });
     writeFileSync(
       path.join(repoRoot, 'docs', 'benchmarks', 'README.md'),
@@ -335,7 +334,6 @@ describe('Q44 publisher & Export Leak Scanner', () => {
     const libA = makeMockAnalysis({ id: 'alpha-ui', name: 'Alpha UI', commitSha: 'aaaaaaaa1111' });
     const comparisons = buildCrossComparisonReport([libA], { version: '1.0.0' });
 
-    // Inject Windows path leak ONLY inside comparisons (not catalog or graph)
     comparisons.overallRecommendations[0]!.rationale =
       'Leaked path C:\\Users\\developer\\secret-workspace';
 
@@ -349,11 +347,9 @@ describe('Q44 publisher & Export Leak Scanner', () => {
       }),
     ).toThrow(/Export Leak Scanner blocked publish before writing/);
 
-    // Disk MUST remain completely untouched (zero partial files or directories)
     expect(existsSync(path.join(repoRoot, 'knowledge'))).toBe(false);
     expect(existsSync(path.join(repoRoot, 'docs'))).toBe(false);
 
-    // Also test Toss TDS restricted-content violation inside comparisons pre-write
     const cleanComparisons = buildCrossComparisonReport([libA], { version: '1.0.0' });
     cleanComparisons.comparisons[0]!.libraries.push({
       sourceId: 'toss-tds',
@@ -410,7 +406,7 @@ describe('Q45 custom benchmark registry & privacy isolation', () => {
           summary: 'Personal taste note',
           guidance: 'Keep personal',
           sourceIds: ['my-service-ref'],
-          visibility: 'public', // registry must force downgrade to personal!
+          visibility: 'public',
           tags: ['card'],
           verified: false,
         },
@@ -429,12 +425,10 @@ describe('Q45 custom benchmark registry & privacy isolation', () => {
     expect(personalEntry.patterns[0]?.visibility).toBe('personal');
     expect(privateEntry.redistributable).toBe(false);
 
-    // Verify separate physical partition files
     expect(existsSync(registry.getPartitionPath('public'))).toBe(true);
     expect(existsSync(registry.getPartitionPath('personal'))).toBe(true);
     expect(existsSync(registry.getPartitionPath('private'))).toBe(true);
 
-    // Local library cannot be registered as public
     expect(() =>
       registry.register({
         slug: 'bad-local-public',
@@ -454,12 +448,10 @@ describe('Q45 custom benchmark registry & privacy isolation', () => {
       decisions: [],
     };
 
-    // Merging default public partition succeeds cleanly
     const mergedPublic = registry.mergeIntoPublicCatalog(baseCatalog);
     expect(mergedPublic.sources.map((s) => s.id)).toEqual(['ark-ui']);
     expect(() => assertPublicExportSafe(mergedPublic)).not.toThrow();
 
-    // Attempting to export personal or private entries throws PrivacyIsolationError
     expect(() => registry.mergeIntoPublicCatalog(baseCatalog, [pubEntry, privateEntry])).toThrow(
       PrivacyIsolationError,
     );
@@ -489,7 +481,6 @@ describe('Q46 update tracker & selective revalidation with version pinning', () 
     const catalogV1 = buildKnowledgeCatalog([alphaV1, betaV1], { version: '1.0.0' });
     const storeV1 = buildKnowledgeGraphStore([alphaV1, betaV1], catalogV1, { version: '1.0.0' });
 
-    // Publish v1.0.0 snapshot on disk
     publishKnowledgeBundle({
       repoRoot,
       version: '1.0.0',
@@ -498,8 +489,6 @@ describe('Q46 update tracker & selective revalidation with version pinning', () 
       licenses: [alphaV1.license, betaV1.license],
     });
 
-    // Upstream alpha-ui updates: new commit, adds loading prop, removes aria-pressed (a11y regression conflict!)
-    // beta-ui is completely unchanged.
     const alphaV2 = makeMockAnalysis({
       id: 'alpha-ui',
       name: 'Alpha UI',
@@ -546,7 +535,6 @@ describe('Q46 update tracker & selective revalidation with version pinning', () 
       release.updatedCatalog.patterns.find((p) => p.id === 'beta-ui-button-pattern')?.verified,
     ).toBe(true);
 
-    // Publish bumped v1.0.1 while ensuring pinned v1.0.0 remains completely intact on disk
     publishKnowledgeBundle({
       repoRoot,
       version: release.newVersion,
@@ -600,7 +588,6 @@ describe('Q46 update tracker & selective revalidation with version pinning', () 
     });
 
     const catalogV1 = buildKnowledgeCatalog([alphaV1, betaV1], { version: '1.0.0' });
-    // Add a multi-source pattern combining alpha-ui and beta-ui
     catalogV1.patterns.push({
       id: 'shared-button-pattern',
       title: 'Shared Button Pattern',
@@ -615,7 +602,6 @@ describe('Q46 update tracker & selective revalidation with version pinning', () 
     const storeV1 = buildKnowledgeGraphStore([alphaV1, betaV1], catalogV1, { version: '1.0.0' });
     const comparisonsV1 = buildCrossComparisonReport([alphaV1, betaV1], { version: '1.0.0' });
 
-    // alpha-ui downgrades to non-redistributable; gamma-ui is newly introduced as MIT redistributable
     const alphaDowngraded = makeMockAnalysis({
       id: 'alpha-ui',
       name: 'Alpha UI',
@@ -647,13 +633,11 @@ describe('Q46 update tracker & selective revalidation with version pinning', () 
       previousComparisons: comparisonsV1,
     });
 
-    // 1. Downgraded alpha-ui has redistributable=false and componentsAnalyzed cleared
     const alphaSrc = release.updatedCatalog.sources.find((s) => s.id === 'alpha-ui');
     expect(alphaSrc?.redistributable).toBe(false);
     expect(alphaSrc?.componentsAnalyzed).toEqual([]);
     expect(alphaSrc?.license).toBe('MIT AND CC-BY-NC-4.0');
 
-    // 2. Exclusive alpha-ui patterns, anti-patterns, decisions removed; multi-source pattern pruned to beta-ui only
     expect(release.updatedCatalog.patterns.some((p) => p.id === 'alpha-ui-button-pattern')).toBe(
       false,
     );
@@ -669,14 +653,12 @@ describe('Q46 update tracker & selective revalidation with version pinning', () 
       false,
     );
 
-    // 3. Comparisons pruned of alpha-ui and updated with gamma-ui
     const buttonComp = release.updatedComparisons?.comparisons.find(
       (c) => c.component === 'Button',
     );
     expect(buttonComp?.libraries.some((l) => l.sourceId === 'alpha-ui')).toBe(false);
     expect(buttonComp?.libraries.some((l) => l.sourceId === 'gamma-ui')).toBe(true);
 
-    // 4. Newly introduced gamma-ui source, patterns, and decisions ingested
     expect(release.updatedCatalog.sources.some((s) => s.id === 'gamma-ui')).toBe(true);
     expect(release.updatedCatalog.patterns.some((p) => p.id === 'gamma-ui-button-pattern')).toBe(
       true,
@@ -684,7 +666,6 @@ describe('Q46 update tracker & selective revalidation with version pinning', () 
     expect(release.updatedCatalog.decisions.some((d) => d.id === 'dec-gamma-ui')).toBe(true);
     expect(release.leakScan.clean).toBe(true);
 
-    // 5. Leak scanner blocks revalidation if a newly ingested source leaks a local machine path
     const leakyGamma = makeMockAnalysis({
       id: 'leaky-ui',
       name: 'Leaky UI',

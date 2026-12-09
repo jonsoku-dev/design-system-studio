@@ -11,7 +11,6 @@ const [year, month, day] = DETERMINISTIC_ZIP_TIMESTAMP_ISO.slice(0, 10).split('-
   number,
 ];
 export const DETERMINISTIC_DOS_DATE = ((year - 1980) << 9) | (month << 5) | day;
-// DOS time for 00:00:00
 export const DETERMINISTIC_DOS_TIME = 0x0000;
 
 export const UNIX_MODE_REGULAR = 0o100644;
@@ -121,7 +120,6 @@ export function buildDeterministicZipBuffer(entries: readonly ZipInputEntry[]): 
     const compressedSize = compressedData.length;
     const unixMode = entry.executable ? UNIX_MODE_EXECUTABLE : UNIX_MODE_REGULAR;
 
-    // Local file header (30 bytes + name)
     const lfh = Buffer.alloc(30);
     lfh.writeUInt32LE(LOCAL_FILE_HEADER_SIG, 0);
     lfh.writeUInt16LE(VERSION_NEEDED, 4);
@@ -137,7 +135,6 @@ export function buildDeterministicZipBuffer(entries: readonly ZipInputEntry[]): 
 
     localChunks.push(lfh, nameBuf, compressedData);
 
-    // Central directory header (46 bytes + name)
     const cdh = Buffer.alloc(46);
     cdh.writeUInt32LE(CENTRAL_DIR_HEADER_SIG, 0);
     cdh.writeUInt16LE(VERSION_MADE_BY_UNIX, 4);
@@ -208,7 +205,6 @@ export function readZipEntries(zipInput: Buffer | string): ZipArchiveEntry[] {
     throw new Error('Invalid ZIP buffer: shorter than EOCD record (22 bytes).');
   }
 
-  // Locate End of Central Directory (scan backwards up to max 65557 bytes)
   const minPos = Math.max(0, buf.length - 65557);
   let eocdPos = -1;
   for (let i = buf.length - 22; i >= minPos; i -= 1) {

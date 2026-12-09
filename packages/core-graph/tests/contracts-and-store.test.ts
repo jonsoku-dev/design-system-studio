@@ -269,18 +269,15 @@ describe('Graph URN contracts & TripleGraphStore (Q51, Q52)', () => {
       },
     ]);
 
-    // Cross-graph link between existing nodes succeeds and resolves via getNode
     strictStore.addEdge({ source: compUrn, relation: 'implements', target: reqUrn });
     expect(strictStore.getNode(reqUrn)?.id).toBe(reqUrn);
     expect(strictStore.getOutgoingEdges(compUrn)).toHaveLength(1);
     expect(strictStore.getIncomingEdges(reqUrn)).toHaveLength(1);
 
-    // Missing endpoint rejected when strictEndpoints is true
     expect(() =>
       strictStore.addEdge({ source: compUrn, relation: 'derives_from', target: missingUrn }),
     ).toThrow(/missing endpoint/i);
 
-    // Non-strict fromJSON preserves dangling edges and reports validation warnings
     const looseStore = new TripleGraphStore();
     looseStore.upsertNode({
       id: compUrn,
@@ -386,7 +383,6 @@ describe('Graph URN contracts & TripleGraphStore (Q51, Q52)', () => {
       { source: selfLoop, relation: 'depends_on', target: selfLoop },
     ]);
 
-    // Adjacency index cleans up properly on removeNode
     cycleStore.removeNode(a);
     expect(cycleStore.getOutgoingEdges(downstream)).toEqual([]);
     expect(cycleStore.getIncomingEdges(u)).toEqual([]);

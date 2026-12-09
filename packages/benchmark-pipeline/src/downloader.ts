@@ -227,7 +227,6 @@ export function cloneBenchmarkRepo(
     }
   }
 
-  // Clean up any partial non-git leftover directory strictly inside .benchmark-workspace/<slug>
   if (existsSync(repoDir)) {
     rmSync(repoDir, { recursive: true, force: true });
   }

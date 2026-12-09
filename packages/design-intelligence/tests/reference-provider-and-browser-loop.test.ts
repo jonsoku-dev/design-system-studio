@@ -296,7 +296,6 @@ describe('Q13 real reference ingester', () => {
     expect(results).toHaveLength(6);
     expect(results.every((r) => r.status === 'ingested')).toBe(true);
 
-    // CSS
     expect(results[0]!.extractedSignals.colors).toContain('#1D4ED8');
     expect(results[0]!.extractedSignals.fontFamilies.some((f) => f.includes('IBM Plex Sans'))).toBe(
       true,
@@ -306,12 +305,10 @@ describe('Q13 real reference ingester', () => {
     );
     expect(results[0]!.extractedSignals.motionCues.length).toBeGreaterThan(0);
 
-    // Figma JSON
     expect(results[1]!.extractedSignals.sourceFormat).toBe('figma-json');
     expect(results[1]!.extractedSignals.colors).toContain('#0F756E');
     expect(results[1]!.extractedSignals.fontFamilies).toContain('Pretendard Variable, sans-serif');
 
-    // TSX with color excluded
     expect(results[2]!.extractedSignals.componentExports).toContain('ActionButton');
     expect(results[2]!.extractedSignals.propNames).toEqual(
       expect.arrayContaining(['variant', 'disabled', 'onPress']),
@@ -320,21 +317,18 @@ describe('Q13 real reference ingester', () => {
     expect(results[2]!.extractedSignals.colors).toEqual([]);
     expect(results[2]!.extractedSignals.excludedAspects).toContain('color');
 
-    // SVG
     expect(results[3]!.extractedSignals.svgStats?.pathCount).toBe(1);
     expect(results[3]!.extractedSignals.svgStats?.shapeCount).toBe(2);
     expect(results[3]!.extractedSignals.svgStats?.colors).toEqual(
       expect.arrayContaining(['#111827', '#38BDF8']),
     );
 
-    // Markdown
     expect(results[4]!.extractedSignals.headings).toEqual([
       'Brand Editorial Guide',
       'Voice and Tone',
     ]);
-    expect(results[4]!.extractedSignals.colors).toEqual([]); // writing only -> color omitted
+    expect(results[4]!.extractedSignals.colors).toEqual([]);
 
-    // PDF (uncompressed + FlateDecode)
     expect(results[5]!.extractedSignals.sourceFormat).toBe('pdf');
     expect(results[5]!.extractedSignals.pdfText).toContain('Aurora Brand Guideline #1D3557');
     expect(results[5]!.extractedSignals.pdfText).toContain('FlateDecode Typography Spec');
@@ -359,8 +353,6 @@ describe('Q13 real reference ingester', () => {
       ReferencePathTraversalError,
     );
 
-    // Carbon R4 regression: uncanonicalized absolute path inside a symlinked baseDir (e.g. macOS /tmp -> /private/tmp)
-    // must canonicalize candidate before checking containment against resolvedBase
     const linkParent = makeTempDir('dss-sym-parent-');
     const symlinkedBaseDir = path.join(linkParent, 'alias-base');
     symlinkSync(baseDir, symlinkedBaseDir);
@@ -373,7 +365,6 @@ describe('Q13 real reference ingester', () => {
     expect(ingestedThroughSymlink.status).toBe('ingested');
     expect(ingestedThroughSymlink.extractedSignals.colors).toContain('#0B5D4E');
 
-    // Non-existent path inside symlinked baseDir canonicalizes its deepest existing ancestor (returns not-found error, not traversal)
     const missingInsideSymlink = await ingestReference(
       path.join(symlinkedBaseDir, 'nested', 'missing.css'),
       { baseDir: symlinkedBaseDir },
@@ -381,7 +372,6 @@ describe('Q13 real reference ingester', () => {
     expect(missingInsideSymlink.status).toBe('error');
     expect(missingInsideSymlink.error).toMatch(/not found/i);
 
-    // Symlinked directory escaping baseDir MUST still throw ReferencePathTraversalError even for missing child paths
     symlinkSync(outerDir, path.join(baseDir, 'escape-dir'));
     await expect(
       ingestReference(path.join(symlinkedBaseDir, 'escape-dir', 'future.css'), {
@@ -394,7 +384,6 @@ describe('Q13 real reference ingester', () => {
       }),
     ).rejects.toThrow(ReferencePathTraversalError);
 
-    // M14 H3 regression: dangling symlinks pointing to nonexistent outside paths MUST throw ReferencePathTraversalError
     symlinkSync('/nonexistent/outside/pwn.css', path.join(baseDir, 'dangling.css'));
     await expect(ingestReference('dangling.css', { baseDir })).rejects.toThrow(
       ReferencePathTraversalError,
@@ -436,7 +425,7 @@ describe('Q13 real reference ingester', () => {
     expect(live.extractedSignals.structuralCues.buttons).toBe(1);
     expect(live.extractedSignals.structuralCues.cards).toBe(1);
     expect(live.extractedSignals.structuralCues.navs).toBe(1);
-    expect(live.extractedSignals.colors).toEqual([]); // excluded aspect respected
+    expect(live.extractedSignals.colors).toEqual([]);
   });
 
   it('rejects loopback/private/metadata SSRF targets by default and enforces streaming maxBytes response cap', async () => {
@@ -460,7 +449,6 @@ describe('Q13 real reference ingester', () => {
       res.end('<html><body>ok</body></html>');
     });
 
-    // Strict default SSRF rejection for loopback, localhost, IPv6 loopback, cloud metadata, IPv4-mapped IPv6, and DNS resolving to private IP
     await expect(ingestReference(url, { offline: false })).rejects.toThrow(ReferenceSsrfError);
     await expect(resolveAndAssertSafeHttpTarget('http://localhost:8080/secret')).rejects.toThrow(
       ReferenceSsrfError,
@@ -477,7 +465,6 @@ describe('Q13 real reference ingester', () => {
     await expect(resolveAndAssertSafeHttpTarget('http://[::ffff:127.0.0.1]/')).rejects.toThrow(
       ReferenceSsrfError,
     );
-    // M7: IPv6 NAT64, IPv4-compatible ::/96, 6to4 2002::/16, and Teredo 2001::/32 SSRF bypasses
     await expect(resolveAndAssertSafeHttpTarget('http://[64:ff9b::127.0.0.1]/')).rejects.toThrow(
       ReferenceSsrfError,
     );
@@ -505,7 +492,6 @@ describe('Q13 real reference ingester', () => {
       }),
     ).rejects.toThrow(ReferenceSsrfError);
 
-    // Web fetcher & image provider also reject loopback SSRF by default
     const blockedFetcher = createHttpWebFetcher({ endpointUrl: url });
     await expect(blockedFetcher('fintech')).rejects.toThrow(ReferenceSsrfError);
     const blockedImageProvider = new HttpImageGenerationProvider({
@@ -523,7 +509,6 @@ describe('Q13 real reference ingester', () => {
     ).rejects.toThrow(ReferenceSsrfError);
     expect(hitCount).toBe(0);
 
-    // Streaming maxBytes cap rejects both Content-Length and chunked oversized responses
     await expect(
       ingestReference(`${url}/oversized`, {
         offline: false,
@@ -542,7 +527,6 @@ describe('Q13 real reference ingester', () => {
   });
 
   it('strips Authorization/Cookie across cross-origin redirects, pins DNS IP, and rejects PDF zip-bombs & oversized local files', async () => {
-    // 1. Cross-origin redirect strips sensitive credentials (Authorization, Cookie, X-Api-Key)
     let capturedOrigin2Headers: Record<string, string | string[] | undefined> = {};
     const destServer = await startLocalServer((req, res) => {
       capturedOrigin2Headers = req.headers;
@@ -600,7 +584,6 @@ describe('Q13 real reference ingester', () => {
     expect(capturedOrigin2Headers['x-pass-header']).toBeUndefined();
     expect(capturedOrigin2Headers['x-custom-safe']).toBe('preserved-value');
 
-    // 2. Pinned DNS lookup prevents TOCTOU DNS rebinding (dnsLookupFn called once; Host header preserved)
     let seenHostHeader = '';
     const pinnedTarget = await startLocalServer((req, res) => {
       seenHostHeader = String(req.headers.host ?? '');
@@ -626,7 +609,6 @@ describe('Q13 real reference ingester', () => {
     expect(dnsCalls).toBe(1);
     expect(seenHostHeader).toBe(`pinned-host.example.test:${pinnedPort}`);
 
-    // 3. Compressed PDF /FlateDecode zip-bomb stream exceeding maxBytes throws ReferenceSizeLimitError
     const dir = makeTempDir('dss-pdf-bomb-');
     const hugeUncompressed = Buffer.from(`BT (${'A'.repeat(200_000)}) Tj ET`, 'latin1');
     const tinyCompressed = deflateSync(hugeUncompressed);
@@ -641,7 +623,7 @@ describe('Q13 real reference ingester', () => {
       tinyCompressed,
       Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
     ]);
-    expect(pdfBombBytes.byteLength).toBeLessThan(2048); // tiny file on disk!
+    expect(pdfBombBytes.byteLength).toBeLessThan(2048);
     writeFileSync(pdfBombPath, pdfBombBytes);
 
     await expect(
@@ -651,7 +633,6 @@ describe('Q13 real reference ingester', () => {
       }),
     ).rejects.toThrow(ReferenceSizeLimitError);
 
-    // 4. Oversized local file exceeding maxBytes throws ReferenceSizeLimitError before reading
     const bigLocalPath = path.join(dir, 'oversized.css');
     writeFileSync(bigLocalPath, `/* ${'X'.repeat(8192)} */`, 'utf8');
     await expect(
@@ -666,7 +647,6 @@ describe('Q13 real reference ingester', () => {
     const dir = makeTempDir('dss-r5-m7-secrets-');
     const secretVal = `${'sk_live_'}${'99SuperSecretTokenValue'}`;
 
-    // 1. Secret dotfiles and keyfiles MUST be rejected by default before reading
     const secretFiles = [
       '.env',
       '.env.local',
@@ -689,7 +669,6 @@ describe('Q13 real reference ingester', () => {
       }
     }
 
-    // 2. Malformed JSON file containing a secret MUST NOT echo raw file content or secret into title/excerpts
     writeFileSync(
       path.join(dir, 'broken.json'),
       `{ "primary": "#1D4ED8", "apiKey": "${secretVal}"`,
@@ -702,7 +681,6 @@ describe('Q13 real reference ingester', () => {
     expect(brokenJsonRes.extractedSignals.title).toBe('broken.json');
     expect(brokenJsonRes.extractedSignals.colors).toContain('#1D4ED8');
 
-    // 3. Plain text file containing a secret line MUST NOT echo secret into title or textExcerpts
     writeFileSync(
       path.join(dir, 'notes.txt'),
       `API_KEY=${secretVal}\nClean heading for fintech UI\n`,
@@ -712,7 +690,6 @@ describe('Q13 real reference ingester', () => {
     expect(txtRes.status).toBe('ingested');
     expect(JSON.stringify(txtRes)).not.toContain(secretVal);
 
-    // 4. R6 L8 regression: .md and .txt files with inline/embedded secrets (including AWS ASIA, Azure AccountKey, JSON/YAML keys, sk-proj, ghp_) MUST scrub secrets from headings, title, excerpts, and tokens
     const mdSecrets = [
       `${'sk-proj-'}${'AbCdEfGhIjKlMnOpQrSt1234'}`,
       `${'ghp_'}${'1234567890abcdef1234567890abcd'}`,
@@ -809,7 +786,6 @@ describe('Q14 pluggable HTTP web research connector', () => {
     };
     const catalog = makeMinimalCatalog();
 
-    // Offline guard must block network
     const offlineReport = await researchDomain(brief, catalog, {
       offline: true,
       webFetcher: createHttpWebFetcher({ endpointUrl: `${url}/json`, allowPrivateNetwork: true }),
@@ -817,7 +793,6 @@ describe('Q14 pluggable HTTP web research connector', () => {
     expect(offlineReport.externalNetworkUsed).toBe(false);
     expect(requestCount).toBe(0);
 
-    // Live JSON endpoint
     const jsonReport = await researchDomain(brief, catalog, {
       offline: false,
       webFetcher: createHttpWebFetcher({ endpointUrl: `${url}/json`, allowPrivateNetwork: true }),
@@ -828,7 +803,6 @@ describe('Q14 pluggable HTTP web research connector', () => {
     expect(jsonReport.competitors.some((c) => c.name === 'NordicPay Live')).toBe(true);
     expect(jsonReport.differentiationDirections).toContain('Instant fee transparency card');
 
-    // Live HTML endpoint
     const htmlReport = await researchDomain(brief, catalog, {
       offline: false,
       webFetcher: createHttpWebFetcher({ endpointUrl: `${url}/html`, allowPrivateNetwork: true }),
@@ -922,7 +896,6 @@ describe('Q37 raster PNG + HTTP image provider adapters', () => {
     expect(
       pngBytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
     ).toBe(true);
-    // Verify IHDR dimensions (16:9 -> 160x90)
     expect(pngBytes.readUInt32BE(16)).toBe(160);
     expect(pngBytes.readUInt32BE(20)).toBe(90);
     expect(res1.svgMarkup).toContain('<svg');
@@ -968,14 +941,12 @@ describe('Q37 raster PNG + HTTP image provider adapters', () => {
     expect(generated.result.appliedArtDirection).toContain('Calm fintech wallet onboarding');
     expect(lastPosted?.aspectRatio).toBe('16:9');
 
-    // Misconfigured endpoint throws clear error without fallback
     const badProvider = new HttpImageGenerationProvider({
       endpointUrl: `${url}/bad`,
       allowPrivateNetwork: true,
     });
     await expect(badProvider.generate(sampleReq)).rejects.toThrow(/malformed JSON/i);
 
-    // Misconfigured endpoint falls back cleanly when fallbackProvider is set
     const fallbackProvider = new HttpImageGenerationProvider({
       endpointUrl: `${url}/bad`,
       allowPrivateNetwork: true,
@@ -1035,7 +1006,6 @@ describe('Q48 async browser-verified auto-improvement loop', () => {
     expect(repairResult.bestEvaluation.passed).toBe(true);
     expect(repairResult.rolledBackToBest).toBe(false);
 
-    // Regression rollback test
     const regressionResult = await runBrowserVerifiedImprovementLoop(repairResult.bestState, {
       purpose: 'fintech',
       qualityTarget: 99,

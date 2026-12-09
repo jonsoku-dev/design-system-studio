@@ -227,7 +227,6 @@ export function diffLibraryAnalyses(
           return true;
         }
       }
-      // Architecture / global source patterns depend on overall library commit
       return (
         tagsLower.has('architecture') ||
         tagsLower.has('global') ||
@@ -360,7 +359,6 @@ export function planKnowledgeUpdate(params: {
     });
   }
 
-  // Use @dss/core-graph impact engine to compute selectively impacted pattern URNs & evidence invalidation
   const flaggedPatternUrns = new Set<GraphUrn>();
   const invalidatedEvidenceUrns = new Set<GraphUrn>();
 
@@ -383,7 +381,6 @@ export function planKnowledgeUpdate(params: {
     }
   }
 
-  // Also map flaggedPatternIds directly to their graph nodes if present
   for (const node of params.graphStore.listNodes({ scope: 'knowledge' })) {
     if (
       (node.kind === 'KnowledgePattern' || node.kind === 'AntiPattern') &&
@@ -483,8 +480,6 @@ function pruneComparisonsForDowngradedSources(
   timestamp: string,
   currentAnalyses?: readonly LibraryAnalysisResult[],
 ): CrossComparisonReport {
-  // If full currentAnalyses are provided and cover all sources, build fresh comparisons
-  // with downgraded sources removed from cells and recommendations.
   if (currentAnalyses && currentAnalyses.length > 0) {
     const filteredAnalyses = currentAnalyses.filter((a) => !downgradedSourceIds.has(a.sourceId));
     return buildCrossComparisonReport(filteredAnalyses, {
@@ -562,7 +557,6 @@ export function applySelectiveRevalidation(params: {
   const currBySource = new Map((params.currentAnalyses ?? []).map((a) => [a.sourceId, a]));
   const diffBySource = new Map(params.plan.changedSources.map((s) => [s.sourceId, s]));
 
-  // Determine sources whose license downgraded to redistributable: false
   const downgradedSources = new Map<string, { repoOrUrl?: string }>();
   const nonRedistributableSourceIds = new Set<string>();
 
@@ -602,12 +596,10 @@ export function applySelectiveRevalidation(params: {
     }
   }
 
-  // Clone store into a fresh store for the new version so the caller's old snapshot isn't mutated destructively
   const nextStore = TripleGraphStore.fromJSON(params.graphStore.toBundle());
   nextStore.setScopeVersion('knowledge', version);
   nextStore.setScopeMetadata('knowledge', { generatedAt: timestamp });
 
-  // Update existing catalog sources, clearing componentsAnalyzed when downgraded
   const existingSourceIds = new Set<string>();
   const updatedSources: BenchmarkSourceSummary[] = params.previousCatalog.sources.map((src) => {
     existingSourceIds.add(src.id);
@@ -637,7 +629,6 @@ export function applySelectiveRevalidation(params: {
     };
   });
 
-  // Update BenchmarkSource graph nodes for downgraded sources
   const downgradedSourceUrns = new Set<GraphUrn>();
   for (const node of nextStore.listNodes({ scope: 'knowledge', kind: 'BenchmarkSource' })) {
     const srcId =
@@ -662,7 +653,6 @@ export function applySelectiveRevalidation(params: {
     }
   }
 
-  // Prune existing patterns & anti-patterns derived from non-redistributable/downgraded sources
   const pruneAndUpdatePattern = (entry: KnowledgePatternEntry): KnowledgePatternEntry | null => {
     const remainingSourceIds = entry.sourceIds.filter(
       (sid) => !nonRedistributableSourceIds.has(sid),
@@ -695,7 +685,6 @@ export function applySelectiveRevalidation(params: {
     }
   }
 
-  // Sync pattern & anti-pattern nodes in graph store (remove deleted, prune edges & update remaining)
   for (const node of nextStore.listNodes({ scope: 'knowledge' })) {
     if (node.kind !== 'KnowledgePattern' && node.kind !== 'AntiPattern') continue;
     const kept =
@@ -704,12 +693,10 @@ export function applySelectiveRevalidation(params: {
         : keptAntiPatternMap.get(node.slug);
 
     if (!kept) {
-      // Pattern was deleted (0 redistributable sources left) -> remove from graph store
       nextStore.removeNode(node.id);
       continue;
     }
 
-    // Prune derives_from edges pointing to downgraded/non-redistributable sources
     for (const edge of nextStore.listEdges({ source: node.id, relation: 'derives_from' })) {
       if (downgradedSourceUrns.has(edge.target)) {
         nextStore.removeEdge(edge.id);
@@ -737,7 +724,6 @@ export function applySelectiveRevalidation(params: {
     nextStore.upsertNode(updatedNode);
   }
 
-  // Prune decisions exclusively derived from downgraded sources
   const updatedDecisions: DecisionRationale[] = [];
   const decisionIds = new Set<string>();
   for (const dec of params.previousCatalog.decisions) {
@@ -748,7 +734,6 @@ export function applySelectiveRevalidation(params: {
     }
   }
 
-  // Ingest newly introduced sources (and patterns/anti-patterns/decisions for redistributable sources) from currentAnalyses
   const sourceUrnById = new Map<string, GraphUrn>();
   for (const node of nextStore.listNodes({ scope: 'knowledge', kind: 'BenchmarkSource' })) {
     const sid =

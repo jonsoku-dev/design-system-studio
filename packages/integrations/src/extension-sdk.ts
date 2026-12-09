@@ -296,9 +296,7 @@ export class ExtensionRegistry {
     for (const hook of this.hooks) {
       try {
         hook.onSpecLoaded?.(cloneFrozenEnvelope(envelope));
-      } catch {
-        // Lifecycle hooks must not crash spec loading
-      }
+      } catch {}
     }
   }
 
@@ -495,17 +493,13 @@ function stripBalancedFunctionCall(
 export function sanitizeCssValue(rawValue: string): string {
   let sanitized = rawValue.replace(/\u0000/g, '').trim();
 
-  // Strip </style...> and any embedded HTML tags
   sanitized = sanitized.replace(/<\/\s*style[\s\S]*/gi, '');
   sanitized = sanitized.replace(/<[^>]*>/g, '');
 
-  // Strip CSS comments and comment tokens
   sanitized = sanitized.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\*|\*\//g, '');
 
-  // Strip expression(...) including nested parentheses (e.g. expression(alert(1)))
   sanitized = stripBalancedFunctionCall(sanitized, /expression\s*\(/gi, () => true);
 
-  // Strip unsafe url(...) including nested parentheses (e.g. url(javascript:alert(1)))
   sanitized = stripBalancedFunctionCall(sanitized, /url\s*\(/gi, (fullMatch, inner) => {
     const trimmedInner = inner
       .trim()
@@ -518,16 +512,13 @@ export function sanitizeCssValue(rawValue: string): string {
     );
   });
 
-  // Strip @import / @charset directives
   sanitized = sanitized.replace(/@(?:import|charset)\b[^;{}]*/gi, '');
 
-  // Truncate at CSS declaration/block terminators or newlines to prevent rule injection
   const injectionIdx = sanitized.search(/[;{}\r\n]/);
   if (injectionIdx !== -1) {
     sanitized = sanitized.slice(0, injectionIdx);
   }
 
-  // Final guard against any remaining unsafe characters
   sanitized = sanitized.replace(/[;{}<>]/g, '').trim();
   if (
     !sanitized ||
@@ -689,23 +680,6 @@ export class ExternalWebStarterAdapter {
   }
 }
 
-export function registerExternalWebStarterAdapter(
-  registry: ExtensionRegistry,
-  options?: { id?: string; name?: string },
-): ExternalWebStarterAdapter {
-  const adapter = new ExternalWebStarterAdapter(options);
-  adapter.registerWith(registry);
-  return adapter;
-}
-
-/** @deprecated Use `ExternalWebStarterAdapter` instead. Kept for backwards compatibility. */
-/** @deprecated Use `ExternalWebStarterAdapter` instead. Kept for backwards compatibility. */
-export {
-  ExternalWebStarterAdapter as LineStarterWebAdapter,
-  ExternalWebStarterAdapter as ExternalWebAdapter,
-};
-
-/** @deprecated Use `registerExternalWebStarterAdapter` instead. Kept for backwards compatibility. */
 export function registerLineStarterWebAdapter(
   registry: ExtensionRegistry,
 ): ExternalWebStarterAdapter {

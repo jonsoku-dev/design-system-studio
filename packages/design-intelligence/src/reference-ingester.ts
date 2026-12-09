@@ -183,15 +183,15 @@ function isPrivateOrReservedIpv4(ip: string): boolean {
   const nums = parts.map((p) => Number.parseInt(p, 10));
   if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
   const [a, b] = nums as [number, number, number, number];
-  if (a === 0) return true; // 0.0.0.0/8
-  if (a === 10) return true; // 10.0.0.0/8
+  if (a === 0) return true;
+  if (a === 10) return true;
   if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
-  if (a === 127) return true; // 127.0.0.0/8 (loopback)
+  if (a === 127) return true;
   if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local / cloud metadata)
-  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
-  if (a === 192 && b === 168) return true; // 192.168.0.0/16
-  if (a === 192 && b === 0) return true; // 192.0.0.0/24 & 192.0.2.0/24
-  if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 192 && b === 0) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
   if (a >= 224) return true; // multicast & reserved
   return false;
 }
@@ -199,7 +199,6 @@ function isPrivateOrReservedIpv4(ip: string): boolean {
 function expandIpv6Hextets(rawIp: string): number[] | null {
   const ip = rawIp.split('%')[0]!.toLowerCase();
   if (ip.includes('.')) {
-    // Handle IPv4-embedded IPv6 such as ::ffff:127.0.0.1
     const lastColon = ip.lastIndexOf(':');
     if (lastColon === -1) return null;
     const ipv4Part = ip.slice(lastColon + 1);
@@ -238,7 +237,6 @@ function isPrivateOrReservedIp(rawIp: string): boolean {
   }
   if (family === 6) {
     const lower = cleaned.toLowerCase();
-    // Explicitly reject IPv4-mapped IPv6 addresses (::ffff:...)
     if (lower.startsWith('::ffff:')) {
       return true;
     }
@@ -521,9 +519,7 @@ async function readResponseBufferWithLimit(
     if (Number.isFinite(declared) && declared > limit) {
       try {
         await response.body?.cancel();
-      } catch {
-        // Ignore stream cancellation error
-      }
+      } catch {}
       throw new ReferenceSizeLimitError(urlForError, limit, declared);
     }
   }
@@ -595,9 +591,7 @@ async function fetchWithSafeRedirects(
       const location = response.headers.get('location');
       try {
         await response.body?.cancel();
-      } catch {
-        // Ignore body cancellation error
-      }
+      } catch {}
       if (!location) {
         return { response, finalUrl: currentUrl };
       }
@@ -608,7 +602,6 @@ async function fetchWithSafeRedirects(
         );
       }
       const nextUrl = new URL(location, currentUrl);
-      // Strip all sensitive credentials whenever redirecting across origins
       if (resolved.url.origin !== nextUrl.origin) {
         const sanitized = new Headers(currentHeaders);
         for (const headerName of [...sanitized.keys()]) {
@@ -815,7 +808,6 @@ function parseCssContent(content: string): RawExtractedData {
   data.fontFamilies = extractFontFamilies(content);
   data.motionCues = extractMotionCues(content);
 
-  // Also scan CSS custom properties for font/motion hints
   for (const [k, v] of Object.entries(data.cssCustomProperties)) {
     const lower = k.toLowerCase();
     if ((lower.includes('font') || lower.includes('type')) && !v.startsWith('#')) {
@@ -833,7 +825,6 @@ function parseJsonTokensOrFigma(content: string, sourceLabel?: string): RawExtra
   try {
     parsed = JSON.parse(content);
   } catch {
-    // Fail closed without echoing raw malformed JSON text or potential secrets into title/excerpts
     const fallback = emptyRawData('json-tokens');
     fallback.title = sourceLabel ? path.basename(sourceLabel) : 'malformed-json';
     fallback.colors = extractHexColors(content);
@@ -936,7 +927,6 @@ function parseJsonTokensOrFigma(content: string, sourceLabel?: string): RawExtra
 
     const obj = node as Record<string, unknown>;
 
-    // Figma variable entry: { name, resolvedType, valuesByMode }
     if (
       typeof obj['name'] === 'string' &&
       obj['valuesByMode'] &&
@@ -951,7 +941,6 @@ function parseJsonTokensOrFigma(content: string, sourceLabel?: string): RawExtra
       return;
     }
 
-    // DTCG token leaf: { $value, $type } or { value, type }
     if (Object.prototype.hasOwnProperty.call(obj, '$value')) {
       const typeHint = typeof obj['$type'] === 'string' ? obj['$type'] : undefined;
       recordToken(prefix, obj['$value'], typeHint);
@@ -970,7 +959,6 @@ function parseJsonTokensOrFigma(content: string, sourceLabel?: string): RawExtra
       return;
     }
 
-    // Figma style color fills or typography style object
     const directHex = rgbaObjectToHex(obj);
     if (directHex) {
       recordToken(prefix, directHex, 'color');
@@ -1017,7 +1005,6 @@ function parseTsxComponentContent(content: string): RawExtractedData {
     if (match[1]) exportsList.push(match[1]);
   }
 
-  // Extract prop names from interface/type *Props blocks
   const propsBlockRx = /(?:interface|type)\s+[A-Za-z0-9_]*Props[^{]*\{([\s\S]*?)\}/g;
   while ((match = propsBlockRx.exec(content)) !== null) {
     const body = match[1] ?? '';
@@ -1028,7 +1015,6 @@ function parseTsxComponentContent(content: string): RawExtractedData {
     }
   }
 
-  // Extract ARIA roles
   const roleRx = /role\s*=\s*["'`]([a-z-]+)["'`]/gi;
   while ((match = roleRx.exec(content)) !== null) {
     if (match[1]) ariaRoles.push(match[1].toLowerCase());
@@ -1149,7 +1135,6 @@ function extractTextFromPdfOperatorStream(streamText: string): string[] {
     const block = blockMatch[1] ?? '';
     const lineParts: string[] = [];
 
-    // Extract parenthesized PDF strings including escaped parens
     let i = 0;
     while (i < block.length) {
       if (block[i] === '(') {
@@ -1210,10 +1195,8 @@ function parsePdfBuffer(
   const extractedTexts: string[] = [];
   let totalInflatedBytes = 0;
 
-  // 1. Uncompressed BT ... ET blocks directly in PDF
   extractedTexts.push(...extractTextFromPdfOperatorStream(latin1));
 
-  // 2. Compressed FlateDecode streams using node:zlib
   const streamToken = Buffer.from('stream');
   const endstreamToken = Buffer.from('endstream');
   let searchPos = 0;
@@ -1221,7 +1204,6 @@ function parsePdfBuffer(
     const streamIdx = buf.indexOf(streamToken, searchPos);
     if (streamIdx < 0) break;
 
-    // Skip "endstream" or non-delimiter occurrences of "stream"
     const precededByEnd =
       streamIdx >= 3 && buf.subarray(streamIdx - 3, streamIdx).toString('latin1') === 'end';
     const afterToken = buf[streamIdx + streamToken.length];
@@ -1274,7 +1256,6 @@ function parsePdfBuffer(
                 totalInflatedBytes + remainingBudget + 1,
               );
             }
-            // try next candidate
           }
         }
       }
@@ -1293,7 +1274,6 @@ function parsePdfBuffer(
   data.pdfText = combinedText;
   data.colors = extractHexColors(combinedText);
 
-  // Extract embedded PDF font declarations (/BaseFont /Name) + any font mentions in text
   const pdfFonts: string[] = [];
   const baseFontRx = /\/BaseFont\s*\/([A-Za-z0-9_+.-]+)/g;
   let fm: RegExpExecArray | null;
@@ -1435,7 +1415,6 @@ function applyAspectScope(raw: RawExtractedData, ref: ParsedReference): Ingested
   const scopedExcerpts = (has('writing') ? raw.textExcerpts : []).map((ex) => scrubSecretText(ex));
   const scopedPdfText = has('writing') && raw.pdfText ? scrubSecretText(raw.pdfText) : undefined;
 
-  // Scope CSS custom properties by aspect keyword so excluded aspects never leak
   const scopedCssProps: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw.cssCustomProperties)) {
     if (containsPotentialSecretText(`${k}: ${v}`)) continue;
@@ -1559,9 +1538,7 @@ function canonicalizePathWithMissingTail(targetPath: string): string {
   const abs = path.resolve(targetPath);
   try {
     return realpathSync(abs);
-  } catch {
-    // Walk up to the deepest existing ancestor, canonicalize it, and re-append missing segments.
-  }
+  } catch {}
 
   const tailSegments: string[] = [];
   let cursor = abs;
@@ -1574,9 +1551,7 @@ function canonicalizePathWithMissingTail(targetPath: string): string {
     cursor = parent;
     try {
       return path.join(realpathSync(cursor), ...tailSegments);
-    } catch {
-      // Continue walking up to an existing ancestor
-    }
+    } catch {}
   }
 }
 
@@ -1694,7 +1669,6 @@ export async function ingestReference(
   const source = parsedRef.source;
   const warnings: string[] = [];
 
-  // 1. HTTP/HTTPS URL ingestion
   if (isHttpUrl(source)) {
     if (options.offline) {
       return {
@@ -1795,7 +1769,6 @@ export async function ingestReference(
     }
   }
 
-  // 2. Local file ingestion (bounded by baseDir)
   if (looksLikeLocalFilePath(source, parsedRef)) {
     const resolvedPath = resolveBoundedLocalPath(source, options.baseDir);
     if (
@@ -1850,7 +1823,6 @@ export async function ingestReference(
     };
   }
 
-  // 3. Natural-language / non-file metadata reference
   const raw = parsePlainTextContent(`${source} ${parsedRef.notes ?? ''}`.trim());
   raw.sourceFormat = 'metadata';
   return {
@@ -1872,10 +1844,6 @@ export async function ingestReferences(
   }
   return results;
 }
-
-// ============================================================================
-// Q14: Pluggable HTTP Web Research Connector
-// ============================================================================
 
 export interface HttpWebFetcherOptions {
   endpointUrl: string;
@@ -1931,7 +1899,6 @@ export function createHttpWebFetcher(options: HttpWebFetcherOptions): DomainWebF
       }
     }
 
-    // Parse HTML response into structured DomainWebFetcherResult and scrub all secret-bearing text fields
     const htmlData = parseHtmlContent(bodyText);
     const safeTitle = htmlData.title ? scrubSecretText(htmlData.title) : undefined;
     const safeTextExcerpts = htmlData.textExcerpts.map((ex) => scrubSecretText(ex));
@@ -1977,10 +1944,6 @@ export function createHttpWebFetcher(options: HttpWebFetcherOptions): DomainWebF
     });
   };
 }
-
-// ============================================================================
-// Q37: Pure-Node Raster PNG + Art-Directed SVG & HTTP Image Providers
-// ============================================================================
 
 const CRC32_TABLE: Uint32Array = (() => {
   const table = new Uint32Array(256);
@@ -2063,7 +2026,6 @@ function encodeDeterministicPng(request: ImageGenerationRequest): {
   const accentRgb = hexToRgbTuple(accentHex, [14, 165, 233]);
   const inkRgb = hexToRgbTuple(inkHex, [15, 23, 42]);
 
-  // Deterministic geometric layout derived from hash
   const cx = Math.round(width * (0.62 + (seedHash[0]! % 18) / 100));
   const cy = Math.round(height * (0.38 + (seedHash[1]! % 22) / 100));
   const radius = Math.round(Math.min(width, height) * (0.18 + (seedHash[2]! % 10) / 100));
@@ -2072,7 +2034,6 @@ function encodeDeterministicPng(request: ImageGenerationRequest): {
   const cardW = Math.round(width * 0.48);
   const cardH = Math.round(height * 0.68);
 
-  // Build RGB scanlines (filter byte 0 + width*3 bytes per row)
   const stride = width * 3 + 1;
   const raw = Buffer.alloc(stride * height);
 
@@ -2082,11 +2043,9 @@ function encodeDeterministicPng(request: ImageGenerationRequest): {
     for (let x = 0; x < width; x += 1) {
       let rgb: [number, number, number] = bgRgb;
 
-      // Subtle border frame
       if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
         rgb = inkRgb;
       } else if (x >= cardX && x < cardX + cardW && y >= cardY && y < cardY + cardH) {
-        // Card surface + inner header bar
         if (y < cardY + Math.max(10, Math.round(cardH * 0.24))) {
           rgb = primaryRgb;
         } else if (

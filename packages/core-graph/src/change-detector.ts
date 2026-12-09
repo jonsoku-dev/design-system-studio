@@ -451,7 +451,6 @@ export class ChangeDetector {
     options?: OfflineReconcileOptions,
   ): OfflineReconciliationReport {
     const { reconciledAt, missedEvents, divergedTargets, conflicts } = state;
-    // Queued remote events that touch a local_only divergence turn it into a conflict.
     for (const queued of options?.queuedRemoteEvents ?? []) {
       const remoteKeyMeta =
         typeof queued.metadata?.['remoteKey'] === 'string'
@@ -591,7 +590,6 @@ export class ChangeDetector {
       }
     };
 
-    // 1. Files
     const allFiles = new Set([
       ...Object.keys(base.fileHashes),
       ...Object.keys(local.fileHashes),
@@ -611,7 +609,6 @@ export class ChangeDetector {
       });
     }
 
-    // 2. Graph node fingerprints
     const allNodes = new Set([
       ...Object.keys(base.nodeFingerprints),
       ...Object.keys(local.nodeFingerprints),
@@ -630,7 +627,6 @@ export class ChangeDetector {
       });
     }
 
-    // 3. External libraries
     const allLibs = new Set([
       ...Object.keys(base.externalVersions),
       ...Object.keys(local.externalVersions),
@@ -650,7 +646,6 @@ export class ChangeDetector {
       });
     }
 
-    // 4. Remote revisions (e.g. Figma / Studio)
     const baseRevs = base.remoteRevisions ?? {};
     const localRevs = local.remoteRevisions ?? {};
     const remoteRevs = remote.remoteRevisions ?? {};

@@ -7,11 +7,8 @@ import {
   ExtensionConflictError,
   ExtensionExecutionError,
   ExtensionRegistry,
-  ExternalWebAdapter,
   ExternalWebStarterAdapter,
-  LineStarterWebAdapter,
   parseCommonSpecEnvelope,
-  registerExternalWebStarterAdapter,
   registerLineStarterWebAdapter,
   sanitizeCssValue,
   validateCommonSpecEnvelope,
@@ -137,7 +134,6 @@ describe('Common Spec v1 (Q9) & Standalone Operation', () => {
 
     expect(envelope.capabilityDescriptor.figmaFlowRequired).toBe(false);
 
-    // Discovery index roundtrip with zero Figma Flow dependencies
     const index = new CommonSpecDiscoveryIndex();
     const entry = index.registerEnvelope(envelope, { location: 'local://beauty-commerce-ds' });
     expect(entry.tokenCount).toBe(3);
@@ -174,7 +170,7 @@ describe('Common Spec v1 (Q9) & Standalone Operation', () => {
   });
 });
 
-describe('Extension SDK & LineStarterWebAdapter (Q9)', () => {
+describe('Extension SDK & web starter adapter (Q9)', () => {
   it('supports registering all 5 extension kinds, lifecycle hooks, and duplicate/namespace conflict guards', () => {
     const registry = new ExtensionRegistry();
     const hookLog: string[] = [];
@@ -220,7 +216,6 @@ describe('Extension SDK & LineStarterWebAdapter (Q9)', () => {
           : [],
     });
 
-    // Duplicate ID must throw ExtensionConflictError
     expect(() =>
       registry.registerType({
         id: 'type.fintech',
@@ -231,7 +226,6 @@ describe('Extension SDK & LineStarterWebAdapter (Q9)', () => {
       }),
     ).toThrow(ExtensionConflictError);
 
-    // Namespace conflict across kinds must throw ExtensionConflictError
     expect(() =>
       registry.registerStyle({
         id: 'style.clash',
@@ -243,8 +237,6 @@ describe('Extension SDK & LineStarterWebAdapter (Q9)', () => {
       }),
     ).toThrow(ExtensionConflictError);
 
-    // Reference external adapter (LineStarterWebAdapter / ExternalWebAdapter)
-    expect(ExternalWebAdapter).toBe(LineStarterWebAdapter);
     const adapter = registerLineStarterWebAdapter(registry);
 
     const envelope = createCommonSpecEnvelope(makeSampleSpec());
@@ -275,14 +267,11 @@ describe('Extension SDK & LineStarterWebAdapter (Q9)', () => {
   it('isolates plugin crashes, passes frozen cloned envelopes to prevent mutation, sanitizes CSS injection, and exposes neutral ExternalWebStarterAdapter', () => {
     const registry = new ExtensionRegistry();
 
-    // Neutral primary adapter alongside deprecated alias
-    expect(LineStarterWebAdapter).toBe(ExternalWebStarterAdapter);
-    expect(ExternalWebAdapter).toBe(ExternalWebStarterAdapter);
-    const neutralAdapter = registerExternalWebStarterAdapter(registry);
+    const neutralAdapter = new ExternalWebStarterAdapter();
+    neutralAdapter.registerWith(registry);
     expect(neutralAdapter.id).toBe('external-web-starter');
     expect(neutralAdapter.name).toBe('External Web Starter Adapter');
 
-    // Crashing validator & mutating validator must NOT crash runValidators or mutate live envelope
     registry.registerValidator({
       id: 'val.crash',
       name: 'Crashing Validator',
@@ -352,23 +341,19 @@ describe('Extension SDK & LineStarterWebAdapter (Q9)', () => {
     ).toBe(true);
     expect(valResult.issues.some((i) => i.code === 'HEALTHY_RAN')).toBe(true);
 
-    // Live envelope and checksum remain completely intact
     expect(envelope.spec.name).toBe(originalName);
     expect(envelope.checksum).toBe(originalChecksum);
     expect(validateCommonSpecEnvelope(envelope).checksumMatches).toBe(true);
 
-    // Consumer error isolated into structured ConsumerValidationReport
     const badConsumerReport = registry.validateForConsumer('consumer.crash', envelope);
     expect(badConsumerReport.compatible).toBe(false);
     expect(badConsumerReport.issues[0]?.code).toBe('PLUGIN_EXECUTION_ERROR');
 
-    // Exporter error isolated cleanly
     const safeExport = registry.runExporterSafe('exporter.crash', envelope);
     expect(safeExport.ok).toBe(false);
     expect(safeExport.diagnostics[0]?.code).toBe('PLUGIN_EXECUTION_ERROR');
     expect(() => registry.runExporter('exporter.crash', envelope)).toThrow(ExtensionExecutionError);
 
-    // CSS injection sanitization in ExternalWebStarterAdapter
     const injectedSpec = makeSampleSpec();
     injectedSpec.tokens = [
       ...injectedSpec.tokens,

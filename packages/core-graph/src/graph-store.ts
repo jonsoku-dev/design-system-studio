@@ -517,7 +517,6 @@ export class TripleGraphStore {
     });
 
     const docs = [project, knowledge, designSystem];
-    // Load all nodes across all scopes first so cross-scope edges resolve cleanly
     for (const doc of docs) {
       store.setScopeMetadata(doc.scope, {
         generatedAt: doc.generatedAt,

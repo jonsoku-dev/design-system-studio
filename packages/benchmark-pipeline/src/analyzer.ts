@@ -737,16 +737,12 @@ function readRootPackageMeta(
       ]);
       allDeps = [...deps].sort();
       scripts = Object.keys(raw.scripts ?? {}).sort();
-    } catch {
-      // Ignore malformed root package.json
-    }
+    } catch {}
   }
 
   let resolvedVersion = rootVersion;
   let versionSource = !rootPrivate && rootName ? rootName : undefined;
 
-  // For private monorepo roots or placeholder root versions (0.0.0 / 0.0.1 / 0.1.0),
-  // resolve the real published package version from workspace packages or git tags.
   if (rootPrivate || PLACEHOLDER_VERSIONS.has(rootVersion)) {
     const readSubManifest = (relPath: string): { name?: string; version: string } | null => {
       const fullPath = path.join(repoDir, relPath);
@@ -769,9 +765,7 @@ function readRootPackageMeta(
             version: sub.version.trim(),
           };
         }
-      } catch {
-        // Ignore malformed sub-package manifest
-      }
+      } catch {}
       return null;
     };
 
@@ -1270,7 +1264,6 @@ function synthesizePatternsAndDecisions(
     },
   ];
 
-  // Add component-specific patterns for core interactive components found (Dialog, Button, Select, Sheet)
   for (const comp of components) {
     if (!['Button', 'Dialog', 'Select', 'Sheet', 'Tabs'].includes(comp.canonicalName)) {
       continue;

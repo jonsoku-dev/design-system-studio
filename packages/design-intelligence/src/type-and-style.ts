@@ -533,22 +533,18 @@ export class TypeAndStyleRegistry {
       for (const cap of item.capabilities) capabilities.add(cap);
       for (const st of item.defaultStyleIds) defaultStyleIds.add(st);
 
-      // More specific purpose overrides universal
       if (purpose === 'universal' && item.matrix.purpose !== 'universal') {
         purpose = item.matrix.purpose;
       }
-      // Custom/styled overrides headless unless explicitly overridden later
       if (style === 'headless' && item.matrix.style !== 'headless') {
         style = item.matrix.style;
         notes.push(
           `Elevated style mode from headless to ${item.matrix.style} via "${item.id}" while keeping headless accessibility capabilities.`,
         );
       }
-      // Source-copy or registry takes precedence when composing distribution models
       if (item.matrix.distribution === 'source-copy' || item.matrix.distribution === 'registry') {
         distribution = item.matrix.distribution;
       }
-      // Richer expression axis takes precedence
       if (
         item.matrix.expression === 'motion-centric' ||
         (expression === 'static' && item.matrix.expression === 'interactive')

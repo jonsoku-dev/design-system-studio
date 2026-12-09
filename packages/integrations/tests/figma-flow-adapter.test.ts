@@ -103,7 +103,6 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
   it('hard-refuses plan generation and live sync when permissions or file key are disabled', () => {
     const spec = makeSpec();
 
-    // Default policy denies everything
     expect(() =>
       buildNativeEditPlan(spec, {
         policy: DEFAULT_RESTRICTIVE_FIGMA_POLICY,
@@ -113,7 +112,6 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
       }),
     ).toThrow(PermissionDeniedError);
 
-    // Write disabled refuses buildNativeEditPlan
     const readOnlyPolicy: FigmaPermissionPolicy = {
       ...fullPolicy,
       writeEnabled: false,
@@ -131,7 +129,6 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
       expect((err as PermissionDeniedError).code).toBe('WRITE_DISABLED');
     }
 
-    // Disallowed file key refuses buildNativeEditPlan
     try {
       buildNativeEditPlan(spec, {
         policy: fullPolicy,
@@ -145,7 +142,6 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
       expect((err as PermissionDeniedError).code).toBe('FILE_KEY_NOT_ALLOWED');
     }
 
-    // Characters field without includeTextOptIn refuses live sync (AC-LIVE-02)
     try {
       ingestLiveChangeSync(
         {
@@ -239,7 +235,6 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
         gap: false,
         listener_status: 'active',
         events: [
-          // Self-origin event must be ignored per live-change-sync spec
           {
             type: 'nodechange',
             node_id: '99:9',
@@ -247,7 +242,6 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
             sequence: 1,
             origin: 'figma-flow-plugin',
           },
-          // Authorized shared property edit + unsupported field
           {
             type: 'nodechange',
             node_id: '10:1',
@@ -255,7 +249,6 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
             sequence: 2,
             origin: 'user',
           },
-          // Attempt by Figma to modify code-owned property
           {
             type: 'nodechange',
             node_id: '10:2',
@@ -291,7 +284,6 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
       {
         policy: fullPolicy,
         graphStore: store,
-        // Concurrent code edit on shared tokens.radius.button -> Q28 conflict!
         concurrentProposals: [
           {
             propertyPath: 'tokens.radius.button',
@@ -314,11 +306,9 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
     expect(res.unsupportedProperties).toEqual(['unknownVendorField']);
     expect(res.changeEvents.length).toBe(3);
 
-    // tokens.spacing.pad auto-merged cleanly (no conflict, shared owner)
     expect(res.mergeResult.mergedProperties['tokens.spacing.pad']).toBe(20);
     expect(res.updatedSpec.tokens.find((t) => t.id === 'spacing.pad')?.value).toBe(20);
 
-    // Two conflicts: concurrent_edit on radius.button + ownership_violation on code-owned loadingBehavior
     expect(res.mergeResult.conflicts).toHaveLength(2);
     const radiusConflict = res.mergeResult.conflicts.find(
       (c) => c.propertyPath === 'tokens.radius.button',
@@ -335,7 +325,6 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
 
   it('reconciles offline disconnects (Q53) across remote-only, local-only, and both-changed properties', () => {
     const localSpec = makeSpec();
-    // Simulate local change made while Figma was offline: spacing.pad changed 16 -> 24, radius.button changed 10 -> 12
     localSpec.tokens = localSpec.tokens.map((t) => {
       if (t.id === 'spacing.pad') return { ...t, value: 24 };
       if (t.id === 'radius.button') return { ...t, value: 12 };
@@ -360,7 +349,6 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
       revision: 'rev-14',
       readAt: '2026-12-06T12:30:00Z',
       properties: {
-        // Figma changed brand primary (figma-owned) + radius.button (shared, conflicts with local 12!)
         'tokens.color.brand.primary': '#1133CC',
         'tokens.radius.button': 16,
         'tokens.spacing.pad': 16,
@@ -376,13 +364,11 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
     expect(reconciled.localOnlyChangedPaths).toEqual(['tokens.spacing.pad']);
     expect(reconciled.bothChangedPaths).toEqual(['tokens.radius.button']);
 
-    // Remote-only figma-owned color + local-only spacing both auto-merge
     expect(
       reconciled.reconciledSpec.tokens.find((t) => t.id === 'color.brand.primary')?.value,
     ).toBe('#1133CC');
     expect(reconciled.reconciledSpec.tokens.find((t) => t.id === 'spacing.pad')?.value).toBe(24);
 
-    // Diverged shared property surfaces as unresolved conflict
     expect(reconciled.mergeResult.conflicts).toHaveLength(1);
     expect(reconciled.mergeResult.conflicts[0]?.propertyPath).toBe('tokens.radius.button');
     expect(reconciled.offlineEvents.every((e) => e.offline === true)).toBe(true);
@@ -431,16 +417,13 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
     expect(res.mergeResult.autoMerged).toEqual([]);
     expect(res.invalidatedNodeIds).toContain('70:1');
     expect(res.reviewReasons.some((r) => r.includes('maxBatchEvents'))).toBe(true);
-    // Overflowed node evicted from cache while unaffected node stays cached
     expect(nodeCache.has('70:1')).toBe(false);
     expect(nodeCache.has('10:1')).toBe(true);
-    // Stale detail for overflowed node was not silently merged
     expect(res.updatedSpec.tokens.find((t) => t.id === 'spacing.pad')?.value).toBe(16);
   });
 
   it('detects and reports remote deletions, local deletions, and delete-vs-edit conflicts during offline reconciliation', () => {
     const localSpec = makeSpec();
-    // Delete spacing.pad locally and modify radius.button locally (10 -> 14)
     localSpec.tokens = localSpec.tokens
       .filter((t) => t.id !== 'spacing.pad')
       .map((t) => (t.id === 'radius.button' ? { ...t, value: 14 } : t));
@@ -463,8 +446,6 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
       revision: 'rev-25',
       readAt: '2026-12-06T12:30:00Z',
       properties: {
-        // Remote deleted color.brand.primary (figma-owned) AND deleted radius.button (shared, while local edited to 14!)
-        // spacing.pad still exists remotely (16) while deleted locally
         'tokens.spacing.pad': 16,
       },
     };
@@ -484,7 +465,6 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
     expect(reconciled.deletions).toHaveLength(3);
     expect(reconciled.offlineEvents.filter((e) => e.kind === 'deleted')).toHaveLength(3);
 
-    // Figma-owned remote deletion applied cleanly; shared delete-vs-edit surfaces as conflict
     expect(
       reconciled.reconciledSpec.tokens.find((t) => t.id === 'color.brand.primary'),
     ).toBeUndefined();
@@ -537,7 +517,6 @@ describe('Figma Flow 1.5.1 Adapter (Q9, Q28, Q53, Q54)', () => {
     expect(res.reviewReasons.some((r) => r.includes('clean apply blocked'))).toBe(true);
     expect(res.reviewReasons.some((r) => r.includes('Pairing graph hash differs'))).toBe(true);
     expect(res.mergeResult.autoMerged).toEqual([]);
-    // CRITICAL M9 invariant: blocked token value MUST remain 8 (NOT mutated to 99)
     expect(res.updatedSpec.tokens.find((t) => t.id === 'spacing.pad')?.value).toBe(8);
   });
 

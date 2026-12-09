@@ -335,7 +335,6 @@ export function planUpstreamUpdate(
   const allChanges: UpstreamChangeItem[] = [];
   const childTokenRefs = collectTokenReferenceSet(child);
 
-  // Diff tokens
   const oldTokens = new Map(effectiveCurrentBase.tokens.map((t) => [t.id, t]));
   const newTokens = new Map(targetBaseSpec.tokens.map((t) => [t.id, t]));
   const tokenIds = [...new Set([...oldTokens.keys(), ...newTokens.keys()])].sort();
@@ -384,7 +383,6 @@ export function planUpstreamUpdate(
     });
   }
 
-  // Diff components
   const oldComps = new Map(effectiveCurrentBase.components.map((c) => [c.id, c]));
   const newComps = new Map(targetBaseSpec.components.map((c) => [c.id, c]));
   const compIds = [...new Set([...oldComps.keys(), ...newComps.keys()])].sort();
@@ -475,7 +473,6 @@ export function applySelectiveUpdate(
     child.adoptedUpstreamSnapshot,
   );
 
-  // Build synthetic base reflecting selective adoption while keeping skipped changes at effectiveCurrentBase
   const syntheticTokens = new Map(effectiveCurrentBase.tokens.map((t) => [t.id, cloneEntity(t)]));
   const syntheticComponents = new Map(
     effectiveCurrentBase.components.map((c) => [c.id, cloneEntity(c)]),
@@ -526,7 +523,6 @@ export function applySelectiveUpdate(
           (selection.approvalGranted === true && change.kind === 'removed')));
 
     if ((change.conflictsWithOverride || change.isProtected) && !allowConflictOverwrite) {
-      // Preserve child's override by default when a conflict exists
       skippedPaths.push(change.path);
       if (change.conflictsWithOverride) {
         preservedOverrides.push(change.path);
@@ -568,7 +564,6 @@ export function applySelectiveUpdate(
     appliedPaths.push(change.path);
   }
 
-  // Record any untouched existing overrides as preserved
   for (const tokenId of Object.keys(nextTokenOverrides)) {
     const p = `tokens.${tokenId}`;
     if (!preservedOverrides.includes(p)) preservedOverrides.push(p);

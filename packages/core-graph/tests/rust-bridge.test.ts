@@ -45,7 +45,6 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
     }
     expect(resolveRustBinaryPath({ binaryPath: '/nonexistent/path/to/dss-fast' })).toBeNull();
 
-    // L1: Untrusted process.cwd()/native/dss-fast/... must never override package-relative lookup
     const decoyDir = createTempDir('cwd-decoy');
     const decoyBin = path.join(
       decoyDir,
@@ -127,7 +126,6 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
       mkdirSync(path.join(dir, 'node_modules/ignored-pkg'), { recursive: true });
       mkdirSync(path.join(dir, 'dist'), { recursive: true });
 
-      // Non-ASCII Korean filename + TSX violations + Unix path leak
       writeFileSync(
         path.join(dir, 'src/컴포넌트/중첩/버튼.tsx'),
         [
@@ -143,7 +141,6 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
         'utf8',
       );
 
-      // Non-ASCII Japanese filename + CSS rules + Windows raw/escaped/slash leaks
       writeFileSync(
         path.join(dir, '設定.css'),
         [
@@ -155,7 +152,6 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
         'utf8',
       );
 
-      // HTML inline style + secrets + non-secret false-positive guards
       writeFileSync(
         path.join(dir, 'index.html'),
         [
@@ -171,7 +167,6 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
         'utf8',
       );
 
-      // .env file with real-shaped secret and safe placeholder
       writeFileSync(
         path.join(dir, 'sample.env'),
         [
@@ -182,20 +177,17 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
         'utf8',
       );
 
-      // Generated tokens.css (should be skipped by audit-tokens rules, still hashed and leak-scanned)
       writeFileSync(
         path.join(dir, 'styles/tokens.css'),
         ':root { --brand: #ff0055; border-radius: 6px; }\n',
         'utf8',
       );
 
-      // Binary file with NUL bytes (hashed, but skipped by text scanners)
       writeFileSync(
         path.join(dir, 'asset.bin'),
         Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x2f, 0x55, 0x73, 0x65, 0x72, 0x73, 0x2f]),
       );
 
-      // Excluded files
       writeFileSync(
         path.join(dir, 'node_modules/ignored-pkg/index.ts'),
         'const leak = "/Users/ignored"; const hex = "#ff00ff";\n',
@@ -203,23 +195,20 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
       );
       writeFileSync(path.join(dir, 'dist/out.js'), 'const leak = "/home/ignored";\n', 'utf8');
 
-      // 1. hash-tree parity
       const rustHash = batchHashDirectory(dir, { forceEngine: 'rust' });
       const jsHash = batchHashDirectory(dir, { forceEngine: 'js' });
       expect(rustHash.fileCount).toBe(6);
       expect(Object.keys(rustHash.files)).toEqual(Object.keys(jsHash.files));
       expect(rustHash.files).toEqual(jsHash.files);
 
-      // Custom empty exclude includes node_modules and dist
       const rustHashAll = batchHashDirectory(dir, { forceEngine: 'rust', exclude: [] });
       const jsHashAll = batchHashDirectory(dir, { forceEngine: 'js', exclude: [] });
       expect(rustHashAll.fileCount).toBe(8);
       expect(rustHashAll.files).toEqual(jsHashAll.files);
 
-      // 2. scan-leaks parity
       const rustLeaks = batchScanDirectoryLeaks(dir, { forceEngine: 'rust' });
       const jsLeaks = batchScanDirectoryLeaks(dir, { forceEngine: 'js' });
-      expect(rustLeaks.filesScanned).toBe(5); // asset.bin skipped
+      expect(rustLeaks.filesScanned).toBe(5);
       expect(rustLeaks.filesScanned).toBe(jsLeaks.filesScanned);
       expect(rustLeaks.findings).toEqual(jsLeaks.findings);
       const leakRules = new Set(rustLeaks.findings.map((f) => f.rule));
@@ -241,17 +230,15 @@ describe('rust-bridge (optional native accelerator + pure-JS fallback)', () => {
         ]),
       );
 
-      // 3. audit-tokens parity (with allowedHex)
       const allowedHex = ['#ffffff', '000000'];
       const rustAudit = batchAuditTokenViolations(dir, { forceEngine: 'rust', allowedHex });
       const jsAudit = batchAuditTokenViolations(dir, { forceEngine: 'js', allowedHex });
-      expect(rustAudit.filesScanned).toBe(4); // 버튼.tsx, 設定.css, index.html, tokens.css
+      expect(rustAudit.filesScanned).toBe(4);
       expect(rustAudit.filesScanned).toBe(jsAudit.filesScanned);
       expect(rustAudit.findings).toEqual(jsAudit.findings);
       expect(rustAudit.findings.some((f) => f.found.toLowerCase() === '#ffffff')).toBe(false);
       expect(rustAudit.findings.some((f) => f.found.toLowerCase() === '#000000')).toBe(false);
 
-      // 4. Rust vs JS \u0085 (NEL) trim parity on inline-untokenized-style snippets (Carbon R2 LOW #8)
       const nelDir = createTempDir('nel-parity');
       writeFileSync(
         path.join(nelDir, 'nel.html'),

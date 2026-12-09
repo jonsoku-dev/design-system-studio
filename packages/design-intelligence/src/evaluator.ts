@@ -297,7 +297,6 @@ export interface BrowserVerifiedImprovementResult extends Omit<AutoImprovementRe
 export interface BlindComparisonCandidate {
   id: string;
   sourceAttribution: string;
-  contentHash?: string;
   viewport: string;
   spec: DesignSystemSpec;
   renderedHtml: string;
@@ -524,7 +523,6 @@ export function evaluateDesignSystem(
     issues,
   });
 
-  // 1. Visual Hierarchy
   let vhScore = 62;
   const vhEvidence: string[] = [];
   const vhIssues: string[] = [];
@@ -548,7 +546,6 @@ export function evaluateDesignSystem(
     vhScore += 4;
   }
 
-  // 2. Typography
   let typoScore = 58;
   const typoEvidence: string[] = [];
   const typoIssues: string[] = [];
@@ -569,7 +566,6 @@ export function evaluateDesignSystem(
     typoIssues.push('Missing explicit line-height token/rule.');
   }
 
-  // 3. Color
   let colorScore = 55;
   const colorEvidence: string[] = [];
   const colorIssues: string[] = [];
@@ -602,7 +598,6 @@ export function evaluateDesignSystem(
     );
   }
 
-  // 4. Composition
   let compScore = 64;
   const compEvidence: string[] = [];
   const compIssues: string[] = [];
@@ -623,7 +618,6 @@ export function evaluateDesignSystem(
     compIssues.push('Missing viewport meta tag.');
   }
 
-  // 5. Interaction
   let interScore = 60;
   const interEvidence: string[] = [];
   const interIssues: string[] = [];
@@ -644,7 +638,6 @@ export function evaluateDesignSystem(
     interEvidence.push('Multi-state component specifications defined.');
   }
 
-  // 6. Motion
   let motionScore = 58;
   const motionEvidence: string[] = [];
   const motionIssues: string[] = [];
@@ -661,7 +654,6 @@ export function evaluateDesignSystem(
     motionIssues.push('Rendered CSS missing @media (prefers-reduced-motion: reduce).');
   }
 
-  // 7. Consistency
   let consScore = 62;
   const consEvidence: string[] = [];
   const consIssues: string[] = [];
@@ -680,7 +672,6 @@ export function evaluateDesignSystem(
     consIssues.push('Rendered HTML/CSS should consume token CSS custom properties.');
   }
 
-  // 8. Accessibility (Critical floor!)
   let a11yScore = 40;
   const a11yEvidence: string[] = [];
   const a11yIssues: string[] = [];
@@ -740,7 +731,6 @@ export function evaluateDesignSystem(
     a11yScore = Math.min(a11yScore, 60);
   }
 
-  // 9. Brand Identity
   let brandScore = 60;
   const brandEvidence: string[] = [];
   const brandIssues: string[] = [];
@@ -759,7 +749,6 @@ export function evaluateDesignSystem(
     brandEvidence.push('Identity anchor hash preserved for cross-revision consistency.');
   }
 
-  // 10. Originality
   let origScore = 88 - clicheReport.unjustifiedCount * 14;
   const origEvidence: string[] = [];
   const origIssues: string[] = [];
@@ -775,7 +764,6 @@ export function evaluateDesignSystem(
     origEvidence.push('Design decisions carry explicit rationale.');
   }
 
-  // 11. Usability
   let useScore = 60;
   const useEvidence: string[] = [];
   const useIssues: string[] = [];
@@ -795,7 +783,6 @@ export function evaluateDesignSystem(
     useEvidence.push('Comfortable touch target sizing present.');
   }
 
-  // 12. Craftsmanship
   let craftScore = 62;
   const craftEvidence: string[] = [];
   const craftIssues: string[] = [];
@@ -831,7 +818,6 @@ export function evaluateDesignSystem(
 
   const overallScore = weightedOverallScore(dimensions);
 
-  // Non-bypassable Q30 accessibility minimum floor (even for experimental projects!)
   const a11yFloorViolated =
     missingBodyColorTokens || mandatoryContrastFailed || dimensions.accessibility.score < a11yFloor;
   const blockingIssues: string[] = [];
@@ -874,7 +860,6 @@ export function detectAiCliches(
 
   const findings: AiClicheFinding[] = [];
 
-  // 1. Ungrounded purple gradient
   const hasPurpleGradient =
     /linear-gradient\([^)]*(?:#(?:7c3aed|8b5cf6|a855f7|6366f1|9333ea)|purple|violet|indigo)/i.test(
       renderedHtml,
@@ -902,7 +887,6 @@ export function detectAiCliches(
     });
   }
 
-  // 2. Needless glassmorphism
   const hasGlass = /backdrop-filter\s*:\s*blur\(/i.test(renderedHtml);
   if (hasGlass) {
     const justified = isDecorative || isGameOrSciFi || styles.includes('platform');
@@ -921,7 +905,6 @@ export function detectAiCliches(
     });
   }
 
-  // 3. Excessive border radius
   const radiusMatches = [...renderedHtml.matchAll(/border-radius\s*:\s*(\d+)px/gi)].map((m) =>
     Number(m[1]),
   );
@@ -947,7 +930,6 @@ export function detectAiCliches(
     });
   }
 
-  // 4. Generic card overuse
   const cardOccurrences = (renderedHtml.match(/class=["'][^"']*\bcard\b/gi) ?? []).length;
   if (cardOccurrences >= 6) {
     const justified = domain === 'commerce' || domain === 'beauty-commerce';
@@ -966,7 +948,6 @@ export function detectAiCliches(
     });
   }
 
-  // 5. Heavy universal borders
   const heavyBorders = (renderedHtml.match(/border\s*:\s*[2-9]px\s+solid/gi) ?? []).length;
   if (heavyBorders >= 4) {
     const justified = styles.includes('experimental') || isGameOrSciFi;
@@ -985,7 +966,6 @@ export function detectAiCliches(
     });
   }
 
-  // 6. Badge / pill spam (allow 1 status badge per <tr> inside <tbody>; count excess per row + all badges outside <tbody>)
   const badgeSpamCount = countBadgesBeyondRowStatus(
     renderedHtml,
     /class=["'][^"']*\b(?:badge|pill|chip)\b/i,
@@ -1005,7 +985,6 @@ export function detectAiCliches(
     });
   }
 
-  // 7. Repetitive Bento grid + generic hero
   if (/bento-grid/i.test(renderedHtml) && /hero-gradient/i.test(renderedHtml)) {
     const justified = styles.includes('creative') || requested.includes('bento-grid');
     findings.push({
@@ -1023,7 +1002,6 @@ export function detectAiCliches(
     });
   }
 
-  // 8. Generic default font cliché (Inter everywhere without brand pairing)
   const displayFont = getTokenStringValue(spec, 'typography.font.display') ?? '';
   const bodyFont = getTokenStringValue(spec, 'typography.font.body') ?? '';
   if (/\bInter\b/i.test(displayFont) && /\bInter\b/i.test(bodyFont) && displayFont === bodyFont) {
@@ -1079,7 +1057,6 @@ export function checkStructuralSimilarity(
   for (const target of existingSystems) {
     if (target.id === candidate.id) continue;
 
-    // Visibility boundary check (Q33 + Q18)
     const targetVisibility =
       target.visibility ??
       (target.spec.metadata?.['visibility'] as KnowledgeVisibility | undefined) ??
@@ -1094,7 +1071,6 @@ export function checkStructuralSimilarity(
       }
     }
 
-    // 1. Monochrome silhouette (radius + border + elevation without color!)
     const candRadius = getMetric(candidate.spec, 'radius.md', 8);
     const targRadius = getMetric(target.spec, 'radius.md', 8);
     const candCompSet = new Set(candidate.spec.components.map((c) => c.name));
@@ -1108,7 +1084,6 @@ export function checkStructuralSimilarity(
       ).toFixed(2),
     );
 
-    // 2. Typography system
     const candDisplay = getTokenStringValue(candidate.spec, 'typography.font.display') ?? '';
     const targDisplay = getTokenStringValue(target.spec, 'typography.font.display') ?? '';
     const candBody = getTokenStringValue(candidate.spec, 'typography.font.body') ?? '';
@@ -1117,7 +1092,6 @@ export function checkStructuralSimilarity(
       ((candDisplay === targDisplay ? 0.6 : 0) + (candBody === targBody ? 0.4 : 0)).toFixed(2),
     );
 
-    // 3. Density & spacing
     const candPad = getMetric(candidate.spec, 'space.cardPadding', 20);
     const targPad = getMetric(target.spec, 'space.cardPadding', 20);
     const candGap = getMetric(candidate.spec, 'space.sectionGap', 32);
@@ -1129,14 +1103,12 @@ export function checkStructuralSimilarity(
       ).toFixed(2),
     );
 
-    // 4. Layout grammar
     const candLayout =
       candidate.layoutGrammar ?? String(candidate.spec.metadata?.['layoutGrammar'] ?? 'modular');
     const targLayout =
       target.layoutGrammar ?? String(target.spec.metadata?.['layoutGrammar'] ?? 'modular');
     const layoutGrammar = candLayout === targLayout ? 1 : 0.2;
 
-    // 5. Motion signature
     const candMotion = getMetric(candidate.spec, 'motion.duration.normal', 220);
     const targMotion = getMetric(target.spec, 'motion.duration.normal', 220);
     const candEase = getTokenStringValue(candidate.spec, 'motion.easing.standard') ?? '';
@@ -1148,7 +1120,6 @@ export function checkStructuralSimilarity(
       ).toFixed(2),
     );
 
-    // 6. Graphics / icon style
     const candGfx =
       candidate.graphicStyle ?? String(candidate.spec.metadata?.['graphicStyle'] ?? 'default');
     const targGfx =
@@ -1466,7 +1437,6 @@ function defaultDeterministicRefiner(
 
   let html = current.renderedHtml;
 
-  // Fix body / primary contrast if accessibility or color flagged
   if (evaluation.dimensions.accessibility.score < 90 || evaluation.dimensions.color.score < 85) {
     upsertToken('color.surface.default', 'color', '#FFFFFF', '#111418');
     upsertToken('color.ink.primary', 'color', '#111827', '#F3F4F6');
@@ -1476,7 +1446,6 @@ function defaultDeterministicRefiner(
     upsertToken('color.border.default', 'border', '#D1D5DB', '#374151');
   }
 
-  // Ensure typography & motion tokens
   if (evaluation.dimensions.typography.score < 85) {
     upsertToken(
       'typography.font.display',
@@ -1498,7 +1467,6 @@ function defaultDeterministicRefiner(
     upsertToken('space.6', 'spacing', '24px');
   }
 
-  // Upgrade HTML accessibility & polish safeguards
   if (!/<html[^>]+lang=/i.test(html)) {
     html = html.replace(/<html\b/i, '<html lang="en"');
   }
@@ -1530,7 +1498,6 @@ function defaultDeterministicRefiner(
       '<button type="button" style="min-height:44px;padding:10px 16px;" data-numeric="true">Continue</button></main>',
     );
   }
-  // Remove unjustified purple gradients & glass blur
   html = html.replace(
     /linear-gradient\([^)]*(?:purple|violet|7c3aed|8b5cf6|6366f1)[^)]*\)/gi,
     'var(--dss-color-surface-default)',
@@ -1670,8 +1637,6 @@ export function runAutoImprovementLoop(
     const delta = Number((candidateEval.overallScore - prevScore).toFixed(2));
     const elapsedNow = Date.now() - startTime;
 
-    // Q30 mandatory accessibility priority overrides raw weighted composite score:
-    // clearing an a11y floor violation is never treated as a regression, even if overallScore dips.
     const clearedA11yViolation = bestEval.a11yFloorViolated && !candidateEval.a11yFloorViolated;
     const newlyViolatedA11y = !bestEval.a11yFloorViolated && candidateEval.a11yFloorViolated;
     const regressed =
@@ -1932,7 +1897,6 @@ function defaultBrowserAwareRefiner(
 
   const repairCssRules: string[] = [];
   if (browserMetrics.horizontalOverflowPx > 0) {
-    // Strip hardcoded oversized pixel widths in inline styles or CSS
     html = html.replace(
       /width\s*:\s*(?:[5-9]\d{2}|[1-9]\d{3,})px\s*;?/gi,
       'max-width: 100%; width: 100%;',
@@ -2324,7 +2288,6 @@ export function scrubHtmlAttribution(
     )
     .replace(VENDOR_DATA_ATTR_REGEX, '');
 
-  // Scrub vendor prefixes & candidate brand slugs from class="...", class='...', and unquoted class=... attributes
   scrubbed = scrubbed.replace(
     /\s?\bclass=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi,
     (
@@ -2357,7 +2320,6 @@ export function scrubHtmlAttribution(
     },
   );
 
-  // Scrub vendor-prefixed or candidate-brand id attributes (quoted and unquoted)
   scrubbed = scrubbed.replace(
     /\s?\bid=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi,
     (
@@ -2385,7 +2347,6 @@ export function scrubHtmlAttribution(
     },
   );
 
-  // Scrub any remaining data-*="..." / data-*='...' / data-*=... attribute whose name/value leaks a candidate identifier
   scrubbed = scrubbed.replace(
     /\s(data-[a-z0-9-]+)=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi,
     (
@@ -2405,10 +2366,8 @@ export function scrubHtmlAttribution(
     },
   );
 
-  // Scrub vendor documentation and CDN URLs (e.g., mui.com, chakra-ui, radix-ui, ant.design, cdn.jsdelivr.net)
   scrubbed = scrubbed.replace(VENDOR_DOC_OR_CDN_URL_REGEX, '[REDACTED_URL]');
 
-  // Decode HTML entities, strip zero-width characters, and NFKC-normalize text outside tags
   scrubbed = scrubbed.replace(
     /(<[^>]*>)|([^<]+)/g,
     (_m, tag: string | undefined, textNode: string | undefined) =>
@@ -2417,7 +2376,6 @@ export function scrubHtmlAttribution(
         : normalizeAttributionText(textNode ?? ''),
   );
 
-  // Strip inline tags splitting brand identifiers (e.g. <span>Ac</span><span>me</span>) before final text scrub
   scrubbed = scrubInlineTagObfuscatedAttribution(scrubbed, identifiers, blindLabel);
   scrubbed = scrubTextAttribution(scrubbed, identifiers, blindLabel);
   return scrubbed;
@@ -2464,7 +2422,6 @@ function collectBrandIdentifiers(candidate: BlindComparisonCandidate): string[] 
 function stripBrandTokenPrefix(tokenText: string, identifiers: readonly string[]): string {
   let cleaned = tokenText;
 
-  // Strip explicit candidate brand/system identifier prefixes (e.g. "acme.color.primary", "acme-color-primary")
   for (const ident of identifiers) {
     const prefixRe = new RegExp(`^${escapeRegExp(ident)}[./_-]+`, 'i');
     if (prefixRe.test(cleaned)) {
@@ -2472,8 +2429,6 @@ function stripBrandTokenPrefix(tokenText: string, identifiers: readonly string[]
     }
   }
 
-  // Strip any remaining non-standard brand namespace prefix preceding a standard token category
-  // (e.g., "toss.color.brand.primary" -> "color.brand.primary", "dss-space-4" -> "space-4")
   const nsMatch = cleaned.match(
     /^([a-z0-9_-]+)([./-])((?:color|space|spacing|radius|typography|motion|border|shadow|elevation|zIndex|opacity|layout|breakpoint|size|font)(?:[./-].*)?)$/i,
   );
@@ -2524,7 +2479,6 @@ export function runBlindComparison(
     }
   }
 
-  // Compute contentHash directly from normalized HTML (sha256) so fairness cannot be spoofed
   const computedHashes = candidates.map((c) =>
     createHash('sha256').update(normalizeHtmlForContentHash(c), 'utf8').digest('hex'),
   );
@@ -2539,15 +2493,14 @@ export function runBlindComparison(
     );
   }
 
-  // Deterministic attribution-stripped ordering
-  const shuffled = [...candidates].sort((a, b) => {
+  const blindOrder = [...candidates].sort((a, b) => {
     const ha = deterministicHash(`${sharedContentHash}:${a.id}`);
     const hb = deterministicHash(`${sharedContentHash}:${b.id}`);
     return ha - hb || a.id.localeCompare(b.id);
   });
 
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  const rankings: BlindComparisonRanking[] = shuffled.map((candidate, index) => {
+  const rankings: BlindComparisonRanking[] = blindOrder.map((candidate, index) => {
     const blindLabel = `Candidate ${alphabet[index] ?? String(index + 1)}`;
     const identifiers = collectBrandIdentifiers(candidate);
 
@@ -2690,7 +2643,6 @@ export function runBlindComparison(
       decisions: anonymizedDecisions,
     };
 
-    // Thoroughly scrub comments, styles, scripts, vendor attributes/class prefixes, URNs, and brand identifiers.
     const htmlIdentifiers = [...identifiers];
     const trimmedSource = candidate.sourceAttribution.trim();
     if (trimmedSource.length > 0 && !htmlIdentifiers.includes(trimmedSource)) {

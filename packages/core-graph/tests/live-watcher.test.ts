@@ -159,10 +159,8 @@ describe('Q53 LiveChangeWatcher', () => {
     expect(startedStatus.watchedDirsCount).toBeGreaterThanOrEqual(3);
     expect(startedStatus.trackedFileCount).toBeGreaterThanOrEqual(3);
 
-    // Trigger real file write on disk
     writeFileSync(path.join(repoDir, 'tokens', 'color.json'), '{"primary":"#0033AA"}\n', 'utf8');
 
-    // Wait up to 1.5s for fs.watch or poll interval to emit
     const deadline = Date.now() + 1500;
     while (received.length === 0 && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 30));
@@ -179,7 +177,6 @@ describe('Q53 LiveChangeWatcher', () => {
     expect(first.impactReport.affectedDocs).toContain(docUrn);
     expect(first.impactReport.affectedTests).toContain(testUrn);
 
-    // Unsubscribe and stop cleanly with zero leaked watchers/timers
     unsubscribe();
     const stoppedStatus = watcher.stop();
     expect(stoppedStatus.running).toBe(false);
@@ -212,10 +209,8 @@ describe('Q53 LiveChangeWatcher', () => {
     const emitted: LiveWatchEvent[] = [];
     watcher.onEvent((evt) => emitted.push(evt));
 
-    // No changes yet
     expect(watcher.scanOnce()).toBeNull();
 
-    // Modify a tracked-by-git file that wasn't in trackedRelativePaths to exercise git-diff detection
     writeFileSync(
       path.join(repoDir, 'components', 'Button.tsx'),
       'export const Button = () => "v2";\n',
@@ -226,10 +221,8 @@ describe('Q53 LiveChangeWatcher', () => {
     expect(gitScan!.affectedUrns).toContain(buttonUrn);
     expect(gitScan!.impactReport.affectedDocs).toContain(docUrn);
 
-    // Immediate next scanOnce() must NOT emit a spurious source-file 'added' event for the git-diff file
     expect(watcher.scanOnce()).toBeNull();
 
-    // Direct Figma readback / Studio edit channel ingestion
     const figmaEvt = watcher.ingestChannelChange({
       channel: 'figma-readback',
       kind: 'updated',
@@ -273,7 +266,6 @@ describe('Q53 LiveChangeWatcher', () => {
     const initialDirCount = beforeStatus.watchedDirsCount;
     expect(beforeStatus.osServiceInstalled).toBe(false);
 
-    // Create a brand-new nested subdirectory and file AFTER start()
     const nestedDir = path.join(repoDir, 'tokens', 'themes');
     mkdirSync(nestedDir, { recursive: true });
     writeFileSync(path.join(nestedDir, 'dark.json'), '{"bg":"#0B1120"}\n', 'utf8');
@@ -283,7 +275,6 @@ describe('Q53 LiveChangeWatcher', () => {
     expect(scan1!.events.some((e) => e.sourcePath === 'tokens/themes/dark.json')).toBe(true);
     expect(watcher.getStatus().watchedDirsCount).toBeGreaterThan(initialDirCount);
 
-    // Subsequent edit inside the newly watched subdirectory is detected
     writeFileSync(path.join(nestedDir, 'dark.json'), '{"bg":"#020617"}\n', 'utf8');
     const scan2 = watcher.scanOnce('manual-scan');
     expect(scan2).not.toBeNull();
@@ -316,27 +307,22 @@ describe('Q53 LiveChangeWatcher', () => {
     const beforeStatus = watcher.start();
     const initialDirs = beforeStatus.watchedDirsCount;
 
-    // Create a brand-new subdirectory AFTER start() and let fs.watch debounce fire (previously crashed with EISDIR)
     const themesDir = path.join(repoDir, 'tokens', 'themes');
     mkdirSync(themesDir, { recursive: true });
 
-    // Wait robustly for macOS FSEvents/kqueue to register the new directory under parallel CPU load
     const dirDeadline = Date.now() + 2000;
     let nudged = false;
     while (watcher.getStatus().watchedDirsCount <= initialDirs && Date.now() < dirDeadline) {
       if (!nudged && Date.now() > dirDeadline - 1400) {
         nudged = true;
-        // Touch a file inside tokens/ to wake coalesced macOS FSEvents if needed
         writeFileSync(path.join(repoDir, 'tokens', '.watch-nudge'), '1\n', 'utf8');
       }
       await new Promise((r) => setTimeout(r, 30));
     }
     expect(watcher.getStatus().watchedDirsCount).toBeGreaterThan(initialDirs);
 
-    // Allow newly attached fs.watch handle on tokens/themes to settle before writing inside it
     await new Promise((r) => setTimeout(r, 120));
 
-    // Now write a file inside the newly created directory and verify async watcher detects it without crashing
     const accentPath = path.join(themesDir, 'accent.json');
     writeFileSync(accentPath, '{"accent":"#0EA5E9"}\n', 'utf8');
     const deadline = Date.now() + 3000;
@@ -365,7 +351,6 @@ describe('Q53 LiveChangeWatcher', () => {
     cleanupDirs.push(outsideDir);
     writeFileSync(path.join(outsideDir, 'secret.json'), '{"secret":true}\n', 'utf8');
 
-    // Commit two extra files (a.ts, b.ts) and a non-ASCII UTF-8 path (컴포넌트/버튼.tsx)
     mkdirSync(path.join(repoDir, 'src'), { recursive: true });
     mkdirSync(path.join(repoDir, '컴포넌트'), { recursive: true });
     writeFileSync(path.join(repoDir, 'src', 'a.ts'), 'export const a = 1;\n', 'utf8');
@@ -377,7 +362,6 @@ describe('Q53 LiveChangeWatcher', () => {
       stdio: 'ignore',
     });
 
-    // L7: Create a directory symlink loop inside tokens/ AND an escaping symlink to outsideDir
     symlinkSync(path.join(repoDir, 'tokens'), path.join(repoDir, 'tokens', 'self-loop'));
     symlinkSync(outsideDir, path.join(repoDir, 'tokens', 'escape-link'));
 
@@ -391,31 +375,25 @@ describe('Q53 LiveChangeWatcher', () => {
     });
     activeWatchers.push(watcher);
 
-    // L7: Construction and scan must terminate cleanly without exploding file counts or pulling outsideDir files
     expect(watcher.getStatus().trackedFileCount).toBeLessThan(10);
     expect(watcher.scanOnce()).toBeNull();
 
-    // M1: Edit src/a.ts -> emitted once
     writeFileSync(path.join(repoDir, 'src', 'a.ts'), 'export const a = 2;\n', 'utf8');
     const scanA = watcher.scanOnce();
     expect(scanA).not.toBeNull();
     expect(scanA!.events.map((e) => e.sourcePath)).toEqual(['src/a.ts']);
 
-    // M1: Edit src/b.ts while src/a.ts remains dirty & unchanged -> ONLY src/b.ts emitted (NOT src/a.ts!)
     writeFileSync(path.join(repoDir, 'src', 'b.ts'), 'export const b = 2;\n', 'utf8');
     const scanB = watcher.scanOnce();
     expect(scanB).not.toBeNull();
     expect(scanB!.events.map((e) => e.sourcePath)).toEqual(['src/b.ts']);
 
-    // M1: Edit non-ASCII UTF-8 file -> exact unquoted UTF-8 path emitted and not re-emitted
     writeFileSync(path.join(repoDir, '컴포넌트', '버튼.tsx'), 'export const 버튼 = 2;\n', 'utf8');
     const scanUtf8 = watcher.scanOnce();
     expect(scanUtf8).not.toBeNull();
     expect(scanUtf8!.events.map((e) => e.sourcePath)).toEqual(['컴포넌트/버튼.tsx']);
     expect(watcher.scanOnce()).toBeNull();
 
-    // Carbon R3 addendum: when watchPaths is omitted ([]) and only trackedRelativePaths is supplied,
-    // creating a new subdirectory under a watched parent directory (tokens/themes) attaches fs.watch to it
     const trackedOnlyWatcher = new LiveChangeWatcher({
       rootDir: repoDir,
       graphStore: store,
@@ -454,7 +432,6 @@ describe('Q53 LiveChangeWatcher', () => {
     watcher.onEvent((evt) => events.push(evt));
 
     const status = watcher.start();
-    // root + components + docs + src + src/deep + tokens
     expect(status.watchedDirsCount).toBeGreaterThanOrEqual(6);
 
     await new Promise((r) => setTimeout(r, 80));
@@ -488,7 +465,6 @@ describe('Q53 LiveChangeWatcher', () => {
     const preExistingFile = path.join(nonGitDir, 'tokens', 'palette.json');
     writeFileSync(preExistingFile, '{"brand":"#0F172A"}\n', 'utf8');
 
-    // Symlink inside sub/ pointing back to rootDir (nonGitDir)
     symlinkSync(nonGitDir, path.join(nonGitDir, 'sub', 'back-to-root'));
 
     const { store } = createSampleStore();
@@ -502,13 +478,10 @@ describe('Q53 LiveChangeWatcher', () => {
     activeWatchers.push(watcher);
 
     const status = watcher.start();
-    // Only rootDir + tokens + sub (3 canonical directories; sub/back-to-root MUST be deduplicated)
     expect(status.watchedDirsCount).toBe(3);
 
-    // No spurious events before editing
     expect(watcher.scanOnce()).toBeNull();
 
-    // Editing a pre-existing file in a non-git directory MUST report 'modified' (not 'added') exactly once
     writeFileSync(preExistingFile, '{"brand":"#1D4ED8"}\n', 'utf8');
     const scan = watcher.scanOnce();
     expect(scan).not.toBeNull();
@@ -524,7 +497,6 @@ describe('Q53 LiveChangeWatcher', () => {
     const markerFile = path.join(repoDir, '.pwned-by-git-config');
     const escapedMarker = markerFile.replace(/'/g, "'\\''");
 
-    // Plant malicious fsmonitor, clean/smudge filter, and diff.textconv in repo .git/config and .gitattributes
     const gitConfigPath = path.join(repoDir, '.git', 'config');
     const existingCfg = readFileSync(gitConfigPath, 'utf8');
     writeFileSync(
@@ -547,7 +519,6 @@ describe('Q53 LiveChangeWatcher', () => {
     expect(watcher.getStatus().osServiceInstalled).toBe(false);
     expect(existsSync(markerFile)).toBe(false);
 
-    // Trigger git status / scanOnce after modifying a tracked file
     writeFileSync(
       path.join(repoDir, 'components', 'Button.tsx'),
       'export const Button = () => "v-hardened";\n',
@@ -570,12 +541,10 @@ describe('Q53 LiveChangeWatcher', () => {
     const leakLinkPath = path.join(repoDir, 'leak-link.txt');
     symlinkSync(outsideSecretPath, leakLinkPath);
 
-    // 1. captureFileSnapshot MUST skip escaping file symlinks and NEVER hash outside content
     const snap = captureFileSnapshot(repoDir, ['tokens/color.json', 'leak-link.txt']);
     expect(Object.keys(snap)).toEqual(['tokens/color.json']);
     expect(snap['leak-link.txt']).toBeUndefined();
 
-    // 2. LiveChangeWatcher (git status + fs.watch) MUST emit 0 events for escaping file symlinks
     const { store } = createSampleStore();
     const watcher = new LiveChangeWatcher({
       rootDir: repoDir,
@@ -592,22 +561,17 @@ describe('Q53 LiveChangeWatcher', () => {
     watcher.onEvent((ev) => emitted.push(ev));
     watcher.start();
 
-    // Baseline scan with existing escaping symlink -> 0 events
     expect(watcher.scanOnce()).toBeNull();
 
-    // Mutate outside secret target + recreate another escaping file symlink while fs.watch is active
     writeFileSync(outsideSecretPath, 'TOP_SECRET_OUTSIDE_CONTENT_V2\n', 'utf8');
     const secondLeakLinkPath = path.join(repoDir, 'tokens', 'leak-link-2.txt');
     symlinkSync(outsideSecretPath, secondLeakLinkPath);
 
-    // Allow any debounced fs.watch callbacks to settle
     await new Promise((r) => setTimeout(r, 120));
 
-    // Manual scan after mutation & second symlink creation -> still 0 events
     expect(watcher.scanOnce()).toBeNull();
     expect(emitted).toHaveLength(0);
 
-    // Verify internal snapshot maps contain 0 external hashes for leak-link files
     const snapAfter = captureFileSnapshot(repoDir, ['leak-link.txt', 'tokens/leak-link-2.txt']);
     expect(snapAfter).toEqual({});
   });
@@ -752,7 +716,6 @@ describe('Q53 LiveChangeWatcher', () => {
     execFileSync('git', ['add', '.'], { cwd: subDir, stdio: 'ignore' });
     execFileSync('git', ['commit', '-m', 'init sub'], { cwd: subDir, stdio: 'ignore' });
 
-    // Commit sub as a gitlink submodule entry in parent repo
     execFileSync('git', ['add', 'sub'], { cwd: repoDir, stdio: 'ignore' });
     execFileSync('git', ['commit', '-m', 'add gitlink submodule'], {
       cwd: repoDir,
@@ -853,12 +816,10 @@ describe('Q53 LiveChangeWatcher', () => {
     const repoDir = initTempGitRepo();
     cleanupDirs.push(repoDir);
 
-    // Commit an extra tracked file NOT referenced in graphStore so watchPaths-omitted baseline tracks it only via git status
     writeFileSync(path.join(repoDir, 'docs', 'extra.md'), '# Original Extra\n', 'utf8');
     execFileSync('git', ['add', 'docs/extra.md'], { cwd: repoDir, stdio: 'ignore' });
     execFileSync('git', ['commit', '-m', 'add extra doc'], { cwd: repoDir, stdio: 'ignore' });
 
-    // Create a pre-existing untracked file AND dirty the tracked file BEFORE constructing/starting watcher
     const untrackedPath = path.join(repoDir, 'docs', 'preexisting-untracked.md');
     writeFileSync(untrackedPath, '# Pre-existing Untracked\n', 'utf8');
     writeFileSync(path.join(repoDir, 'docs', 'extra.md'), '# Dirty Before Start\n', 'utf8');
@@ -874,10 +835,8 @@ describe('Q53 LiveChangeWatcher', () => {
     activeWatchers.push(watcher);
     watcher.start();
 
-    // Baseline scan should emit nothing
     expect(watcher.scanOnce('manual-scan')).toBeNull();
 
-    // (a) Delete pre-existing untracked file -> must emit 'deleted' cleanly without re-reporting
     rmSync(untrackedPath, { force: true });
     const delScan = watcher.scanOnce('manual-scan');
     expect(delScan).not.toBeNull();
@@ -888,7 +847,6 @@ describe('Q53 LiveChangeWatcher', () => {
     ).toBe(true);
     expect(watcher.scanOnce('manual-scan')).toBeNull();
 
-    // (b) Revert pre-existing dirty tracked file via git checkout -- <file> -> must emit 'modified' cleanly without re-reporting
     execFileSync('git', ['checkout', '--', 'docs/extra.md'], { cwd: repoDir, stdio: 'ignore' });
     const revertScan = watcher.scanOnce('manual-scan');
     expect(revertScan).not.toBeNull();

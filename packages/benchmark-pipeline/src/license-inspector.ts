@@ -199,7 +199,6 @@ export function evaluateSpdxExpression(fieldValue: string): LicenseMatch | null 
   const normalized = fieldValue.trim();
   if (!normalized) return null;
 
-  // Handle legacy human-readable single license names (no compound operators/parens)
   const upperWhole = normalized.toUpperCase();
   if (SINGLE_LICENSE_ALIASES[upperWhole]) {
     const alias = SINGLE_LICENSE_ALIASES[upperWhole]!;
@@ -245,7 +244,6 @@ export function evaluateSpdxExpression(fieldValue: string): LicenseMatch | null 
       pos += 1;
       const right = parseWith();
       if (!right) return null;
-      // AND is permissive ONLY if ALL constituent expressions are permissive
       left = {
         permissive: left.permissive && right.permissive,
         spdxId: `${left.spdxId} AND ${right.spdxId}`,
@@ -298,7 +296,6 @@ export function evaluateSpdxExpression(fieldValue: string): LicenseMatch | null 
 
   const parsed = parseOr();
   if (!parsed || pos !== tokens.length) {
-    // Malformed or unparseable SPDX expression fails closed as non-permissive
     return {
       spdxId: normalized,
       licenseName: normalized,
@@ -344,7 +341,6 @@ function stripStandardCopyrightAndSpdxLines(text: string, allowedSpdxPattern: Re
     if (spdxLine && allowedSpdxPattern.test(spdxLine[1]!.trim())) {
       continue;
     }
-    // Clean copyright notice line only (rejects smuggled trailing sentences on copyright lines)
     if (
       /^(?:copyright\s*(?:\(c\)|©)?|©)\s*(?:\[yyyy\]|\d{4}(?:\s*[-,]\s*(?:\d{4}|present))?)?(?:\s+by)?\s+(?:\[name of copyright owner\]|(?:[A-Za-z0-9,._@/+&()'"<>:-]+\s*){1,18}?)(?:\.\s*(?:all\s+rights\s+reserved\.?)?|\.?)$/i.test(
         trimmed,
@@ -370,7 +366,6 @@ function makeClauseRegex(template: string): RegExp {
 
 const MIT_CANONICAL_PATTERNS: RegExp[] = [
   /^\s*(?:the\s+)?mit\s+license(?:\s*\(mit\))?\s*$/gim,
-  // Standard MIT grant paragraph (verbatim or canonical truncated fixture with no trailing clauses)
   /permission\s+is\s+hereby\s+granted,\s+free\s+of\s+charge,\s+to\s+any\s+person\s+obtaining\s+a\s+copy\s+of\s+this\s+software\s+and\s+associated\s+documentation\s+files\s+\(the\s+"software"\),\s+to\s+deal\s+in\s+the\s+software\s+without\s+restriction,\s+including\s+without\s+limitation\s+the\s+rights\s+to\s+use,\s+copy,\s+modify,\s+merge,\s+publish,\s+distribute,\s+sublicense,\s+and\/or\s+sell\s+copies\s+of\s+the\s+software,\s+and\s+to\s+permit\s+persons\s+to\s+whom\s+the\s+software\s+is\s+furnished\s+to\s+do\s+so,\s+subject\s+to\s+the\s+following\s+conditions:?/gi,
   /permission\s+is\s+hereby\s+granted,\s+free\s+of\s+charge,\s+to\s+any\s+person\s+obtaining\s+a\s+copy(?:\s+of\s+this\s+software(?:,\s*|\s+)without\s+restriction\.?|\s+without\s+restriction\.?|\s*\.\.\.)/gi,
   /permission\s+is\s+hereby\s+granted,\s+free\s+of\s+charge,\s+without\s+restriction(?:\.|\.\.\.)?/gi,
@@ -456,7 +451,6 @@ export function detectLicenseFromText(text: string): LicenseMatch | null {
   const sample = text;
   const lower = sample.toLowerCase();
 
-  // Check restrictive / modified clauses BEFORE matching permissive MIT/Apache boilerplate!
   if (
     COMMONS_CLAUSE_REGEX.test(sample) ||
     (lower.includes('the software itself') &&
@@ -781,7 +775,6 @@ export function triageLicenseCompliance(input: LicenseTriageInput): LicenseTriag
     };
   }
 
-  // Fail closed as unverified whenever full license text is not obtained
   if (!licenseText) {
     warnings.push(
       'License full text was not obtained; failing closed as "unverified" until the upstream LICENSE file is inspected directly.',
@@ -868,9 +861,7 @@ function extractLicenseFieldFromPkgJsonContent(content: string): string | undefi
         return typeField.trim();
       }
     }
-  } catch {
-    // Ignore malformed package.json and continue checking license files
-  }
+  } catch {}
   return undefined;
 }
 

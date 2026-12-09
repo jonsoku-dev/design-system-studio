@@ -101,14 +101,12 @@ describe('intake (Q5, Q11-Q14)', () => {
     expect(autonomous.questions).toHaveLength(0);
     expect(autonomous.autonomousPlan?.length).toBeGreaterThan(0);
 
-    // Concrete Level 4 input starts autonomously when mode is omitted
     const concreteAuto = createInterviewSession(
       'React 기반 B2B SaaS 디자인 시스템, 높은 데이터 밀도, 다크 모드, WCAG AA 필수',
     );
     expect(concreteAuto.readyToGenerate).toBe(true);
     expect(concreteAuto.skipInterviewReason).toBeTruthy();
 
-    // M18 regression: explicit locale + explicit brand/system name extraction & propagation
     expect(
       extractExplicitBrandNameFromPrompt('브랜드명: "K-Ledger Studio" 한국 B2B 정산 디자인 시스템'),
     ).toBe('K-Ledger Studio');
@@ -229,7 +227,6 @@ describe('intake (Q5, Q11-Q14)', () => {
     expect(offlineReport.externalNetworkUsed).toBe(false);
     expect(offlineReport.competitors.length).toBeGreaterThan(0);
     expect(offlineReport.catalogMatches.patterns.map((p) => p.id)).toContain('pat-swatch');
-    // Private source excluded by default visibility
     expect(offlineReport.catalogMatches.sources.map((s) => s.id)).not.toContain('src-private-org');
   });
 
@@ -260,7 +257,6 @@ describe('intake (Q5, Q11-Q14)', () => {
       ),
     );
 
-    // None of the non-SaaS domains should blindly fall back to Linear / Stripe Dashboard B2B SaaS copy
     for (const r of reports) {
       expect(r.externalNetworkUsed).toBe(false);
       expect(r.competitors.length).toBeGreaterThan(0);
@@ -269,7 +265,6 @@ describe('intake (Q5, Q11-Q14)', () => {
     const summaries = new Set(reports.map((r) => r.marketSummary));
     expect(summaries.size).toBe(domains.length);
 
-    // Online mode with webFetcher executes external lookup and sets externalNetworkUsed: true
     let fetchedQuery = '';
     const onlineReport = await researchDomain(
       {
@@ -300,7 +295,6 @@ describe('intake (Q5, Q11-Q14)', () => {
     expect(onlineReport.externalFindings).toHaveLength(1);
     expect(onlineReport.competitors.some((c) => c.name === 'NHS Digital')).toBe(true);
 
-    // Offline mode with webFetcher MUST NOT invoke network fetcher
     let calledOffline = false;
     const blockedOfflineReport = await researchDomain(
       { projectId: 'health-2', prompt: 'Patient portal', domain: 'healthcare', locale: 'en-US' },
@@ -349,7 +343,6 @@ describe('type-and-style matrix & extensible registries (Q3, Q34)', () => {
       ]),
     );
 
-    // Custom type + custom style registration (no hardcoded closed enum)
     registry.registerType({
       id: 'spatial-xr',
       name: 'Spatial XR System',
@@ -385,7 +378,6 @@ describe('type-and-style matrix & extensible registries (Q3, Q34)', () => {
       tags: ['hanji', 'korean', 'editorial'],
     });
 
-    // Q3 scenario: Radix accessibility + shadcn source distribution + Toss mobile UX + Magic UI motion
     const composed = composeTypes(
       ['headless', 'source-distribution', 'product-system', 'creative-ui'],
       undefined,
@@ -435,20 +427,17 @@ describe('preferences store & cross-project isolation (Q18)', () => {
       category: 'layout',
     });
 
-    // Persistence round-trip
     const dir = makeTempDir('dss-prefs-');
     const file = path.join(dir, 'preferences.json');
     store.saveToFile(file);
     const reloaded = PreferenceStore.loadFromFile(file);
 
-    // Default-deny: no context MUST NOT expose confidential/personal/org/project entries
     expect(() => reloaded.get(p1.id)).toThrow(PreferenceIsolationError);
     expect(() => reloaded.get(orgA.id)).toThrow(PreferenceIsolationError);
     expect(() => reloaded.delete(orgA.id)).toThrow(PreferenceIsolationError);
     expect(reloaded.list()).toHaveLength(0);
     expect(reloaded.toJSON().entries).toHaveLength(0);
 
-    // Explicit matching context grants access cleanly
     expect(reloaded.get(p1.id, { userId: 'user-lee' })?.value).toBe(true);
     expect(
       reloaded.list({
@@ -459,11 +448,9 @@ describe('preferences store & cross-project isolation (Q18)', () => {
       p1.id,
     ]);
 
-    // Non-confidential personal entry MUST NOT leak to another user or missing userId
     expect(() => reloaded.get(p1.id, { userId: 'user-other' })).toThrow(PreferenceIsolationError);
     expect(() => reloaded.get(p1.id, {})).toThrow(PreferenceIsolationError);
 
-    // Confidential personal entry requires exact matching userId (missing userId MUST deny!)
     const secretPersonal = reloaded.upsert({
       scope: 'personal',
       ownerId: 'user-lee',
@@ -477,7 +464,6 @@ describe('preferences store & cross-project isolation (Q18)', () => {
     );
     expect(reloaded.get(secretPersonal.id, { userId: 'user-lee' })?.value).toBe('confidential');
 
-    // Cross-owner hijack via upsert on existing id MUST throw PreferenceIsolationError
     expect(() =>
       reloaded.upsert({
         id: orgA.id,
@@ -508,7 +494,6 @@ describe('preferences store & cross-project isolation (Q18)', () => {
         { organizationId: 'org-evil' },
       ),
     ).toThrow(PreferenceIsolationError);
-    // Authorized owner can update existing id
     const updatedOrg = reloaded.upsert(
       {
         id: orgA.id,
@@ -522,7 +507,6 @@ describe('preferences store & cross-project isolation (Q18)', () => {
     );
     expect(updatedOrg.value).toBe(12);
 
-    // Effective resolution: project overrides org for same key
     const effective = reloaded.resolveEffectivePreferences({
       userId: 'user-lee',
       organizationId: 'org-alpha',
@@ -530,7 +514,6 @@ describe('preferences store & cross-project isolation (Q18)', () => {
     });
     expect(effective.find((e) => e.key === 'brand-grid-unit')?.value).toBe(4);
 
-    // Cross-organization isolation guard must throw PreferenceIsolationError
     expect(() =>
       assertIsolatedScope(
         { userId: 'user-lee', organizationId: 'org-beta', projectId: 'proj-beta-1' },
@@ -553,11 +536,9 @@ describe('preferences store & cross-project isolation (Q18)', () => {
       ),
     ).toThrow(PreferenceIsolationError);
 
-    // Delete works for owner
     expect(reloaded.delete(projA.id, { projectId: 'proj-alpha-1' })).toBe(true);
     expect(reloaded.get(projA.id, { projectId: 'proj-alpha-1' })).toBeUndefined();
 
-    // R1 regression: fromJSON sequence uses max(existing numeric suffixes) + 1 (no collision on non-contiguous IDs)
     const sparse = PreferenceStore.fromJSON({
       entries: [
         {

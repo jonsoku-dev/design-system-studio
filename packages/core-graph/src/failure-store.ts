@@ -250,7 +250,6 @@ function evaluateClauseForKey(
     return 'unmatched';
   }
 
-  // Evaluate explicit equality operators (=, ==, ===, :, is) using SemVer-aware comparison
   const explicitOpForKeyRegex = new RegExp(
     `${escapedKey}(?:[이가은는])?\\s*(?:===?|==|=|:|\\bis\\b)\\s*['"\`]?([^\\s,;)'"\`&|]+)`,
     'giu',
@@ -815,7 +814,6 @@ export class FailureStore {
               reasons: [],
             };
           }
-          // OR
           const hasKeys = left.hasKeys || right.hasKeys;
           const leftOk = left.hasKeys && left.matched;
           const rightOk = right.hasKeys && right.matched;
@@ -844,8 +842,6 @@ export class FailureStore {
           }
         }
       } else {
-        // No environment keys are referenced in retryCondition; only react to changes
-        // on keys that were explicitly recorded in environmentContext.
         for (const [key, currentVal] of Object.entries(currentEnvironment)) {
           if (!Object.prototype.hasOwnProperty.call(prevEnv, key)) continue;
           const prevVal = prevEnv[key];

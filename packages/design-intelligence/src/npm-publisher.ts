@@ -742,26 +742,20 @@ function matchesNpmPattern(relPath: string, rawPattern: string, bundleDir: strin
         if (statSync(full).isDirectory()) {
           return relPath.startsWith(`${trimmedTrailingSlash}/`);
         }
-      } catch {
-        // Ignore stat error
-      }
+      } catch {}
     }
     return false;
   }
 
-  // Exact glob match against relative path
   const directRe = globToRegExp(trimmedTrailingSlash);
   if (directRe.test(relPath)) return true;
 
-  // In npm `files` / `.npmignore`, a pattern without a slash (e.g. "*" or "*.md")
-  // can match top-level directories (including their contents) or basename files.
   if (!trimmedTrailingSlash.includes('/')) {
     const firstSegment = relPath.split('/')[0] ?? relPath;
     if (directRe.test(firstSegment)) return true;
     const baseName = path.posix.basename(relPath);
     if (cleaned.startsWith('*.') && directRe.test(baseName)) return true;
   } else {
-    // Match directory glob prefix (e.g. "dist/*" matching files inside matching subdir)
     const dirPrefixRe = globToRegExp(`${trimmedTrailingSlash}/**`);
     if (dirPrefixRe.test(relPath)) return true;
   }
@@ -919,7 +913,6 @@ interface EsbuildApiLike {
 
 function tryLoadCompiler<T>(
   moduleName: 'typescript' | 'esbuild',
-  _bundleDir: string,
   customResolver?: PrepareNpmPackageOptions['compilerResolver'],
 ): T | null {
   if (customResolver) {
@@ -927,15 +920,11 @@ function tryLoadCompiler<T>(
     return (resolved as T | null | undefined) ?? null;
   }
 
-  // Resolve verifying compiler strictly from trusted host package context; NEVER load
-  // untrusted bundleDir/node_modules or arbitrary cwd modules (R6 M8).
   try {
     const req = createRequire(import.meta.url);
     const loaded = req(moduleName) as T | undefined;
     if (loaded) return loaded;
-  } catch {
-    // Host compiler unavailable; fail closed
-  }
+  } catch {}
   return null;
 }
 
@@ -972,7 +961,7 @@ function compileComponentsWithTypeScript(
 } {
   const shouldEmit = options?.emit ?? true;
   const captureInMemory = options?.captureInMemory ?? false;
-  const ts = tryLoadCompiler<TypeScriptApiLike>('typescript', bundleDir, customResolver);
+  const ts = tryLoadCompiler<TypeScriptApiLike>('typescript', customResolver);
   if (!ts) {
     return {
       compiledFiles: [],
@@ -1243,8 +1232,6 @@ export function prepareNpmPackage(
       (typeof existingPkg?.['name'] === 'string' ? existingPkg['name'] : undefined),
   });
 
-  // Always preserve fail-safe private: true lock and any configured publishConfig.registry when preparing a package,
-  // but NEVER preserve bundleDependencies/bundledDependencies from an existing package.json (R10 M1).
   const mergedPublishConfig: Record<string, unknown> = {
     ...existingPublishConfig,
     ...(baseManifest['publishConfig'] as Record<string, unknown>),
@@ -1357,11 +1344,7 @@ export function prepareNpmPackage(
       );
     } else {
       diagnostics = tsCompile.diagnostics;
-      const esbuildMod = tryLoadCompiler<EsbuildApiLike>(
-        'esbuild',
-        absDir,
-        options.compilerResolver,
-      );
+      const esbuildMod = tryLoadCompiler<EsbuildApiLike>('esbuild', options.compilerResolver);
       compiled = false;
       compiledFiles = [];
       compilerUsed = 'none-compiler-required';
@@ -1759,7 +1742,6 @@ export function planNpmPublish(
       ? 'restricted'
       : requestedAccess;
 
-  // (a) Validate DESIGN.md exists and is complete (blocks Draft (no DESIGN.md))
   const designMdPath = path.join(absDir, 'DESIGN.md');
   const designMdContent = existsSync(designMdPath) ? readFileSync(designMdPath, 'utf8') : null;
   const designMdCheck = validateDesignMd(designMdContent);
@@ -1769,7 +1751,6 @@ export function planNpmPublish(
     );
   }
 
-  // Check compiled dist/ artifacts exist and match TypeScript emit of components/ sources (unskippable)
   const componentsDir = path.join(absDir, 'components');
   const componentFiles = existsSync(componentsDir)
     ? readdirSync(componentsDir)
@@ -1835,7 +1816,6 @@ export function planNpmPublish(
           }
         }
 
-        // Scan EVERY file inside dist/ regardless of extension (.mjs, .cjs, .d.mts, .d.cts, etc.)
         const actualDistArtifacts = listFilesRecursive(distDir, absDir);
         for (const rel of actualDistArtifacts) {
           if (!expectedDistArtifacts.has(rel)) {
@@ -1848,7 +1828,6 @@ export function planNpmPublish(
     }
   }
 
-  // Validate package.json entrypoints (main, module, types, typings, bin, exports)
   const declaredEntrypointTargets: Array<{
     fieldLabel: string;
     rawTarget: string;
@@ -1971,7 +1950,6 @@ export function planNpmPublish(
     );
   }
 
-  // (a1) Check for risky publish/pack lifecycle scripts in package.json
   const pkgScripts =
     pkg && typeof pkg['scripts'] === 'object' && pkg['scripts'] !== null
       ? (pkg['scripts'] as Record<string, unknown>)
@@ -1987,7 +1965,6 @@ export function planNpmPublish(
     }
   }
 
-  // (a2) Unconditionally reject ANY symbolic link or .npmrc file anywhere inside bundleDir (root or nested)
   const safetyScan = scanBundleTreeForSafety(absDir);
   const { symlinkRelPaths, npmrcRelPaths, rootDotfileRelPaths } = safetyScan;
   if (safetyScan.scanFailed) {
@@ -2051,7 +2028,6 @@ export function planNpmPublish(
     }
   }
 
-  // (b) Scan all publishable files for secrets, restricted dotfiles/keyfiles, or local machine paths
   const filesField = Array.isArray(pkg?.['files']) ? (pkg['files'] as string[]) : undefined;
   const tarballFiles = safetyScan.absDirIsSymlink ? [] : collectTarballFiles(absDir, filesField);
   const tarballFileSet = new Set(tarballFiles);
@@ -2113,35 +2089,25 @@ export function planNpmPublish(
   const pkgJsonSha256 = isConfinedRegularFile(absDir, 'package.json')
     ? createHash('sha256').update(readFileSync(pkgPath)).digest('hex')
     : '';
-  const tarballFileHashes: Record<string, string> = {};
-  for (const rel of [...tarballFiles].sort((a, b) => a.localeCompare(b))) {
-    if (!isConfinedRegularFile(absDir, rel)) {
-      tarballFileHashes[rel] = 'NON_REGULAR_OR_SYMLINK';
-      continue;
+  const hashBundleFiles = (relPaths: Iterable<string>): Record<string, string> => {
+    const hashes: Record<string, string> = {};
+    for (const rel of [...new Set(relPaths)].sort((a, b) => a.localeCompare(b))) {
+      if (!isConfinedRegularFile(absDir, rel)) {
+        hashes[rel] = 'NON_REGULAR_OR_SYMLINK';
+        continue;
+      }
+      try {
+        hashes[rel] = createHash('sha256')
+          .update(readFileSync(path.join(absDir, rel)))
+          .digest('hex');
+      } catch {
+        hashes[rel] = 'UNREADABLE';
+      }
     }
-    const full = path.join(absDir, rel);
-    try {
-      tarballFileHashes[rel] = createHash('sha256').update(readFileSync(full)).digest('hex');
-    } catch {
-      // Skip unreadable file for hashing
-    }
-  }
-  const bundleDotfileHashes: Record<string, string> = {};
-  const dotfileTargets = [...new Set([...rootDotfileRelPaths, ...npmrcRelPaths])].sort((a, b) =>
-    a.localeCompare(b),
-  );
-  for (const rel of dotfileTargets) {
-    if (!isConfinedRegularFile(absDir, rel)) {
-      bundleDotfileHashes[rel] = 'NON_REGULAR_OR_SYMLINK';
-      continue;
-    }
-    const full = path.join(absDir, rel);
-    try {
-      bundleDotfileHashes[rel] = createHash('sha256').update(readFileSync(full)).digest('hex');
-    } catch {
-      bundleDotfileHashes[rel] = 'UNREADABLE';
-    }
-  }
+    return hashes;
+  };
+  const tarballFileHashes = hashBundleFiles(tarballFiles);
+  const bundleDotfileHashes = hashBundleFiles([...rootDotfileRelPaths, ...npmrcRelPaths]);
   const publishPlanDigest = createHash('sha256')
     .update(
       JSON.stringify({

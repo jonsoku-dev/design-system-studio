@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Script } from 'node:vm';
 import { FailureStore, formatGraphUrn, TripleGraphStore } from '@dss/core-graph';
 import { transform as esbuildTransform } from 'esbuild';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -62,7 +63,6 @@ describe('directions, diversity validation, remix, and emotional feedback (Q15-Q
     const directions = generateThreeDirections({ brief: BEAUTY_JP_BRIEF });
     expect(directions).toHaveLength(3);
 
-    // Identical realistic service content across all 3 candidates
     const headlines = new Set(directions.map((d) => d.sharedContent.headline));
     expect(headlines.size).toBe(1);
 
@@ -82,7 +82,6 @@ describe('directions, diversity validation, remix, and emotional feedback (Q15-Q
     expect(diversity.isColorOnlyClone).toBe(false);
     expect(diversity.minimumPairwiseDistance).toBeGreaterThanOrEqual(0.6);
 
-    // Color-only clone MUST be rejected
     const base = directions[0]!;
     const colorOnlyClone: DirectionCandidate = {
       ...structuredClone(base),
@@ -104,7 +103,6 @@ describe('directions, diversity validation, remix, and emotional feedback (Q15-Q
 
   it('remixes partial selections across candidates and reconciles rule conflicts', () => {
     const directions = generateThreeDirections({ brief: BEAUTY_JP_BRIEF });
-    // Direction A has sharp 0px editorial atmosphere; Direction C has 2px tactile pill buttons & cards
     const remixed = remixDirections(directions, {
       atmosphereFrom: 'direction-a',
       buttonsFrom: 'direction-c',
@@ -159,7 +157,6 @@ describe('directions, diversity validation, remix, and emotional feedback (Q15-Q
       expect.arrayContaining(['too-startup-generic', 'cute-not-childish']),
     );
 
-    // R1 regression: expanded Japanese emotional feedback cues
     const jp1 = interpretEmotionalFeedback(
       '高級感があるけど古くさくない感じで、AIっぽい雰囲気は避けて',
       bundle.spec,
@@ -186,7 +183,6 @@ describe('directions, diversity validation, remix, and emotional feedback (Q15-Q
       expect.arrayContaining(['too-startup-generic', 'cute-not-childish']),
     );
 
-    // M18 regression: Korean fintech cues (high-density-tabular, institutional-trust, anti-gradient too-ai-like)
     const fintechRes = interpretEmotionalFeedback(
       '숫자 가독성과 표 밀도를 높이고 신뢰감을 주며 AI스러운 그라데이션 빼줘',
       bundle.spec,
@@ -226,15 +222,12 @@ describe('directions, diversity validation, remix, and emotional feedback (Q15-Q
       },
     });
 
-    // Domain-driven concepts must differ across beauty-commerce (ja-JP) vs fintech (en-US)
     expect(jpBeautyDirs.map((d) => d.concept)).not.toEqual(usFintechDirs.map((d) => d.concept));
 
-    // Dynamic <html lang="..."> matching locale
     expect(jpBeautyDirs[0]!.prototypeHtml).toContain('<html lang="ja">');
     expect(usFintechDirs[0]!.prototypeHtml).toContain('<html lang="en">');
     expect(koFintechDirs[0]!.prototypeHtml).toContain('<html lang="ko">');
 
-    // Genuinely distinct HTML/DOM skeletons across Directions A, B, C
     expect(jpBeautyDirs[0]!.prototypeHtml).toContain('<article class="editorial-story"');
     expect(jpBeautyDirs[0]!.prototypeHtml).toContain('<figure class="story-figure"');
     expect(jpBeautyDirs[0]!.prototypeHtml).toContain('<aside class="editorial-margin-note"');
@@ -248,7 +241,6 @@ describe('directions, diversity validation, remix, and emotional feedback (Q15-Q
     expect(jpBeautyDirs[2]!.prototypeHtml).toContain('<section class="timeline"');
     expect(jpBeautyDirs[2]!.prototypeHtml).toContain('<ol class="timeline-list"');
 
-    // Non-gameable diversity validation: mutating ONLY token labels without changing HTML/CSS MUST fail
     const base = jpBeautyDirs[0]!;
     const spoofedLabels: DirectionCandidate = {
       ...structuredClone(base),
@@ -274,7 +266,6 @@ describe('directions, diversity validation, remix, and emotional feedback (Q15-Q
     const spoofedReport = validateDirectionDiversity([base, spoofedLabels]);
     expect(spoofedReport.valid).toBe(false);
 
-    // Trivial padding tweak with identical DOM MUST also fail
     const trivialPaddingClone: DirectionCandidate = {
       ...structuredClone(base),
       id: 'direction-trivial-pad',
@@ -327,7 +318,6 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     expect(existsSync(path.join(outDir, 'package.json'))).toBe(false);
     expect(existsSync(path.join(outDir, 'registry.json'))).toBe(false);
 
-    // Validate DTCG JSON structure
     const dtcg = JSON.parse(
       readFileSync(path.join(outDir, 'tokens/tokens.dtcg.json'), 'utf8'),
     ) as Record<string, unknown>;
@@ -338,7 +328,6 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
       ]?.['$value'],
     ).toBeTruthy();
 
-    // Validate CSS tokens + light/dark + reduced-motion + clamp + tabular-nums
     const css = readFileSync(path.join(outDir, 'tokens/tokens.css'), 'utf8');
     expect(css).toContain(':root {');
     expect(css).toContain('[data-theme="dark"]');
@@ -346,25 +335,20 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     expect(css).toContain('tabular-nums');
     expect(css).toContain('clamp(');
 
-    // Validate React .tsx component
     const buttonTsx = readFileSync(path.join(outDir, 'components/Button.tsx'), 'utf8');
     expect(buttonTsx).toContain('export function Button');
     expect(buttonTsx).toContain('var(--dss-color-brand-primary)');
 
-    // Validate Docs site + Interactive Playground + MDX adapter + parseable JS
     const docsHtml = readFileSync(path.join(outDir, 'docs-site/index.html'), 'utf8');
     const docsJs = readFileSync(path.join(outDir, 'docs-site/app.js'), 'utf8');
-    // oxlint-disable typescript/no-implied-eval -- parses the generated script without running it
-    expect(() => new Function(docsJs)).not.toThrow();
-    expect(() => new Function(directions[0]!.js)).not.toThrow();
-    // oxlint-enable typescript/no-implied-eval
+    expect(() => new Script(docsJs)).not.toThrow();
+    expect(() => new Script(directions[0]!.js)).not.toThrow();
     expect(docsHtml).toContain('Interactive Playground');
     expect(docsHtml).toContain('docs-search');
     expect(docsHtml).toContain('Accessibility &amp; Contrast Report');
     expect(docsJs).toContain('pg-copy-code');
     expect(docsJs).toContain('pg-motion-speed');
 
-    // Validate headless distribution emits unstyled data-headless components + valid package.json
     const headlessDir = makeTempDir('dss-headless-bundle-');
     generateDesignSystemBundle(
       {
@@ -391,7 +375,6 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     expect(pkgJson.exports['./tokens.css']).toBe('./tokens/tokens.css');
     expect(pkgJson.peerDependencies['react']).toBeTruthy();
 
-    // Validate registry distribution emits shadcn-style registry.json catalog
     const registryDir = makeTempDir('dss-registry-bundle-');
     generateDesignSystemBundle(
       {
@@ -424,7 +407,6 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     ) as { pages: unknown[] };
     expect(mdxAdapter.pages.length).toBeGreaterThan(2);
 
-    // Validate desktop & mobile service example screens
     const desktopHtml = readFileSync(path.join(outDir, 'examples/desktop.html'), 'utf8');
     const mobileHtml = readFileSync(path.join(outDir, 'examples/mobile.html'), 'utf8');
     expect(desktopHtml).toContain('width=1280');
@@ -498,7 +480,6 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     const koButtonTsx = readFileSync(path.join(koDir, 'components/Button.tsx'), 'utf8');
     const enCardHeadlessTsx = readFileSync(path.join(enDir, 'components/Card.tsx'), 'utf8');
 
-    // All 5 variants distinctly styled & localized loading labels
     for (const v of ['primary', 'secondary', 'destructive', 'ghost', 'outline']) {
       expect(jpButtonTsx).toContain(`dss-btn--${v}`);
     }
@@ -506,12 +487,10 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     expect(koButtonTsx).toContain('로딩 중...');
     expect(jpButtonTsx).toContain('loadingLabel?: string');
 
-    // Headless polymorphic `as` destructured out of rest props
     expect(enCardHeadlessTsx).toMatch(/export function Card\(\{\s*as,/);
     expect(enCardHeadlessTsx).toContain("const Component = (as ?? 'div') as React.ElementType;");
     expect(enCardHeadlessTsx).toContain('<Component');
 
-    // Every generated component compiles cleanly as valid TSX
     for (const tsx of [
       dialogTsx,
       tabsTsx,
@@ -571,7 +550,6 @@ export function CustomWidget() {
     expect(audit.violations.some((v) => v.rule === 'hardcoded-radius')).toBe(true);
     expect(audit.violations.some((v) => v.rule === 'disallowed-component-duplication')).toBe(true);
 
-    // Migration guide between v1 and v2 with breaking token & component changes
     const oldSpec = structuredClone(generated.spec);
     const newSpec = structuredClone(generated.spec);
     newSpec.version = '2.0.0';
@@ -620,11 +598,10 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     expect(goodEval.a11yFloorViolated).toBe(false);
     expect(goodEval.passed).toBe(true);
 
-    // Low-contrast, no-landmark spec MUST fail non-bypassable a11y floor even when originality is prioritized first!
     const brokenSpec = structuredClone(bundle.spec);
     for (const tok of brokenSpec.tokens) {
       if (tok.name === 'color.surface.default') tok.value = '#FFFFFF';
-      if (tok.name === 'color.ink.primary') tok.value = '#CCCCCC'; // ~1.6:1 fails AA!
+      if (tok.name === 'color.ink.primary') tok.value = '#CCCCCC';
       if (tok.name === 'color.brand.primary') tok.value = '#EEEEEE';
       if (tok.name === 'color.brand.onPrimary') tok.value = '#FFFFFF';
     }
@@ -646,7 +623,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     expect(experimentalEval.passed).toBe(false);
     expect(experimentalEval.dimensions.accessibility.score).toBeLessThanOrEqual(60);
 
-    // R1 regression: #AAAAAA on #FFFFFF (~2.32:1) MUST fail a11y floor and cap a11y score <= 60 even with perfect HTML!
     const lowContrastSpec = structuredClone(bundle.spec);
     for (const tok of lowContrastSpec.tokens) {
       if (tok.name === 'color.surface.default') tok.value = '#FFFFFF';
@@ -657,7 +633,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     expect(lowContrastEval.a11yFloorViolated).toBe(true);
     expect(lowContrastEval.passed).toBe(false);
 
-    // R1 regression: missing required color tokens (ink/surface) MUST NOT substitute passing defaults!
     const missingColorsSpec = structuredClone(bundle.spec);
     missingColorsSpec.tokens = missingColorsSpec.tokens.filter(
       (t) => t.name !== 'color.ink.primary' && t.name !== 'color.surface.default',
@@ -704,7 +679,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     const cleanReport = detectAiCliches(bundle.spec, cleanTableHtml, { domain: 'fintech' });
     expect(cleanReport.findings.some((f) => f.id === 'cliche-badge-spam')).toBe(false);
 
-    // 8 decorative badges/pills outside <tbody> still trigger cliche-badge-spam
     const outsideBadges = Array.from(
       { length: 8 },
       (_, idx) => `<span class="${idx % 2 === 0 ? 'badge' : 'pill'}">Tag ${idx}</span>`,
@@ -713,7 +687,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     const outsideSpamReport = detectAiCliches(bundle.spec, outsideSpamHtml, { domain: 'fintech' });
     expect(outsideSpamReport.findings.some((f) => f.id === 'cliche-badge-spam')).toBe(true);
 
-    // 8 rows with 2 badges per <tr> (8 excess badges) also trigger cliche-badge-spam
     const doubleBadgeRows = Array.from({ length: 8 }, (_, idx) => {
       return `<tr><td>TX-${idx + 1}</td><td><span class="badge">Settled</span><span class="pill">VIP</span></td></tr>`;
     }).join('\n');
@@ -805,7 +778,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     expect(critique.roles).toHaveLength(8);
     expect(critique.agentCountDecoupled).toBe(true);
 
-    // Auto-improvement loop improves a degraded draft
     const degradedSpec = structuredClone(bundle.spec);
     for (const tok of degradedSpec.tokens) {
       if (tok.name === 'color.ink.primary') tok.value = '#D1D5DB';
@@ -821,7 +793,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     expect(improved.bestScore).toBeGreaterThan(improved.initialScore);
     expect(improved.bestEvaluation.a11yFloorViolated).toBe(false);
 
-    // Guaranteed rollback on regression
     const rollbackRun = runAutoImprovementLoop(
       {
         spec: bundle.spec,
@@ -848,11 +819,10 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     expect(rollbackRun.finalScore).toBe(rollbackRun.initialScore);
     expect(rollbackRun.bestIteration).toBe(0);
 
-    // R1 regression: Q30 accessibility priority overrides raw weighted composite score
     const highScoreBrokenA11ySpec = structuredClone(bundle.spec);
     for (const tok of highScoreBrokenA11ySpec.tokens) {
       if (tok.name === 'color.surface.default') tok.value = '#FFFFFF';
-      if (tok.name === 'color.ink.primary') tok.value = '#AAAAAA'; // fails AA
+      if (tok.name === 'color.ink.primary') tok.value = '#AAAAAA';
     }
     const polishedHtml = desktopHtml.replace(
       '</style>',
@@ -865,7 +835,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
         qualityTarget: 99,
         maxIterations: 1,
         refineStep: (curr) => {
-          // Fixes a11y contrast while intentionally reducing non-a11y polish so composite score can dip
           const fixed = structuredClone(curr.spec);
           for (const tok of fixed.tokens) {
             if (tok.name === 'color.ink.primary') tok.value = '#111827';
@@ -896,7 +865,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
         {
           id: 'cand-dss',
           sourceAttribution: 'Design System Studio',
-          contentHash: 'content-v1',
           viewport: '1280x800',
           spec: bundle.spec,
           renderedHtml: html,
@@ -904,7 +872,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
         {
           id: 'cand-baseline',
           sourceAttribution: 'Generic Baseline UI',
-          contentHash: 'content-v1',
           viewport: '1280x800',
           spec: { ...structuredClone(bundle.spec), principles: ['Default'] },
           renderedHtml: html,
@@ -938,14 +905,12 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     expect(blind.rankings[0]?.aiAverageScore).toBe(91);
     expect(blind.rankings[0]?.humanAverageScore).toBe(88);
 
-    // R1 regression: spoofed contentHash on differing HTML MUST fail fairness verification
     expect(() =>
       runBlindComparison(
         [
           {
             id: 'c1',
             sourceAttribution: 'Brand A',
-            contentHash: 'spoofed-same',
             viewport: '1280x800',
             spec: bundle.spec,
             renderedHtml: '<main><h1>Banking App</h1></main>',
@@ -953,7 +918,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
           {
             id: 'c2',
             sourceAttribution: 'Brand B',
-            contentHash: 'spoofed-same',
             viewport: '1280x800',
             spec: bundle.spec,
             renderedHtml: '<main><h1>Beauty Storefront</h1></main>',
@@ -963,7 +927,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       ),
     ).toThrow(/fairness violation/i);
 
-    // R1 regression: strip urn, description, extends.baseSystemId, brand token prefixes, and guard empty sourceAttribution
     const brandedSpec = structuredClone(bundle.spec);
     brandedSpec.id = 'acme-bank';
     brandedSpec.name = 'Acme Bank';
@@ -1019,7 +982,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       ],
     );
 
-    // Q50 FailureStore bridge separating personal-preference from general-defect
     const failureStore = new FailureStore();
     const graphStore = new TripleGraphStore();
     const targetUrn = formatGraphUrn({
@@ -1078,7 +1040,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
     });
     expect(withPrefs).toHaveLength(2);
 
-    // M7 + LOW #15 + L6 regression: scrub HTML comments, <style>, <script>, single & double quoted vendor data-*/class/style attrs, and vendor doc/CDN URLs
     const vendorHtmlA =
       "<!-- Built with MuiSystem --><style>.MuiButton-root { color: red; }</style><script>window.__MUI__=1;</script><main data-direction-id='dir-mui' data-mui-id='secret' style='color: var(--mui-primary)'><a href='https://mui.com/material-ui/react-button/'>Docs</a><img src='https://cdn.jsdelivr.net/npm/chakra-ui/icon.svg' /><button class='MuiButton-root chakra-btn ant-btn shadcn-btn tds-btn lds-btn seed-btn action-btn' style=\"background: url(https://ant.design/bg.png)\">Transfer</button></main>";
     const vendorHtmlB =
@@ -1133,7 +1094,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       ],
     );
 
-    // Invalid evaluatorType throws explicitly
     expect(() =>
       runBlindComparison(
         [
@@ -1162,7 +1122,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       ),
     ).toThrow(/Invalid evaluatorType/i);
 
-    // NaN and out-of-range scores throw explicitly
     for (const badScore of [Number.NaN, Number.POSITIVE_INFINITY, -5, 105]) {
       expect(() =>
         runBlindComparison(
@@ -1187,8 +1146,6 @@ describe('evaluator, AI cliches, similarity, 8-role critique, auto-improvement r
       ).toThrow(/Invalid score/i);
     }
 
-    // L6 regression: hand-written spec with brand identifiers across principles, components (descriptions & URNs),
-    // decisions.alternatives, and sources MUST leak zero brand strings to evaluators
     const handSpecA = {
       id: 'solaris-bank-ds',
       name: 'SolarisBank Design System',

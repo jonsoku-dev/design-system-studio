@@ -122,7 +122,6 @@ function isTextEntry(entry: ZipArchiveEntry): boolean {
   if (TEXT_BASENAMES.has(base)) return true;
   const ext = path.posix.extname(entry.archivePath).toLowerCase();
   if (TEXT_EXTENSIONS.has(ext)) return true;
-  // Detect NUL bytes to avoid scanning binary PNG/etc.
   const sampleLen = Math.min(entry.content.length, 512);
   for (let i = 0; i < sampleLen; i += 1) {
     if (entry.content[i] === 0) return false;
@@ -193,11 +192,6 @@ function verifyRestrictedLicenseBoundary(
   }
 }
 
-/**
- * Inspects actual `.zip` archive bytes (every entry path + inflated text contents)
- * and fails if any forbidden local path, private interview data, raw OSS tree,
- * secret, audit file, or restricted Toss/LINE code/asset appears.
- */
 export function scanZipArchiveForLeaks(
   zipInput: Buffer | string,
   archiveLabel = typeof zipInput === 'string' ? path.basename(zipInput) : 'in-memory.zip',

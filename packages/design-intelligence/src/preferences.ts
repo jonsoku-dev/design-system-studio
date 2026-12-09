@@ -196,7 +196,6 @@ export class PreferenceStore {
   get(id: string, context?: PreferenceScopeContext): PreferenceEntry | undefined {
     const entry = this.entries.get(id);
     if (!entry) return undefined;
-    // Default-deny: always verify caller context against entry scope & ownership
     assertIsolatedScope(context ?? {}, entry);
     return { ...entry, tags: entry.tags ? [...entry.tags] : undefined };
   }
@@ -211,7 +210,6 @@ export class PreferenceStore {
       if (filter?.polarity && entry.polarity !== filter.polarity) continue;
       if (filter?.key && entry.key !== filter.key) continue;
 
-      // Default-deny: omit any entry not explicitly authorized by caller context
       try {
         assertIsolatedScope(ctx, entry);
       } catch {
@@ -300,13 +298,11 @@ export class PreferenceStore {
   delete(id: string, context?: PreferenceScopeContext): boolean {
     const existing = this.entries.get(id);
     if (!existing) return false;
-    // Default-deny: always verify caller context before deletion
     assertIsolatedScope(context ?? {}, existing);
     return this.entries.delete(id);
   }
 
   resolveEffectivePreferences(context: PreferenceScopeContext): PreferenceEntry[] {
-    // Precedence: personal < organization < project (only entries accessible in context)
     const byKey = new Map<string, PreferenceEntry>();
     const scopesInOrder: Array<{ scope: PreferenceScope; ownerId?: string }> = [
       { scope: 'personal', ownerId: context.userId },

@@ -247,7 +247,6 @@ function detectDomain(text: string): DomainKind | undefined {
 }
 
 function detectLocale(text: string): LocaleCode | undefined {
-  // Prioritize explicit Japanese or English market mention before fallback script detection
   if (/일본|일본어|일본인|japan|japanese|ja-jp|日本|日本語/i.test(text)) {
     return 'ja-JP';
   }
@@ -388,7 +387,6 @@ export function classifyInputSpecificity(input: string): InputSpecificityClassif
   const signals = extractSignals(trimmed);
   const reasons: string[] = [];
 
-  // Level 5: Existing assets
   if (signals.existingAssets.length > 0) {
     reasons.push(`Detected existing assets: ${signals.existingAssets.join(', ')}`);
     return {
@@ -402,7 +400,6 @@ export function classifyInputSpecificity(input: string): InputSpecificityClassif
     };
   }
 
-  // Level 4: Concrete technical / accessibility / density requirements
   const concreteScore =
     (signals.constraints.length >= 2 ? 2 : signals.constraints.length) +
     (signals.accessibilityTargets.length > 0 ? 2 : 0) +
@@ -422,7 +419,6 @@ export function classifyInputSpecificity(input: string): InputSpecificityClassif
     };
   }
 
-  // Level 3: Reference-based request
   if (signals.references.length > 0) {
     reasons.push(`Prompt provides explicit references: ${signals.references.join(', ')}`);
     return {
@@ -436,7 +432,6 @@ export function classifyInputSpecificity(input: string): InputSpecificityClassif
     };
   }
 
-  // Level 2: Service/domain-based request
   if (signals.domain || signals.audience) {
     reasons.push(
       `Prompt identifies service domain (${signals.domain ?? 'unspecified'}) or target audience (${signals.audience ?? 'unspecified'}).`,
@@ -452,7 +447,6 @@ export function classifyInputSpecificity(input: string): InputSpecificityClassif
     };
   }
 
-  // Level 1: Abstract request
   reasons.push(
     'Prompt is high-level/abstract without domain, references, or concrete constraints.',
   );
@@ -610,7 +604,6 @@ function buildTargetedQuestions(
     return pool.slice(0, 2);
   }
 
-  // Guided mode: guaranteed 3 to 7 targeted questions
   if (pool.length < 3) {
     pool.push({
       id: 'q-motion-guided',
@@ -670,7 +663,6 @@ const GENERIC_EXPLICIT_BRAND_BLOCKLIST = new Set([
 
 function isValidExplicitBrandCandidate(raw: string): boolean {
   const trimmed = raw.trim();
-  // A single character is a name in Korean or Japanese ("숨"), but not in Latin script.
   if (trimmed.length > 48 || /^[\x00-\x7F]?$/.test(trimmed)) return false;
   if (!/\p{L}/u.test(trimmed)) return false;
   if (/^https?:\/\//i.test(trimmed)) return false;
@@ -687,7 +679,6 @@ function isValidExplicitBrandCandidate(raw: string): boolean {
 const BRAND_LABEL =
   '(?:브랜드명|시스템명|서비스명|ブランド名|システム名|サービス名|(?<![A-Za-z])(?:brand|system)\\s*name)';
 const LATIN = '[A-Za-z0-9\\u00C0-\\u024F]';
-// Single quotes touching a Latin letter on the outside are apostrophes ("don't", "users'"), not quotation marks.
 const singleQuoted = (open: string, close: string): string =>
   `(?<!${LATIN})${open}((?:[^${open}${close}\\n]|(?<=${LATIN})${close}(?=${LATIN})){1,48})${close}(?!${LATIN})`;
 const QUOTED_NAME = [
@@ -718,7 +709,6 @@ export function extractExplicitBrandNameFromPrompt(prompt: string): string | und
         'iu',
       ),
     )?.[1]
-    // The name ends at a sentence break ("Acme. Build…", not "St. Marks" or "J. Crew") or at " for …".
     ?.split(/(?<!\b(?:St|Dr|Mr|Mrs|Ms|\p{Lu}))\.\s|\sfor\s/u)[0]
     ?.replace(/[.\s]+$/, '');
   for (const candidate of [quoted, unquoted]) {
@@ -743,7 +733,6 @@ export function createInterviewSession(
   const chosenMode: InterviewMode = mode ?? 'guided';
   const createdAt = new Date().toISOString();
 
-  // If user chose autonomous OR input is already concrete/existing-assets and mode was not explicitly deep
   const immediateAutonomous =
     chosenMode === 'autonomous' ||
     (mode === undefined && classification.canStartAutonomously && classification.level >= 4);

@@ -321,7 +321,6 @@ describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
     expect(details?.impact.allImpactedUrns).toContain(button);
     expect(details?.evidence.map((e) => e.id)).toContain(ev);
 
-    // 1. Changes since last version (KR + EN)
     const changesKr = queryNaturalLanguage(store, '지난 버전 이후 무엇이 바뀌었어?', {
       changeHistory: [
         {
@@ -341,7 +340,6 @@ describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
     const changesEn = queryNaturalLanguage(store, 'What changed since v0.9.0?');
     expect(changesEn.intent).toBe('changes_since_version');
 
-    // 2. Deletion impact (KR + EN)
     const delKr = queryNaturalLanguage(store, 'Button.loading을 삭제하면 어디가 깨져?');
     expect(delKr.intent).toBe('deletion_impact');
     expect(delKr.impact?.allImpactedUrns).toContain(button);
@@ -350,12 +348,10 @@ describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
     expect(delEn.intent).toBe('deletion_impact');
     expect(delEn.impact?.allImpactedUrns).toContain(button);
 
-    // 3. Doc vs code mismatch (KR + EN)
     const mismatchKr = queryNaturalLanguage(store, '문서와 실제 구현이 다른 부분을 전부 찾아줘.');
     expect(mismatchKr.intent).toBe('doc_code_mismatch');
     expect(mismatchKr.consistency).toBeDefined();
 
-    // 4. Unverified features (KR + EN)
     const unverifiedKr = queryNaturalLanguage(store, '검증되지 않은 기능만 보여줘.');
     expect(unverifiedKr.intent).toBe('unverified_features');
     expect(unverifiedKr.matchedNodes.map((n) => n.id)).toEqual(
@@ -365,7 +361,6 @@ describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
     const unverifiedEn = queryNaturalLanguage(store, 'Show unverified features');
     expect(unverifiedEn.intent).toBe('unverified_features');
 
-    // 5. Design decision rationale (KR + EN)
     const decisionKr = queryNaturalLanguage(store, 'Q28 설계 결정은 언제 왜 내려졌어?');
     expect(decisionKr.intent).toBe('decision_rationale');
     expect(decisionKr.rationaleDetails?.[0]?.decision.slug).toBe('Q28');
@@ -419,27 +414,22 @@ describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
     );
 
     expect(updated.updatedBlockIds).toEqual(['props-table']);
-    // YAML frontmatter MUST remain at line 1 and banner MUST be inserted right after closing ---
     const lines = updated.markdown.split('\n');
     expect(lines[0]).toBe('---');
     expect(lines[3]).toBe('---');
     expect(lines[4]).toBe('<!-- dss:review-required: Props updated -->');
-    // Tilde-fenced example must remain completely untouched
     expect(updated.markdown).toContain('Example props table inside fence');
-    // Forged end marker inside replacement must be escaped so re-parsing stays intact
     const reparsed = parseGuardedDocument(updated.markdown);
     expect(reparsed.autoBlocks).toHaveLength(1);
     expect(reparsed.autoBlocks[0]?.content).toContain('| injected | string |');
     expect(reparsed.autoBlocks[0]?.content).toContain('&lt;!-- dss:auto:end:props-table --&gt;');
 
-    // Prerelease semver numeric comparison
     expect(compareSemverOrString('1.10.0-beta', '1.9.0')).toBeGreaterThan(0);
     expect(compareSemverOrString('1.9.0', '1.10.0-beta')).toBeLessThan(0);
     expect(compareSemverOrString('1.0.0', '1.0.0-beta')).toBeGreaterThan(0);
     expect(compareSemverOrString('1.0.0-beta', '1.0.0')).toBeLessThan(0);
     expect(compareSemverOrString('1.0.0-beta.10', '1.0.0-beta.2')).toBeGreaterThan(0);
 
-    // Consistency check with prerelease screenshotVersion vs release target version
     const semverStore = new TripleGraphStore();
     const compUrn = formatGraphUrn({
       scope: 'design-system',
@@ -591,12 +581,10 @@ describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
       },
     ]);
 
-    // 1. Node fallback strictly > sinceVersion (excludes 0.9.0 and 1.0.0)
     const fallbackRes = queryNaturalLanguage(store, 'changes since v1.0.0');
     expect(fallbackRes.intent).toBe('changes_since_version');
     expect(fallbackRes.matchedNodes.map((n) => n.id).sort()).toEqual([newNode, preNode].sort());
 
-    // 2. Change history filtered strictly after sinceVersion (metadata version & baseline timestamp)
     const historyRes = queryNaturalLanguage(store, 'What changed since v1.0.0?', {
       changeHistory: [
         {
@@ -643,7 +631,6 @@ describe('ConsistencyChecker (Q55) and QueryEngine (Q56)', () => {
     expect(historyRes.changes?.map((c) => c.id)).toEqual(['chg_after_ver', 'chg_after_ts']);
     expect(historyRes.matchedNodes.map((n) => n.id).sort()).toEqual([newNode, preNode].sort());
 
-    // 3. Separate status filter intents: stale ONLY returns stale, failed ONLY returns failed
     const staleOnly = queryNaturalLanguage(store, 'Show stale nodes');
     expect(staleOnly.intent).toBe('stale_features');
     expect(staleOnly.matchedNodes.map((n) => n.id)).toEqual([staleEv]);

@@ -195,8 +195,6 @@ function writeFileInsideWorktree(worktreeDir: string, relPath: string, content: 
   const targetPath = path.resolve(realWorktree, relPath);
   assertCanonicalPathInsideWorktree(realWorktree, targetPath, relPath);
 
-  // Inspect every existing ancestor and target segment via lstatSync/realpathSync
-  // so symlinks (including dangling symlinks) cannot escape the worktree boundary.
   let current = realWorktree;
   for (const segment of relPath.split('/')) {
     current = path.join(current, segment);
@@ -521,8 +519,6 @@ function collectRepoGitConfigNeutralizationEntries(
     if (visitedDirs.has(resolvedDir) || !existsSync(resolvedDir)) continue;
     visitedDirs.add(resolvedDir);
 
-    // M14 H1: Delegate config & arbitrary-depth include parsing to git itself
-    // (handles [core][filter "x"], [include]path=..., >5 nested includes, and '=' in subsection names).
     const listed = execFileSync(
       'git',
       [...HARDENED_GIT_ARGS, 'config', '--list', '--includes', '--null'],
@@ -537,8 +533,6 @@ function collectRepoGitConfigNeutralizationEntries(
       inspectConfigList(listed);
     }
 
-    // Also inspect common gitdir config explicitly if this directory is a linked worktree
-    // whose common gitdir differs from its local gitdir.
     try {
       const commonDirRaw = execFileSync(
         'git',
@@ -576,9 +570,7 @@ function collectRepoGitConfigNeutralizationEntries(
           }
         }
       }
-    } catch {
-      // Not a git worktree with a separate common config; primary --list already succeeded.
-    }
+    } catch {}
   }
 
   return [...overrides.entries()].sort(([a], [b]) => a.localeCompare(b));
@@ -762,7 +754,6 @@ function collectObservedWorktreeDirtyPaths(worktreeDir: string, repoRoot?: strin
     if (cleaned) observed.add(cleaned);
   };
 
-  // git status --porcelain -z -uall reports all modified, deleted, renamed, copied, and untracked files
   const porcelainZ = runHardenedGit(
     ['status', '--porcelain', '-z', '-uall', '--ignore-submodules=all'],
     {
@@ -786,7 +777,6 @@ function collectObservedWorktreeDirtyPaths(worktreeDir: string, repoRoot?: strin
     }
   }
 
-  // Also check git diff --no-ext-diff --no-textconv --ignore-submodules=all --name-only (unstaged & staged) as defense in depth
   for (const diffArgs of [
     ['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all', '--name-only'],
     [
@@ -821,8 +811,6 @@ export function runIsolatedWorktreeExperiment(
     throw new Error('runIsolatedWorktreeExperiment requires a non-empty testCommand array.');
   }
 
-  // Step 1: Collect and normalize all touched paths, then run structural tamper + separation guards
-  // BEFORE creating any worktree or writing anything to disk (Q57/Q59/Q61/Q64).
   const normalizedPatches = options.patchFiles.map((file) => ({
     path: normalizeAndValidateRelPath(file.path),
     content: file.content,
@@ -857,7 +845,6 @@ export function runIsolatedWorktreeExperiment(
     independentReviewContext: isolatedActors.independentReviewContext,
   });
 
-  // Step 2: Execute real git worktree experiment inside a disposable temp directory
   const repoDir = path.resolve(options.repoDir);
   const tmpParent = mkdtempSync(path.join(os.tmpdir(), 'dss-wt-exp-'));
   const tmpWorktree = path.join(tmpParent, 'worktree');
@@ -887,8 +874,6 @@ export function runIsolatedWorktreeExperiment(
     }
 
     const realWorktree = realpathSync(tmpWorktree);
-    // H1: Capture pure-Node pre-test snapshot of .git (exact bytes + lstat) and all worktree files
-    // BEFORE running any test command so post-test tamper detection never trusts git in tmpWorktree.
     const preGitSnapshot = captureWorktreeGitFileSnapshot(realWorktree);
     const preFilesSnapshot = captureWorktreeFilesSnapshot(realWorktree);
 
@@ -911,7 +896,6 @@ export function runIsolatedWorktreeExperiment(
         sanitizedEnv,
       );
       syntaxValidated = syntaxRes.passed;
-      // H1: Never report passed=true or exitCode=0 when no test actually ran on host.
       passed = false;
       exitCode = null;
       stdout = syntaxValidated
@@ -936,7 +920,6 @@ export function runIsolatedWorktreeExperiment(
     }
     const durationMs = Math.max(0, Date.now() - startMs);
 
-    // H1: Verify .git integrity FIRST in pure Node BEFORE invoking any git command inside tmpWorktree!
     try {
       assertWorktreeGitFileUnmodified(realWorktree, preGitSnapshot);
     } catch (err) {
@@ -944,7 +927,6 @@ export function runIsolatedWorktreeExperiment(
       throw err;
     }
 
-    // H1: Pure-Node recursive diff of all files in tmpWorktree against pre-test snapshot
     const postFilesSnapshot = captureWorktreeFilesSnapshot(realWorktree);
     const pureNodeDirtyPaths = diffWorktreeFilesSnapshot(preFilesSnapshot, postFilesSnapshot);
     const preGitObservedPaths = [...new Set([...touchedPaths, ...pureNodeDirtyPaths])].sort(
@@ -956,7 +938,6 @@ export function runIsolatedWorktreeExperiment(
       targetKinds: options.targetKinds,
     });
 
-    // Defense in depth: after .git integrity and pure-Node tamper checks pass, collect hardened git status/diff
     const gitDirtyPaths = collectObservedWorktreeDirtyPaths(tmpWorktree, repoDir);
     const observedTouchedPaths = [...new Set([...preGitObservedPaths, ...gitDirtyPaths])].sort(
       (a, b) => a.localeCompare(b),
@@ -991,9 +972,7 @@ export function runIsolatedWorktreeExperiment(
         repoRoot: repoDir,
         stdio: 'pipe',
       });
-    } catch {
-      // Best effort for untracked files
-    }
+    } catch {}
 
     const gitDiff = runHardenedGit(
       ['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all'],
@@ -1203,22 +1182,16 @@ export function runIsolatedWorktreeExperiment(
           repoRoot: existsSync(tmpWorktree) ? tmpWorktree : undefined,
           stdio: 'ignore',
         });
-      } catch {
-        // Fallback to rmSync + prune below
-      }
+      } catch {}
     }
     try {
       rmSync(tmpParent, { recursive: true, force: true });
-    } catch {
-      // Ignore cleanup errors
-    }
+    } catch {}
     try {
       runHardenedGit(['worktree', 'prune'], {
         cwd: repoDir,
         stdio: 'ignore',
       });
-    } catch {
-      // Ignore if not a git repo
-    }
+    } catch {}
   }
 }

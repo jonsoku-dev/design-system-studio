@@ -30,11 +30,9 @@ export interface SpecOrigin {
   recordId: string;
   directionId: string | null;
   directionVersion: string;
-  /** The spec previews a direction instead of a generated system. */
   preview: boolean;
 }
 
-/** The feedback of a project at one point in its spec history. */
 export type FeedbackSnapshot = Pick<ProjectRecord, 'feedback' | 'directionVersions'>;
 
 export type ProjectIdentity = Partial<
@@ -46,7 +44,6 @@ export interface ProjectRequest {
   stated: ProjectIdentity;
   /** Whether the caller described a project in any way other than naming it. */
   statesBrief: boolean;
-  /** What the prompt of this call suggests. */
   inferred: ProjectIdentity;
   directionId?: string;
   /** Directions that belong to no project yet, such as remixed inline candidates. */
@@ -57,9 +54,7 @@ export interface ProjectRequest {
 
 export interface ResolvedProject<R extends ProjectRecord> {
   brief: ProjectBrief;
-  /** The existing record of this project. */
   record: R | undefined;
-  /** The record that supplies the directions and feedback: the project itself, or the one it continues from. */
   source: ProjectRecord | undefined;
   direction: DirectionCandidate | undefined;
   feedback: ProjectFeedback | undefined;
@@ -73,17 +68,12 @@ const versionDirections = (directions: readonly DirectionCandidate[]): Record<st
 const nameSlug = (identity: ProjectIdentity): string | undefined =>
   identity.name ? slugify(identity.name) : undefined;
 
-/** The most recently used project that has directions. */
 export function findDirectionsRecord<R extends ProjectRecord>(
   records: readonly R[],
 ): R | undefined {
   return records.find((record) => record.directions.length > 0);
 }
 
-/**
- * Finds the earlier project that a call continues. A project that contradicts what was stated never matches. A stated
- * name or project ID identifies the project. Otherwise the domain and locale must match, stated or inferred.
- */
 function findContinued<R extends ProjectRecord>(
   records: readonly R[],
   { stated, inferred, statesBrief, resolveBrief }: ProjectRequest,
@@ -98,7 +88,6 @@ function findContinued<R extends ProjectRecord>(
   );
   const sameName = slug ? possible.filter(({ brief }) => brief.name) : [];
   const identified = sameName.length > 0 || !stated.projectId ? sameName : possible;
-  // What the prompt suggests only fills in what was not stated.
   const likely = {
     domain: stated.domain ?? inferred.domain,
     locale: stated.locale ?? inferred.locale,
@@ -119,7 +108,6 @@ function findContinued<R extends ProjectRecord>(
   );
 }
 
-/** Decides which project a call means, and which direction and feedback apply to it. */
 export function resolveProject<R extends ProjectRecord>(
   records: readonly R[],
   request: ProjectRequest,
@@ -131,12 +119,10 @@ export function resolveProject<R extends ProjectRecord>(
 
   let continued = statesBrief || stated.name ? findContinued(records, request) : records[0];
   if (directionId) {
-    // Direction IDs repeat between projects, so without a stated project they mean the latest proposal.
     const identified =
       continued && (stated.name || stated.projectId || (stated.domain && stated.locale));
     if (!identified) continued = proposed;
   } else if (!statesBrief) {
-    // Only a new name was stated, so it renames the current project.
     continued ??= records[0];
   }
 
@@ -176,7 +162,6 @@ export function resolveProject<R extends ProjectRecord>(
   return { brief, record, source, direction, feedback };
 }
 
-/** Returns the records after new directions were proposed for a project. */
 export function commitProposal<R extends ProjectRecord>(
   records: readonly R[],
   { brief, record }: ResolvedProject<R>,
@@ -192,7 +177,6 @@ export function commitProposal<R extends ProjectRecord>(
   return [next, ...records.filter((other) => other !== record)];
 }
 
-/** Returns the records after a system was generated. A renamed project takes over what it continues from. */
 export function commitGeneration<R extends ProjectRecord>(
   records: readonly R[],
   { brief, record, source, direction }: ResolvedProject<R>,
@@ -212,7 +196,6 @@ export function commitGeneration<R extends ProjectRecord>(
   return [next, ...records.filter((other) => other !== record)];
 }
 
-/** Adds a remixed direction to a project and selects it. */
 export function applyRemix(
   record: ProjectRecord,
   directions: DirectionCandidate[],
@@ -224,7 +207,6 @@ export function applyRemix(
   record.directionVersions[remixedId] = randomUUID();
 }
 
-/** Describes a spec that was just generated from, or that previews, the given direction of a project. */
 export function originOf(
   record: ProjectRecord,
   directionId: string | null,
@@ -238,7 +220,6 @@ export function originOf(
   };
 }
 
-/** Finds the project of a spec, if the direction it came from was not replaced since. */
 function findCurrentRecord(
   records: readonly ProjectRecord[],
   origin: SpecOrigin | null | undefined,
@@ -250,7 +231,6 @@ function findCurrentRecord(
   );
 }
 
-/** Finds the direction that a spec previews or was generated from, if it still exists. */
 export function findDirectionOfSpec(
   records: readonly ProjectRecord[],
   origin: SpecOrigin | null | undefined,
@@ -260,7 +240,6 @@ export function findDirectionOfSpec(
   );
 }
 
-/** Copies the feedback of the project a spec belongs to, to restore together with that spec. */
 export function snapshotFeedback(
   records: readonly ProjectRecord[],
   origin: SpecOrigin | null | undefined,
@@ -288,7 +267,6 @@ export function restoreFeedback(
   ];
 }
 
-/** Remembers feedback given on a spec, so that generating its project again keeps it. */
 export function addFeedback(
   records: readonly ProjectRecord[],
   origin: SpecOrigin | null | undefined,
@@ -308,7 +286,6 @@ export function addFeedback(
   if (origin.preview) record.directionId = directionId;
 }
 
-/** Replaces tokens by name and appends new ones. */
 export function overlayTokens(
   base: readonly TokenEntry[],
   changes: readonly TokenEntry[],

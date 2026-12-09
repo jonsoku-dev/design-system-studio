@@ -65,7 +65,6 @@ export interface ContrastCheckResult {
 export function slugify(value: string): string {
   const source = value.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
   const slug = source.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'system';
-  // The slug drops non-ASCII letters and symbols, so a hash keeps names such as 한결/바른 or Disney/Disney+ distinct.
   return /[^a-z0-9\s\-_.,:;/\\'"()[\]\p{Pd}\p{Pi}\p{Pf}]/u.test(source)
     ? `${slug}-${deterministicHash(source).toString(36)}`
     : slug;

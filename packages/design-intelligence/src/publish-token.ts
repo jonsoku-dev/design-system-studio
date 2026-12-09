@@ -199,9 +199,7 @@ export function computeOnDiskPublishBinding(
       ) {
         diskRegistry = normalizePublishRegistry(publishConfig['registry']);
       }
-    } catch {
-      // Malformed package.json still hashed from raw bytes if readable
-    }
+    } catch {}
   }
 
   const plan = planNpmPublish(canonicalBundleDir, {

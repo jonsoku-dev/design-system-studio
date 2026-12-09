@@ -125,7 +125,6 @@ describe('7-Step AI Consumer Pipeline (Q26) & Missing Component C->D Flow (Q27)'
     expect(result.step4_5_compositionPlan?.missingRoles).toHaveLength(0);
     expect(result.step6_auditReport?.compliant).toBe(true);
 
-    // Step C succeeds because TextInput + Popover + Calendar can compose DateRangePicker!
     expect(result.step7_missingComponentOutcome?.step).toBe('C_compose_existing');
     expect(result.step7_missingComponentOutcome?.resolution).toBe('compose_existing');
     expect(result.step7_missingComponentOutcome?.proposal).toBeNull();
@@ -185,7 +184,6 @@ describe('7-Step AI Consumer Pipeline (Q26) & Missing Component C->D Flow (Q27)'
       accessibilityRole: 'figure',
     };
 
-    // Without explicit approval grant -> pending and blocked from entering shared system
     const pendingOutcome = handleMissingComponent(spec, sharedReq);
     expect(pendingOutcome.step).toBe('D_propose_new_component');
     expect(pendingOutcome.resolution).toBe('shared_system_candidate');
@@ -194,7 +192,6 @@ describe('7-Step AI Consumer Pipeline (Q26) & Missing Component C->D Flow (Q27)'
     expect(pendingOutcome.proposal.approvalStatus).toBe('pending');
     expect(pendingOutcome.proposal.canEnterSharedSystem).toBe(false);
 
-    // With explicit approval grant -> cleared to enter shared system
     const approvedOutcome = handleMissingComponent(spec, sharedReq, {
       requireExplicitApprovalForShared: true,
       approvalGrant: {
@@ -269,16 +266,13 @@ describe('7-Step AI Consumer Pipeline (Q26) & Missing Component C->D Flow (Q27)'
       },
     );
 
-    // Word boundary protection: "discard changes" must NOT match "Card"
     const discardMatches = searchExistingComponents(spec, { intent: 'discard changes' });
     expect(discardMatches.some((m) => m.component.id === 'card')).toBe(false);
 
-    // Compound phrase "credit card form" matches CreditCardForm strongly and penalizes generic Card
     const ccMatches = searchExistingComponents(spec, { intent: 'credit card form' });
     expect(ccMatches[0]?.component.id).toBe('credit-card-form');
     expect(ccMatches.find((m) => m.component.id === 'card')).toBeUndefined();
 
-    // Even when only generic Card exists, proposing CreditCardForm should not be flagged as duplicate of Card
     const onlyGenericCardSpec: DesignSystemSpec = {
       ...spec,
       components: spec.components.filter((c) => c.id !== 'credit-card-form'),
@@ -288,22 +282,18 @@ describe('7-Step AI Consumer Pipeline (Q26) & Missing Component C->D Flow (Q27)'
     });
     expect(ccOnGeneric.find((m) => m.component.id === 'card')).toBeUndefined();
 
-    // Exact intent "card" still strongly matches Card
     const exactCard = searchExistingComponents(spec, { intent: 'card' });
     expect(exactCard[0]?.component.id).toBe('card');
     expect(exactCard[0]!.score).toBeGreaterThan(0.7);
 
-    // Korean tokenization (spaced & unspaced compound)
     const koSpaced = searchExistingComponents(spec, { intent: '제출 버튼' });
     expect(koSpaced[0]?.component.id).toBe('button-ko');
     const koUnspaced = searchExistingComponents(spec, { intent: '제출버튼' });
     expect(koUnspaced[0]?.component.id).toBe('button-ko');
 
-    // Japanese script-boundary tokenization ("送信ボタン" -> 送信 + ボタン)
     const jaMatches = searchExistingComponents(spec, { intent: '送信ボタン' });
     expect(jaMatches[0]?.component.id).toBe('button-ja');
 
-    // Japanese compound phrase "クレジットカードフォーム" penalized against generic "カード"
     const jaCompound = searchExistingComponents(spec, { intent: 'クレジットカードフォーム' });
     expect(jaCompound.find((m) => m.component.id === 'card-ja')).toBeUndefined();
   });

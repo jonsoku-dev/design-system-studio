@@ -81,7 +81,6 @@ export function resolvePropertyOwnership(
   propertyPath: string,
   rules: PropertyOwnership[] = [],
 ): PropertyOwnership {
-  // Exact match takes precedence over wildcard match, then most specific pattern wins
   const exact = rules.find((r) => r.propertyPath === propertyPath);
   if (exact) return exact;
 
@@ -139,11 +138,9 @@ export function mergeSpecChanges(input: SsotMergeInput): SsotMergeResult {
     const baseValue = input.baseProperties[propertyPath];
     const ownership = resolvePropertyOwnership(propertyPath, input.ownershipRules);
 
-    // Filter out no-op changes that equal baseValue
     const effective = proposals.filter((p) => !deepEqual(p.change.value, baseValue));
     if (effective.length === 0) continue;
 
-    // Check unauthorized single/multi channel edits against exclusive ownership
     const unauthorized = effective.filter((p) => !isChannelAuthorized(ownership, p.change.channel));
 
     const uniqueValues: unknown[] = [];
@@ -153,7 +150,6 @@ export function mergeSpecChanges(input: SsotMergeInput): SsotMergeResult {
       }
     }
 
-    // Case 1: All proposals agree on the exact same value
     if (uniqueValues.length === 1) {
       if (unauthorized.length > 0 && unauthorized.length === effective.length) {
         conflictSeq += 1;
@@ -181,7 +177,6 @@ export function mergeSpecChanges(input: SsotMergeInput): SsotMergeResult {
       continue;
     }
 
-    // Case 2: Multiple conflicting values on the same property
     if (input.autoResolveByExclusiveOwner && ownership.owner !== 'shared') {
       const ownerEdits = effective.filter((p) => p.change.channel === ownership.owner);
       const uniqueOwnerValues: unknown[] = [];

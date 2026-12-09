@@ -171,7 +171,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       expect(queue.size).toBe(1);
       expect(queue.get(result.approvalReport.id)?.status).toBe('pending');
 
-      // Base repoDir must remain 100% clean with zero leftover worktrees
       const statusAfter = execFileSync('git', ['status', '--short'], {
         cwd: repoDir,
         encoding: 'utf8',
@@ -193,7 +192,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       tempDirs.push(outsideDir);
       const markerPath = path.join(outsideDir, 'dryrun-should-not-exist.txt');
 
-      // 1. dryRun: true validates diff & syntax cleanly WITHOUT executing malicious JS on host
       const dryRes = runIsolatedWorktreeExperiment({
         repoDir,
         dryRun: true,
@@ -238,7 +236,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       expect(dryRes.cleanedUp).toBe(true);
       expect(existsSync(markerPath)).toBe(false);
 
-      // 2. Sensitive build/config files are blocked with GovernanceTamperError
       for (const forbidden of [
         'package.json',
         'packages/app/package.json',
@@ -261,7 +258,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         ).toThrow(GovernanceTamperError);
       }
 
-      // 3. Symlink escape inside worktree is blocked before writing outside worktree
       symlinkSync(outsideDir, path.join(repoDir, 'src', 'escape-link'));
       execFileSync('git', ['add', 'src/escape-link'], { cwd: repoDir, stdio: 'ignore' });
       execFileSync('git', ['commit', '-m', 'add symlink'], { cwd: repoDir, stdio: 'ignore' });
@@ -279,7 +275,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       ).toThrow(GovernanceTamperError);
       expect(existsSync(escapedFile)).toBe(false);
 
-      // 4. Local sandboxed execution blocks fs writes outside worktree on Node >= 22.13
       const [majorStr, minorStr] = process.versions.node.split('.');
       const major = Number.parseInt(majorStr ?? '0', 10);
       const minor = Number.parseInt(minorStr ?? '0', 10);
@@ -305,7 +300,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         expect(existsSync(markerPath)).toBe(false);
       }
 
-      // 5. M16 H1 regression: reject option-like patch filenames (e.g. --require=./evil.cjs, -r) under dryRun: true
       const optionInjectionMarker = path.join(outsideDir, 'option-injection-pwned.txt');
       expect(() =>
         runIsolatedWorktreeExperiment({
@@ -347,7 +341,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       const hookMarker = path.join(repoDir, '..', `hook-ran-${Date.now()}.txt`);
       tempDirs.push(hookMarker);
 
-      // Seed a protected file inside the repo to prove post-execution test modification triggers GovernanceTamperError
       mkdirSync(path.join(repoDir, 'packages', 'self-improvement', 'src'), { recursive: true });
       writeFileSync(
         path.join(repoDir, 'packages', 'self-improvement', 'src', 'governance.ts'),
@@ -360,7 +353,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         stdio: 'ignore',
       });
 
-      // L5: Install an executable post-checkout hook; worktree dry-run MUST NOT execute it!
       const hookPath = path.join(repoDir, '.git', 'hooks', 'post-checkout');
       writeFileSync(
         hookPath,
@@ -380,8 +372,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       expect(dryRes.cleanedUp).toBe(true);
       expect(existsSync(hookMarker)).toBe(false);
 
-      // M9: A test that rewrites packages/self-improvement/src/governance.ts inside tmpWorktree
-      // during execution MUST be caught by post-execution git status/diff check and throw GovernanceTamperError!
       expect(() =>
         runIsolatedWorktreeExperiment({
           repoDir,
@@ -402,7 +392,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         }),
       ).toThrow(GovernanceTamperError);
 
-      // Verify cleanup happened even when GovernanceTamperError was thrown
       const worktreeLines = execFileSync('git', ['worktree', 'list'], {
         cwd: repoDir,
         encoding: 'utf8',
@@ -444,7 +433,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         }),
       ).toThrow(GovernanceTamperError);
 
-      // CRITICAL H1 invariant: malicious core.fsmonitor command MUST NEVER execute on host
       expect(existsSync(fsmonitorMarker)).toBe(false);
     });
 
@@ -455,12 +443,10 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       const textconvMarker = path.join(repoDir, '..', `textconv-pwn-${Date.now()}.txt`);
       tempDirs.push(smudgeMarker, textconvMarker);
 
-      // Commit .gitattributes binding *.mjs to filter=evil and diff=evil
       writeFileSync(path.join(repoDir, '.gitattributes'), '*.mjs filter=evil diff=evil\n', 'utf8');
       execFileSync('git', ['add', '.gitattributes'], { cwd: repoDir, stdio: 'ignore' });
       execFileSync('git', ['commit', '-m', 'add gitattributes'], { cwd: repoDir, stdio: 'ignore' });
 
-      // Configure hostile filter.evil.smudge + filter.evil.clean + diff.evil.textconv in repo .git/config
       const gitConfigPath = path.join(repoDir, '.git', 'config');
       const existingConfig = readFileSync(gitConfigPath, 'utf8');
       writeFileSync(
@@ -480,7 +466,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
 
       expect(dryRes.cleanedUp).toBe(true);
       expect(dryRes.gitDiff).toContain('export const height = 52;');
-      // CRITICAL M13 M1 invariant: neither filter.evil.smudge nor diff.evil.textconv may execute
       expect(existsSync(smudgeMarker)).toBe(false);
       expect(existsSync(textconvMarker)).toBe(false);
     });
@@ -495,7 +480,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       const equalsNameMarker = path.join(repoDir, '..', `${markerPrefix}-equals-name.txt`);
       tempDirs.push(multiHeaderMarker, compactIncludeMarker, deepIncludeMarker, equalsNameMarker);
 
-      // Commit .gitattributes binding files to all 4 hostile filters
       writeFileSync(
         path.join(repoDir, '.gitattributes'),
         [
@@ -519,14 +503,12 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       });
 
       const gitDir = path.join(repoDir, '.git');
-      // 1. Compact [include]path=... target
       writeFileSync(
         path.join(gitDir, 'compact.cfg'),
         `[filter "compactinc"]\n\tsmudge = touch ${JSON.stringify(compactIncludeMarker)} && cat\n\tclean = touch ${JSON.stringify(compactIncludeMarker)} && cat\n\trequired = true\n`,
         'utf8',
       );
 
-      // 2. 7-deep nested include chain (>5 depth limit of old regex parser)
       for (let level = 1; level <= 7; level += 1) {
         const nextFile = `deep-${level + 1}.cfg`;
         const content =
@@ -536,7 +518,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         writeFileSync(path.join(gitDir, `deep-${level}.cfg`), content, 'utf8');
       }
 
-      // 3. Multi-header [core][filter "multiheader"], compact [include]path=..., deep chain, and '=' in filter name "a=b"
       const gitConfigPath = path.join(gitDir, 'config');
       const existingConfig = readFileSync(gitConfigPath, 'utf8');
       writeFileSync(
@@ -574,7 +555,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
 
       expect(dryRes.cleanedUp).toBe(true);
       expect(dryRes.gitDiff).toContain('export const height = 56;');
-      // ZERO hostile filter commands may execute under any of the 4 bypass forms
       expect(existsSync(multiHeaderMarker)).toBe(false);
       expect(existsSync(compactIncludeMarker)).toBe(false);
       expect(existsSync(deepIncludeMarker)).toBe(false);
@@ -719,7 +699,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'dss-m17-r10-l1-out-'));
       tempDirs.push(repoDir, outsideDir);
 
-      // 1. Caller passes permission-widening flag (--allow-fs-write=*) after --test -> MUST report unsandboxed-executed
       const widenedRes = runIsolatedWorktreeExperiment({
         repoDir,
         dryRun: false,
@@ -744,7 +723,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         widenedRes.approvalReport.remainingRisks.some((risk) => /UNSANDBOXED/i.test(risk)),
       ).toBe(true);
 
-      // 2. Plain test path without leading '-' flags stays sandboxed-executed and blocks outside writes
       const outsideMarker = path.join(outsideDir, 'escape-write-blocked.txt');
       const [majorStr, minorStr] = process.versions.node.split('.');
       const major = Number.parseInt(majorStr ?? '0', 10);
@@ -811,7 +789,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         expect(existsSync(outsideMarker)).toBe(false);
       }
 
-      // Dry-run syntax validation also strips NODE_OPTIONS (--require cannot execute arbitrary module during node --check)
       const preloadScript = path.join(outsideDir, 'preload-pwn.cjs');
       const preloadMarker = path.join(outsideDir, 'preload-ran.txt');
       writeFileSync(
@@ -883,7 +860,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       expect(scheduler.getStatus().registeredTriggers).toEqual([...SCHEDULER_TRIGGERS]);
       expect(SCHEDULER_TRIGGERS).toHaveLength(7);
 
-      // Run all 7 triggers
       for (const trigger of SCHEDULER_TRIGGERS) {
         const out = scheduler.triggerNow(trigger);
         expect(out.record.status).toBe('executed');
@@ -891,24 +867,20 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         expect(out.loopResult?.defectsFound.length).toBeGreaterThanOrEqual(1);
       }
 
-      // Immediate second on-change trigger is skipped by cooldown
       const skipped = scheduler.triggerNow('on-change');
       expect(skipped.record.status).toBe('skipped_cooldown');
       expect(skipped.record.cooldownRemainingMs).toBeGreaterThan(0);
 
-      // Advancing time past cooldown executes again
       fakeNow += 61_000;
       const afterCooldown = scheduler.triggerNow('on-change');
       expect(afterCooldown.record.status).toBe('executed');
 
-      // Verify in-process interval start/stop
       scheduler.start({ tickIntervalMs: 25, trigger: 'periodic-tick' });
       expect(scheduler.getStatus().running).toBe(true);
       await new Promise((r) => setTimeout(r, 70));
       scheduler.stop();
       expect(scheduler.getStatus().running).toBe(false);
 
-      // Verify durable JSONL reload from a brand new TriggerScheduler instance
       expect(existsSync(historyPath)).toBe(true);
       const rawLines = readFileSync(historyPath, 'utf8').trim().split('\n');
       expect(rawLines.length).toBeGreaterThanOrEqual(9);
@@ -1004,14 +976,12 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       expect(report.versionSummaries[1]!.contrastPassRate).toBe(1);
       expect(report.versionSummaries[1]!.totalDriftCount).toBe(0);
 
-      // Verify persistence & reload via CohortMetricsTracker
       expect(existsSync(historyFilePath)).toBe(true);
       const reloaded = CohortMetricsTracker.fromJSON(
         JSON.parse(readFileSync(historyFilePath, 'utf8')),
       );
       expect(reloaded.listSnapshots('q66-longitudinal-core')).toHaveLength(2);
 
-      // H10: Passing a fresh tracker instance MUST still merge prior on-disk snapshots (set-A preserved when running set-B)
       const freshTracker = new CohortMetricsTracker();
       await runMultiVersionCohortEvaluation({
         taskSetId: 'q66-second-task-set',
@@ -1181,7 +1151,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         },
       ];
 
-      // 1. gemini-4-carbon alone WITHOUT claude/claude-opus-5-5 MUST FAIL P06
       const carbonOnly = auditOrcaRunGovernance({
         runId: 'run_0b7f8c9bc71d',
         coordinator: DEFAULT_COORDINATOR_NAME,
@@ -1207,7 +1176,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       expect(carbonOnly.checks.p06IndependentReview.passed).toBe(false);
       expect(carbonOnly.checks.p06IndependentReview.distinctNonAntigravityModel).toBe(false);
 
-      // 2. claude/claude-opus-5-5 + antigravity/gemini-4-carbon clean reviewers BOTH PASS P06
       const dualReviewPass = auditOrcaRunGovernance({
         runId: 'run_0b7f8c9bc71d',
         coordinator: DEFAULT_COORDINATOR_NAME,
@@ -1245,7 +1213,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
         expect.arrayContaining([DEFAULT_REVIEW_MODEL, 'antigravity/gemini-4-carbon']),
       );
 
-      // 3. Supplemental gemini-4-carbon with dirty worktree MUST FAIL P06
       const dirtyCarbon = auditOrcaRunGovernance({
         runId: 'run_0b7f8c9bc71d',
         coordinator: DEFAULT_COORDINATOR_NAME,
@@ -1279,7 +1246,6 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       expect(dirtyCarbon.checks.p06IndependentReview.passed).toBe(false);
       expect(dirtyCarbon.checks.p06IndependentReview.reviewWorktreeClean).toBe(false);
 
-      // 4. Dev model antigravity/gemini-4-neon acting as reviewer MUST FAIL P06 even alongside Opus
       const neonReviewer = auditOrcaRunGovernance({
         runId: 'run_0b7f8c9bc71d',
         coordinator: DEFAULT_COORDINATOR_NAME,
