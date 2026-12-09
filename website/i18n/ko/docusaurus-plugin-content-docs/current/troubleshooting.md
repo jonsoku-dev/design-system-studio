@@ -49,9 +49,9 @@ Claude Code에서는 신뢰하는 폴더에서만 플러그인 도구가 시작�
 
 `dss npm-publish dry-run`을 실행하고 `blockers`를 읽어 보세요. 프로젝트에 TypeScript가 설치되어 있지 않은 경우가 가장 많습니다.
 
-## `governance-state.json is not valid JSON` 또는 `failure-records.json is not valid JSON`이 나옵니다
+## `... is not valid JSON`이 나옵니다
 
-`.dss`의 해당 파일에 있는 기록이 손상되었습니다. 플러그인은 이 기록을 덮어쓰지 않고 멈춥니다. JSON을 고치거나, 파일을 다른 곳으로 옮겨 기록 없이 다시 시작하세요. `governance-state.json`이었다면 파일에 있던 승인과 배포 토큰은 더 이상 쓸 수 없습니다.
+오류에 나온 파일의 기록이 손상되었습니다. `governance-state.json`, `failure-records.json`, `preferences.json`, `studio-state.json`에서 생길 수 있습니다. 플러그인은 이 기록을 덮어쓰지 않고 멈춥니다. JSON을 고치거나, 파일을 다른 곳으로 옮겨 기록 없이 다시 시작하세요. `governance-state.json`이었다면 파일에 있던 승인과 배포 토큰은 더 이상 쓸 수 없습니다. `studio-state.json`이었다면 Studio는 프로젝트 없이 시작합니다.
 
 ## Node.js 22에서 개선 실험이 실패합니다
 

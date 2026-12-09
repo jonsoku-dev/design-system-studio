@@ -1010,8 +1010,9 @@ export class StudioStateStore {
         };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        this.recordLoadWarning(
-          `Failed to load studio-state.json (${message}); reinitialized clean state.`,
+        // Starting blank would overwrite every project on the next save.
+        throw new Error(
+          `${this.stateFilePath} is not valid JSON. Repair it or move it away, then retry: ${message}`,
         );
       }
     }
@@ -1739,9 +1740,9 @@ export class StudioStateStore {
     if (!feedback) {
       throw new Error('Feedback must be a non-empty string.');
     }
-    this.pushUndoSnapshot(`Before emotional feedback: "${feedback.slice(0, 48)}"`);
     const previousSpec = this.state.activeSpec;
     const result = interpretEmotionalFeedback(feedback, previousSpec);
+    this.pushUndoSnapshot(`Before emotional feedback: "${feedback.slice(0, 48)}"`);
     this.state.activeSpec = result.updatedSpec;
     this.state.lastFeedback = result;
     this.projectActiveSpecIntoGraph(this.graphStore, this.state.activeSpec);
@@ -1795,8 +1796,6 @@ export class StudioStateStore {
       .join('--');
     const outputDir = path.join(this.stateDir, 'generated', safeSlug);
 
-    this.pushUndoSnapshot(`Before generating full system "${safeSlug}"`);
-
     const report = generateDesignSystemBundle(
       {
         brief,
@@ -1811,6 +1810,7 @@ export class StudioStateStore {
       outputDir,
     );
 
+    this.pushUndoSnapshot(`Before generating full system "${safeSlug}"`);
     this.state.activeSpec = report.spec;
     this.state.projects = commitGeneration(this.state.projects, resolved, {
       diversityReport: null,
@@ -1878,8 +1878,6 @@ export class StudioStateStore {
     const beforeMap: Record<string, unknown> = {};
     const afterMap: Record<string, unknown> = {};
     const changedPaths: string[] = [];
-
-    this.pushUndoSnapshot(input.reason ?? 'Direct Studio SSOT edit');
 
     const nextTokens = this.state.activeSpec.tokens.map((t) => ({ ...t }));
     if (hasTokens && input.tokens) {
@@ -2022,6 +2020,7 @@ export class StudioStateStore {
       author: input.actor ?? 'studio-user',
     };
 
+    this.pushUndoSnapshot(input.reason ?? 'Direct Studio SSOT edit');
     this.state.activeSpec = {
       ...this.state.activeSpec,
       tokens: nextTokens,

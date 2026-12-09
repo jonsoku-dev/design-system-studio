@@ -320,6 +320,33 @@ afterEach(async () => {
 });
 
 describe('@dss/studio-app local web Studio server & UI', () => {
+  it('leaves no undo step behind when an edit is rejected', () => {
+    const projectDir = createTempProjectDir();
+    const store = new StudioStateStore({ workspaceRoot: path.dirname(projectDir), projectDir });
+    try {
+      const undoDepth = () => store.editSsot({ tokens: [{ name: 'probe', value: 1 }] }).undoDepth;
+      const before = undoDepth();
+      expect(() => store.editSsot({ componentUpdate: { id: 'NoSuchComponent' } })).toThrow(
+        /not found/,
+      );
+      expect(() => store.editSsot({ tokens: [{ name: ' ', value: 1 }] })).toThrow(/non-empty/);
+      expect(undoDepth()).toBe(before + 1);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('refuses to start over an unreadable studio-state.json instead of erasing it', () => {
+    const projectDir = createTempProjectDir();
+    const statePath = path.join(projectDir, 'studio-state.json');
+    writeFileSync(statePath, '{"projects": [', 'utf8');
+
+    expect(
+      () => new StudioStateStore({ workspaceRoot: path.dirname(projectDir), projectDir }),
+    ).toThrow(/studio-state\.json is not valid JSON/);
+    expect(readFileSync(statePath, 'utf8')).toBe('{"projects": [');
+  });
+
   it('serves self-contained 7-screen Studio HTML UI with valid client JS syntax and zero external CDN links', async () => {
     const tmpDir = createTempProjectDir();
     const server = await startTrackedServer(tmpDir);

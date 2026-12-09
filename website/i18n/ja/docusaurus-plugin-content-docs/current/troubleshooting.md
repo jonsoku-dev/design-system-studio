@@ -49,9 +49,9 @@ Claude Codeでは、信頼したフォルダーでだけプラグインのツー
 
 `dss npm-publish dry-run`を実行し、`blockers`を確認してください。最も多い原因は、プロジェクトにTypeScriptがインストールされていないことです。
 
-## `governance-state.json is not valid JSON`または`failure-records.json is not valid JSON`と表示される
+## `... is not valid JSON`と表示される
 
-`.dss`内のそのファイルの記録が壊れています。プラグインは記録を上書きせずに停止します。JSONを修正するか、ファイルを別の場所に移して記録なしで再開してください。`governance-state.json`の場合、ファイルにあった承認と公開トークンは使えなくなります。
+エラーに表示されたファイルの記録が壊れています。`governance-state.json`、`failure-records.json`、`preferences.json`、`studio-state.json`で起こることがあります。プラグインは記録を上書きせずに停止します。JSONを修正するか、ファイルを別の場所に移して記録なしで再開してください。`governance-state.json`の場合、ファイルにあった承認と公開トークンは使えなくなります。`studio-state.json`の場合、Studioはプロジェクトなしで起動します。
 
 ## Node.js 22で改善の実験が失敗する
 
