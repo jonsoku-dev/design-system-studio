@@ -6,6 +6,7 @@ import {
   type GraphUrn,
 } from './contracts.js';
 import type { TripleGraphStore } from './graph-store.js';
+import { escapeRegExp } from './util.js';
 
 export interface FailureLookupQuery {
   text?: string;
@@ -41,10 +42,6 @@ function tokenize(text: string): Set<string> {
     .split(/\s+/)
     .filter((t) => t.length >= 2);
   return new Set(tokens);
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function extractNumericSuffix(id: string): number | null {
@@ -486,18 +483,6 @@ function parseRetryConditionAst(conditionLower: string): RetryExprNode | null {
   return root;
 }
 
-function dedupeStrings(values: string[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const v of values) {
-    if (!seen.has(v)) {
-      seen.add(v);
-      out.push(v);
-    }
-  }
-  return out;
-}
-
 export class FailureStore {
   private readonly records = new Map<string, FailureRecordEntry>();
   private sequence = 1;
@@ -781,7 +766,7 @@ export class FailureStore {
             hasKeys: true,
             matched,
             missingKeys,
-            reasons: matched ? dedupeStrings(clauseReasons) : [],
+            reasons: matched ? [...new Set(clauseReasons)] : [],
           };
         };
 
@@ -820,7 +805,7 @@ export class FailureStore {
                 hasKeys: true,
                 matched: true,
                 missingKeys: false,
-                reasons: dedupeStrings([...left.reasons, ...right.reasons]),
+                reasons: [...new Set([...left.reasons, ...right.reasons])],
               };
             }
             return {
@@ -839,10 +824,9 @@ export class FailureStore {
               hasKeys: true,
               matched: true,
               missingKeys: false,
-              reasons: dedupeStrings([
-                ...(leftOk ? left.reasons : []),
-                ...(rightOk ? right.reasons : []),
-              ]),
+              reasons: [
+                ...new Set([...(leftOk ? left.reasons : []), ...(rightOk ? right.reasons : [])]),
+              ],
             };
           }
           return {

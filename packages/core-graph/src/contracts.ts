@@ -445,18 +445,6 @@ export interface FailureRecordEntry {
   status: FailureRecordStatus;
 }
 
-export type EvidenceKind =
-  | 'unit-test'
-  | 'integration-test'
-  | 'visual-regression'
-  | 'a11y-audit'
-  | 'contrast-check'
-  | 'typecheck'
-  | 'build'
-  | 'blind-eval'
-  | 'manual-review'
-  | 'graph-check';
-
 export function createEdgeId(source: GraphUrn, relation: EdgeRelation, target: GraphUrn): string {
   return `${source}--${relation}-->${target}`;
 }

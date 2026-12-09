@@ -8,6 +8,7 @@ import type {
 } from './contracts.js';
 import type { TripleGraphStore } from './graph-store.js';
 import { analyzeImpact } from './impact-engine.js';
+import { deepEqual } from './util.js';
 
 export interface PropertyEditProposal {
   propertyPath: string;
@@ -43,10 +44,6 @@ export interface ConflictResolutionInput {
   chosenActor: string;
   rationale: string;
   resolvedAt?: string;
-}
-
-function deepEqual(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 function escapeSegmentPattern(segmentPattern: string): string {

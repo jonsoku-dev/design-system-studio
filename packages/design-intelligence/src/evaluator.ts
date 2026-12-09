@@ -3,6 +3,7 @@ import {
   type DecisionAlternative,
   type DecisionRationale,
   type DesignSystemSpec,
+  escapeRegExp,
   type FailureCategory,
   type FailureRecordEntry,
   type FailureStore,
@@ -2172,10 +2173,6 @@ export async function runBrowserVerifiedImprovementLoop(
     bestBrowserMetrics,
     history,
   };
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 const STANDARD_TOKEN_ROOTS = new Set([

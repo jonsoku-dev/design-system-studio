@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { isRecord } from '@dss/core-graph';
 
 export type PreferenceScope = 'personal' | 'organization' | 'project';
 export type PreferencePolarity = 'prefer' | 'avoid' | 'rule';
@@ -126,10 +127,6 @@ export function assertIsolatedScope(
       }
     }
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function validatePreferenceEntry(raw: unknown): PreferenceEntry {

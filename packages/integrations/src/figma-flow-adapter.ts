@@ -2,6 +2,7 @@ import {
   ChangeDetector,
   type ChangeEvent,
   type DesignSystemSpec,
+  deepEqual,
   type GraphUrn,
   mergeSpecChanges,
   type OfflineReconciliationReport,
@@ -916,10 +917,6 @@ export interface OfflineDisconnectReconciliationResult {
   mergeResult: SsotMergeResult;
   reconciledSpec: DesignSystemSpec;
   snapshotReconciliation?: OfflineReconciliationReport;
-}
-
-function deepEqual(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 export function reconcileOfflineDisconnect(

@@ -11,3 +11,4 @@ export * from './live-watcher.js';
 export * from './query-engine.js';
 export * from './rust-bridge.js';
 export * from './ssot-merge.js';
+export * from './util.js';

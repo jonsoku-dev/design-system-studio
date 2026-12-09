@@ -11,6 +11,7 @@ import {
   type GraphUrn,
   type VerificationStatus,
 } from './contracts.js';
+import { isRecord } from './util.js';
 
 export const REQUIRED_INTERVIEW_FILES = [
   'README.md',
@@ -119,18 +120,14 @@ export function sha256Text(content: string | Buffer): string {
   return createHash('sha256').update(content).digest('hex');
 }
 
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 export function parseInterviewGraphSnapshot(raw: unknown): InterviewGraphSnapshot {
-  if (!isObjectRecord(raw)) {
+  if (!isRecord(raw)) {
     throw new Error('Interview graph snapshot must be a JSON object.');
   }
   if (typeof raw['scope'] !== 'string' || typeof raw['version'] !== 'number') {
     throw new Error('Interview graph snapshot missing valid scope or version.');
   }
-  if (!isObjectRecord(raw['files'])) {
+  if (!isRecord(raw['files'])) {
     throw new Error('Interview graph snapshot missing files digest map.');
   }
   if (!Array.isArray(raw['nodes']) || !Array.isArray(raw['edges'])) {
@@ -146,7 +143,7 @@ export function parseInterviewGraphSnapshot(raw: unknown): InterviewGraphSnapsho
   }
 
   const nodes: InterviewRawNode[] = raw['nodes'].map((item, idx) => {
-    if (!isObjectRecord(item)) {
+    if (!isRecord(item)) {
       throw new Error(`Interview node at index ${idx} is not an object.`);
     }
     const id = item['id'];
@@ -178,7 +175,7 @@ export function parseInterviewGraphSnapshot(raw: unknown): InterviewGraphSnapsho
   });
 
   const edges: InterviewRawEdge[] = raw['edges'].map((item, idx) => {
-    if (!isObjectRecord(item)) {
+    if (!isRecord(item)) {
       throw new Error(`Interview edge at index ${idx} is not an object.`);
     }
     const source = item['source'];

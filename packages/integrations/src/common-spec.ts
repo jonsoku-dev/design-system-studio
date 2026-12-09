@@ -5,6 +5,7 @@ import {
   type GraphUrn,
   type InheritedSystemRecord,
   isGraphUrn,
+  isRecord,
 } from '@dss/core-graph';
 
 export const COMMON_SPEC_SCHEMA_V1 = 'dss-common-spec-v1' as const;
@@ -90,10 +91,6 @@ export class CommonSpecValidationError extends Error {
     this.name = 'CommonSpecValidationError';
     this.issues = issues;
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function canonicalize(value: unknown): unknown {

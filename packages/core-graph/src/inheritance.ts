@@ -4,6 +4,7 @@ import type {
   InheritancePolicy,
   TokenEntry,
 } from './contracts.js';
+import { deepEqual } from './util.js';
 
 export interface UpstreamEntitySnapshot {
   tokens: Record<string, TokenEntry | null>;
@@ -68,10 +69,6 @@ export interface SelectiveUpdateResult {
   preservedOverrides: string[];
   blockedBreaking: UpstreamChangeItem[];
   pendingApprovalPaths: string[];
-}
-
-function deepEqual(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 function cloneEntity<T>(value: T): T {

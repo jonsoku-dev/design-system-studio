@@ -18,6 +18,7 @@ import {
   type TripleGraphBundle,
   type VerificationStatus,
 } from './contracts.js';
+import { isRecord } from './util.js';
 
 export interface NodeFilter {
   scope?: GraphScope;
@@ -40,10 +41,6 @@ export interface CrossGraphLineageResult {
   byScope: Record<GraphScope, GraphNode[]>;
   crossEdges: GraphEdge[];
   visitedUrns: GraphUrn[];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function validateNode(raw: unknown): GraphNode {
