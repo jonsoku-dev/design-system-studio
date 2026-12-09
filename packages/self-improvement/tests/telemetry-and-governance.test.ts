@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isNonHumanApproverId } from '@dss/core-graph';
@@ -14,6 +14,7 @@ import {
   scrubSensitiveText,
   TELEMETRY_SIGNAL_TYPES,
   TelemetryStore,
+  writeGovernanceState,
 } from '@dss/self-improvement';
 import { describe, expect, it } from 'vitest';
 
@@ -742,5 +743,24 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
         isHumanApprover: true,
       }),
     ).not.toThrow();
+  });
+});
+
+describe('governance state file', () => {
+  it('refuses to overwrite a file it cannot read', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'dss-governance-'));
+    try {
+      const filePath = path.join(dir, 'governance-state.json');
+      writeFileSync(filePath, '{"approvalReports": {"r1": ');
+      const state = {
+        approvalReports: new Map(),
+        humanApprovalTokens: new Map(),
+        humanPublishTokens: new Map(),
+      };
+      expect(() => writeGovernanceState(filePath, state)).toThrow(/not valid JSON/);
+      expect(readFileSync(filePath, 'utf8')).toBe('{"approvalReports": {"r1": ');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

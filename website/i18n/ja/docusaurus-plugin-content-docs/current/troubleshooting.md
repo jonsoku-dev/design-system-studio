@@ -49,6 +49,10 @@ Claude Codeでは、信頼したフォルダーでだけプラグインのツー
 
 `dss npm-publish dry-run`を実行し、`blockers`を確認してください。最も多い原因は、プロジェクトにTypeScriptがインストールされていないことです。
 
+## `governance-state.json is not valid JSON`と表示される
+
+`.dss/governance-state.json`の承認記録が壊れています。プラグインは記録を上書きせずに停止します。JSONを修正するか、ファイルを別の場所に移して承認記録なしで再開してください。ファイルにあった承認と公開トークンは使えなくなります。
+
 ## Node.js 22で改善の実験が失敗する
 
 バージョン1.0.2以降にアップデートしてください。

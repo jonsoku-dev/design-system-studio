@@ -34,9 +34,16 @@ function recordEntries(value: unknown): Array<[string, Record<string, unknown>]>
 
 export function readGovernanceState(filePath: string, state: GovernanceState): void {
   if (!existsSync(filePath)) return;
+  let raw: unknown;
   try {
-    mergeGovernanceState(JSON.parse(readFileSync(filePath, 'utf8')), state);
-  } catch {}
+    raw = JSON.parse(readFileSync(filePath, 'utf8'));
+  } catch (error) {
+    // Writing over an unreadable file would erase every approval record in it.
+    throw new Error(
+      `${filePath} is not valid JSON. Repair it or move it away, then retry: ${(error as Error).message}`,
+    );
+  }
+  mergeGovernanceState(raw as Partial<PersistedGovernanceState> | null, state);
 }
 
 function mergeGovernanceState(
