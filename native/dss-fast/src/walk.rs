@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex};
 use std::thread;
 
@@ -220,4 +221,84 @@ pub fn collect_files(root: &Path, excludes: &HashSet<String>) -> io::Result<Vec<
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     files.sort_by(|a, b| a.rel_path.cmp(&b.rel_path));
     Ok(files)
+}
+
+/// Returns `None` for binary files (a NUL in the first 8 KiB) and invalid UTF-8, and drops a BOM.
+pub(crate) fn decode_utf8_text(bytes: &[u8]) -> Option<&str> {
+    let probe_len = bytes.len().min(8192);
+    if bytes[..probe_len].contains(&0) {
+        return None;
+    }
+    std::str::from_utf8(bytes)
+        .ok()
+        .map(|text| text.strip_prefix('\u{FEFF}').unwrap_or(text))
+}
+
+/// Reads every file across worker threads and calls `scan` on each text file. Returns the
+/// findings in nondeterministic order, so callers must sort, and the number of text files scanned.
+pub(crate) fn scan_text_files<T: Send>(
+    files: &[WalkedFile],
+    scan: impl Fn(&WalkedFile, &str, &mut Vec<T>) + Sync,
+) -> io::Result<(Vec<T>, usize)> {
+    let threads = worker_count().min(files.len());
+    let next_idx = AtomicUsize::new(0);
+    let files_scanned = AtomicUsize::new(0);
+    let findings: Mutex<Vec<T>> = Mutex::new(Vec::new());
+    let first_error: Mutex<Option<String>> = Mutex::new(None);
+
+    thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                let mut local_findings: Vec<T> = Vec::new();
+                let mut local_scanned: usize = 0;
+
+                loop {
+                    let idx = next_idx.fetch_add(1, Ordering::Relaxed);
+                    let Some(entry) = files.get(idx) else {
+                        break;
+                    };
+                    match fs::read(&entry.full_path) {
+                        Ok(bytes) => {
+                            if let Some(text) = decode_utf8_text(&bytes) {
+                                local_scanned += 1;
+                                scan(entry, text, &mut local_findings);
+                            }
+                        }
+                        Err(err) => {
+                            let mut err_guard = first_error
+                                .lock()
+                                .unwrap_or_else(|poisoned| poisoned.into_inner());
+                            if err_guard.is_none() {
+                                *err_guard = Some(format!(
+                                    "Failed to read {}: {err}",
+                                    entry.full_path.display()
+                                ));
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                files_scanned.fetch_add(local_scanned, Ordering::Relaxed);
+                if !local_findings.is_empty() {
+                    let mut out = findings
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    out.append(&mut local_findings);
+                }
+            });
+        }
+    });
+
+    if let Some(err) = first_error
+        .into_inner()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    {
+        return Err(io::Error::other(err));
+    }
+
+    let findings = findings
+        .into_inner()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    Ok((findings, files_scanned.load(Ordering::Relaxed)))
 }

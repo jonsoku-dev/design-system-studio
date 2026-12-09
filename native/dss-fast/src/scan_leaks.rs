@@ -1,15 +1,11 @@
 //! Multi-threaded text scanner for absolute path leaks and secret patterns.
 
 use std::collections::HashSet;
-use std::fs;
 use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
-use std::thread;
 
 use crate::json::push_json_string;
-use crate::walk::{collect_files, worker_count};
+use crate::walk::{collect_files, scan_text_files};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LeakFinding {
@@ -56,16 +52,6 @@ impl ScanLeaksResult {
     }
 }
 
-pub fn decode_utf8_text(bytes: &[u8]) -> Option<&str> {
-    let probe_len = bytes.len().min(8192);
-    if bytes[..probe_len].contains(&0) {
-        return None;
-    }
-    std::str::from_utf8(bytes)
-        .ok()
-        .map(|text| text.strip_prefix('\u{FEFF}').unwrap_or(text))
-}
-
 fn truncate_chars(s: &str, max_chars: usize) -> String {
     s.chars().take(max_chars).collect()
 }
@@ -74,53 +60,20 @@ fn is_word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
-fn find_windows_escaped_users(line: &str) -> Option<&str> {
+/// Finds `X:<sep>users` (case-insensitive) where `sep` is the separator after the drive colon.
+fn find_windows_users<'a>(line: &'a str, sep: &[u8]) -> Option<&'a str> {
     let bytes = line.as_bytes();
-    if bytes.len() < 9 {
+    let len = 2 + sep.len() + 5;
+    if bytes.len() < len {
         return None;
     }
-    for i in 0..=bytes.len() - 9 {
+    for i in 0..=bytes.len() - len {
         if bytes[i].is_ascii_alphabetic()
             && bytes[i + 1] == b':'
-            && bytes[i + 2] == b'\\'
-            && bytes[i + 3] == b'\\'
-            && bytes[i + 4..i + 9].eq_ignore_ascii_case(b"users")
+            && &bytes[i + 2..i + 2 + sep.len()] == sep
+            && bytes[i + 2 + sep.len()..i + len].eq_ignore_ascii_case(b"users")
         {
-            return Some(&line[i..i + 9]);
-        }
-    }
-    None
-}
-
-fn find_windows_raw_users(line: &str) -> Option<&str> {
-    let bytes = line.as_bytes();
-    if bytes.len() < 8 {
-        return None;
-    }
-    for i in 0..=bytes.len() - 8 {
-        if bytes[i].is_ascii_alphabetic()
-            && bytes[i + 1] == b':'
-            && bytes[i + 2] == b'\\'
-            && bytes[i + 3..i + 8].eq_ignore_ascii_case(b"users")
-        {
-            return Some(&line[i..i + 8]);
-        }
-    }
-    None
-}
-
-fn find_windows_slash_users(line: &str) -> Option<&str> {
-    let bytes = line.as_bytes();
-    if bytes.len() < 8 {
-        return None;
-    }
-    for i in 0..=bytes.len() - 8 {
-        if bytes[i].is_ascii_alphabetic()
-            && bytes[i + 1] == b':'
-            && bytes[i + 2] == b'/'
-            && bytes[i + 3..i + 8].eq_ignore_ascii_case(b"users")
-        {
-            return Some(&line[i..i + 8]);
+            return Some(&line[i..i + len]);
         }
     }
     None
@@ -317,177 +270,54 @@ pub fn scan_text_leaks(rel_path: &str, text: &str, out: &mut Vec<LeakFinding>) {
     ];
 
     for (idx, line) in text.lines().enumerate() {
-        let line_num = idx + 1;
+        let mut push = |code: &'static str, rule: &'static str, matched: String| {
+            out.push(LeakFinding {
+                file_path: rel_path.to_string(),
+                line: idx + 1,
+                code,
+                rule,
+                severity: "error",
+                matched,
+            });
+        };
 
         for &(rule, needle) in UNIX_PATH_RULES {
             if line.contains(needle) {
-                out.push(LeakFinding {
-                    file_path: rel_path.to_string(),
-                    line: line_num,
-                    code: "ABSOLUTE_LOCAL_PATH",
-                    rule,
-                    severity: "error",
-                    matched: needle.to_string(),
-                });
+                push("ABSOLUTE_LOCAL_PATH", rule, needle.to_string());
             }
         }
 
-        if let Some(m) = find_windows_escaped_users(line) {
-            out.push(LeakFinding {
-                file_path: rel_path.to_string(),
-                line: line_num,
-                code: "ABSOLUTE_LOCAL_PATH",
-                rule: "windows-escaped-users-path",
-                severity: "error",
-                matched: m.to_string(),
-            });
-        }
-
-        if let Some(m) = find_windows_raw_users(line) {
-            out.push(LeakFinding {
-                file_path: rel_path.to_string(),
-                line: line_num,
-                code: "ABSOLUTE_LOCAL_PATH",
-                rule: "windows-raw-users-path",
-                severity: "error",
-                matched: m.to_string(),
-            });
-        }
-
-        if let Some(m) = find_windows_slash_users(line) {
-            out.push(LeakFinding {
-                file_path: rel_path.to_string(),
-                line: line_num,
-                code: "ABSOLUTE_LOCAL_PATH",
-                rule: "windows-slash-users-path",
-                severity: "error",
-                matched: m.to_string(),
-            });
+        for (rule, sep) in [
+            ("windows-escaped-users-path", &b"\\\\"[..]),
+            ("windows-raw-users-path", b"\\"),
+            ("windows-slash-users-path", b"/"),
+        ] {
+            if let Some(m) = find_windows_users(line, sep) {
+                push("ABSOLUTE_LOCAL_PATH", rule, m.to_string());
+            }
         }
 
         if let Some(m) = find_sk_token(line) {
-            out.push(LeakFinding {
-                file_path: rel_path.to_string(),
-                line: line_num,
-                code: "SECRET_LEAK",
-                rule: "secret-sk-token",
-                severity: "error",
-                matched: m,
-            });
+            push("SECRET_LEAK", "secret-sk-token", m);
         }
-
         if let Some(m) = find_ghp_token(line) {
-            out.push(LeakFinding {
-                file_path: rel_path.to_string(),
-                line: line_num,
-                code: "SECRET_LEAK",
-                rule: "secret-ghp-token",
-                severity: "error",
-                matched: m,
-            });
+            push("SECRET_LEAK", "secret-ghp-token", m);
         }
-
         if let Some(m) = find_private_key_header(line) {
-            out.push(LeakFinding {
-                file_path: rel_path.to_string(),
-                line: line_num,
-                code: "SECRET_LEAK",
-                rule: "secret-private-key",
-                severity: "error",
-                matched: m.to_string(),
-            });
+            push("SECRET_LEAK", "secret-private-key", m.to_string());
         }
-
         if let Some(m) = find_env_secret_assignment(line) {
-            out.push(LeakFinding {
-                file_path: rel_path.to_string(),
-                line: line_num,
-                code: "SECRET_LEAK",
-                rule: "secret-env-token",
-                severity: "error",
-                matched: m,
-            });
+            push("SECRET_LEAK", "secret-env-token", m);
         }
     }
 }
 
 pub fn run_scan_leaks(root: &Path, excludes: &HashSet<String>) -> io::Result<ScanLeaksResult> {
     let files = collect_files(root, excludes)?;
-    if files.is_empty() {
-        return Ok(ScanLeaksResult {
-            findings: Vec::new(),
-            files_scanned: 0,
-        });
-    }
-
-    let threads = worker_count().min(files.len());
-    let next_idx = AtomicUsize::new(0);
-    let files_scanned = AtomicUsize::new(0);
-    let findings: Mutex<Vec<LeakFinding>> = Mutex::new(Vec::new());
-    let first_error: Mutex<Option<String>> = Mutex::new(None);
-
-    thread::scope(|scope| {
-        for _ in 0..threads {
-            let files_ref = &files;
-            let next_idx_ref = &next_idx;
-            let files_scanned_ref = &files_scanned;
-            let findings_ref = &findings;
-            let first_error_ref = &first_error;
-
-            scope.spawn(move || {
-                let mut local_findings: Vec<LeakFinding> = Vec::new();
-                let mut local_scanned: usize = 0;
-
-                loop {
-                    let idx = next_idx_ref.fetch_add(1, Ordering::Relaxed);
-                    if idx >= files_ref.len() {
-                        break;
-                    }
-                    let entry = &files_ref[idx];
-                    match fs::read(&entry.full_path) {
-                        Ok(bytes) => {
-                            if let Some(text) = decode_utf8_text(&bytes) {
-                                local_scanned += 1;
-                                scan_text_leaks(&entry.rel_path, text, &mut local_findings);
-                            }
-                        }
-                        Err(err) => {
-                            let mut err_guard = first_error_ref
-                                .lock()
-                                .unwrap_or_else(|poisoned| poisoned.into_inner());
-                            if err_guard.is_none() {
-                                *err_guard = Some(format!(
-                                    "Failed to read {}: {err}",
-                                    entry.full_path.display()
-                                ));
-                            }
-                            break;
-                        }
-                    }
-                }
-
-                files_scanned_ref.fetch_add(local_scanned, Ordering::Relaxed);
-                if !local_findings.is_empty() {
-                    let mut out = findings_ref
-                        .lock()
-                        .unwrap_or_else(|poisoned| poisoned.into_inner());
-                    out.append(&mut local_findings);
-                }
-            });
-        }
-    });
-
-    if let Some(err) = first_error
-        .into_inner()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-    {
-        return Err(io::Error::other(err));
-    }
-
-    let mut all_findings = findings
-        .into_inner()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    all_findings.sort_by(|a, b| {
+    let (mut findings, files_scanned) = scan_text_files(&files, |entry, text, out| {
+        scan_text_leaks(&entry.rel_path, text, out);
+    })?;
+    findings.sort_by(|a, b| {
         a.file_path
             .cmp(&b.file_path)
             .then_with(|| a.line.cmp(&b.line))
@@ -497,14 +327,15 @@ pub fn run_scan_leaks(root: &Path, excludes: &HashSet<String>) -> io::Result<Sca
     });
 
     Ok(ScanLeaksResult {
-        findings: all_findings,
-        files_scanned: files_scanned.load(Ordering::Relaxed),
+        findings,
+        files_scanned,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::walk::decode_utf8_text;
 
     #[test]
     fn detects_unix_and_windows_path_leaks() {

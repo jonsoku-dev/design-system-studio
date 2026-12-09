@@ -1,16 +1,11 @@
 //! Multi-threaded token violation auditor for .tsx/.jsx/.ts/.css/.html files.
 
 use std::collections::HashSet;
-use std::fs;
 use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
-use std::thread;
 
 use crate::json::push_json_string;
-use crate::scan_leaks::decode_utf8_text;
-use crate::walk::{collect_files, worker_count};
+use crate::walk::{collect_files, scan_text_files};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TokenAuditFinding {
@@ -336,92 +331,15 @@ pub fn run_audit_tokens(
     allowed_hex: &HashSet<String>,
     excludes: &HashSet<String>,
 ) -> io::Result<AuditTokensResult> {
-    let all_files = collect_files(root, excludes)?;
-    let target_files: Vec<_> = all_files
+    let target_files: Vec<_> = collect_files(root, excludes)?
         .into_iter()
         .filter(|f| has_audit_extension(&f.rel_path))
         .collect();
 
-    if target_files.is_empty() {
-        return Ok(AuditTokensResult {
-            findings: Vec::new(),
-            files_scanned: 0,
-        });
-    }
-
-    let threads = worker_count().min(target_files.len());
-    let next_idx = AtomicUsize::new(0);
-    let files_scanned = AtomicUsize::new(0);
-    let findings: Mutex<Vec<TokenAuditFinding>> = Mutex::new(Vec::new());
-    let first_error: Mutex<Option<String>> = Mutex::new(None);
-
-    thread::scope(|scope| {
-        for _ in 0..threads {
-            let files_ref = &target_files;
-            let next_idx_ref = &next_idx;
-            let files_scanned_ref = &files_scanned;
-            let findings_ref = &findings;
-            let first_error_ref = &first_error;
-
-            scope.spawn(move || {
-                let mut local_findings: Vec<TokenAuditFinding> = Vec::new();
-                let mut local_scanned: usize = 0;
-
-                loop {
-                    let idx = next_idx_ref.fetch_add(1, Ordering::Relaxed);
-                    if idx >= files_ref.len() {
-                        break;
-                    }
-                    let entry = &files_ref[idx];
-                    match fs::read(&entry.full_path) {
-                        Ok(bytes) => {
-                            if let Some(text) = decode_utf8_text(&bytes) {
-                                local_scanned += 1;
-                                audit_text_tokens(
-                                    &entry.rel_path,
-                                    text,
-                                    allowed_hex,
-                                    &mut local_findings,
-                                );
-                            }
-                        }
-                        Err(err) => {
-                            let mut err_guard = first_error_ref
-                                .lock()
-                                .unwrap_or_else(|poisoned| poisoned.into_inner());
-                            if err_guard.is_none() {
-                                *err_guard = Some(format!(
-                                    "Failed to read {}: {err}",
-                                    entry.full_path.display()
-                                ));
-                            }
-                            break;
-                        }
-                    }
-                }
-
-                files_scanned_ref.fetch_add(local_scanned, Ordering::Relaxed);
-                if !local_findings.is_empty() {
-                    let mut out = findings_ref
-                        .lock()
-                        .unwrap_or_else(|poisoned| poisoned.into_inner());
-                    out.append(&mut local_findings);
-                }
-            });
-        }
-    });
-
-    if let Some(err) = first_error
-        .into_inner()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-    {
-        return Err(io::Error::other(err));
-    }
-
-    let mut all_findings = findings
-        .into_inner()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    all_findings.sort_by(|a, b| {
+    let (mut findings, files_scanned) = scan_text_files(&target_files, |entry, text, out| {
+        audit_text_tokens(&entry.rel_path, text, allowed_hex, out);
+    })?;
+    findings.sort_by(|a, b| {
         a.file_path
             .cmp(&b.file_path)
             .then_with(|| a.line.cmp(&b.line))
@@ -431,8 +349,8 @@ pub fn run_audit_tokens(
     });
 
     Ok(AuditTokensResult {
-        findings: all_findings,
-        files_scanned: files_scanned.load(Ordering::Relaxed),
+        findings,
+        files_scanned,
     })
 }
 
