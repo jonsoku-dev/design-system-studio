@@ -2092,6 +2092,33 @@ describe('Complete MCP tool suite coverage (49 tools)', () => {
     }
   }, 30_000);
 
+  it('keeps preferences across restarts and between two running servers', async () => {
+    const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-preferences-'));
+    tempDirs.push(tmpDir);
+    const stateDir = path.join(tmpDir, 'state');
+    const context = { userId: 'aiko' };
+    const first = createMcpServer({ workspaceRoot: repoRoot, stateDir });
+    const second = createMcpServer({ workspaceRoot: repoRoot, stateDir });
+    const upsert = (server: typeof first, key: string) =>
+      server.callTool('dss_preferences', {
+        action: 'upsert',
+        scope: 'personal',
+        ownerId: 'aiko',
+        key,
+        value: true,
+      });
+    expect((await upsert(first, 'visual.rounded')).isError).toBe(false);
+    expect((await upsert(second, 'motion.reduced')).isError).toBe(false);
+
+    const restarted = createMcpServer({ workspaceRoot: repoRoot, stateDir });
+    const resolved = await restarted.callTool('dss_preferences', { action: 'resolve', context });
+    const keys = (
+      resolved.structuredContent as { effectivePreferences: Array<{ key: string }> }
+    ).effectivePreferences.map((entry) => entry.key);
+    expect(keys).toEqual(['motion.reduced', 'visual.rounded']);
+    expect(statSync(path.join(stateDir, 'preferences.json')).mode & 0o777).toBe(0o600);
+  });
+
   it('remembers a rejected proposal and feedback as failures across restarts', async () => {
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-failure-records-'));
     tempDirs.push(tmpDir);

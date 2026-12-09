@@ -6,7 +6,7 @@ export * from './failure-records.js';
 export * from './governance.js';
 export * from './governance-state.js';
 export * from './loop.js';
-export { writePrivateFileAtomic } from './private-file.js';
+export { readRecordsFile, writePrivateFileAtomic } from './private-file.js';
 export * from './runtime-audit.js';
 export * from './scheduler.js';
 export * from './telemetry.js';

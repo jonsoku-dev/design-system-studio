@@ -86,6 +86,7 @@ import {
   PROTECTED_INTERNAL_STATE_FILES,
   type PreferenceScope,
   type PreferenceScopeContext,
+  PreferenceStore,
   type ProjectBrief,
   type ProjectRequest,
   parseReferences,
@@ -158,6 +159,7 @@ import {
   type OrcaGovernanceAuditInput,
   type OrcaWorkerReceipt,
   type ReviewSnapshotEvidence,
+  readRecordsFile,
   recordRejectedReport,
   renderApprovalReportMarkdown,
   renderGovernanceAuditMarkdown,
@@ -467,6 +469,22 @@ function getWatcherForState(
 
 function failureRecordsPath(state: StudioRuntimeState): string {
   return path.join(state.paths.stateDir, FAILURE_RECORDS_FILENAME);
+}
+
+const preferencesPath = (state: StudioRuntimeState) =>
+  path.join(state.paths.stateDir, 'preferences.json');
+
+// Read from disk on every call so two servers sharing the state folder never write a stale copy.
+function readPreferences(state: StudioRuntimeState): PreferenceStore {
+  const raw = readRecordsFile(preferencesPath(state));
+  return raw === undefined ? new PreferenceStore() : PreferenceStore.fromJSON(raw);
+}
+
+function writePreferences(state: StudioRuntimeState, store: PreferenceStore): void {
+  writePrivateFileAtomic(
+    preferencesPath(state),
+    `${JSON.stringify(store.toJSON({ includeAllForPersistence: true }), null, 2)}\n`,
+  );
 }
 
 function getSchedulerForState(
@@ -1751,7 +1769,8 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           if (!scope || !ownerId || !key) {
             throw new Error('Preference upsert requires "scope", "ownerId", and "key".');
           }
-          const entry = state.preferenceStore.upsert({
+          const store = readPreferences(state);
+          const entry = store.upsert({
             id: asString(args['id']),
             scope,
             ownerId,
@@ -1771,13 +1790,16 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             rationale: asString(args['rationale']),
             tags: asStringArray(args['tags']),
           });
+          writePreferences(state, store);
           return { entry };
         }
 
         if (action === 'delete') {
           const id = asString(args['id']);
           if (!id) throw new Error('Preference delete requires "id".');
-          const deleted = state.preferenceStore.delete(id, ctx);
+          const store = readPreferences(state);
+          const deleted = store.delete(id, ctx);
+          if (deleted) writePreferences(state, store);
           return { id, deleted };
         }
 
@@ -1788,12 +1810,12 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             );
           return {
             context: ctx,
-            effectivePreferences: state.preferenceStore.resolveEffectivePreferences(ctx),
+            effectivePreferences: readPreferences(state).resolveEffectivePreferences(ctx),
           };
         }
 
         return {
-          entries: state.preferenceStore.list({
+          entries: readPreferences(state).list({
             scope: asString(args['scope']) as PreferenceScope | undefined,
             ownerId: asString(args['ownerId']),
             key: asString(args['key']),

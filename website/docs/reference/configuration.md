@@ -43,6 +43,7 @@ A folder counts as a project if it contains `.git`, `pnpm-workspace.yaml`, `grap
 | `studio-state.json` | The design system that is open in Studio, and its history |
 | `governance-state.json` | Approval records |
 | `failure-records.json` | Rejected proposals and design feedback |
+| `preferences.json` | Preferences you saved through the MCP tools |
 | `inherited/` | [Child design systems](../guides/share.md) and the company version each one is on |
 | `benchmarks/`, `custom-benchmarks/` | Sources you registered |
 | `self-improvement/`, `plugin-self-improvement/` | Local improvement records |

@@ -27,7 +27,6 @@ import {
   isPublishTokenValid,
   issuePublishToken,
   type NpmPublishCommandRunner,
-  PreferenceStore,
   type ProjectRecord,
   type PublishTokenTarget,
   type SpecOrigin,
@@ -82,7 +81,6 @@ export interface StudioRuntimeState extends GovernanceState {
   graphStore: TripleGraphStore;
   changeDetector: ChangeDetector;
   failureStore: FailureStore;
-  preferenceStore: PreferenceStore;
   discoveryIndex: CommonSpecDiscoveryIndex;
   extensionRegistry: ExtensionRegistry;
   telemetryStore: TelemetryStore;
@@ -364,7 +362,6 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
     graphStore,
     changeDetector: new ChangeDetector(),
     failureStore: new FailureStore(),
-    preferenceStore: new PreferenceStore(),
     discoveryIndex,
     extensionRegistry,
     telemetryStore: new TelemetryStore(),
