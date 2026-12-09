@@ -350,28 +350,11 @@ export class TripleGraphStore {
   }
 
   listEdges(filter?: EdgeFilter): GraphEdge[] {
-    let candidates: Iterable<GraphEdge>;
-    if (filter?.source) {
-      const ids = this.outgoingIndex.get(filter.source);
-      if (!ids || ids.size === 0) return [];
-      const arr: GraphEdge[] = [];
-      for (const id of ids) {
-        const edge = this.edges.get(id);
-        if (edge) arr.push(edge);
-      }
-      candidates = arr;
-    } else if (filter?.target) {
-      const ids = this.incomingIndex.get(filter.target);
-      if (!ids || ids.size === 0) return [];
-      const arr: GraphEdge[] = [];
-      for (const id of ids) {
-        const edge = this.edges.get(id);
-        if (edge) arr.push(edge);
-      }
-      candidates = arr;
-    } else {
-      candidates = this.edges.values();
-    }
+    const candidates = filter?.source
+      ? this.indexedEdges(this.outgoingIndex, filter.source)
+      : filter?.target
+        ? this.indexedEdges(this.incomingIndex, filter.target)
+        : this.edges.values();
 
     const out: GraphEdge[] = [];
     for (const edge of candidates) {
@@ -392,29 +375,28 @@ export class TripleGraphStore {
   }
 
   getOutgoingEdges(urn: GraphUrn, relation?: EdgeRelation): GraphEdge[] {
-    const ids = this.outgoingIndex.get(urn);
-    if (!ids || ids.size === 0) return [];
-    const out: GraphEdge[] = [];
-    for (const id of ids) {
-      const edge = this.edges.get(id);
-      if (!edge) continue;
-      if (relation && edge.relation !== relation) continue;
-      out.push(edge);
-    }
-    return out.sort((a, b) => a.id.localeCompare(b.id));
+    return this.indexedEdges(this.outgoingIndex, urn, relation).sort((x, y) =>
+      x.id.localeCompare(y.id),
+    );
   }
 
   getIncomingEdges(urn: GraphUrn, relation?: EdgeRelation): GraphEdge[] {
-    const ids = this.incomingIndex.get(urn);
-    if (!ids || ids.size === 0) return [];
+    return this.indexedEdges(this.incomingIndex, urn, relation).sort((x, y) =>
+      x.id.localeCompare(y.id),
+    );
+  }
+
+  private indexedEdges(
+    index: Map<GraphUrn, Set<string>>,
+    urn: GraphUrn,
+    relation?: EdgeRelation,
+  ): GraphEdge[] {
     const out: GraphEdge[] = [];
-    for (const id of ids) {
+    for (const id of index.get(urn) ?? []) {
       const edge = this.edges.get(id);
-      if (!edge) continue;
-      if (relation && edge.relation !== relation) continue;
-      out.push(edge);
+      if (edge && (!relation || edge.relation === relation)) out.push(edge);
     }
-    return out.sort((a, b) => a.id.localeCompare(b.id));
+    return out;
   }
 
   traceCrossGraphLineage(origin: GraphUrn, maxDepth = 8): CrossGraphLineageResult {

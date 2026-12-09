@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, type FSWatcher, lstatSync, readdirSync, statSync, watch } from 'node:fs';
+import {
+  existsSync,
+  type FSWatcher,
+  lstatSync,
+  readdirSync,
+  type Stats,
+  statSync,
+  watch,
+} from 'node:fs';
 import path from 'node:path';
 import {
   type ChangeChannel,
@@ -84,6 +92,27 @@ function normalizeRelPath(relPath: string): string {
   return relPath.replace(/\\/g, '/').replace(/^\.\//, '');
 }
 
+function statContainedEntry(
+  rootDir: string,
+  entryRelPath: string,
+  realRoot: string,
+): { fullPath: string; realTarget: string; stat: Stats } | null {
+  const fullPath = path.resolve(rootDir, entryRelPath);
+  if (!existsSync(fullPath)) return null;
+  const realTarget = resolveContainedRealPath(realRoot, fullPath);
+  if (!realTarget) return null;
+
+  const isRootEntry = path.resolve(rootDir) === fullPath;
+  // Skip symlinks pointing back to rootDir so entries are never duplicated
+  if (!isRootEntry && realTarget === realRoot) return null;
+
+  try {
+    return { fullPath, realTarget, stat: statSync(realTarget) };
+  } catch {
+    return null;
+  }
+}
+
 function safeCollectFiles(
   rootDir: string,
   entryRelPath: string,
@@ -92,23 +121,9 @@ function safeCollectFiles(
   realRoot: string = resolveRealRoot(rootDir),
   ignoredDirNames: ReadonlySet<string> = IGNORED_DIR_NAMES,
 ): void {
-  const fullPath = path.resolve(rootDir, entryRelPath);
-  if (!existsSync(fullPath)) return;
-  const realTarget = resolveContainedRealPath(realRoot, fullPath);
-  if (!realTarget) return;
-
-  const isRootEntry = path.resolve(rootDir) === fullPath;
-  if (!isRootEntry && realTarget === realRoot) {
-    // Skip symlinks pointing back to rootDir so files are never duplicated
-    return;
-  }
-
-  let stat;
-  try {
-    stat = statSync(realTarget);
-  } catch {
-    return;
-  }
+  const entry = statContainedEntry(rootDir, entryRelPath, realRoot);
+  if (!entry) return;
+  const { fullPath, realTarget, stat } = entry;
   if (stat.isFile()) {
     const rel = normalizeRelPath(path.relative(rootDir, fullPath));
     if (rel && !rel.startsWith('..')) {
@@ -145,23 +160,9 @@ function safeCollectDirs(
   ignoredDirNames: ReadonlySet<string> = IGNORED_DIR_NAMES,
 ): void {
   if (out.size >= maxDirs) return;
-  const fullPath = path.resolve(rootDir, entryRelPath);
-  if (!existsSync(fullPath)) return;
-  const realTarget = resolveContainedRealPath(realRoot, fullPath);
-  if (!realTarget) return;
-
-  const isRootEntry = path.resolve(rootDir) === fullPath;
-  if (!isRootEntry && realTarget === realRoot) {
-    // Skip any symlink pointing back to rootDir
-    return;
-  }
-
-  let stat;
-  try {
-    stat = statSync(realTarget);
-  } catch {
-    return;
-  }
+  const entry = statContainedEntry(rootDir, entryRelPath, realRoot);
+  if (!entry) return;
+  const { fullPath, realTarget, stat } = entry;
   if (stat.isFile()) {
     const parentDir = path.dirname(fullPath);
     const parentReal = resolveContainedRealPath(realRoot, parentDir);
@@ -850,34 +851,39 @@ export class LiveChangeWatcher {
     // pointing back to rootDir is never watched a second time.
     visitedRealDirs.add(realRoot);
 
+    const collectRootChildDirs = (ignoredDirNames: ReadonlySet<string>): void => {
+      let rootEntries: string[];
+      try {
+        rootEntries = readdirSync(this.rootDir);
+      } catch {
+        rootEntries = [];
+      }
+      for (const name of rootEntries) {
+        if (dirs.size >= this.maxWatchedDirs) break;
+        if (ignoredDirNames.has(name)) continue;
+        const childFull = path.join(this.rootDir, name);
+        try {
+          const childReal = resolveContainedRealPath(realRoot, childFull);
+          if (childReal && !visitedRealDirs.has(childReal) && statSync(childReal).isDirectory()) {
+            safeCollectDirs(
+              this.rootDir,
+              name,
+              dirs,
+              visitedRealDirs,
+              realRoot,
+              this.maxWatchedDirs,
+              ignoredDirNames,
+            );
+          }
+        } catch {
+          // Ignore transient entries
+        }
+      }
+    };
+
     for (const rel of this.watchPaths) {
       if (rel === '' || rel === '.') {
-        let rootEntries: string[];
-        try {
-          rootEntries = readdirSync(this.rootDir);
-        } catch {
-          rootEntries = [];
-        }
-        for (const name of rootEntries) {
-          if (dirs.size >= this.maxWatchedDirs) break;
-          if (IGNORED_DIR_NAMES.has(name)) continue;
-          const childFull = path.join(this.rootDir, name);
-          try {
-            const childReal = resolveContainedRealPath(realRoot, childFull);
-            if (childReal && !visitedRealDirs.has(childReal) && statSync(childReal).isDirectory()) {
-              safeCollectDirs(
-                this.rootDir,
-                name,
-                dirs,
-                visitedRealDirs,
-                realRoot,
-                this.maxWatchedDirs,
-              );
-            }
-          } catch {
-            // Ignore transient entries
-          }
-        }
+        collectRootChildDirs(IGNORED_DIR_NAMES);
         continue;
       }
       safeCollectDirs(this.rootDir, rel, dirs, visitedRealDirs, realRoot, this.maxWatchedDirs);
@@ -905,33 +911,7 @@ export class LiveChangeWatcher {
       }
     }
     if (this.watchPaths.length === 0 && existsSync(this.rootDir)) {
-      let rootEntries: string[];
-      try {
-        rootEntries = readdirSync(this.rootDir);
-      } catch {
-        rootEntries = [];
-      }
-      for (const name of rootEntries) {
-        if (dirs.size >= this.maxWatchedDirs) break;
-        if (DEFAULT_ROOT_WATCH_IGNORED_DIR_NAMES.has(name)) continue;
-        const childFull = path.join(this.rootDir, name);
-        try {
-          const childReal = resolveContainedRealPath(realRoot, childFull);
-          if (childReal && !visitedRealDirs.has(childReal) && statSync(childReal).isDirectory()) {
-            safeCollectDirs(
-              this.rootDir,
-              name,
-              dirs,
-              visitedRealDirs,
-              realRoot,
-              this.maxWatchedDirs,
-              DEFAULT_ROOT_WATCH_IGNORED_DIR_NAMES,
-            );
-          }
-        } catch {
-          // Ignore transient entries
-        }
-      }
+      collectRootChildDirs(DEFAULT_ROOT_WATCH_IGNORED_DIR_NAMES);
     }
     if (dirs.size === 0 && existsSync(this.rootDir)) {
       dirs.add(this.rootDir);
