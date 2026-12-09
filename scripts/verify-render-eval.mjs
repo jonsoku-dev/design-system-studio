@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { spawn, spawnSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import os from 'node:os';
@@ -27,9 +28,9 @@ import {
   runBrowserVerifiedImprovementLoop,
 } from '../packages/design-intelligence/dist/index.js';
 import { startStudioServer } from '../packages/studio-app/dist/index.js';
+import { CdpClient, launchChrome } from './chrome.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const VISUAL_DIR = path.join(rootDir, 'docs', 'release', 'current', 'visual-evidence');
 const RUNTIME_JSON_PATH = path.join(rootDir, 'knowledge', 'v1.0.0', 'runtime-benchmarks.json');
 const RUNTIME_MD_PATH = path.join(rootDir, 'docs', 'benchmarks', 'RUNTIME_BENCHMARKS.md');
@@ -115,235 +116,30 @@ function resolveUpstreamSourceExecutionTrack(tempBase, skipUpstreamRerun) {
   };
 }
 
-function assert(condition, message) {
-  if (!condition) {
-    throw new Error(`Render-Eval Chrome QA assertion failed: ${message}`);
-  }
-}
-
-async function launchChrome(userDataDir) {
-  if (!existsSync(CHROME_PATH)) {
-    throw new Error(`Google Chrome binary not found at ${CHROME_PATH}`);
-  }
-  const proc = spawn(
-    CHROME_PATH,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-background-networking',
-      '--disable-extensions',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${userDataDir}`,
-      'about:blank',
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'] },
-  );
-
-  const wsBrowserUrl = await new Promise((resolve, reject) => {
-    let stderrBuf = '';
-    const timer = setTimeout(() => {
-      reject(new Error(`Timed out waiting for Chrome DevTools URL. Stderr:\n${stderrBuf}`));
-    }, 20_000);
-
-    proc.once('exit', (code) => {
-      clearTimeout(timer);
-      reject(new Error(`Chrome exited prematurely with code ${code}. Stderr:\n${stderrBuf}`));
-    });
-
-    proc.stderr.on('data', (chunk) => {
-      stderrBuf += chunk.toString('utf8');
-      const match = /DevTools listening on (ws:\/\/[^\s]+)/.exec(stderrBuf);
-      if (match && match[1]) {
-        clearTimeout(timer);
-        resolve(match[1]);
-      }
-    });
+async function pressKey(cdp, key, code, windowsVirtualKeyCode) {
+  await cdp.send('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    key,
+    code,
+    windowsVirtualKeyCode,
+    nativeVirtualKeyCode: windowsVirtualKeyCode,
+    ...(key === 'Enter' ? { text: '\r', unmodifiedText: '\r' } : {}),
   });
-
-  const debugPort = new URL(wsBrowserUrl).port;
-  const targetsRes = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
-  const targets = await targetsRes.json();
-  const pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
-  if (!pageTarget) {
-    throw new Error('Could not locate Chrome page target WebSocket URL.');
-  }
-
-  return {
-    proc,
-    wsUrl: pageTarget.webSocketDebuggerUrl,
-    close: async () => {
-      if (proc.exitCode === null) {
-        proc.kill('SIGTERM');
-        await new Promise((r) => setTimeout(r, 400));
-        if (proc.exitCode === null) proc.kill('SIGKILL');
-      }
-    },
-  };
+  await cdp.send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key,
+    code,
+    windowsVirtualKeyCode,
+    nativeVirtualKeyCode: windowsVirtualKeyCode,
+  });
+  await new Promise((r) => setTimeout(r, 50));
 }
 
-class CdpClient {
-  constructor(wsUrl) {
-    this.wsUrl = wsUrl;
-    this.ws = null;
-    this.nextId = 1;
-    this.pending = new Map();
-    this.listeners = new Map();
-  }
-
-  async connect() {
-    this.ws = new WebSocket(this.wsUrl);
-    await new Promise((resolve, reject) => {
-      this.ws.addEventListener('open', () => resolve(), { once: true });
-      this.ws.addEventListener('error', (err) => reject(err), { once: true });
-    });
-    this.ws.addEventListener('message', (event) => {
-      const msg = JSON.parse(String(event.data));
-      if (msg.id !== undefined && this.pending.has(msg.id)) {
-        const { resolve, reject } = this.pending.get(msg.id);
-        this.pending.delete(msg.id);
-        if (msg.error) {
-          reject(new Error(`CDP error ${msg.error.code}: ${msg.error.message}`));
-        } else {
-          resolve(msg.result);
-        }
-      } else if (msg.method) {
-        const handlers = this.listeners.get(msg.method) ?? [];
-        for (const fn of handlers) fn(msg.params);
-      }
-    });
-  }
-
-  on(method, fn) {
-    if (!this.listeners.has(method)) this.listeners.set(method, []);
-    this.listeners.get(method).push(fn);
-  }
-
-  off(method, fn) {
-    const handlers = this.listeners.get(method);
-    if (!handlers) return;
-    const idx = handlers.indexOf(fn);
-    if (idx >= 0) handlers.splice(idx, 1);
-  }
-
-  send(method, params = {}, timeoutMs = 15_000) {
-    const id = this.nextId;
-    this.nextId += 1;
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        if (this.pending.has(id)) {
-          this.pending.delete(id);
-          reject(new Error(`CDP timeout (${timeoutMs}ms) waiting for ${method}`));
-        }
-      }, timeoutMs);
-      this.pending.set(id, {
-        resolve: (val) => {
-          clearTimeout(timer);
-          resolve(val);
-        },
-        reject: (err) => {
-          clearTimeout(timer);
-          reject(err);
-        },
-      });
-      this.ws.send(JSON.stringify({ id, method, params }));
-    });
-  }
-
-  async evaluate(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    if (res.exceptionDetails) {
-      throw new Error(
-        `Browser evaluate exception: ${res.exceptionDetails.exception?.description || res.exceptionDetails.text}`,
-      );
-    }
-    return res.result?.value;
-  }
-
-  async waitFor(expression, label, timeoutMs = 15_000) {
-    const start = Date.now();
-    while (Date.now() - start < timeoutMs) {
-      const val = await this.evaluate(expression);
-      if (val) return val;
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    throw new Error(`Timed out waiting for condition: ${label}`);
-  }
-
-  async navigateAndWait(url) {
-    const loadPromise = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.off('Page.loadEventFired', handler);
-        reject(new Error(`Timed out waiting for Page.loadEventFired on ${url}`));
-      }, 15_000);
-      const handler = () => {
-        clearTimeout(timer);
-        this.off('Page.loadEventFired', handler);
-        resolve();
-      };
-      this.on('Page.loadEventFired', handler);
-    });
-    await this.send('Page.navigate', { url });
-    await loadPromise;
-    await new Promise((r) => setTimeout(r, 180));
-  }
-
-  async setViewport(width, height, mobile = false) {
-    await this.send('Emulation.setDeviceMetricsOverride', {
-      width,
-      height,
-      deviceScaleFactor: 1,
-      mobile,
-    });
-    await new Promise((r) => setTimeout(r, 120));
-  }
-
-  async setReducedMotion(enabled) {
-    await this.send('Emulation.setEmulatedMedia', {
-      features: enabled ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [],
-    });
-    await new Promise((r) => setTimeout(r, 60));
-  }
-
-  async pressKey(key, code, windowsVirtualKeyCode) {
-    await this.send('Input.dispatchKeyEvent', {
-      type: 'keyDown',
-      key,
-      code,
-      windowsVirtualKeyCode,
-      nativeVirtualKeyCode: windowsVirtualKeyCode,
-      ...(key === 'Enter' ? { text: '\r', unmodifiedText: '\r' } : {}),
-    });
-    await this.send('Input.dispatchKeyEvent', {
-      type: 'keyUp',
-      key,
-      code,
-      windowsVirtualKeyCode,
-      nativeVirtualKeyCode: windowsVirtualKeyCode,
-    });
-    await new Promise((r) => setTimeout(r, 50));
-  }
-
-  async capturePng(outPath) {
-    const res = await this.send('Page.captureScreenshot', {
-      format: 'png',
-      fromSurface: true,
-    });
-    mkdirSync(path.dirname(outPath), { recursive: true });
-    writeFileSync(outPath, Buffer.from(res.data, 'base64'));
-  }
-
-  async close() {
-    if (this.ws) {
-      this.ws.close();
-      this.ws = null;
-    }
-  }
+async function setReducedMotion(cdp, enabled) {
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: enabled ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [],
+  });
+  await new Promise((r) => setTimeout(r, 60));
 }
 
 async function startHtmlMapServer(routesMap) {
@@ -1044,7 +840,7 @@ async function run() {
 
     const benchResults = [];
     for (const specimen of specimens) {
-      await cdp.setReducedMotion(false);
+      await setReducedMotion(cdp, false);
       await cdp.setViewport(1440, 900, false);
       await cdp.navigateAndWait(`${benchmarkServer.url}/${specimen.libraryId}.html`);
 
@@ -1052,15 +848,15 @@ async function run() {
 
       // Keyboard check 1: Tab navigation
       await cdp.evaluate(`document.getElementById('btn-primary-action').focus()`);
-      await cdp.pressKey('Tab', 'Tab', 9);
+      await pressKey(cdp, 'Tab', 'Tab', 9);
       const tabFocusedId = await cdp.evaluate(`document.activeElement?.id || ''`);
       const keyboardTabNavigationPassed = tabFocusedId === 'btn-open-dialog';
 
       // Keyboard check 2: Enter opens dialog, Escape closes dialog & restores focus
       await cdp.evaluate(`document.getElementById('btn-open-dialog').focus()`);
-      await cdp.pressKey('Enter', 'Enter', 13);
+      await pressKey(cdp, 'Enter', 'Enter', 13);
       const dialogOpen = await cdp.evaluate(`!document.getElementById('dialog-backdrop').hidden`);
-      await cdp.pressKey('Escape', 'Escape', 27);
+      await pressKey(cdp, 'Escape', 'Escape', 27);
       const dialogClosedAndReturned = await cdp.evaluate(
         `document.getElementById('dialog-backdrop').hidden && document.activeElement?.id === 'btn-open-dialog'`,
       );
@@ -1068,7 +864,7 @@ async function run() {
 
       // Keyboard check 3: ArrowRight switches tabs
       await cdp.evaluate(`document.getElementById('tab-0').focus()`);
-      await cdp.pressKey('ArrowRight', 'ArrowRight', 39);
+      await pressKey(cdp, 'ArrowRight', 'ArrowRight', 39);
       const tab1Selected = await cdp.evaluate(
         `document.getElementById('tab-1').getAttribute('aria-selected') === 'true' && !document.getElementById('panel-1').hidden`,
       );
@@ -1085,13 +881,13 @@ async function run() {
       const rafStats = await cdp.evaluate(RAF_SAMPLE_SNIPPET);
 
       // Reduced-motion emulation check
-      await cdp.setReducedMotion(true);
+      await setReducedMotion(cdp, true);
       const reducedDurRaw = await cdp.evaluate(
         `getComputedStyle(document.getElementById('motion-target')).transitionDuration`,
       );
       const reducedMotionDurationMs = Number(parseCssDurationMs(reducedDurRaw).toFixed(2));
       const reducedMotionRespected = reducedMotionDurationMs <= 10;
-      await cdp.setReducedMotion(false);
+      await setReducedMotion(cdp, false);
 
       // Mobile overflow check
       await cdp.setViewport(390, 844, true);
@@ -1534,21 +1330,21 @@ async function run() {
 
     const chromeBrowserProbe = async (state) => {
       currentLoopHtml = state.renderedHtml;
-      await cdp.setReducedMotion(false);
+      await setReducedMotion(cdp, false);
       await cdp.setViewport(390, 844, true);
       await cdp.navigateAndWait(loopUrl);
       const probed = await cdp.evaluate(buildDomProbeSnippet(390));
       const raf = await cdp.evaluate(RAF_SAMPLE_SNIPPET);
 
       // Check reduced-motion compliance in Chrome
-      await cdp.setReducedMotion(true);
+      await setReducedMotion(cdp, true);
       const btnDur = parseCssDurationMs(
         await cdp.evaluate(`(() => {
           const el = document.querySelector('button') || document.body;
           return getComputedStyle(el).transitionDuration;
         })()`),
       );
-      await cdp.setReducedMotion(false);
+      await setReducedMotion(cdp, false);
       const hasReducedRule = /prefers-reduced-motion/i.test(state.renderedHtml) && btnDur <= 10;
 
       return {
@@ -2092,7 +1888,7 @@ async function run() {
 
         for (const vp of FOUR_WIDTHS) {
           await cdp.setViewport(vp.width, vp.height, vp.mobile);
-          await cdp.setReducedMotion(false);
+          await setReducedMotion(cdp, false);
           await cdp.navigateAndWait(target.url);
           if (target.id === 'studio-instrument-workbench') {
             await new Promise((r) => setTimeout(r, 250));
@@ -2128,7 +1924,7 @@ async function run() {
 
             // Live Tab keyboard navigation check
             await cdp.evaluate(`document.body.focus()`);
-            await cdp.pressKey('Tab');
+            await pressKey(cdp, 'Tab');
             const activeInfo = await cdp.evaluate(
               `({ tag: document.activeElement ? document.activeElement.tagName : '', isBody: document.activeElement === document.body })`,
             );
@@ -2139,12 +1935,12 @@ async function run() {
             );
 
             // Reduced-motion check
-            await cdp.setReducedMotion(true);
+            await setReducedMotion(cdp, true);
             const rmMatch = await cdp.evaluate(
               `window.matchMedia('(prefers-reduced-motion: reduce)').matches`,
             );
             reducedMotionVerified = rmMatch === true;
-            await cdp.setReducedMotion(false);
+            await setReducedMotion(cdp, false);
             assert(
               reducedMotionVerified,
               `Suite 6 reduced-motion media query failed on ${target.id}`,

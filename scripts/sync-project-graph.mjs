@@ -1996,6 +1996,11 @@ function buildProjectGraphAndCoverage() {
         'Compiles and executes real upstream MIT/Apache-2.0 OSS React components in an isolated temp sandbox under headless Chrome CDP with strict non-fallback reporting.',
     },
     {
+      rel: 'scripts/chrome.mjs',
+      summary:
+        'Launches headless Chrome and drives it over CDP; shared by the Chrome verification scripts.',
+    },
+    {
       rel: 'scripts/verify-render-eval.mjs',
       summary:
         'Runs live headless Chrome CDP two-track runtime benchmarks, culture/typography/motion checks, browser improvement loop, and blind comparison.',

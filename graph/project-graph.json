@@ -4627,6 +4627,24 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:scripts/chrome.mjs@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "scripts/chrome.mjs",
+        "version": "1.0.0",
+        "title": "chrome.mjs",
+        "summary": "Launches headless Chrome and drives it over CDP; shared by the Chrome verification scripts.",
+        "status": "verified",
+        "sourcePath": "scripts/chrome.mjs",
+        "sha256": "7d4d381cb8d05bfc984a76675784f4f59579465df2435f2dbf70d71642b4a1bd",
+        "tags": [
+          "m7",
+          "script"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:scripts/sync-project-graph.mjs@1.0.0",
         "scope": "project",
         "kind": "Module",
@@ -4636,7 +4654,7 @@
         "summary": "Synchronizes interview baseline, workspace modules, knowledge v1.0.0, project graph JSON, and coverage matrix.",
         "status": "verified",
         "sourcePath": "scripts/sync-project-graph.mjs",
-        "sha256": "12e093754f63a32a6b6f07d3881605ac7743d93a6cb19f3cf75f85ab5e14a187",
+        "sha256": "81e817c76c554299698a1e0f59abd7b620c2fe05313f0d98e43677587f4e5e62",
         "tags": [
           "graph-sync",
           "script"
@@ -4690,7 +4708,7 @@
         "summary": "Runs live headless Chrome CDP two-track runtime benchmarks, culture/typography/motion checks, browser improvement loop, and blind comparison.",
         "status": "verified",
         "sourcePath": "scripts/verify-render-eval.mjs",
-        "sha256": "1980025803eedbc716865af4a2ca82ea5eca104e30dc92e092439c6686ed1d4f",
+        "sha256": "4af595a62728669957eecdcd83375e76c6720291080e4d85b5c5dd5902979954",
         "tags": [
           "m7",
           "script"
@@ -4708,7 +4726,7 @@
         "summary": "Compiles and executes real upstream MIT/Apache-2.0 OSS React components in an isolated temp sandbox under headless Chrome CDP with strict non-fallback reporting.",
         "status": "verified",
         "sourcePath": "scripts/verify-upstream-benchmarks.mjs",
-        "sha256": "d97119f7a9fcc2e6f0b9e0bf1d83614dcdc2af1b892c014032b5e9fdcf950af5",
+        "sha256": "8d2f5a538ece4b5bdfd2643970d53a4fcfb323d04439406a3b925837a46af70a",
         "tags": [
           "m7",
           "script"

@@ -1,20 +1,21 @@
 #!/usr/bin/env node
-import { spawn, spawnSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import * as esbuild from 'esbuild';
 import {
   executeNpmPublish,
   generateDesignSystemBundle,
   planNpmPublish,
   prepareNpmPackage,
 } from '../packages/design-intelligence/dist/index.js';
+import { CdpClient, launchChrome } from './chrome.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 function parseArgs(argv) {
   const out = {};
@@ -27,176 +28,38 @@ function parseArgs(argv) {
   return out;
 }
 
-function assert(condition, message) {
-  if (!condition) {
-    throw new Error(`Consumer E2E assertion failed: ${message}`);
-  }
-}
-
-async function loadEsbuild() {
-  const req = createRequire(path.join(rootDir, 'package.json'));
-  const resolved = req.resolve('esbuild');
-  const mod = await import(pathToFileURL(resolved).href);
-  return typeof mod.build === 'function' ? mod : mod.default;
-}
-
-async function launchChrome(userDataDir) {
-  const proc = spawn(
-    CHROME_PATH,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-background-networking',
-      '--disable-extensions',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${userDataDir}`,
-      'about:blank',
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'] },
-  );
-
-  const wsBrowserUrl = await new Promise((resolve, reject) => {
-    let stderrBuf = '';
-    const timer = setTimeout(() => {
-      reject(new Error(`Timed out waiting for Chrome DevTools URL. Stderr:\n${stderrBuf}`));
-    }, 20_000);
-    proc.once('exit', (code) => {
-      clearTimeout(timer);
-      reject(new Error(`Chrome exited prematurely with code ${code}. Stderr:\n${stderrBuf}`));
-    });
-    proc.stderr.on('data', (chunk) => {
-      stderrBuf += chunk.toString('utf8');
-      const match = /DevTools listening on (ws:\/\/[^\s]+)/.exec(stderrBuf);
-      if (match && match[1]) {
-        clearTimeout(timer);
-        resolve(match[1]);
-      }
-    });
-  });
-
-  const debugPort = new URL(wsBrowserUrl).port;
-  const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json();
-  const pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
-  if (!pageTarget) throw new Error('Could not find Chrome page target');
-
-  return {
-    proc,
-    wsUrl: pageTarget.webSocketDebuggerUrl,
-    close: async () => {
-      if (proc.exitCode === null) {
-        proc.kill('SIGTERM');
-        await new Promise((r) => setTimeout(r, 350));
-        if (proc.exitCode === null) proc.kill('SIGKILL');
-      }
-    },
+async function dispatchKey(cdp, key, options = {}) {
+  const KEY_META = {
+    Tab: { code: 'Tab', keyCode: 9 },
+    Enter: { code: 'Enter', keyCode: 13 },
+    Escape: { code: 'Escape', keyCode: 27 },
+    ArrowLeft: { code: 'ArrowLeft', keyCode: 37 },
+    ArrowUp: { code: 'ArrowUp', keyCode: 38 },
+    ArrowRight: { code: 'ArrowRight', keyCode: 39 },
+    ArrowDown: { code: 'ArrowDown', keyCode: 40 },
+    Home: { code: 'Home', keyCode: 36 },
+    End: { code: 'End', keyCode: 35 },
   };
-}
-
-class CdpClient {
-  constructor(wsUrl) {
-    this.wsUrl = wsUrl;
-    this.ws = null;
-    this.nextId = 1;
-    this.pending = new Map();
-    this.listeners = new Map();
-  }
-
-  async connect() {
-    this.ws = new WebSocket(this.wsUrl);
-    await new Promise((resolve, reject) => {
-      this.ws.addEventListener('open', () => resolve(), { once: true });
-      this.ws.addEventListener('error', (err) => reject(err), { once: true });
-    });
-    this.ws.addEventListener('message', (event) => {
-      const msg = JSON.parse(String(event.data));
-      if (msg.id !== undefined && this.pending.has(msg.id)) {
-        const { resolve, reject } = this.pending.get(msg.id);
-        this.pending.delete(msg.id);
-        if (msg.error) reject(new Error(`CDP error ${msg.error.code}: ${msg.error.message}`));
-        else resolve(msg.result);
-      } else if (msg.method) {
-        for (const fn of this.listeners.get(msg.method) ?? []) fn(msg.params);
-      }
-    });
-  }
-
-  on(method, fn) {
-    if (!this.listeners.has(method)) this.listeners.set(method, []);
-    this.listeners.get(method).push(fn);
-  }
-
-  send(method, params = {}) {
-    const id = this.nextId;
-    this.nextId += 1;
-    return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-      this.ws.send(JSON.stringify({ id, method, params }));
-    });
-  }
-
-  async evaluate(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    if (res.exceptionDetails) {
-      throw new Error(
-        `Browser evaluate exception: ${res.exceptionDetails.exception?.description || res.exceptionDetails.text}`,
-      );
-    }
-    return res.result?.value;
-  }
-
-  async dispatchKey(key, options = {}) {
-    const KEY_META = {
-      Tab: { code: 'Tab', keyCode: 9 },
-      Enter: { code: 'Enter', keyCode: 13 },
-      Escape: { code: 'Escape', keyCode: 27 },
-      ArrowLeft: { code: 'ArrowLeft', keyCode: 37 },
-      ArrowUp: { code: 'ArrowUp', keyCode: 38 },
-      ArrowRight: { code: 'ArrowRight', keyCode: 39 },
-      ArrowDown: { code: 'ArrowDown', keyCode: 40 },
-      Home: { code: 'Home', keyCode: 36 },
-      End: { code: 'End', keyCode: 35 },
-    };
-    const meta = KEY_META[key];
-    if (!meta) throw new Error(`Unsupported dispatchKey: ${key}`);
-    const modifiers = options.shift ? 8 : 0;
-    await this.send('Input.dispatchKeyEvent', {
-      type: 'rawKeyDown',
-      key,
-      code: meta.code,
-      windowsVirtualKeyCode: meta.keyCode,
-      nativeVirtualKeyCode: meta.keyCode,
-      modifiers,
-    });
-    await this.send('Input.dispatchKeyEvent', {
-      type: 'keyUp',
-      key,
-      code: meta.code,
-      windowsVirtualKeyCode: meta.keyCode,
-      nativeVirtualKeyCode: meta.keyCode,
-      modifiers,
-    });
-    await new Promise((r) => setTimeout(r, 80));
-  }
-
-  async navigateAndWait(url) {
-    const done = new Promise((resolve) => this.on('Page.loadEventFired', () => resolve()));
-    await this.send('Page.navigate', { url });
-    await done;
-    await new Promise((r) => setTimeout(r, 200));
-  }
-
-  async close() {
-    if (this.ws) {
-      this.ws.close();
-      this.ws = null;
-    }
-  }
+  const meta = KEY_META[key];
+  if (!meta) throw new Error(`Unsupported dispatchKey: ${key}`);
+  const modifiers = options.shift ? 8 : 0;
+  await cdp.send('Input.dispatchKeyEvent', {
+    type: 'rawKeyDown',
+    key,
+    code: meta.code,
+    windowsVirtualKeyCode: meta.keyCode,
+    nativeVirtualKeyCode: meta.keyCode,
+    modifiers,
+  });
+  await cdp.send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key,
+    code: meta.code,
+    windowsVirtualKeyCode: meta.keyCode,
+    nativeVirtualKeyCode: meta.keyCode,
+    modifiers,
+  });
+  await new Promise((r) => setTimeout(r, 80));
 }
 
 async function run() {
@@ -424,7 +287,6 @@ if (rootEl) {
     );
 
     // Bundle with esbuild for browser
-    const esbuild = await loadEsbuild();
     await esbuild.build({
       absWorkingDir: appDir,
       entryPoints: ['src/main.tsx'],
@@ -579,7 +441,7 @@ if (rootEl) {
     // Cycle Tab forward through all focusables and ensure focus remains trapped inside dialog
     const tabTrace = [];
     for (let i = 0; i < 5; i += 1) {
-      await cdp.dispatchKey('Tab');
+      await dispatchKey(cdp, 'Tab');
       const state = await cdp.evaluate(`(() => {
         const dlg = document.querySelector('[role="dialog"]');
         return { inside: Boolean(dlg && dlg.contains(document.activeElement)), id: document.activeElement?.id || document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName };
@@ -589,7 +451,7 @@ if (rootEl) {
     }
     // Cycle Shift+Tab backward and ensure focus remains trapped inside dialog
     for (let i = 0; i < 4; i += 1) {
-      await cdp.dispatchKey('Tab', { shift: true });
+      await dispatchKey(cdp, 'Tab', { shift: true });
       const state = await cdp.evaluate(`(() => {
         const dlg = document.querySelector('[role="dialog"]');
         return { inside: Boolean(dlg && dlg.contains(document.activeElement)), id: document.activeElement?.id || document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName };
@@ -598,7 +460,7 @@ if (rootEl) {
     }
 
     // Dispatch Escape -> dialog closes & focus restores to trigger button
-    await cdp.dispatchKey('Escape');
+    await dispatchKey(cdp, 'Escape');
     const afterEsc = await cdp.evaluate(`(() => ({
       dialogPresent: Boolean(document.querySelector('[role="dialog"]')),
       activeId: document.activeElement?.id || '',
@@ -616,7 +478,7 @@ if (rootEl) {
 
     // 3. Select keyboard E2E (Enter/ArrowDown open, ArrowDown+Enter select, Escape close)
     await cdp.evaluate(`document.querySelector('button[role="combobox"]').focus()`);
-    await cdp.dispatchKey('Enter');
+    await dispatchKey(cdp, 'Enter');
     const selOpened = await cdp.evaluate(`(() => {
       const btn = document.querySelector('button[role="combobox"]');
       const lb = document.querySelector('[role="listbox"]');
@@ -627,8 +489,8 @@ if (rootEl) {
       'Expected Select combobox to open listbox on Enter',
     );
 
-    await cdp.dispatchKey('ArrowDown');
-    await cdp.dispatchKey('Enter');
+    await dispatchKey(cdp, 'ArrowDown');
+    await dispatchKey(cdp, 'Enter');
     const selChosen = await cdp.evaluate(`(() => {
       const btn = document.querySelector('button[role="combobox"]');
       return {
@@ -647,12 +509,12 @@ if (rootEl) {
     );
 
     // Re-open with ArrowDown and close with Escape
-    await cdp.dispatchKey('ArrowDown');
+    await dispatchKey(cdp, 'ArrowDown');
     const selReopened = await cdp.evaluate(
       `document.querySelector('button[role="combobox"]').getAttribute('aria-expanded')`,
     );
     assert(selReopened === 'true', 'Expected Select to re-open on ArrowDown');
-    await cdp.dispatchKey('Escape');
+    await dispatchKey(cdp, 'Escape');
     const selClosedEsc = await cdp.evaluate(
       `document.querySelector('button[role="combobox"]').getAttribute('aria-expanded')`,
     );
@@ -665,7 +527,7 @@ if (rootEl) {
 
     // 4. Tabs keyboard E2E (ArrowRight, End, ArrowLeft, Home)
     await cdp.evaluate(`document.querySelector('[role="tab"][aria-selected="true"]').focus()`);
-    await cdp.dispatchKey('ArrowRight');
+    await dispatchKey(cdp, 'ArrowRight');
     const tabRight = await cdp.evaluate(`(() => ({
       selectedText: document.querySelector('[role="tab"][aria-selected="true"]').textContent.trim(),
       panelText: document.querySelector('[role="tabpanel"]:not([hidden])').textContent.trim(),
@@ -675,7 +537,7 @@ if (rootEl) {
       `Expected ArrowRight -> 이체, got ${JSON.stringify(tabRight)}`,
     );
 
-    await cdp.dispatchKey('End');
+    await dispatchKey(cdp, 'End');
     const tabEnd = await cdp.evaluate(`(() => ({
       selectedText: document.querySelector('[role="tab"][aria-selected="true"]').textContent.trim(),
       panelText: document.querySelector('[role="tabpanel"]:not([hidden])').textContent.trim(),
@@ -685,13 +547,13 @@ if (rootEl) {
       `Expected End -> 보안, got ${JSON.stringify(tabEnd)}`,
     );
 
-    await cdp.dispatchKey('ArrowLeft');
+    await dispatchKey(cdp, 'ArrowLeft');
     const tabLeft = await cdp.evaluate(
       `document.querySelector('[role="tab"][aria-selected="true"]').textContent.trim()`,
     );
     assert(tabLeft === '이체', `Expected ArrowLeft -> 이체, got "${tabLeft}"`);
 
-    await cdp.dispatchKey('Home');
+    await dispatchKey(cdp, 'Home');
     const tabHome = await cdp.evaluate(`(() => ({
       selectedText: document.querySelector('[role="tab"][aria-selected="true"]').textContent.trim(),
       panelText: document.querySelector('[role="tabpanel"]:not([hidden])').textContent.trim(),

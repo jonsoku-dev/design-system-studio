@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
@@ -12,10 +12,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import * as esbuild from 'esbuild';
 import {
   buildRestrictedReferenceRuntimeItems,
   cloneBenchmarks,
@@ -23,9 +23,9 @@ import {
   renderRuntimeBenchmarksMarkdown,
   scanKnowledgeForLeaks,
 } from '../packages/benchmark-pipeline/dist/index.js';
+import { CdpClient, launchChrome } from './chrome.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const LICENSES_JSON_PATH = path.join(rootDir, 'knowledge', 'v1.0.0', 'licenses.json');
 const RUNTIME_JSON_PATH = path.join(rootDir, 'knowledge', 'v1.0.0', 'runtime-benchmarks.json');
 const RUNTIME_MD_PATH = path.join(rootDir, 'docs', 'benchmarks', 'RUNTIME_BENCHMARKS.md');
@@ -131,220 +131,43 @@ function getGitHeadCommit(repoDir) {
   return /^[0-9a-f]{40}$/i.test(sha) ? sha : null;
 }
 
-async function loadEsbuild() {
-  const req = createRequire(path.join(rootDir, 'package.json'));
-  const resolved = req.resolve('esbuild');
-  const mod = await import(pathToFileURL(resolved).href);
-  return typeof mod.build === 'function' ? mod : mod.default;
-}
-
-async function launchChrome(userDataDir) {
-  const proc = spawn(
-    CHROME_PATH,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-background-networking',
-      '--disable-extensions',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${userDataDir}`,
-      'about:blank',
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'] },
-  );
-
-  const wsBrowserUrl = await new Promise((resolve, reject) => {
-    let stderrBuf = '';
-    const timer = setTimeout(() => {
-      reject(new Error(`Timed out waiting for Chrome DevTools URL. Stderr:\n${stderrBuf}`));
-    }, 20_000);
-    proc.once('exit', (code) => {
-      clearTimeout(timer);
-      reject(new Error(`Chrome exited prematurely with code ${code}. Stderr:\n${stderrBuf}`));
-    });
-    proc.stderr.on('data', (chunk) => {
-      stderrBuf += chunk.toString('utf8');
-      const match = /DevTools listening on (ws:\/\/[^\s]+)/.exec(stderrBuf);
-      if (match && match[1]) {
-        clearTimeout(timer);
-        resolve(match[1]);
-      }
-    });
+async function pressKey(cdp, key, code, keyCode) {
+  await cdp.send('Input.dispatchKeyEvent', {
+    type: 'rawKeyDown',
+    key,
+    code,
+    windowsVirtualKeyCode: keyCode,
+    nativeVirtualKeyCode: keyCode,
   });
-
-  const debugPort = new URL(wsBrowserUrl).port;
-  const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json();
-  const pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
-  if (!pageTarget) throw new Error('Could not find Chrome page target');
-
-  return {
-    proc,
-    wsUrl: pageTarget.webSocketDebuggerUrl,
-    close: async () => {
-      if (proc.exitCode === null) {
-        proc.kill('SIGTERM');
-        await new Promise((r) => setTimeout(r, 350));
-        if (proc.exitCode === null) proc.kill('SIGKILL');
-      }
-    },
-  };
-}
-
-class CdpClient {
-  constructor(wsUrl) {
-    this.wsUrl = wsUrl;
-    this.ws = null;
-    this.nextId = 1;
-    this.pending = new Map();
-    this.listeners = new Map();
-  }
-
-  async connect() {
-    this.ws = new WebSocket(this.wsUrl);
-    await new Promise((resolve, reject) => {
-      this.ws.addEventListener('open', () => resolve(), { once: true });
-      this.ws.addEventListener('error', (err) => reject(err), { once: true });
-    });
-    this.ws.addEventListener('message', (event) => {
-      const msg = JSON.parse(String(event.data));
-      if (msg.id !== undefined && this.pending.has(msg.id)) {
-        const { resolve, reject } = this.pending.get(msg.id);
-        this.pending.delete(msg.id);
-        if (msg.error) reject(new Error(`CDP error ${msg.error.code}: ${msg.error.message}`));
-        else resolve(msg.result);
-      } else if (msg.method) {
-        for (const fn of this.listeners.get(msg.method) ?? []) fn(msg.params);
-      }
-    });
-  }
-
-  on(method, fn) {
-    if (!this.listeners.has(method)) this.listeners.set(method, []);
-    this.listeners.get(method).push(fn);
-  }
-
-  off(method, fn) {
-    const arr = this.listeners.get(method);
-    if (!arr) return;
-    const idx = arr.indexOf(fn);
-    if (idx >= 0) arr.splice(idx, 1);
-  }
-
-  send(method, params = {}, timeoutMs = 15_000) {
-    const id = this.nextId;
-    this.nextId += 1;
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        if (this.pending.has(id)) {
-          this.pending.delete(id);
-          reject(new Error(`CDP timeout after ${timeoutMs}ms on ${method}`));
-        }
-      }, timeoutMs);
-      this.pending.set(id, {
-        resolve: (val) => {
-          clearTimeout(timer);
-          resolve(val);
-        },
-        reject: (err) => {
-          clearTimeout(timer);
-          reject(err);
-        },
-      });
-      this.ws.send(JSON.stringify({ id, method, params }));
-    });
-  }
-
-  async evaluate(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    if (res.exceptionDetails) {
-      throw new Error(
-        res.exceptionDetails.exception?.description ||
-          res.exceptionDetails.text ||
-          'Runtime exception',
-      );
-    }
-    return res.result?.value;
-  }
-
-  async setViewport(width, height, mobile = false) {
-    await this.send('Emulation.setDeviceMetricsOverride', {
-      width,
-      height,
-      deviceScaleFactor: mobile ? 2 : 1,
-      mobile,
-    });
-    await new Promise((r) => setTimeout(r, 80));
-  }
-
-  async pressKey(key, code, keyCode) {
-    await this.send('Input.dispatchKeyEvent', {
-      type: 'rawKeyDown',
+  if (key === 'Enter') {
+    await cdp.send('Input.dispatchKeyEvent', {
+      type: 'char',
+      text: '\r',
+      unmodifiedText: '\r',
       key,
       code,
       windowsVirtualKeyCode: keyCode,
       nativeVirtualKeyCode: keyCode,
     });
-    if (key === 'Enter') {
-      await this.send('Input.dispatchKeyEvent', {
-        type: 'char',
-        text: '\r',
-        unmodifiedText: '\r',
-        key,
-        code,
-        windowsVirtualKeyCode: keyCode,
-        nativeVirtualKeyCode: keyCode,
-      });
-    } else if (key === ' ') {
-      await this.send('Input.dispatchKeyEvent', {
-        type: 'char',
-        text: ' ',
-        unmodifiedText: ' ',
-        key,
-        code,
-        windowsVirtualKeyCode: keyCode,
-        nativeVirtualKeyCode: keyCode,
-      });
-    }
-    await this.send('Input.dispatchKeyEvent', {
-      type: 'keyUp',
+  } else if (key === ' ') {
+    await cdp.send('Input.dispatchKeyEvent', {
+      type: 'char',
+      text: ' ',
+      unmodifiedText: ' ',
       key,
       code,
       windowsVirtualKeyCode: keyCode,
       nativeVirtualKeyCode: keyCode,
     });
-    await new Promise((r) => setTimeout(r, 110));
   }
-
-  async navigateAndWait(url) {
-    const done = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.off('Page.loadEventFired', handler);
-        reject(new Error(`Timed out waiting for Page.loadEventFired on ${url}`));
-      }, 15_000);
-      const handler = () => {
-        clearTimeout(timer);
-        this.off('Page.loadEventFired', handler);
-        resolve();
-      };
-      this.on('Page.loadEventFired', handler);
-    });
-    await this.send('Page.navigate', { url });
-    await done;
-    await new Promise((r) => setTimeout(r, 280));
-  }
-
-  async close() {
-    if (this.ws) {
-      this.ws.close();
-      this.ws = null;
-    }
-  }
+  await cdp.send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key,
+    code,
+    windowsVirtualKeyCode: keyCode,
+    nativeVirtualKeyCode: keyCode,
+  });
+  await new Promise((r) => setTimeout(r, 110));
 }
 
 function scanWorkspacePackages(dirs) {
@@ -1496,7 +1319,6 @@ async function run() {
         );
       }
 
-      const esbuild = await loadEsbuild();
       const targets = buildLibraryTargets(wsInfo.workspaceDir, sandboxDir);
       const compiledTargets = new Map();
 
@@ -1818,7 +1640,7 @@ async function run() {
         const beforeTabId = await cdp.evaluate(
           `document.activeElement?.id || document.activeElement?.tagName || ''`,
         );
-        await cdp.pressKey('Tab', 'Tab', 9);
+        await pressKey(cdp, 'Tab', 'Tab', 9);
         const afterTabDesc = await cdp.evaluate(
           `document.activeElement ? (document.activeElement.id || document.activeElement.getAttribute('aria-label') || document.activeElement.tagName) : ''`,
         );
@@ -1835,7 +1657,7 @@ async function run() {
         if (spec.hasDialog) {
           const triggerSel = spec.customDialogTriggerSelector || '#btn-open-dialog';
           await cdp.evaluate(`document.querySelector(${JSON.stringify(triggerSel)})?.focus()`);
-          await cdp.pressKey('Enter', 'Enter', 13);
+          await pressKey(cdp, 'Enter', 'Enter', 13);
           await new Promise((r) => setTimeout(r, 180));
 
           const openCheckExpr =
@@ -1861,7 +1683,7 @@ async function run() {
           if (spec.customDialogEscapeTarget) {
             await cdp.evaluate(`(${spec.customDialogEscapeTarget})?.focus()`);
           }
-          await cdp.pressKey('Escape', 'Escape', 27);
+          await pressKey(cdp, 'Escape', 'Escape', 27);
           let stillOpen = true;
           for (let attempt = 0; attempt < 16; attempt += 1) {
             stillOpen = Boolean(await cdp.evaluate(openCheckExpr));
@@ -1875,7 +1697,7 @@ async function run() {
         let tabsArrowPassed = null;
         if (spec.hasTabs) {
           await cdp.evaluate(`document.getElementById('tab-0')?.focus()`);
-          await cdp.pressKey('ArrowRight', 'ArrowRight', 39);
+          await pressKey(cdp, 'ArrowRight', 'ArrowRight', 39);
           await new Promise((r) => setTimeout(r, 120));
           let tab1Active = await cdp.evaluate(
             `document.getElementById('tab-1')?.getAttribute('aria-selected') === 'true' || document.activeElement?.id === 'tab-1'`,
@@ -1885,7 +1707,7 @@ async function run() {
             `document.getElementById('tab-1')?.getAttribute('aria-selected') === 'true'`,
           );
           if (tab1Active && !tab1SelectedBeforeEnter) {
-            await cdp.pressKey('Enter', 'Enter', 13);
+            await pressKey(cdp, 'Enter', 'Enter', 13);
             await new Promise((r) => setTimeout(r, 100));
             tab1Active = await cdp.evaluate(
               `document.getElementById('tab-1')?.getAttribute('aria-selected') === 'true'`,

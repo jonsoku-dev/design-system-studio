@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import {
   existsSync,
@@ -47,12 +48,6 @@ function resolveReleaseDir(cliReleaseDir) {
     return FALLBACK_RELEASE_DIR;
   }
   return DEFAULT_RELEASE_DIR;
-}
-
-function assert(condition, message) {
-  if (!condition) {
-    throw new Error(`Extracted-host verification failed: ${message}`);
-  }
 }
 
 function stripAnsi(str) {
