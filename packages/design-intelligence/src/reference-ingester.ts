@@ -182,7 +182,7 @@ function isPrivateOrReservedIpv4(ip: string): boolean {
   if (parts.length !== 4) return true;
   const nums = parts.map((p) => Number.parseInt(p, 10));
   if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
-  const [a, b] = nums as [number, number, number, number];
+  const [a, b, c] = nums as [number, number, number, number];
   if (a === 0) return true;
   if (a === 10) return true;
   if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
@@ -190,7 +190,7 @@ function isPrivateOrReservedIpv4(ip: string): boolean {
   if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local / cloud metadata)
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
-  if (a === 192 && b === 0) return true;
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true; // 192.0.0.0/24, 192.0.2.0/24
   if (a === 198 && (b === 18 || b === 19)) return true;
   if (a >= 224) return true; // multicast & reserved
   return false;

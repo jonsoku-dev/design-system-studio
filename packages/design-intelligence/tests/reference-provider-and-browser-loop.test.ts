@@ -456,6 +456,13 @@ describe('Q13 real reference ingester', () => {
     await expect(
       resolveAndAssertSafeHttpTarget('http://169.254.169.254/latest/meta-data/'),
     ).rejects.toThrow(ReferenceSsrfError);
+    await expect(resolveAndAssertSafeHttpTarget('http://192.0.0.8/')).rejects.toThrow(
+      ReferenceSsrfError,
+    );
+    await expect(resolveAndAssertSafeHttpTarget('http://192.0.2.1/')).rejects.toThrow(
+      ReferenceSsrfError,
+    );
+    await expect(resolveAndAssertSafeHttpTarget('http://192.0.78.9/')).resolves.toBeDefined();
     await expect(
       resolveAndAssertSafeHttpTarget('http://metadata.google.internal/computeMetadata/v1/'),
     ).rejects.toThrow(ReferenceSsrfError);
