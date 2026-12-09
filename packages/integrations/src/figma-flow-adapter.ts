@@ -1002,21 +1002,23 @@ export function reconcileOfflineDisconnect(
       });
     }
 
+    const remoteProposal: PropertyEditProposal = {
+      propertyPath,
+      targetUrns,
+      change: {
+        actor: 'figma-offline-readback',
+        channel: 'figma',
+        value: remoteVal,
+        rationale: remoteDeleted
+          ? `Offline Figma deletion between rev ${lastSyncedSnapshot.revision} and ${latestReadback.revision}`
+          : `Offline Figma change between rev ${lastSyncedSnapshot.revision} and ${latestReadback.revision}`,
+        timestamp: latestReadback.readAt,
+      },
+    };
+
     if (remoteChanged && localChanged) {
       bothChangedPaths.push(propertyPath);
-      proposals.push({
-        propertyPath,
-        targetUrns,
-        change: {
-          actor: 'figma-offline-readback',
-          channel: 'figma',
-          value: remoteVal,
-          rationale: remoteDeleted
-            ? `Offline Figma deletion between rev ${lastSyncedSnapshot.revision} and ${latestReadback.revision}`
-            : `Offline Figma change between rev ${lastSyncedSnapshot.revision} and ${latestReadback.revision}`,
-          timestamp: latestReadback.readAt,
-        },
-      });
+      proposals.push(remoteProposal);
       proposals.push({
         propertyPath,
         targetUrns,
@@ -1050,19 +1052,7 @@ export function reconcileOfflineDisconnect(
       );
     } else if (remoteChanged) {
       remoteOnlyChangedPaths.push(propertyPath);
-      proposals.push({
-        propertyPath,
-        targetUrns,
-        change: {
-          actor: 'figma-offline-readback',
-          channel: 'figma',
-          value: remoteVal,
-          rationale: remoteDeleted
-            ? `Offline Figma deletion between rev ${lastSyncedSnapshot.revision} and ${latestReadback.revision}`
-            : `Offline Figma change between rev ${lastSyncedSnapshot.revision} and ${latestReadback.revision}`,
-          timestamp: latestReadback.readAt,
-        },
-      });
+      proposals.push(remoteProposal);
       offlineEvents.push(
         detector.recordEvent(
           {
