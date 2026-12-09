@@ -1,5 +1,3 @@
-export const CORE_GRAPH_VERSION = '1.0.0';
-
 export * from './change-detector.js';
 export * from './consistency-checker.js';
 export * from './contracts.js';

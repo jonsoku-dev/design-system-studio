@@ -161,7 +161,7 @@ describe('Graph URN contracts & TripleGraphStore (Q51, Q52)', () => {
     expect(lineage.crossEdges).toHaveLength(2);
   });
 
-  it('produces deterministic topological order and persists/reloads JSON cleanly', () => {
+  it('persists/reloads JSON cleanly', () => {
     const store = new TripleGraphStore();
     const tokenUrn = formatGraphUrn({
       scope: 'design-system',
@@ -216,10 +216,6 @@ describe('Graph URN contracts & TripleGraphStore (Q51, Q52)', () => {
       { source: tmplUrn, relation: 'depends_on', target: compUrn },
     ]);
 
-    const topo = store.topologicalSort('design-system');
-    expect(topo.cycles).toEqual([]);
-    expect(topo.ordered).toEqual([tokenUrn, compUrn, tmplUrn]);
-
     const tempDir = mkdtempSync(path.join(tmpdir(), 'dss-graph-test-'));
     try {
       const filePath = path.join(tempDir, 'bundle.json');
@@ -231,7 +227,7 @@ describe('Graph URN contracts & TripleGraphStore (Q51, Q52)', () => {
     }
   });
 
-  it('maintains adjacency indexes, validates strictEndpoints while preserving cross-graph links, and isolates true SCC cycles in topologicalSort', () => {
+  it('maintains adjacency indexes through removeNode and validates strictEndpoints while preserving cross-graph links', () => {
     const strictStore = new TripleGraphStore({ strictEndpoints: true });
     const reqUrn = formatGraphUrn({
       scope: 'project',
@@ -273,9 +269,9 @@ describe('Graph URN contracts & TripleGraphStore (Q51, Q52)', () => {
       },
     ]);
 
-    // Cross-graph link between existing nodes succeeds and resolves via resolveNode
+    // Cross-graph link between existing nodes succeeds and resolves via getNode
     strictStore.addEdge({ source: compUrn, relation: 'implements', target: reqUrn });
-    expect(strictStore.resolveNode(reqUrn)?.id).toBe(reqUrn);
+    expect(strictStore.getNode(reqUrn)?.id).toBe(reqUrn);
     expect(strictStore.getOutgoingEdges(compUrn)).toHaveLength(1);
     expect(strictStore.getIncomingEdges(reqUrn)).toHaveLength(1);
 
@@ -303,7 +299,6 @@ describe('Graph URN contracts & TripleGraphStore (Q51, Q52)', () => {
       /missing endpoint/i,
     );
 
-    // Tarjan SCC isolates ONLY true cycle members (excludes non-cyclic downstream node)
     const cycleStore = new TripleGraphStore();
     const u = formatGraphUrn({
       scope: 'design-system',
@@ -390,12 +385,6 @@ describe('Graph URN contracts & TripleGraphStore (Q51, Q52)', () => {
       { source: downstream, relation: 'depends_on', target: a },
       { source: selfLoop, relation: 'depends_on', target: selfLoop },
     ]);
-
-    const topo = cycleStore.topologicalSort('design-system');
-    expect(topo.ordered).toEqual([u]);
-    expect(topo.cycles).toEqual([a, b, selfLoop].sort((x, y) => x.localeCompare(y)));
-    expect(topo.cycles).not.toContain(downstream);
-    expect(topo.cycles).not.toContain(u);
 
     // Adjacency index cleans up properly on removeNode
     cycleStore.removeNode(a);

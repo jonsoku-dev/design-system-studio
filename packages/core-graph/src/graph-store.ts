@@ -35,23 +35,12 @@ export interface EdgeFilter {
   crossScopeOnly?: boolean;
 }
 
-export interface TopologicalSortResult {
-  ordered: GraphUrn[];
-  cycles: GraphUrn[];
-}
-
 export interface CrossGraphLineageResult {
   origin: GraphUrn;
   byScope: Record<GraphScope, GraphNode[]>;
   crossEdges: GraphEdge[];
   visitedUrns: GraphUrn[];
 }
-
-const DEPENDENCY_RELATIONS: ReadonlySet<EdgeRelation> = new Set([
-  'depends_on',
-  'derives_from',
-  'inherits_from',
-]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -189,10 +178,6 @@ export class TripleGraphStore {
     return this.bundleVersion;
   }
 
-  setBundleVersion(version: string): void {
-    this.bundleVersion = version;
-  }
-
   getScopeVersion(scope: GraphScope): string {
     return this.scopeVersions[scope];
   }
@@ -236,10 +221,6 @@ export class TripleGraphStore {
   }
 
   getNode(urn: GraphUrn): GraphNode | undefined {
-    return this.nodes.get(urn);
-  }
-
-  resolveNode(urn: GraphUrn): GraphNode | undefined {
     return this.nodes.get(urn);
   }
 
@@ -437,109 +418,6 @@ export class TripleGraphStore {
       out.push(edge);
     }
     return out.sort((a, b) => a.id.localeCompare(b.id));
-  }
-
-  topologicalSort(scope?: GraphScope): TopologicalSortResult {
-    const scopedNodes = this.listNodes(scope ? { scope } : undefined);
-    const nodeSet = new Set(scopedNodes.map((n) => n.id));
-    const inDegree = new Map<GraphUrn, number>();
-    const dependents = new Map<GraphUrn, GraphUrn[]>();
-    const selfLoops = new Set<GraphUrn>();
-
-    for (const node of scopedNodes) {
-      inDegree.set(node.id, 0);
-      dependents.set(node.id, []);
-    }
-
-    for (const edge of this.edges.values()) {
-      if (!DEPENDENCY_RELATIONS.has(edge.relation)) continue;
-      if (!nodeSet.has(edge.source) || !nodeSet.has(edge.target)) continue;
-      if (edge.source === edge.target) {
-        selfLoops.add(edge.source);
-        inDegree.set(edge.source, (inDegree.get(edge.source) ?? 0) + 1);
-        continue;
-      }
-      // If A depends_on B, B must come before A.
-      inDegree.set(edge.source, (inDegree.get(edge.source) ?? 0) + 1);
-      dependents.get(edge.target)?.push(edge.source);
-    }
-
-    for (const list of dependents.values()) {
-      list.sort((a, b) => a.localeCompare(b));
-    }
-
-    const ready: GraphUrn[] = [];
-    for (const [urn, deg] of inDegree.entries()) {
-      if (deg === 0) ready.push(urn);
-    }
-    ready.sort((a, b) => a.localeCompare(b));
-
-    const ordered: GraphUrn[] = [];
-    while (ready.length > 0) {
-      const current = ready.shift();
-      if (!current) break;
-      ordered.push(current);
-      const nextList = dependents.get(current) ?? [];
-      for (const next of nextList) {
-        const nextDeg = (inDegree.get(next) ?? 1) - 1;
-        inDegree.set(next, nextDeg);
-        if (nextDeg === 0) {
-          ready.push(next);
-          ready.sort((a, b) => a.localeCompare(b));
-        }
-      }
-    }
-
-    // Isolate true cycle members using Tarjan's Strongly Connected Components (SCC)
-    let indexCounter = 0;
-    const indices = new Map<GraphUrn, number>();
-    const lowLink = new Map<GraphUrn, number>();
-    const onStack = new Set<GraphUrn>();
-    const stack: GraphUrn[] = [];
-    const cycleMembers = new Set<GraphUrn>();
-
-    const strongConnect = (v: GraphUrn): void => {
-      indices.set(v, indexCounter);
-      lowLink.set(v, indexCounter);
-      indexCounter += 1;
-      stack.push(v);
-      onStack.add(v);
-
-      for (const w of dependents.get(v) ?? []) {
-        if (!indices.has(w)) {
-          strongConnect(w);
-          lowLink.set(v, Math.min(lowLink.get(v) ?? 0, lowLink.get(w) ?? 0));
-        } else if (onStack.has(w)) {
-          lowLink.set(v, Math.min(lowLink.get(v) ?? 0, indices.get(w) ?? 0));
-        }
-      }
-
-      if (lowLink.get(v) === indices.get(v)) {
-        const scc: GraphUrn[] = [];
-        while (stack.length > 0) {
-          const w = stack.pop()!;
-          onStack.delete(w);
-          scc.push(w);
-          if (w === v) break;
-        }
-        if (scc.length > 1) {
-          for (const member of scc) {
-            cycleMembers.add(member);
-          }
-        } else if (scc.length === 1 && selfLoops.has(scc[0]!)) {
-          cycleMembers.add(scc[0]!);
-        }
-      }
-    };
-
-    for (const node of scopedNodes) {
-      if (!indices.has(node.id)) {
-        strongConnect(node.id);
-      }
-    }
-
-    const cycles = [...cycleMembers].sort((a, b) => a.localeCompare(b));
-    return { ordered, cycles };
   }
 
   traceCrossGraphLineage(origin: GraphUrn, maxDepth = 8): CrossGraphLineageResult {

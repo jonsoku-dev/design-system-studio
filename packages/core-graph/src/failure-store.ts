@@ -600,10 +600,6 @@ export class FailureStore {
     return entry;
   }
 
-  getRecord(id: string): FailureRecordEntry | undefined {
-    return this.records.get(id);
-  }
-
   listRecords(filter?: {
     scope?: GraphScope;
     category?: FailureCategory;

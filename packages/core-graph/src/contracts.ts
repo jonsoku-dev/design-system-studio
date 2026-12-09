@@ -457,21 +457,6 @@ export type EvidenceKind =
   | 'manual-review'
   | 'graph-check';
 
-export interface VerificationEvidenceRecord {
-  id: string;
-  urn: GraphUrn;
-  targetUrns: GraphUrn[];
-  kind: EvidenceKind;
-  status: VerificationStatus;
-  command?: string;
-  summary: string;
-  artifactPaths?: string[];
-  recordedAt: string;
-  invalidatedAt?: string;
-  invalidatedBy?: GraphUrn[];
-  invalidationReason?: string;
-}
-
 export function createEdgeId(source: GraphUrn, relation: EdgeRelation, target: GraphUrn): string {
   return `${source}--${relation}-->${target}`;
 }

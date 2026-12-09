@@ -434,15 +434,6 @@ function mapImplementationToVerificationStatus(
   return 'unknown';
 }
 
-export function verifyInterviewBaseline(interviewDir: string): InterviewVerificationReport {
-  const graphPath = path.join(interviewDir, 'graph.json');
-  if (!existsSync(graphPath)) {
-    throw new Error(`Interview graph snapshot not found at ${graphPath}`);
-  }
-  const snapshot = parseInterviewGraphSnapshot(JSON.parse(readFileSync(graphPath, 'utf8')));
-  return verifyInterviewFiles(interviewDir, snapshot);
-}
-
 export function loadInterviewBaseline(
   interviewDir: string,
   options?: { repoRelativePrefix?: string },

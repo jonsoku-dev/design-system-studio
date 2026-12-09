@@ -2,11 +2,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  loadInterviewBaseline,
-  REQUIRED_INTERVIEW_FILES,
-  verifyInterviewBaseline,
-} from '@dss/core-graph';
+import { loadInterviewBaseline, REQUIRED_INTERVIEW_FILES } from '@dss/core-graph';
 import { describe, expect, it } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -14,7 +10,8 @@ const interviewDir = path.join(repoRoot, 'docs', 'interview');
 
 describe('Interview baseline verification and import (P03)', () => {
   it('verifies SHA-256 digests of all immutable docs/interview/* files and loads U0-U5, P01-P06, R1-R4, Q01-Q67', () => {
-    const report = verifyInterviewBaseline(interviewDir);
+    const baseline = loadInterviewBaseline(interviewDir);
+    const report = baseline.verification;
     expect(report.valid).toBe(true);
     expect(report.driftDetected).toBe(false);
     expect(report.mismatchedFiles).toEqual([]);
@@ -24,7 +21,6 @@ describe('Interview baseline verification and import (P03)', () => {
       expect(entry?.status).toBe('ok');
     }
 
-    const baseline = loadInterviewBaseline(interviewDir);
     expect(baseline.nodes).toHaveLength(83);
     expect(baseline.policies).toHaveLength(6);
     expect(baseline.decisions).toHaveLength(67);
@@ -50,7 +46,7 @@ describe('Interview baseline verification and import (P03)', () => {
       const round4Copy = path.join(tempDir, 'round-4.md');
       writeFileSync(round4Copy, '# tampered interview copy\n', 'utf8');
 
-      const report = verifyInterviewBaseline(tempDir);
+      const report = loadInterviewBaseline(tempDir).verification;
       expect(report.valid).toBe(false);
       expect(report.driftDetected).toBe(true);
       expect(report.mismatchedFiles).toEqual(['round-4.md']);
@@ -83,7 +79,7 @@ describe('Interview baseline verification and import (P03)', () => {
       );
       writeFileSync(graphJsonPath, JSON.stringify(parsed, null, 2), 'utf8');
 
-      const report = verifyInterviewBaseline(tempDir);
+      const report = loadInterviewBaseline(tempDir).verification;
       expect(report.valid).toBe(false);
       expect(report.driftDetected).toBe(true);
       expect(report.missingDigestFiles).toEqual(['round-4.md']);
@@ -129,7 +125,7 @@ describe('Interview baseline verification and import (P03)', () => {
       parsed.edges.push({ source: 'Q01', relation: 'see_also', target: 'GHOST_NODE' });
       writeFileSync(graphJsonPath, JSON.stringify(parsed, null, 2), 'utf8');
 
-      const report = verifyInterviewBaseline(tempDir);
+      const report = loadInterviewBaseline(tempDir).verification;
       expect(report.driftDetected).toBe(false);
       expect(report.danglingEdges).toHaveLength(1);
       expect(report.valid).toBe(false);
@@ -138,7 +134,7 @@ describe('Interview baseline verification and import (P03)', () => {
       parsed.files['../package.json'] =
         '0000000000000000000000000000000000000000000000000000000000000000';
       writeFileSync(graphJsonPath, JSON.stringify(parsed, null, 2), 'utf8');
-      expect(() => verifyInterviewBaseline(tempDir)).toThrow(
+      expect(() => loadInterviewBaseline(tempDir)).toThrow(
         /path traversal|Unsafe interview digest key/i,
       );
     } finally {

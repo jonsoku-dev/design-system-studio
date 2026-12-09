@@ -631,8 +631,8 @@ describe('SSOT Merge (Q28), Inheritance (Q25/Q46), and FailureStore (Q50/Q65)', 
     });
 
     expect(third.id).toBe('fail_0010');
-    expect(reloaded.getRecord(first.id)?.problem).toBe('Problem two');
-    expect(reloaded.getRecord(second.id)?.problem).toBe('Problem nine');
+    expect(reloaded.listRecords().find((r) => r.id === first.id)?.problem).toBe('Problem two');
+    expect(reloaded.listRecords().find((r) => r.id === second.id)?.problem).toBe('Problem nine');
     expect(reloaded.listRecords()).toHaveLength(3);
   });
 

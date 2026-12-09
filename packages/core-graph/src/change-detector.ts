@@ -116,23 +116,6 @@ export function captureFileSnapshot(
   return hashes;
 }
 
-export function captureGraphNodeFingerprints(store: TripleGraphStore): Record<string, string> {
-  const fingerprints: Record<string, string> = {};
-  for (const node of store.listNodes()) {
-    const payload = JSON.stringify({
-      title: node.title,
-      summary: node.summary,
-      status: node.status,
-      version: node.version,
-      sha256: node.sha256,
-      sourcePath: node.sourcePath,
-      metadata: node.metadata,
-    });
-    fingerprints[node.id] = hashContent(payload);
-  }
-  return fingerprints;
-}
-
 function isDocumentationPath(filePath: string): boolean {
   const lower = filePath.toLowerCase();
   return lower.endsWith('.md') || lower.endsWith('.mdx') || lower.startsWith('docs/');
