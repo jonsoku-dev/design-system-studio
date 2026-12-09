@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
 import {
   type DesignSystemDimensions,
   type DesignSystemSpec,
   type GraphUrn,
+  hashContent,
   type InheritedSystemRecord,
   isGraphUrn,
   isRecord,
@@ -112,7 +112,7 @@ function canonicalize(value: unknown): unknown {
 
 export function computeSpecChecksum(spec: DesignSystemSpec): string {
   const canonical = JSON.stringify(canonicalize(spec));
-  return createHash('sha256').update(canonical).digest('hex');
+  return hashContent(canonical);
 }
 
 function deriveCapabilities(

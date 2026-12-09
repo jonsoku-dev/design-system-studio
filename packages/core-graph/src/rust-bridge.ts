@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hashContent } from './change-detector.js';
 
 /**
  * Optional Native Rust Batch Accelerator Bridge (`native/dss-fast`)
@@ -738,7 +738,7 @@ export function batchHashDirectory(
     const buf = readFileSync(entry.fullPath);
     Object.defineProperty(files, entry.relPath, {
       value: {
-        sha256: createHash('sha256').update(buf).digest('hex'),
+        sha256: hashContent(buf),
         bytes: buf.length,
       },
       enumerable: true,

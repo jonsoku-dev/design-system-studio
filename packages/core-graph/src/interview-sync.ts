@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { hashContent } from './change-detector.js';
 import {
   createEdgeId,
   type EdgeRelation,
@@ -114,10 +114,6 @@ export interface InterviewBaseline {
   edges: GraphEdge[];
   danglingEdges: DanglingInterviewEdge[];
   idToUrn: Record<string, GraphUrn>;
-}
-
-export function sha256Text(content: string | Buffer): string {
-  return createHash('sha256').update(content).digest('hex');
 }
 
 export function parseInterviewGraphSnapshot(raw: unknown): InterviewGraphSnapshot {
@@ -257,7 +253,7 @@ export function verifyInterviewFiles(
       }
       continue;
     }
-    const actualSha256 = sha256Text(readFileSync(fullPath));
+    const actualSha256 = hashContent(readFileSync(fullPath));
     if (expectedSha256 === null) {
       results.push({
         file,
