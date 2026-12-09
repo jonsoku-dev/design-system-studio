@@ -2512,7 +2512,7 @@
         "summary": "Release/architecture artifact (docs/architecture/ARCHITECTURE.md)",
         "status": "verified",
         "sourcePath": "docs/architecture/ARCHITECTURE.md",
-        "sha256": "358ab34a1c55789d1f0525edf3fd3cfd657495a05912c8612b51f7342d46b65e",
+        "sha256": "d542a2ea4191f2c1904ea56cff4150ce0da133dd5e185783d74a603265dfa227",
         "tags": [
           "documentation",
           "m7"
@@ -3280,7 +3280,7 @@
         "summary": "Source module in @dss/core-graph",
         "status": "verified",
         "sourcePath": "packages/core-graph/src/contracts.ts",
-        "sha256": "e2ed8ccf7315d7a11032c7901e89ad68694710251d3a0586c701488cf2bbcade",
+        "sha256": "9661e53dfb4eb575072c2747eb42dbc7db27eddda95bfe3c940875dad1f03955",
         "tags": [
           "core-graph",
           "source-module"
@@ -4039,7 +4039,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/runtime-paths.ts",
-        "sha256": "07353bb6b39ddb4db544088176b707d4b1fbf350cfa2d9982f83e536c03cf346",
+        "sha256": "125c8e2aa8eb98996763418137636b3b342700523ac69d5c1a43ccf14e99942a",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4057,7 +4057,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/server.ts",
-        "sha256": "7b198b47de47801c8e3b81d250d3d407298048c7439b67ed6a284f5e6cd45754",
+        "sha256": "c2dc51f02f261f1953b008d8aa62faad85344e62d856aed336d72eb68e2d7dd0",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4184,7 +4184,7 @@
         "summary": "Source module in @dss/plugin-packager",
         "status": "verified",
         "sourcePath": "packages/plugin-packager/src/leak-scanner.ts",
-        "sha256": "e6d7125a4d1fabc9e267dcd3cbd840de79d0a945b9818ef19c6f8edc4107dba5",
+        "sha256": "907abddc72fbf30736556c3658c4214bd1cfc674b577f9829d1be3b7549f6c87",
         "tags": [
           "plugin-packager",
           "source-module"
@@ -4202,7 +4202,7 @@
         "summary": "Source module in @dss/plugin-packager",
         "status": "verified",
         "sourcePath": "packages/plugin-packager/src/packager.ts",
-        "sha256": "74994846b073a6331f6bdb93b78c4ffafe62058415976e85332235ab59d87442",
+        "sha256": "1311cf0397f594bb764c097606f9aa2724fb7b7d3a22236b18f5f86a56d22dc3",
         "tags": [
           "plugin-packager",
           "source-module"
@@ -4582,7 +4582,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/knowledge-loader.ts",
-        "sha256": "2a4a6fd559d548f5241f02149a1fdb71b13d87498ce43dc006e86287e4bd75d6",
+        "sha256": "53cdc11b9d82b980838369b47f76c9578ed019fbe2997b6a9bf4bcd8a718e01d",
         "tags": [
           "source-module",
           "studio-app"
@@ -4654,7 +4654,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/ui-client.ts",
-        "sha256": "3d2ad01b79f160ea9423c72a434f8fb3f712b86de7d745d21927c0513eeaf79a",
+        "sha256": "7cd9f53e4672d522ac7c84cc063c15c6560e7c92d875e158200a69d29c3df691",
         "tags": [
           "source-module",
           "studio-app"
@@ -4672,7 +4672,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/ui-html.ts",
-        "sha256": "4e4faf98a077dc2c112c9ccb7e9ba6f964e3c251b64a1c2218648f0d61652915",
+        "sha256": "1561ba607ae503a04cfc454468f848f66836b1a64498dc1f44e48a85ecb70539",
         "tags": [
           "source-module",
           "studio-app"
@@ -4726,7 +4726,7 @@
         "summary": "Synchronizes interview baseline, workspace modules, knowledge v1.0.0, project graph JSON, and coverage matrix.",
         "status": "verified",
         "sourcePath": "scripts/sync-project-graph.mjs",
-        "sha256": "55d2bef2ecaa7362d1bd3c8018fba0562a2399feb2fa11a38fbd8dc8304190ad",
+        "sha256": "686003779d5e1e7352723572e1e9569cc234343586b453f4bbb18785d7efa54d",
         "tags": [
           "graph-sync",
           "script"
@@ -4744,7 +4744,7 @@
         "summary": "Runs all automated end-to-end verification stages (including isolated upstream OSS source execution) and renders VERIFICATION_REPORT.md.",
         "status": "verified",
         "sourcePath": "scripts/verify-all.mjs",
-        "sha256": "547b838ed06f4bc85c76d8658a5745ac7e4aadd319bc0b1e8555eff093ead6b0",
+        "sha256": "e3ea512196a63f19b9e16bb177888fa21298a4f8db05137078c269d7f6a1cbd7",
         "tags": [
           "m7",
           "script"
@@ -4780,7 +4780,7 @@
         "summary": "Runs live headless Chrome CDP two-track runtime benchmarks, culture/typography/motion checks, browser improvement loop, and blind comparison.",
         "status": "verified",
         "sourcePath": "scripts/verify-render-eval.mjs",
-        "sha256": "b43bfb6c104f0383a2171108c1464b2ac3bab726639494caf165f9823e832807",
+        "sha256": "2c39e3844df54bb4a41aaecb881550c8ea885e483f85c5b700f87b7bab32f73f",
         "tags": [
           "m7",
           "script"
@@ -4798,7 +4798,7 @@
         "summary": "Compiles and executes real upstream MIT/Apache-2.0 OSS React components in an isolated temp sandbox under headless Chrome CDP with strict non-fallback reporting.",
         "status": "verified",
         "sourcePath": "scripts/verify-upstream-benchmarks.mjs",
-        "sha256": "c087affecee83a79f5c1476ac133c436281cb29628a6d2024913eb67cf92e927",
+        "sha256": "80a43f157c0053c8fdd04990876c1db8b73d1fe67d9724989f5fb730741148e3",
         "tags": [
           "m7",
           "script"
@@ -5481,6 +5481,24 @@
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/cli-and-runtime.test.ts",
         "sha256": "d40befc1394317b91d93a66ab33afdf9dcb961d680f23e7678e2b4da6ec1a1c0",
+        "tags": [
+          "mcp-server",
+          "vitest"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/doc-tool-count.test.ts@1.0.0",
+        "scope": "project",
+        "kind": "TestCase",
+        "slug": "packages/mcp-server/tests/doc-tool-count.test.ts",
+        "version": "1.0.0",
+        "title": "doc-tool-count.test.ts",
+        "summary": "Vitest test suite in @dss/mcp-server",
+        "status": "verified",
+        "sourcePath": "packages/mcp-server/tests/doc-tool-count.test.ts",
+        "sha256": "14b01cab0fc9b4c827c2c909c42e196746b209e9af44e2746eaa731b681878cf",
         "tags": [
           "mcp-server",
           "vitest"
@@ -15719,6 +15737,13 @@
       {
         "id": "urn:dss:project:TestCase:packages/mcp-server/tests/cli-and-runtime.test.ts@1.0.0--tests-->urn:dss:project:Module:packages/mcp-server@1.0.0",
         "source": "urn:dss:project:TestCase:packages/mcp-server/tests/cli-and-runtime.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:Module:packages/mcp-server@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/doc-tool-count.test.ts@1.0.0--tests-->urn:dss:project:Module:packages/mcp-server@1.0.0",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/doc-tool-count.test.ts@1.0.0",
         "relation": "tests",
         "target": "urn:dss:project:Module:packages/mcp-server@1.0.0",
         "createdAt": "2026-12-06"

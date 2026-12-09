@@ -14,6 +14,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { KNOWLEDGE_VERSION } from '../packages/core-graph/dist/index.js';
 import { extractZipArchive } from '../packages/plugin-packager/dist/index.js';
 import { archiveName, releaseDistDir, releaseVersion } from './release-info.mjs';
 
@@ -525,15 +526,23 @@ async function run() {
       'Missing cached Codex runtime/studio-server.mjs',
     );
     assert(
-      existsSync(path.join(cachedPluginRoot, 'runtime', 'knowledge', 'v1.0.0', 'catalog.json')),
-      'Missing cached Codex knowledge/v1.0.0/catalog.json',
+      existsSync(
+        path.join(
+          cachedPluginRoot,
+          'runtime',
+          'knowledge',
+          `v${KNOWLEDGE_VERSION}`,
+          'catalog.json',
+        ),
+      ),
+      `Missing cached Codex knowledge/v${KNOWLEDGE_VERSION}/catalog.json`,
     );
 
     report.sectionA_realHostRecognition.codex.verifiedChecks.push(
       'Isolated CODEX_HOME marketplace registration & plugin installation',
       'Codex host `codex plugin list --json` confirms installed=true, enabled=true',
       'Codex host `codex mcp list --json` recognizes stdio MCP server `design-system-studio`',
-      'Cached plugin directory inside isolated CODEX_HOME contains manifest, .mcp.json, all 5 skills, runtime bundles, and knowledge/v1.0.0',
+      `Cached plugin directory inside isolated CODEX_HOME contains manifest, .mcp.json, all 5 skills, runtime bundles, and knowledge/v${KNOWLEDGE_VERSION}`,
     );
     report.sectionA_realHostRecognition.codex.openGates.push(
       'Live paid LLM chat turn inside Claude Code / Codex invoking MCP tools interactively is intentionally not executed in automated CI to avoid paid API spend.',
@@ -783,7 +792,7 @@ async function run() {
         port: 0,
         workspaceRoot: emptyCwd,
         projectDir: isolatedStudioStateDir,
-        knowledgeDir: path.join(extDir, 'runtime', 'knowledge', 'v1.0.0'),
+        knowledgeDir: path.join(extDir, 'runtime', 'knowledge', `v${KNOWLEDGE_VERSION}`),
       });
       try {
         const res = await fetch(`${studioHandle.url}/api/state`);
@@ -831,7 +840,7 @@ async function run() {
       );
 
       const licRes = await claudeMcp.request('resources/read', {
-        uri: 'dss://knowledge/v1.0.0/licenses',
+        uri: `dss://knowledge/v${KNOWLEDGE_VERSION}/licenses`,
       });
       const licData = JSON.parse(licRes.contents[0].text);
       assert(

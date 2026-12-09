@@ -723,7 +723,7 @@ export const STUDIO_CLIENT_JS = String.raw`
     const matrixEl = $('benchmark-compare-table');
     const matrix = state.benchmarksFull && state.benchmarksFull.comparisons;
     if (!matrix || !Array.isArray(matrix.comparisons)) {
-      matrixEl.innerHTML = '<p class="small muted">Loading cross-library comparison matrix from knowledge/v1.0.0…</p>';
+      matrixEl.innerHTML = '<p class="small muted">Loading cross-library comparison matrix…</p>';
       return;
     }
     const entry = matrix.comparisons.find((c) => c.component === state.selectedCompareComponent) || matrix.comparisons[0];

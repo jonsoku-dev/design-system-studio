@@ -6,7 +6,7 @@ import {
   CustomBenchmarkRegistry,
   type LicenseInspectionResult,
 } from '@dss/benchmark-pipeline';
-import type { GraphDocument, KnowledgeCatalog } from '@dss/core-graph';
+import { type GraphDocument, KNOWLEDGE_VERSION, type KnowledgeCatalog } from '@dss/core-graph';
 import { createEmptyKnowledgeCatalog } from '@dss/design-intelligence';
 import type { LoadedKnowledgeBundle, RegisterBenchmarkInput } from './types.js';
 
@@ -25,7 +25,7 @@ function readJsonIfExists<T>(filePath: string, warnings: string[], label: string
 function resolveKnowledgeDir(workspaceRoot: string, explicitKnowledgeDir?: string): string | null {
   const candidates = [
     explicitKnowledgeDir ? path.resolve(explicitKnowledgeDir) : null,
-    path.resolve(workspaceRoot, 'knowledge', 'v1.0.0'),
+    path.resolve(workspaceRoot, 'knowledge', `v${KNOWLEDGE_VERSION}`),
     path.resolve(workspaceRoot, 'knowledge'),
   ].filter((item): item is string => Boolean(item));
 

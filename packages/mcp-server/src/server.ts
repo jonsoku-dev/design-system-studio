@@ -1,4 +1,4 @@
-import { getExplorerSummary } from '@dss/core-graph';
+import { getExplorerSummary, KNOWLEDGE_VERSION } from '@dss/core-graph';
 import { cleanupIsolatedTempSandbox } from './runtime-paths.js';
 import {
   type CreateRuntimeStateOptions,
@@ -50,15 +50,15 @@ export interface McpServerInstance {
 
 const RESOURCES: readonly McpResourceDescriptor[] = [
   {
-    uri: 'dss://knowledge/v1.0.0/catalog',
-    name: 'Benchmark Knowledge Catalog (v1.0.0)',
+    uri: `dss://knowledge/v${KNOWLEDGE_VERSION}/catalog`,
+    name: `Benchmark Knowledge Catalog (v${KNOWLEDGE_VERSION})`,
     description:
       'Versioned Design System Studio benchmark knowledge catalog (sources, patterns, anti-patterns).',
     mimeType: 'application/json',
   },
   {
-    uri: 'dss://knowledge/v1.0.0/licenses',
-    name: 'Benchmark License Registry (v1.0.0)',
+    uri: `dss://knowledge/v${KNOWLEDGE_VERSION}/licenses`,
+    name: `Benchmark License Registry (v${KNOWLEDGE_VERSION})`,
     description:
       'SPDX license classifications and redistribution guard rules for benchmarked UI libraries.',
     mimeType: 'application/json',
@@ -96,14 +96,14 @@ export function createMcpServer(options: CreateMcpServerOptions = {}): McpServer
   const listResources = (): McpResourceDescriptor[] => [...RESOURCES];
 
   const readResource = (uri: string): { uri: string; mimeType: string; text: string } => {
-    if (uri === 'dss://knowledge/v1.0.0/catalog') {
+    if (uri === `dss://knowledge/v${KNOWLEDGE_VERSION}/catalog`) {
       return {
         uri,
         mimeType: 'application/json',
         text: JSON.stringify(state.catalog, null, 2),
       };
     }
-    if (uri === 'dss://knowledge/v1.0.0/licenses') {
+    if (uri === `dss://knowledge/v${KNOWLEDGE_VERSION}/licenses`) {
       return {
         uri,
         mimeType: 'application/json',

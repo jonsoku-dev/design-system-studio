@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { KNOWLEDGE_VERSION } from '@dss/core-graph';
 import type { LeakScanResult, LeakViolation, ZipArchiveEntry } from './types.js';
 import { readZipEntries } from './zip-builder.js';
 
@@ -28,13 +29,11 @@ const TEXT_EXTENSIONS = new Set([
 
 const TEXT_BASENAMES = new Set(['LICENSE', 'VERSION', 'README', 'NOTICE']);
 
-const ALLOWED_LICENSE_METADATA_FILES = new Set([
-  'runtime/knowledge/v1.0.0/licenses.json',
-  'runtime/knowledge/v1.0.0/catalog.json',
-  'runtime/knowledge/v1.0.0/analyses.json',
-  'runtime/knowledge/v1.0.0/comparisons.json',
-  'runtime/knowledge/v1.0.0/knowledge-graph.json',
-]);
+const ALLOWED_LICENSE_METADATA_FILES = new Set(
+  ['licenses', 'catalog', 'analyses', 'comparisons', 'knowledge-graph'].map(
+    (name) => `runtime/knowledge/v${KNOWLEDGE_VERSION}/${name}.json`,
+  ),
+);
 
 const FORBIDDEN_PATH_RULES: ReadonlyArray<{ ruleId: string; regex: RegExp; detail: string }> = [
   {
@@ -140,7 +139,7 @@ function verifyRestrictedLicenseBoundary(
   text: string,
   violations: LeakViolation[],
 ): boolean {
-  if (archivePath !== 'runtime/knowledge/v1.0.0/licenses.json') {
+  if (archivePath !== `runtime/knowledge/v${KNOWLEDGE_VERSION}/licenses.json`) {
     return false;
   }
   try {

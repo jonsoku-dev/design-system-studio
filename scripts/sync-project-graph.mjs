@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   formatGraphUrn,
   hashContent,
+  KNOWLEDGE_VERSION,
   loadInterviewBaseline,
   parseGuardedDocument,
   renderGuardedBlock,
@@ -16,7 +17,7 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const interviewDir = path.join(rootDir, 'docs', 'interview');
 const packagesDir = path.join(rootDir, 'packages');
 const benchmarksDocsDir = path.join(rootDir, 'docs', 'benchmarks');
-const knowledgeDir = path.join(rootDir, 'knowledge', 'v1.0.0');
+const knowledgeDir = path.join(rootDir, 'knowledge', `v${KNOWLEDGE_VERSION}`);
 const graphOutputPath = path.join(rootDir, 'graph', 'project-graph.json');
 const coverageOutputPath = path.join(rootDir, 'docs', 'coverage', 'COVERAGE_MATRIX.md');
 const isCheckMode = process.argv.includes('--check');
@@ -328,9 +329,9 @@ const DECISION_COVERAGE_OVERRIDES = {
       'packages/benchmark-pipeline/tests/runtime-benchmark.test.ts',
     ],
     evidence: [
-      'knowledge/v1.0.0/catalog.json',
-      'knowledge/v1.0.0/knowledge-graph.json',
-      'knowledge/v1.0.0/runtime-benchmarks.json',
+      `knowledge/v${KNOWLEDGE_VERSION}/catalog.json`,
+      `knowledge/v${KNOWLEDGE_VERSION}/knowledge-graph.json`,
+      `knowledge/v${KNOWLEDGE_VERSION}/runtime-benchmarks.json`,
       'docs/release/current/VERIFICATION_REPORT.md',
     ],
     evidenceSuites: ['M2', 'M7'],
@@ -423,8 +424,8 @@ const DECISION_COVERAGE_OVERRIDES = {
       'packages/plugin-packager/tests/packager.test.ts',
     ],
     evidence: [
-      'knowledge/v1.0.0/comparisons.json',
-      'knowledge/v1.0.0/runtime-benchmarks.json',
+      `knowledge/v${KNOWLEDGE_VERSION}/comparisons.json`,
+      `knowledge/v${KNOWLEDGE_VERSION}/runtime-benchmarks.json`,
       'docs/release/current/VERIFICATION_REPORT.md',
       'graph/project-graph.json',
     ],
@@ -501,7 +502,7 @@ const DECISION_COVERAGE_OVERRIDES = {
       'packages/mcp-server/tests/tools-coverage.test.ts',
     ],
     evidence: [
-      'knowledge/v1.0.0/catalog.json',
+      `knowledge/v${KNOWLEDGE_VERSION}/catalog.json`,
       'graph/project-graph.json',
       'docs/release/current/VERIFICATION_REPORT.md',
     ],
@@ -936,7 +937,10 @@ const DECISION_COVERAGE_OVERRIDES = {
       'docs/coverage/COVERAGE_MATRIX.md',
     ],
     tests: ['packages/benchmark-pipeline/tests/downloader-and-license.test.ts'],
-    evidence: ['knowledge/v1.0.0/licenses.json', 'knowledge/v1.0.0/catalog.json'],
+    evidence: [
+      `knowledge/v${KNOWLEDGE_VERSION}/licenses.json`,
+      `knowledge/v${KNOWLEDGE_VERSION}/catalog.json`,
+    ],
     evidenceSuites: ['M2'],
     gap: '7 permitted OSS benchmark repos and 2 restricted proprietary reference pointers verified with license & scope checks in M2.',
   },
@@ -961,8 +965,8 @@ const DECISION_COVERAGE_OVERRIDES = {
       'packages/benchmark-pipeline/tests/runtime-benchmark.test.ts',
     ],
     evidence: [
-      'knowledge/v1.0.0/analyses.json',
-      'knowledge/v1.0.0/runtime-benchmarks.json',
+      `knowledge/v${KNOWLEDGE_VERSION}/analyses.json`,
+      `knowledge/v${KNOWLEDGE_VERSION}/runtime-benchmarks.json`,
       'docs/release/current/VERIFICATION_REPORT.md',
     ],
     evidenceSuites: ['M2', 'M7'],
@@ -978,7 +982,7 @@ const DECISION_COVERAGE_OVERRIDES = {
       'docs/coverage/COVERAGE_MATRIX.md',
     ],
     tests: ['packages/benchmark-pipeline/tests/analyzer-and-cross-compare.test.ts'],
-    evidence: ['knowledge/v1.0.0/comparisons.json'],
+    evidence: [`knowledge/v${KNOWLEDGE_VERSION}/comparisons.json`],
     evidenceSuites: ['M2'],
     gap: 'Cross-library comparison across 10 core components with purpose-based strengths and constraints verified in M2.',
   },
@@ -1000,12 +1004,12 @@ const DECISION_COVERAGE_OVERRIDES = {
       'packages/benchmark-pipeline/tests/publisher-privacy-and-updates.test.ts',
     ],
     evidence: [
-      'knowledge/v1.0.0/catalog.json',
-      'knowledge/v1.0.0/knowledge-graph.json',
+      `knowledge/v${KNOWLEDGE_VERSION}/catalog.json`,
+      `knowledge/v${KNOWLEDGE_VERSION}/knowledge-graph.json`,
       'graph/project-graph.json',
     ],
     evidenceSuites: ['M1', 'M2'],
-    gap: 'Structured KnowledgeGraph v1.0.0 (sources, patterns, anti-patterns, decisions, evidence) and human-readable benchmark docs verified in M1/M2.',
+    gap: `Structured KnowledgeGraph v${KNOWLEDGE_VERSION} (sources, patterns, anti-patterns, decisions, evidence) and human-readable benchmark docs verified in M1/M2.`,
   },
   Q44: {
     status: 'verified',
@@ -1024,7 +1028,10 @@ const DECISION_COVERAGE_OVERRIDES = {
       'packages/benchmark-pipeline/tests/downloader-and-license.test.ts',
       'packages/benchmark-pipeline/tests/publisher-privacy-and-updates.test.ts',
     ],
-    evidence: ['knowledge/v1.0.0/licenses.json', 'knowledge/v1.0.0/catalog.json'],
+    evidence: [
+      `knowledge/v${KNOWLEDGE_VERSION}/licenses.json`,
+      `knowledge/v${KNOWLEDGE_VERSION}/catalog.json`,
+    ],
     evidenceSuites: ['M2'],
     gap: '.benchmark-workspace/ isolation, clean-room versioned knowledge export, and leak scanner verified in M2.',
   },
@@ -1156,9 +1163,9 @@ const DECISION_COVERAGE_OVERRIDES = {
       'packages/core-graph/tests/contracts-and-store.test.ts',
       'packages/benchmark-pipeline/tests/publisher-privacy-and-updates.test.ts',
     ],
-    evidence: ['graph/project-graph.json', 'knowledge/v1.0.0/knowledge-graph.json'],
+    evidence: ['graph/project-graph.json', `knowledge/v${KNOWLEDGE_VERSION}/knowledge-graph.json`],
     evidenceSuites: ['M1', 'M2'],
-    gap: 'Triple-graph URN architecture linking Project, Knowledge v1.0.0, and DesignSystem graphs verified in M1/M2.',
+    gap: `Triple-graph URN architecture linking Project, Knowledge v${KNOWLEDGE_VERSION}, and DesignSystem graphs verified in M1/M2.`,
   },
   Q52: {
     status: 'verified',
@@ -1746,7 +1753,7 @@ function buildProjectGraphAndCoverage() {
   const knowledgeDigests = {};
   for (const file of knowledgeFiles) {
     const rel = relPosix(file);
-    const isDynamicRuntimeBench = rel === 'knowledge/v1.0.0/runtime-benchmarks.json';
+    const isDynamicRuntimeBench = rel === `knowledge/v${KNOWLEDGE_VERSION}/runtime-benchmarks.json`;
     const sha256 = isDynamicRuntimeBench ? undefined : hashContent(readFileSync(file));
     if (sha256) {
       knowledgeDigests[path.basename(file)] = sha256;
@@ -1770,7 +1777,7 @@ function buildProjectGraphAndCoverage() {
       status: 'verified',
       sourcePath: rel,
       ...(sha256 ? { sha256 } : {}),
-      tags: ['knowledge-artifact', 'v1.0.0', isDynamicRuntimeBench ? 'm7' : 'm2'],
+      tags: ['knowledge-artifact', `v${KNOWLEDGE_VERSION}`, isDynamicRuntimeBench ? 'm7' : 'm2'],
       createdAt: interviewDate,
       updatedAt: interviewDate,
     });
@@ -1798,7 +1805,9 @@ function buildProjectGraphAndCoverage() {
       sourceDigests: knowledgeDigests,
     });
 
-    const knowledgeGraphArtifactUrn = filePathToUrn.get('knowledge/v1.0.0/knowledge-graph.json');
+    const knowledgeGraphArtifactUrn = filePathToUrn.get(
+      `knowledge/v${KNOWLEDGE_VERSION}/knowledge-graph.json`,
+    );
     if (knowledgeGraphArtifactUrn) {
       for (const sourceNode of store.listNodes({ scope: 'knowledge', kind: 'BenchmarkSource' })) {
         store.addEdge({
@@ -1884,8 +1893,7 @@ function buildProjectGraphAndCoverage() {
     slug: syncScriptRel,
     version: '1.0.0',
     title: 'sync-project-graph.mjs',
-    summary:
-      'Synchronizes interview baseline, workspace modules, knowledge v1.0.0, project graph JSON, and coverage matrix.',
+    summary: `Synchronizes interview baseline, workspace modules, knowledge v${KNOWLEDGE_VERSION}, project graph JSON, and coverage matrix.`,
     status: 'verified',
     sourcePath: syncScriptRel,
     sha256: hashContent(readFileSync(path.join(rootDir, syncScriptRel))),
@@ -2085,9 +2093,8 @@ function buildProjectGraphAndCoverage() {
       kind: 'VerificationEvidence',
       slug: 'm2-benchmark-pipeline-suite',
       version: '1.0.0',
-      title: 'M2 Benchmark Pipeline & Knowledge v1.0.0 Verification Evidence',
-      summary:
-        'Verified via @dss/benchmark-pipeline Vitest suites, published knowledge/v1.0.0/* artifacts, and leak-free docs/benchmarks/* reports.',
+      title: `M2 Benchmark Pipeline & Knowledge v${KNOWLEDGE_VERSION} Verification Evidence`,
+      summary: `Verified via @dss/benchmark-pipeline Vitest suites, published knowledge/v${KNOWLEDGE_VERSION}/* artifacts, and leak-free docs/benchmarks/* reports.`,
       status: 'verified',
       sourcePath: 'packages/benchmark-pipeline/tests/analyzer-and-cross-compare.test.ts',
       tags: ['evidence', 'm2'],
@@ -2312,7 +2319,7 @@ function buildProjectGraphAndCoverage() {
     `| Decisions (Q01-Q67) | ${baseline.decisions.length} total (\`${counts.verified}\` verified, \`${counts.partial}\` partial, \`${counts.planned}\` planned) |`,
     `| Workspace Packages | ${workspacePackages.length} (\`${verifiedPkgCount}\` verified M1–M7, \`${workspacePackages.length - verifiedPkgCount}\` planned) |`,
     `| Optional Native Accelerator | \`native/dss-fast\` (\`packages/core-graph/src/rust-bridge.ts\`, \`docs/architecture/RUST_ACCELERATION.md\`; zero-crate Rust with transparent pure-JS fallback) |`,
-    `| Published Knowledge & Benchmark Artifacts | ${knowledgeFiles.length} knowledge JSON files (\`knowledge/v1.0.0/*\`), ${benchmarkDocFiles.length} benchmark docs (\`docs/benchmarks/*\`) |`,
+    `| Published Knowledge & Benchmark Artifacts | ${knowledgeFiles.length} knowledge JSON files (\`knowledge/v${KNOWLEDGE_VERSION}/*\`), ${benchmarkDocFiles.length} benchmark docs (\`docs/benchmarks/*\`) |`,
     `| Project Graph Nodes / Edges | ${projectNodesCount} nodes / ${projectEdgesCount} edges |`,
     `| Knowledge Graph Nodes / Edges | ${knowledgeNodesCount} nodes / ${knowledgeEdgesCount} edges |`,
     `| Cross-Scope Links (Project ↔ Knowledge) | ${crossScopeEdgesCount} edges |`,

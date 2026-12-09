@@ -1,3 +1,4 @@
+import { KNOWLEDGE_VERSION } from '@dss/core-graph';
 import { STUDIO_CLIENT_JS } from './ui-client.js';
 
 export function renderStudioHtml(options?: { sessionToken?: string }): string {
@@ -697,7 +698,7 @@ export function renderStudioHtml(options?: { sessionToken?: string }): string {
         <!-- 5. Benchmarks & Knowledge -->
         <section data-tab-panel="benchmarks" hidden>
           <div class="panel">
-            <div class="panel-head"><h2>Benchmark Knowledge Catalog (knowledge/v1.0.0)</h2></div>
+            <div class="panel-head"><h2>Benchmark Knowledge Catalog (knowledge/v${KNOWLEDGE_VERSION})</h2></div>
             <div id="benchmarks-summary-bar" class="stats-row"></div>
             <div id="benchmark-sources-grid" class="sources-grid"></div>
           </div>

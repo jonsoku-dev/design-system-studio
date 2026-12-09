@@ -113,6 +113,8 @@ node packages/benchmark-pipeline/dist/bin.js update --from 1.0.0 \
 
 The command prints the next version, the libraries that changed, the conflicts with the published knowledge and the patterns that need a new review. It changes no files. Add `--write` to write `knowledge/v<next version>/` and update `docs/benchmarks/`. Only the patterns of changed libraries are marked for review. Knowledge from a library whose licence no longer allows redistribution is removed. The leak scan of `run` checks the files before and after they are written. The command never changes a version folder that already exists.
 
+The plugin keeps reading the version in `KNOWLEDGE_VERSION` in `packages/core-graph/src/contracts.ts`. To ship the new folder, change that constant, then run `pnpm run build` and `pnpm run graph:sync`.
+
 ## Release
 
 This part is for maintainers. Run it on `main` with no uncommitted changes.

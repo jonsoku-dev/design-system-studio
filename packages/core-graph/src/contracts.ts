@@ -1,3 +1,7 @@
+// The knowledge version the plugin ships and reads. `benchmark update --write` publishes newer
+// folders, and they ship once this changes.
+export const KNOWLEDGE_VERSION = '1.0.0';
+
 export const GRAPH_SCOPES = ['project', 'knowledge', 'design-system'] as const;
 export type GraphScope = (typeof GRAPH_SCOPES)[number];
 

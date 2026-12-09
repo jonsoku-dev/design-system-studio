@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { KNOWLEDGE_VERSION } from '../packages/core-graph/dist/index.js';
 import { startStudioServer } from '../packages/studio-app/dist/index.js';
 import { CdpClient, CHROME_PATH, launchChrome } from './chrome.mjs';
 
@@ -117,7 +118,7 @@ async function run() {
       port: 0,
       workspaceRoot: rootDir,
       projectDir,
-      knowledgeDir: path.join(rootDir, 'knowledge', 'v1.0.0'),
+      knowledgeDir: path.join(rootDir, 'knowledge', `v${KNOWLEDGE_VERSION}`),
     });
 
     chrome = await launchChrome(chromeProfileDir);

@@ -12,6 +12,7 @@ import {
   renderRuntimeBenchmarksMarkdown,
   scanKnowledgeForLeaks,
 } from '../packages/benchmark-pipeline/dist/index.js';
+import { KNOWLEDGE_VERSION } from '../packages/core-graph/dist/index.js';
 import {
   ANTI_SLOP_CHECKS,
   auditAntiSlop,
@@ -32,7 +33,12 @@ import { CdpClient, launchChrome } from './chrome.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VISUAL_DIR = path.join(rootDir, 'docs', 'release', 'current', 'visual-evidence');
-const RUNTIME_JSON_PATH = path.join(rootDir, 'knowledge', 'v1.0.0', 'runtime-benchmarks.json');
+const RUNTIME_JSON_PATH = path.join(
+  rootDir,
+  'knowledge',
+  `v${KNOWLEDGE_VERSION}`,
+  'runtime-benchmarks.json',
+);
 const RUNTIME_MD_PATH = path.join(rootDir, 'docs', 'benchmarks', 'RUNTIME_BENCHMARKS.md');
 
 function parseArgs(argv) {
@@ -818,7 +824,7 @@ async function run() {
     await cdp.send('Runtime.enable');
 
     console.log('[render-eval] Suite 1: Q06/Q41 OSS Pattern Runtime Benchmark...');
-    const catalogPath = path.join(rootDir, 'knowledge', 'v1.0.0', 'catalog.json');
+    const catalogPath = path.join(rootDir, 'knowledge', `v${KNOWLEDGE_VERSION}`, 'catalog.json');
     const catalog = existsSync(catalogPath)
       ? JSON.parse(readFileSync(catalogPath, 'utf8'))
       : undefined;
@@ -992,7 +998,7 @@ async function run() {
 
     const leakScan = scanKnowledgeForLeaks({
       documents: {
-        'knowledge/v1.0.0/runtime-benchmarks.json': runtimeJsonText,
+        [`knowledge/v${KNOWLEDGE_VERSION}/runtime-benchmarks.json`]: runtimeJsonText,
         'docs/benchmarks/RUNTIME_BENCHMARKS.md': runtimeMdText,
       },
     });

@@ -26,8 +26,18 @@ import {
 import { CdpClient, launchChrome } from './chrome.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const LICENSES_JSON_PATH = path.join(rootDir, 'knowledge', 'v1.0.0', 'licenses.json');
-const RUNTIME_JSON_PATH = path.join(rootDir, 'knowledge', 'v1.0.0', 'runtime-benchmarks.json');
+const LICENSES_JSON_PATH = path.join(
+  rootDir,
+  'knowledge',
+  `v${KNOWLEDGE_VERSION}`,
+  'licenses.json',
+);
+const RUNTIME_JSON_PATH = path.join(
+  rootDir,
+  'knowledge',
+  `v${KNOWLEDGE_VERSION}`,
+  'runtime-benchmarks.json',
+);
 const RUNTIME_MD_PATH = path.join(rootDir, 'docs', 'benchmarks', 'RUNTIME_BENCHMARKS.md');
 const PERMITTED_SPDX = new Set(['MIT', 'Apache-2.0']);
 const RESTRICTED_IDS = new Set(['toss-tds', 'line-design-system']);
@@ -929,6 +939,7 @@ import ${pAstryxCss};
 import { Button } from ${pBtn};
 import { Dialog, DialogHeader } from ${pDialog};
 import { TabList, Tab } from ${pTabs};
+import { KNOWLEDGE_VERSION } from '../packages/core-graph/dist/index.js';
 
 function App() {
   const [open, setOpen] = React.useState(false);
@@ -1911,7 +1922,7 @@ async function run() {
 
       const fullLeakScan = scanKnowledgeForLeaks({
         documents: {
-          'knowledge/v1.0.0/runtime-benchmarks.json': mergedJsonText,
+          [`knowledge/v${KNOWLEDGE_VERSION}/runtime-benchmarks.json`]: mergedJsonText,
           'docs/benchmarks/RUNTIME_BENCHMARKS.md': mergedMdText,
         },
       });
@@ -1926,7 +1937,7 @@ async function run() {
       writeFileSync(RUNTIME_JSON_PATH, mergedJsonText, 'utf8');
       writeFileSync(RUNTIME_MD_PATH, mergedMdText, 'utf8');
       console.log(
-        `[upstream-bench] Updated knowledge/v1.0.0/runtime-benchmarks.json and docs/benchmarks/RUNTIME_BENCHMARKS.md (leakScan.clean=true).`,
+        `[upstream-bench] Updated knowledge/v${KNOWLEDGE_VERSION}/runtime-benchmarks.json and docs/benchmarks/RUNTIME_BENCHMARKS.md (leakScan.clean=true).`,
       );
     }
 

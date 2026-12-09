@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { KNOWLEDGE_VERSION } from '../packages/core-graph/dist/index.js';
 import { releaseDistDir, releaseDocsDir, releaseVersion } from './release-info.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -204,7 +205,7 @@ function renderVerificationReport({
     '',
     `- Deterministic ZIP settings: sorted POSIX paths, fixed timestamp \`${manifest.reproducibility.deterministicTimestamp}\`, normalized Unix permissions (\`0644\`/\`0755\`), 0 macOS resource forks, 0 external runtime npm dependencies.`,
     '- Leak scanner inspected raw `.zip` bytes and confirmed zero occurrences of `.benchmark-workspace/<repo>`, raw OSS library clones, `docs/interview/*`, absolute local user-directory paths (macOS/Linux/Windows home prefixes), credentials, `.audit/`, `decisions.tsv`, verification screenshots, or copied restricted Toss TDS / LINE code/assets.',
-    `- **Zero Upstream Source Code in Release Archives**: Both \`dist/releases/v${releaseVersion}/*.zip\` archives contain ZERO upstream OSS source code or temporary React \`node_modules/\` — only clean metadata and summarized two-track benchmark metrics inside \`runtime/knowledge/v1.0.0/runtime-benchmarks.json\`.`,
+    `- **Zero Upstream Source Code in Release Archives**: Both \`dist/releases/v${releaseVersion}/*.zip\` archives contain ZERO upstream OSS source code or temporary React \`node_modules/\` — only clean metadata and summarized two-track benchmark metrics inside \`runtime/knowledge/v${KNOWLEDGE_VERSION}/runtime-benchmarks.json\`.`,
     '',
     '---',
     '',
@@ -224,7 +225,7 @@ function renderVerificationReport({
     '| --- | ---: | --- |',
     codexHostRows,
     '',
-    `- **Codex Cache Inspection**: Verified \`<tmp>/codex-home/plugins/cache/design-system-studio-local/design-system-studio/${releaseVersion}/\` contains \`.codex-plugin/plugin.json\`, \`.mcp.json\`, all 5 skills (\`design-system-studio\`, \`ds-create\`, \`ds-audit\`, \`ds-graph\`, \`ds-improve\`), \`runtime/{mcp-server.mjs,cli.mjs,studio-server.mjs}\`, and \`runtime/knowledge/v1.0.0/catalog.json\`.`,
+    `- **Codex Cache Inspection**: Verified \`<tmp>/codex-home/plugins/cache/design-system-studio-local/design-system-studio/${releaseVersion}/\` contains \`.codex-plugin/plugin.json\`, \`.mcp.json\`, all 5 skills (\`design-system-studio\`, \`ds-create\`, \`ds-audit\`, \`ds-graph\`, \`ds-improve\`), \`runtime/{mcp-server.mjs,cli.mjs,studio-server.mjs}\`, and \`runtime/knowledge/v${KNOWLEDGE_VERSION}/catalog.json\`.`,
     '- **Honest Host Scope Note**: Claude Code host `claude mcp list` actively spawned and connected to `runtime/mcp-server.mjs` (`Connected`). Codex host `codex plugin list --json` and `codex mcp list --json` confirmed the installed/enabled plugin and registered stdio MCP server config. Live paid LLM chat turns invoking MCP tools inside Claude Code / Codex are NOT executed in CI to avoid paid API spend (tracked below in Section 6).',
     '',
     '### Section B — Standalone Extracted Node Bundle Proof',
@@ -268,7 +269,7 @@ function renderVerificationReport({
     '',
     `| Suite | Scope | Verified Metrics & Evidence | Status |`,
     `| --- | --- | --- | --- |`,
-    `| 1a. Real Upstream OSS Source Execution | Q06, Q41 | **${upBench.verifiedExecutedCount}/${upBench.attemptedCount}** permitted MIT/Apache-2.0 OSS libraries compiled & executed directly from upstream source in isolated temp Chrome CDP (mode=\`${upBench.sourceMode}\`); **${upBench.unverifiedCount}/${upBench.attemptedCount}** ${upBench.unverifiedCount === 0 ? 'unverified' : `explicitly marked \`unverified-upstream-build\` (\`executed: false\`)${unverifiedDetail}`}; **${upBench.restrictedUnexecutedCount}** restricted proprietary references (\`toss-tds\`, \`line-design-system\`) recorded as \`restricted-reference-unexecuted\` (\`redistributable: false\`, \`executed: false\`, 0 copied assets). Outputs: \`knowledge/v1.0.0/runtime-benchmarks.json\`, [RUNTIME_BENCHMARKS.md](../../benchmarks/RUNTIME_BENCHMARKS.md). | PASS |`,
+    `| 1a. Real Upstream OSS Source Execution | Q06, Q41 | **${upBench.verifiedExecutedCount}/${upBench.attemptedCount}** permitted MIT/Apache-2.0 OSS libraries compiled & executed directly from upstream source in isolated temp Chrome CDP (mode=\`${upBench.sourceMode}\`); **${upBench.unverifiedCount}/${upBench.attemptedCount}** ${upBench.unverifiedCount === 0 ? 'unverified' : `explicitly marked \`unverified-upstream-build\` (\`executed: false\`)${unverifiedDetail}`}; **${upBench.restrictedUnexecutedCount}** restricted proprietary references (\`toss-tds\`, \`line-design-system\`) recorded as \`restricted-reference-unexecuted\` (\`redistributable: false\`, \`executed: false\`, 0 copied assets). Outputs: \`knowledge/v${KNOWLEDGE_VERSION}/runtime-benchmarks.json\`, [RUNTIME_BENCHMARKS.md](../../benchmarks/RUNTIME_BENCHMARKS.md). | PASS |`,
     `| 1b. Clean-Room Control Specimens | Q06, Q41 | **${rtBench.specimenCount}/${rtBench.specimenCount}** Studio-authored clean-room behavioral HTML control specimens (\`evidenceType: clean-room-reconstructed-specimen\`, non-upstream control) PASS (avg DOM=${rtBench.summary.avgDomNodes}, avg frame=${rtBench.summary.avgFrameMs}ms, min contrast=${rtBench.summary.minContrastAcrossAll}:1, keyboard=${rtBench.summary.keyboardPassCount}/7, reduced-motion=${rtBench.summary.reducedMotionPassCount}/7, zero-overflow=${rtBench.summary.zeroOverflowCount}/7, leak-clean=\`${rtBench.leakScanClean}\`). | PASS |`,
     `| 2. Culture & Typography | Q35, Q36 | ${cultureSuite.locales.length} locales (\`${cultureSuite.locales.map((l) => l.locale).join('`, `')}\`) rendered & probed at Desktop \`1440x900\` + Mobile \`390x844\` (0px overflow, WCAG AA contrast, tabular-nums, heading/body hierarchy) with 6 PNG captures. | PASS |`,
     `| 3. Studio Motion & FPS | Q38 | Playback speeds \`2.0x=${motionSuite.durationsMs['2.0x']}ms\`, \`1.0x=${motionSuite.durationsMs['1.0x']}ms\`, \`0.5x=${motionSuite.durationsMs['0.5x']}ms\`, \`0.25x=${motionSuite.durationsMs['0.25x']}ms\`, reduced-motion \`${motionSuite.reducedMotionDurationMs}ms\`, compositor-only \`${motionSuite.transitionProperty}\`, mobile overflow \`${motionSuite.studioMobileOverflowPx}px\`. | PASS |`,

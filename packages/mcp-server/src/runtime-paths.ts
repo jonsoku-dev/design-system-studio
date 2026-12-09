@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { KNOWLEDGE_VERSION } from '@dss/core-graph';
 
 interface StudioStartOptions {
   host?: string;
@@ -114,7 +115,9 @@ function findKnowledgeDir(candidates: string[]): string {
       return resolved;
     }
   }
-  return path.resolve(candidates[0] ?? path.join(process.cwd(), 'knowledge', 'v1.0.0'));
+  return path.resolve(
+    candidates[0] ?? path.join(process.cwd(), 'knowledge', `v${KNOWLEDGE_VERSION}`),
+  );
 }
 
 const OWNED_TEMP_SANDBOXES = new Set<string>();
@@ -238,10 +241,10 @@ export function resolveRuntimePaths(
   if (options.knowledgeDir) knowledgeCandidates.push(options.knowledgeDir);
   if (env['DSS_KNOWLEDGE_DIR']) knowledgeCandidates.push(env['DSS_KNOWLEDGE_DIR']);
   knowledgeCandidates.push(
-    path.join(runtimeDir, 'knowledge', 'v1.0.0'),
-    path.join(runtimeDir, '..', 'knowledge', 'v1.0.0'),
-    path.join(workspaceRoot, 'knowledge', 'v1.0.0'),
-    path.join(cwd, 'knowledge', 'v1.0.0'),
+    path.join(runtimeDir, 'knowledge', `v${KNOWLEDGE_VERSION}`),
+    path.join(runtimeDir, '..', 'knowledge', `v${KNOWLEDGE_VERSION}`),
+    path.join(workspaceRoot, 'knowledge', `v${KNOWLEDGE_VERSION}`),
+    path.join(cwd, 'knowledge', `v${KNOWLEDGE_VERSION}`),
   );
 
   const knowledgeDir = findKnowledgeDir(knowledgeCandidates);
