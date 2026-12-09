@@ -190,17 +190,6 @@ export function createCommonSpecEnvelope(
   return envelope;
 }
 
-export function describeCommonSpecCapabilities(
-  envelope: CommonSpecEnvelope,
-): CommonSpecCapabilityDescriptor {
-  return {
-    ...envelope.capabilityDescriptor,
-    capabilities: [...envelope.capabilityDescriptor.capabilities],
-    supportedPlatforms: [...envelope.capabilityDescriptor.supportedPlatforms],
-    extensions: [...envelope.capabilityDescriptor.extensions],
-  };
-}
-
 export function validateCommonSpecEnvelope(raw: unknown): CommonSpecValidationResult {
   const errors: CommonSpecValidationIssue[] = [];
   const warnings: CommonSpecValidationIssue[] = [];

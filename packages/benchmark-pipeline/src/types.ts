@@ -94,8 +94,6 @@ export interface RestrictedReferenceTarget {
   readonly visibility: KnowledgeVisibility;
 }
 
-export type BenchmarkTarget = OssRepoBenchmarkTarget | RestrictedReferenceTarget;
-
 export type CloneStrategy = 'depth-1' | 'depth-1-blobless' | 'existing';
 
 export interface WorkspaceManifestEntry {

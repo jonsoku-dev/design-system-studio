@@ -4,7 +4,6 @@ import {
   CommonSpecDiscoveryIndex,
   CommonSpecValidationError,
   createCommonSpecEnvelope,
-  describeCommonSpecCapabilities,
   ExtensionConflictError,
   ExtensionExecutionError,
   ExtensionRegistry,
@@ -136,8 +135,7 @@ describe('Common Spec v1 (Q9) & Standalone Operation', () => {
     expect(validation.checksumMatches).toBe(true);
     expect(validation.errors).toHaveLength(0);
 
-    const descriptor = describeCommonSpecCapabilities(envelope);
-    expect(descriptor.figmaFlowRequired).toBe(false);
+    expect(envelope.capabilityDescriptor.figmaFlowRequired).toBe(false);
 
     // Discovery index roundtrip with zero Figma Flow dependencies
     const index = new CommonSpecDiscoveryIndex();

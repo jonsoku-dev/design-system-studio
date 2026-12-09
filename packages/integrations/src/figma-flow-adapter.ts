@@ -13,7 +13,6 @@ import {
 } from '@dss/core-graph';
 
 export const FIGMA_FLOW_NATIVE_EDIT_PLAN_SCHEMA = 'figma-flow-native-edit-plan-v1' as const;
-export const FIGMA_FLOW_COMPATIBLE_VERSION = '1.5.1' as const;
 
 export const FIGMA_INSPECT_FIELDS = {
   name: 'string',
