@@ -1,5 +1,3 @@
-export const DESIGN_INTELLIGENCE_PACKAGE = '@dss/design-intelligence';
-
 export * from './anti-slop.js';
 export * from './architecture-and-brand.js';
 export * from './artifact-generator.js';

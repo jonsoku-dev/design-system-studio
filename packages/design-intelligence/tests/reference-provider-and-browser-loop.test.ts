@@ -7,7 +7,6 @@ import { deflateSync } from 'node:zlib';
 import type { DesignSystemSpec, KnowledgeCatalog } from '@dss/core-graph';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  assertSafeHttpTarget,
   type BrowserRenderMetrics,
   createHttpWebFetcher,
   createImageProviderRegistry,
@@ -22,6 +21,7 @@ import {
   ReferenceSizeLimitError,
   ReferenceSsrfError,
   researchDomain,
+  resolveAndAssertSafeHttpTarget,
   runBrowserVerifiedImprovementLoop,
 } from '../src/index.js';
 
@@ -462,39 +462,45 @@ describe('Q13 real reference ingester', () => {
 
     // Strict default SSRF rejection for loopback, localhost, IPv6 loopback, cloud metadata, IPv4-mapped IPv6, and DNS resolving to private IP
     await expect(ingestReference(url, { offline: false })).rejects.toThrow(ReferenceSsrfError);
-    await expect(assertSafeHttpTarget('http://localhost:8080/secret')).rejects.toThrow(
-      ReferenceSsrfError,
-    );
-    await expect(assertSafeHttpTarget('http://169.254.169.254/latest/meta-data/')).rejects.toThrow(
+    await expect(resolveAndAssertSafeHttpTarget('http://localhost:8080/secret')).rejects.toThrow(
       ReferenceSsrfError,
     );
     await expect(
-      assertSafeHttpTarget('http://metadata.google.internal/computeMetadata/v1/'),
+      resolveAndAssertSafeHttpTarget('http://169.254.169.254/latest/meta-data/'),
     ).rejects.toThrow(ReferenceSsrfError);
-    await expect(assertSafeHttpTarget('http://[::1]:8080/')).rejects.toThrow(ReferenceSsrfError);
-    await expect(assertSafeHttpTarget('http://[::ffff:127.0.0.1]/')).rejects.toThrow(
+    await expect(
+      resolveAndAssertSafeHttpTarget('http://metadata.google.internal/computeMetadata/v1/'),
+    ).rejects.toThrow(ReferenceSsrfError);
+    await expect(resolveAndAssertSafeHttpTarget('http://[::1]:8080/')).rejects.toThrow(
+      ReferenceSsrfError,
+    );
+    await expect(resolveAndAssertSafeHttpTarget('http://[::ffff:127.0.0.1]/')).rejects.toThrow(
       ReferenceSsrfError,
     );
     // M7: IPv6 NAT64, IPv4-compatible ::/96, 6to4 2002::/16, and Teredo 2001::/32 SSRF bypasses
-    await expect(assertSafeHttpTarget('http://[64:ff9b::127.0.0.1]/')).rejects.toThrow(
+    await expect(resolveAndAssertSafeHttpTarget('http://[64:ff9b::127.0.0.1]/')).rejects.toThrow(
       ReferenceSsrfError,
     );
-    await expect(assertSafeHttpTarget('http://[64:ff9b:1::10.0.0.1]/')).rejects.toThrow(
+    await expect(resolveAndAssertSafeHttpTarget('http://[64:ff9b:1::10.0.0.1]/')).rejects.toThrow(
       ReferenceSsrfError,
     );
-    await expect(assertSafeHttpTarget('http://[::127.0.0.1]/')).rejects.toThrow(ReferenceSsrfError);
-    await expect(assertSafeHttpTarget('http://[0:0:0:0:0:0:7f00:1]/')).rejects.toThrow(
+    await expect(resolveAndAssertSafeHttpTarget('http://[::127.0.0.1]/')).rejects.toThrow(
       ReferenceSsrfError,
     );
-    await expect(assertSafeHttpTarget('http://[2002:7f00:1::1]/')).rejects.toThrow(
+    await expect(resolveAndAssertSafeHttpTarget('http://[0:0:0:0:0:0:7f00:1]/')).rejects.toThrow(
+      ReferenceSsrfError,
+    );
+    await expect(resolveAndAssertSafeHttpTarget('http://[2002:7f00:1::1]/')).rejects.toThrow(
       ReferenceSsrfError,
     );
     await expect(
-      assertSafeHttpTarget('http://[2001:0000:4136:e378:8000:63bf:3fff:fdd2]/'),
+      resolveAndAssertSafeHttpTarget('http://[2001:0000:4136:e378:8000:63bf:3fff:fdd2]/'),
     ).rejects.toThrow(ReferenceSsrfError);
-    await expect(assertSafeHttpTarget('file:///etc/passwd')).rejects.toThrow(ReferenceSsrfError);
+    await expect(resolveAndAssertSafeHttpTarget('file:///etc/passwd')).rejects.toThrow(
+      ReferenceSsrfError,
+    );
     await expect(
-      assertSafeHttpTarget('https://rebind.example.test/data', {
+      resolveAndAssertSafeHttpTarget('https://rebind.example.test/data', {
         dnsLookupFn: async () => [{ address: '10.0.0.42', family: 4 }],
       }),
     ).rejects.toThrow(ReferenceSsrfError);

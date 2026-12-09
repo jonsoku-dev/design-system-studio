@@ -10,7 +10,6 @@ import {
   composeStyles,
   composeTypes,
   createInterviewSession,
-  createTypeAndStyleRegistry,
   extractExplicitBrandNameFromPrompt,
   finalizeInterviewToBrief,
   PreferenceIsolationError,
@@ -20,6 +19,7 @@ import {
   REFERENCE_TYPES,
   researchDomain,
   slugify,
+  TypeAndStyleRegistry,
 } from '../src/index.js';
 
 const tempDirs: string[] = [];
@@ -321,7 +321,7 @@ describe('intake (Q5, Q11-Q14)', () => {
 
 describe('type-and-style matrix & extensible registries (Q3, Q34)', () => {
   it('supports all 6 presets, all 12 style families, custom registration, and multi-axis composition', () => {
-    const registry = createTypeAndStyleRegistry();
+    const registry = new TypeAndStyleRegistry();
     expect(registry.listTypes().map((t) => t.id)).toEqual(
       expect.arrayContaining([
         'headless',

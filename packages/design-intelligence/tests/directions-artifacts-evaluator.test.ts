@@ -18,7 +18,6 @@ import {
   type DirectionCandidate,
   detectAiCliches,
   evaluateDesignSystem,
-  evaluateMissingComponentRequest,
   extractFromCodebase,
   generateDesignSystemBundle,
   generateMigrationGuide,
@@ -291,7 +290,7 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
   it('generates a complete real design system bundle in a temp directory with valid outputs', () => {
     const outDir = makeTempDir('dss-bundle-');
     const directions = generateThreeDirections({ brief: BEAUTY_JP_BRIEF });
-    const report = generateDesignSystemBundle(
+    generateDesignSystemBundle(
       {
         brief: BEAUTY_JP_BRIEF,
         chosenDirection: directions[0],
@@ -431,27 +430,6 @@ describe('artifact generation, codebase extraction, violation audit, and migrati
     expect(desktopHtml).toContain('width=1280');
     expect(mobileHtml).toContain('width=390');
     expect(desktopHtml).toContain('../tokens/tokens.css');
-
-    // Validate Q27 missing component resolution
-    const composeDecision = evaluateMissingComponentRequest(
-      {
-        name: 'DateRangeFilter',
-        description: 'Search and filter date range using input and dialog',
-      },
-      report.spec,
-    );
-    expect(composeDecision.strategy).toBe('compose-existing');
-
-    const additionDecision = evaluateMissingComponentRequest(
-      {
-        name: 'VirtualTryOnStage',
-        description: 'Camera shade try-on widget',
-        reusableAcrossProjects: true,
-      },
-      report.spec,
-    );
-    expect(additionDecision.strategy).toBe('propose-system-addition');
-    expect(additionDecision.requiresApproval).toBe(true);
   });
 
   it('emits real interactive accessible Dialog, Tabs, Select, localized 5-variant Button, and clean polymorphic headless TSX', async () => {

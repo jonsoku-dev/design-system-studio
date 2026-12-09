@@ -316,7 +316,7 @@ function isSensitiveRedirectHeader(headerName: string): boolean {
   );
 }
 
-async function resolveAndAssertSafeHttpTarget(
+export async function resolveAndAssertSafeHttpTarget(
   rawUrl: string,
   options?: SafeHttpTargetOptions,
 ): Promise<ResolvedSafeTarget> {
@@ -405,14 +405,6 @@ async function resolveAndAssertSafeHttpTarget(
     url: parsed,
     pinnedAddress: { address: records[0]!.address, family: records[0]!.family },
   };
-}
-
-export async function assertSafeHttpTarget(
-  rawUrl: string,
-  options?: SafeHttpTargetOptions,
-): Promise<URL> {
-  const resolved = await resolveAndAssertSafeHttpTarget(rawUrl, options);
-  return resolved.url;
 }
 
 function pinnedNodeHttpFetch(

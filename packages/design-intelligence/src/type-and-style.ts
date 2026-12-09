@@ -494,14 +494,6 @@ export class TypeAndStyleRegistry {
     return stored;
   }
 
-  getType(id: string): DesignSystemTypeDefinition | undefined {
-    return this.types.get(id);
-  }
-
-  getStyle(id: string): DesignStyleDefinition | undefined {
-    return this.styles.get(id);
-  }
-
   listTypes(): DesignSystemTypeDefinition[] {
     return [...this.types.values()];
   }
@@ -632,10 +624,6 @@ export class TypeAndStyleRegistry {
 
 const defaultRegistry = new TypeAndStyleRegistry();
 
-export function createTypeAndStyleRegistry(): TypeAndStyleRegistry {
-  return new TypeAndStyleRegistry();
-}
-
 export function registerType(
   definition: Omit<DesignSystemTypeDefinition, 'isPreset'> & { isPreset?: boolean },
   registry: TypeAndStyleRegistry = defaultRegistry,
@@ -664,18 +652,6 @@ export function composeStyles(
   registry: TypeAndStyleRegistry = defaultRegistry,
 ): ComposedDesignStyle {
   return registry.composeStyles(styleIds, overrides);
-}
-
-export function listBuiltinTypes(
-  registry: TypeAndStyleRegistry = defaultRegistry,
-): DesignSystemTypeDefinition[] {
-  return registry.listTypes();
-}
-
-export function listBuiltinStyles(
-  registry: TypeAndStyleRegistry = defaultRegistry,
-): DesignStyleDefinition[] {
-  return registry.listStyles();
 }
 
 export function matrixToDimensions(matrix: DesignSystemMatrix): DesignSystemDimensions {

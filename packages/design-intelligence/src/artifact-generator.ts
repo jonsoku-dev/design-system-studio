@@ -212,14 +212,6 @@ export interface MigrationGuideReport {
   markdown: string;
 }
 
-export interface MissingComponentDecision {
-  requirement: string;
-  strategy: 'compose-existing' | 'project-local' | 'propose-system-addition';
-  composableFrom: string[];
-  rationale: string;
-  requiresApproval: boolean;
-}
-
 function writeTextFile(
   rootDir: string,
   filePath: string,
@@ -3275,56 +3267,5 @@ export function generateMigrationGuide(
     },
     codemodHints,
     markdown,
-  };
-}
-
-export function evaluateMissingComponentRequest(
-  requirement: { name: string; description: string; reusableAcrossProjects?: boolean },
-  spec: DesignSystemSpec,
-): MissingComponentDecision {
-  const existingNames = new Set(spec.components.map((c) => c.name.toLowerCase()));
-  const text = `${requirement.name} ${requirement.description}`.toLowerCase();
-
-  // Check if composable from existing primitives/components first (Q27 C -> D)
-  const composableFrom: string[] = [];
-  if (/date|range|calendar/i.test(text)) {
-    if (existingNames.has('popover') || existingNames.has('dialog')) composableFrom.push('Popover');
-    if (existingNames.has('input')) composableFrom.push('Input');
-    if (existingNames.has('button')) composableFrom.push('Button');
-  } else if (/confirm|modal|sheet|drawer/i.test(text)) {
-    if (existingNames.has('dialog')) composableFrom.push('Dialog');
-    if (existingNames.has('button')) composableFrom.push('Button');
-  } else if (/search|filter/i.test(text)) {
-    if (existingNames.has('input')) composableFrom.push('Input');
-    if (existingNames.has('select')) composableFrom.push('Select');
-    if (existingNames.has('badge')) composableFrom.push('Badge');
-  }
-
-  if (composableFrom.length >= 2 && !requirement.reusableAcrossProjects) {
-    return {
-      requirement: requirement.name,
-      strategy: 'compose-existing',
-      composableFrom,
-      rationale: `Can be composed cleanly from existing components (${composableFrom.join(' + ')}) without expanding shared system surface.`,
-      requiresApproval: false,
-    };
-  }
-
-  if (requirement.reusableAcrossProjects) {
-    return {
-      requirement: requirement.name,
-      strategy: 'propose-system-addition',
-      composableFrom,
-      rationale: `High cross-project reuse value: propose "${requirement.name}" for verification and approval into ${spec.name}.`,
-      requiresApproval: true,
-    };
-  }
-
-  return {
-    requirement: requirement.name,
-    strategy: 'project-local',
-    composableFrom,
-    rationale: `One-off requirement: implement locally in the consuming project using approved --dss-* tokens without polluting the shared system.`,
-    requiresApproval: false,
   };
 }
