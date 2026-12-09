@@ -4,7 +4,6 @@ import {
   formatGraphUrn,
   hashContent,
   invalidateEvidence,
-  reconcileOfflineSnapshots,
   TripleGraphStore,
   updateVerificationStatus,
 } from '@dss/core-graph';
@@ -369,7 +368,7 @@ describe('ChangeDetector (Q53) and ImpactEngine (Q54)', () => {
     ]);
 
     const detector = new ChangeDetector();
-    const events = detector.detectGitChanges(
+    const events = detector.parseGitNameStatus(
       'R095\ttokens/color.json\ttokens/color-next.json\nC100\ttokens/color.json\ttokens/color-copy.json',
       { store },
     );
@@ -444,7 +443,7 @@ describe('ChangeDetector (Q53) and ImpactEngine (Q54)', () => {
       },
     };
 
-    const report = reconcileOfflineSnapshots(base, local, remote, { store });
+    const report = new ChangeDetector().reconcileOfflineSnapshots(base, local, remote, { store });
 
     // Only tokens/shared.json is a true bidirectional conflict
     expect(report.conflicts.map((c) => c.target)).toEqual(['tokens/shared.json']);
