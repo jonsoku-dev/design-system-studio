@@ -42,6 +42,7 @@ flowchart TB
 | The folder you unzipped, and the ZIP | Where you put them | No |
 | Project data | `.dss/` in each project | No |
 | Design systems you generated | `.dss/generated/`, or the folder you chose | No |
+| [Child design systems](../guides/share.md) | `.dss/inherited/` | No |
 
 Design System Studio does not install a background service, a scheduled job, a global npm package or a shell command. There is nothing to remove from those places.
 
@@ -59,6 +60,12 @@ Copy the ones you want to keep to a folder outside `.dss`:
 
 ```bash
 cp -R .dss/generated ./design-system-backup
+```
+
+If you made [child design systems](../guides/share.md), copy them too:
+
+```bash
+cp -R .dss/inherited ./inherited-backup
 ```
 
 The generated files do not need the plugin. Your tokens, components and documentation site keep working after you uninstall it.

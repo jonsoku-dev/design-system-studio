@@ -76,7 +76,7 @@ const POLICY_COVERAGE = {
     ],
     evidence: ['graph/project-graph.json', 'docs/release/current/VERIFICATION_REPORT.md'],
     evidenceSuites: ['M1', 'M4', 'M5', 'M6', 'M7'],
-    gap: 'Core Graph SSOT, sync/check, in-process LiveChangeWatcher, optional Rust batch accelerator (with JS fallback), Figma live-sync, Studio Graph Explorer + SSE, and 48-tool MCP graph suite verified across M1–M9.',
+    gap: 'Core Graph SSOT, sync/check, in-process LiveChangeWatcher, optional Rust batch accelerator (with JS fallback), Figma live-sync, Studio Graph Explorer + SSE, and 49-tool MCP graph suite verified across M1–M9.',
   },
   P02: {
     status: 'verified',
@@ -246,7 +246,7 @@ const DECISION_COVERAGE_OVERRIDES = {
     ],
     evidence: ['graph/project-graph.json', 'docs/release/current/VERIFICATION_REPORT.md'],
     evidenceSuites: ['M1', 'M3', 'M4', 'M5', 'M6', 'M7'],
-    gap: 'NL intake, AI consumer pipeline, Studio workbench, 48 MCP tools, CLI, Anti-Slop 67-check 4-width Chrome evidence gate, opt-in npm packaging, and isolated Claude/Codex host recognition verified locally; External Gate: live paid LLM interactive chat turns inside Claude Code / Codex host.',
+    gap: 'NL intake, AI consumer pipeline, Studio workbench, 49 MCP tools, CLI, Anti-Slop 67-check 4-width Chrome evidence gate, opt-in npm packaging, and isolated Claude/Codex host recognition verified locally; External Gate: live paid LLM interactive chat turns inside Claude Code / Codex host.',
   },
   Q03: {
     status: 'verified',
@@ -677,15 +677,17 @@ const DECISION_COVERAGE_OVERRIDES = {
       'packages/core-graph/src/inheritance.ts',
       'packages/studio-app/src/state-store.ts',
       'packages/mcp-server/src/tools.ts',
+      'packages/mcp-server/src/cli.ts',
     ],
     docs: ['docs/interview/round-2.md#q25', 'docs/coverage/COVERAGE_MATRIX.md'],
     tests: [
       'packages/core-graph/tests/ssot-inheritance-failure.test.ts',
       'packages/studio-app/tests/studio-app.test.ts',
+      'packages/mcp-server/tests/inherit.test.ts',
     ],
     evidence: ['graph/project-graph.json'],
     evidenceSuites: ['M1', 'M5', 'M6'],
-    gap: 'Core inheritance, version pinning, selective upstream update, override preservation, and Studio/MCP spec lineage state verified across M1/M5/M6.',
+    gap: 'Core inheritance, version pinning, selective upstream update, override preservation, the dss_inherit MCP tool and `dss inherit` CLI with person-only approval of breaking changes, and Studio/MCP spec lineage state verified across M1/M5/M6.',
   },
   Q26: {
     status: 'verified',

@@ -42,6 +42,7 @@ flowchart TB
 | 展開したフォルダーとZIP | 自分で保存した場所 | 消えない |
 | プロジェクトのデータ | 各プロジェクトの`.dss/` | 消えない |
 | 生成したデザインシステム | `.dss/generated/`、または指定したフォルダー | 消えない |
+| [子デザインシステム](../guides/share.md) | `.dss/inherited/` | 消えない |
 
 Design System Studioは、常駐サービス、定期実行ジョブ、グローバルのnpmパッケージ、シェルコマンドをインストールしません。そのため、これらの削除は不要です。
 
@@ -59,6 +60,12 @@ ls .dss/generated
 
 ```bash
 cp -R .dss/generated ./design-system-backup
+```
+
+[子デザインシステム](../guides/share.md)を作った場合は、それもコピーします。
+
+```bash
+cp -R .dss/inherited ./inherited-backup
 ```
 
 生成したファイルは、プラグインがなくても使えます。トークン、コンポーネント、ドキュメントサイトは、アンインストールした後もそのまま動作します。

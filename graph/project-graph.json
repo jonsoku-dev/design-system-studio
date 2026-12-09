@@ -84,7 +84,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "partial",
           "milestone": "M1 / M3 / M4 / M5 / M6 / M7",
-          "gap": "NL intake, AI consumer pipeline, Studio workbench, 48 MCP tools, CLI, Anti-Slop 67-check 4-width Chrome evidence gate, opt-in npm packaging, and isolated Claude/Codex host recognition verified locally; External Gate: live paid LLM interactive chat turns inside Claude Code / Codex host."
+          "gap": "NL intake, AI consumer pipeline, Studio workbench, 49 MCP tools, CLI, Anti-Slop 67-check 4-width Chrome evidence gate, opt-in npm packaging, and isolated Claude/Codex host recognition verified locally; External Gate: live paid LLM interactive chat turns inside Claude Code / Codex host."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -937,7 +937,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M1 / M5 / M6",
-          "gap": "Core inheritance, version pinning, selective upstream update, override preservation, and Studio/MCP spec lineage state verified across M1/M5/M6."
+          "gap": "Core inheritance, version pinning, selective upstream update, override preservation, the dss_inherit MCP tool and `dss inherit` CLI with person-only approval of breaking changes, and Studio/MCP spec lineage state verified across M1/M5/M6."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -3027,7 +3027,7 @@
         "summary": "Source module in @dss/benchmark-pipeline",
         "status": "verified",
         "sourcePath": "packages/benchmark-pipeline/src/cli.ts",
-        "sha256": "67395f19f00d497a6da6dab03a3a23cfc04a90be788ea76dce1fb228b28442cc",
+        "sha256": "3a2ea92abc89f1c9f80aefecc4aed919b97345ce79c2d75a36fd1aedc67438f9",
         "tags": [
           "benchmark-pipeline",
           "source-module"
@@ -3117,7 +3117,7 @@
         "summary": "Source module in @dss/benchmark-pipeline",
         "status": "verified",
         "sourcePath": "packages/benchmark-pipeline/src/knowledge-publisher.ts",
-        "sha256": "4cf7cc4a3ddfa380a9b4614b1642f26bab8c1d0c6f45812e285a812d148db5f2",
+        "sha256": "5d271971af32db06cf7b23eef9731fa26185ef776d0382a7b27768dc0ddaee28",
         "tags": [
           "benchmark-pipeline",
           "source-module"
@@ -3985,7 +3985,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/cli.ts",
-        "sha256": "c46f22ffa3a94fb6648b3ee99d53a06e4bd30e9bc9396907b2b83915e2568418",
+        "sha256": "7491a0f9a3328aacbb65eeff37af5f6c0c16b42e536b4360726f25c272663d8a",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4111,7 +4111,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/tools.ts",
-        "sha256": "a9d8cadef447b509b32f1a12fc0d90def6cded528a0c3c67a7aa926ace4be3fb",
+        "sha256": "5635c6eb842915bf2897f0292932ad1f0c395dd8a3b8d336fcc322028a644d9d",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4726,7 +4726,7 @@
         "summary": "Synchronizes interview baseline, workspace modules, knowledge v1.0.0, project graph JSON, and coverage matrix.",
         "status": "verified",
         "sourcePath": "scripts/sync-project-graph.mjs",
-        "sha256": "d5f775ed6fd8456fc42b325169d3dfd522c452a58dae323fea0d9a63942ebf6e",
+        "sha256": "43b816c3e3897bfabf4eab91da521690a301b72774a926a391a3af5b7490c8e7",
         "tags": [
           "graph-sync",
           "script"
@@ -4830,7 +4830,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M1 / M4 / M5 / M6 / M7",
-          "gap": "Core Graph SSOT, sync/check, in-process LiveChangeWatcher, optional Rust batch accelerator (with JS fallback), Figma live-sync, Studio Graph Explorer + SSE, and 48-tool MCP graph suite verified across M1–M9."
+          "gap": "Core Graph SSOT, sync/check, in-process LiveChangeWatcher, optional Rust batch accelerator (with JS fallback), Figma live-sync, Studio Graph Explorer + SSE, and 49-tool MCP graph suite verified across M1–M9."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -5156,7 +5156,7 @@
         "summary": "Vitest test suite in @dss/benchmark-pipeline",
         "status": "verified",
         "sourcePath": "packages/benchmark-pipeline/tests/publisher-privacy-and-updates.test.ts",
-        "sha256": "45a82d1a797db06f6d29b0a1da6e7169dfcc6d29c0cacfcf48eceefbb5e57f8f",
+        "sha256": "04f1a4f94892e2a844584b1e82c234a88de14910cc88c8af1f3d12386b13f8ae",
         "tags": [
           "benchmark-pipeline",
           "vitest"
@@ -5489,6 +5489,24 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/inherit.test.ts@1.0.0",
+        "scope": "project",
+        "kind": "TestCase",
+        "slug": "packages/mcp-server/tests/inherit.test.ts",
+        "version": "1.0.0",
+        "title": "inherit.test.ts",
+        "summary": "Vitest test suite in @dss/mcp-server",
+        "status": "verified",
+        "sourcePath": "packages/mcp-server/tests/inherit.test.ts",
+        "sha256": "9928c9ff672d825964e8ddb125f9982adef43492a833e71f51fcf91dbd7dc87b",
+        "tags": [
+          "mcp-server",
+          "vitest"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/mcp-server/tests/mcp-stdio.test.ts@1.0.0",
         "scope": "project",
         "kind": "TestCase",
@@ -5498,7 +5516,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/mcp-stdio.test.ts",
-        "sha256": "0ddf3b918c228775cd3442bb1ac22c7b6e13f8c28529f33df351d9636aab5b06",
+        "sha256": "accc22ad966dc0b5d57e744a88ebf11c1b5ec735e675b3e8cb85d930a809bbe7",
         "tags": [
           "mcp-server",
           "vitest"
@@ -5534,7 +5552,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/tools-coverage.test.ts",
-        "sha256": "6d5d7f68eec9775280498e373a73e1e150f4ecb297ef09a0ecbe5e4e5bc69c9d",
+        "sha256": "29e2c79df077152b89fe6a8bfb6a04c4fe84a98c8b393e101d54313a85669ea6",
         "tags": [
           "mcp-server",
           "vitest"
@@ -5552,7 +5570,7 @@
         "summary": "Vitest test suite in @dss/plugin-packager",
         "status": "verified",
         "sourcePath": "packages/plugin-packager/tests/packager.test.ts",
-        "sha256": "79c4932830e592c3257ef8e091a96d95ffd820faa3ebef5b027935c1795d8257",
+        "sha256": "26dd9c887429f48e1c20686d3bdb156773a4b1bce7c8e5e9d896ff02117434ef",
         "tags": [
           "plugin-packager",
           "vitest"
@@ -12894,6 +12912,13 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/cli.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q25@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/cli.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q25@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/mcp-server/src/index.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/mcp-server@1.0.0",
         "source": "urn:dss:project:Module:packages/mcp-server/src/index.ts@1.0.0",
         "relation": "depends_on",
@@ -15687,6 +15712,20 @@
       {
         "id": "urn:dss:project:TestCase:packages/mcp-server/tests/cli-and-runtime.test.ts@1.0.0--tests-->urn:dss:project:Module:packages/mcp-server@1.0.0",
         "source": "urn:dss:project:TestCase:packages/mcp-server/tests/cli-and-runtime.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:Module:packages/mcp-server@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/inherit.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q25@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/inherit.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q25@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/inherit.test.ts@1.0.0--tests-->urn:dss:project:Module:packages/mcp-server@1.0.0",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/inherit.test.ts@1.0.0",
         "relation": "tests",
         "target": "urn:dss:project:Module:packages/mcp-server@1.0.0",
         "createdAt": "2026-12-06"

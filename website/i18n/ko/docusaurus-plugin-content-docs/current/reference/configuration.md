@@ -43,6 +43,7 @@ flowchart TB
 | `studio-state.json` | Studio에서 열려 있는 디자인 시스템과 그 기록 |
 | `governance-state.json` | 승인 기록 |
 | `failure-records.json` | 거절된 개선안과 디자인 피드백 |
+| `inherited/` | [하위 디자인 시스템](../guides/share.md)과 각각이 쓰는 회사 디자인 시스템 버전 |
 | `benchmarks/`, `custom-benchmarks/` | 직접 등록한 자료 |
 | `self-improvement/`, `plugin-self-improvement/` | 로컬 개선 기록 |
 | `external-projects/` | 다른 프로젝트의 기록(해당 기능을 켠 경우) |

@@ -1,6 +1,6 @@
 ---
 name: ds-graph
-description: Inspect Triple-Graph SSOT status, answer natural-language traceability queries, calculate direct/indirect change impact, run doc/code/test consistency checks, edit SSOT with rollback, and synchronize with Figma Flow under strict permission policies.
+description: Inspect Triple-Graph SSOT status, answer natural-language traceability queries, calculate direct/indirect change impact, run doc/code/test consistency checks, edit SSOT with rollback, extend a shared base design system across projects, and synchronize with Figma Flow under strict permission policies.
 ---
 
 # Graph SSOT & Figma Flow Sync (`ds-graph`)
@@ -16,6 +16,7 @@ Use this workflow to keep requirements, design decisions, tokens, components, do
 ## 2. Direct SSOT Edits & Rollback (Q24 / Q28)
 - Apply targeted token or component updates via `dss_edit_ssot` (checks property ownership and records a revision snapshot).
 - Inspect history or roll back cleanly via `dss_history_rollback` (`action: "list"` or `action: "rollback"`).
+- Share one company design system across projects via `dss_inherit` (Q25): `create` a child from a base spec with local overrides, `plan` a newer base version (safe, conflicting, breaking), then `apply` the chosen changes. Local overrides stay. Never try to approve breaking changes yourself: when `pendingApprovalPaths` is not empty, show the user the `nextStep` command and let them type `yes` in their own terminal.
 
 ## 3. Permission-Gated Figma Flow Integration (Q9 / Q28 / Q53)
 - `dss_figma_sync` defaults to a **deny-all `FigmaPermissionPolicy`**. Never assume write or live-sync access; require explicit `allowedFileKeys`, `allowedOperations`, and `readEnabled` / `writeEnabled` / `liveSyncEnabled` flags from the user.

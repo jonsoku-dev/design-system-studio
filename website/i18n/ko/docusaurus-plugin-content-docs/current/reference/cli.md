@@ -29,6 +29,7 @@ Codex용 파일에도 같은 프로그램이 들어 있습니다.
 | `generate --prompt "<text>"` | 디자인 시스템을 생성합니다. 옵션: `--scale`, `--locale`, `--domain`, `--out-dir` |
 | `design-md generate --prompt "<text>"` | `DESIGN.md`를 작성합니다. 옵션: `--domain`, `--locale`, `--archetype`, `--out` |
 | `studio` | Studio를 시작합니다. 옵션: `--port`, `--host`, `--project-dir`, `--once` |
+| `inherit create`, `plan`, `apply` | [공유 디자인 시스템을 확장](../guides/share.md)하고 업데이트를 받습니다. 옵션: `--child-id`, `--spec`, `--name`, `--overrides-json`, `--protect`, `--include`, `--exclude`, `--accept-conflicts`, `--decided-by` |
 
 ```bash
 dss directions --prompt "20대 여성을 위한 뷰티 쇼핑몰" --locale ko-KR --out-dir ./directions

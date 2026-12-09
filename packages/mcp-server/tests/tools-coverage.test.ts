@@ -30,7 +30,7 @@ import {
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '..', '..', '..');
 
-describe('Complete MCP tool suite coverage (48 tools)', () => {
+describe('Complete MCP tool suite coverage (49 tools)', () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {
@@ -262,7 +262,7 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     const reports = await server.callTool('dss_improve_report', {});
     expect(reports.isError).toBe(false);
 
-    expect(server.listTools()).toHaveLength(48);
+    expect(server.listTools()).toHaveLength(49);
 
     const schedStatus = await server.callTool('dss_improve_schedule', { action: 'status' });
     expect(schedStatus.isError).toBe(false);
@@ -1023,7 +1023,7 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     });
 
     try {
-      expect(server.listTools()).toHaveLength(48);
+      expect(server.listTools()).toHaveLength(49);
 
       const designMdOut = path.join(workspaceRoot, 'DESIGN.md');
       const genMd = await server.callTool('dss_design_md', {
@@ -2305,7 +2305,7 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     }
   }, 30_000);
 
-  it('M18 regressions: pre-token symlink blocker, remix->feedback continuity, locale/brand propagation, and honest annotations on all 48 MCP tools', async () => {
+  it('M18 regressions: pre-token symlink blocker, remix->feedback continuity, locale/brand propagation, and honest annotations on all 49 MCP tools', async () => {
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-mcp-m18-'));
     tempDirs.push(tmpDir);
     const tmp = path.join(tmpDir, 'workspace');
@@ -2327,7 +2327,7 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
 
     try {
       const allTools = server.listTools();
-      expect(allTools).toHaveLength(48);
+      expect(allTools).toHaveLength(49);
       for (const tool of allTools) {
         expect(tool.annotations, `missing annotations on ${tool.name}`).toBeDefined();
         expect(typeof tool.annotations?.readOnlyHint).toBe('boolean');

@@ -42,6 +42,7 @@ flowchart TB
 | 압축을 푼 폴더와 ZIP 파일 | 직접 저장한 곳 | 아니요 |
 | 프로젝트 데이터 | 각 프로젝트의 `.dss/` | 아니요 |
 | 생성한 디자인 시스템 | `.dss/generated/` 또는 직접 정한 폴더 | 아니요 |
+| [하위 디자인 시스템](../guides/share.md) | `.dss/inherited/` | 아니요 |
 
 Design System Studio는 백그라운드 서비스, 예약 작업, 전역 npm 패키지, 셸 명령을 설치하지 않습니다. 그런 곳에서 따로 지울 것은 없습니다.
 
@@ -59,6 +60,12 @@ ls .dss/generated
 
 ```bash
 cp -R .dss/generated ./design-system-backup
+```
+
+[하위 디자인 시스템](../guides/share.md)을 만들었다면 그것도 복사하세요.
+
+```bash
+cp -R .dss/inherited ./inherited-backup
 ```
 
 생성된 파일은 플러그인 없이도 쓸 수 있습니다. 토큰, 컴포넌트, 문서 사이트는 플러그인을 제거한 뒤에도 그대로 작동합니다.

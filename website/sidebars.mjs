@@ -20,6 +20,7 @@ export default {
         'guides/create',
         'guides/studio',
         'guides/audit',
+        'guides/share',
         'guides/figma',
         'guides/publish',
         'guides/self-improvement',

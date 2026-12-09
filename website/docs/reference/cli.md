@@ -29,6 +29,7 @@ Results are JSON. A command returns `0` when it succeeds and `1` when it fails. 
 | `generate --prompt "<text>"` | Generates a design system. Options: `--scale`, `--locale`, `--domain`, `--out-dir` |
 | `design-md generate --prompt "<text>"` | Writes a `DESIGN.md`. Options: `--domain`, `--locale`, `--archetype`, `--out` |
 | `studio` | Starts Studio. Options: `--port`, `--host`, `--project-dir`, `--once` |
+| `inherit create`, `plan`, `apply` | [Extends a shared design system](../guides/share.md) and takes its updates. Options: `--child-id`, `--spec`, `--name`, `--overrides-json`, `--protect`, `--include`, `--exclude`, `--accept-conflicts`, `--decided-by` |
 
 ```bash
 dss directions --prompt "Beauty shop for women in their 20s in Japan" --locale ja-JP --out-dir ./directions

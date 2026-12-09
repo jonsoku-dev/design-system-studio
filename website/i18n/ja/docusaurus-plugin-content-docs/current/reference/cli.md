@@ -29,6 +29,7 @@ Codex用のダウンロードファイルにも、同じプログラムが入っ
 | `generate --prompt "<text>"` | デザインシステムを生成する。オプション: `--scale`、`--locale`、`--domain`、`--out-dir` |
 | `design-md generate --prompt "<text>"` | `DESIGN.md`を書き出す。オプション: `--domain`、`--locale`、`--archetype`、`--out` |
 | `studio` | Studioを起動する。オプション: `--port`、`--host`、`--project-dir`、`--once` |
+| `inherit create`、`plan`、`apply` | [共有デザインシステムを拡張](../guides/share.md)し、更新を取り込む。オプション: `--child-id`、`--spec`、`--name`、`--overrides-json`、`--protect`、`--include`、`--exclude`、`--accept-conflicts`、`--decided-by` |
 
 ```bash
 dss directions --prompt "20代女性向けのコスメショップ" --locale ja-JP --out-dir ./directions

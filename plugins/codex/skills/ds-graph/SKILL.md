@@ -1,6 +1,6 @@
 ---
 name: ds-graph
-description: Codex workflow for Triple-Graph SSOT status, natural-language traceability queries, direct/indirect change impact analysis, doc/code consistency verification, SSOT editing with rollback, and permission-gated Figma Flow synchronization.
+description: Codex workflow for Triple-Graph SSOT status, natural-language traceability queries, direct/indirect change impact analysis, doc/code consistency verification, SSOT editing with rollback, extending a shared base design system across projects, and permission-gated Figma Flow synchronization.
 ---
 
 # Graph SSOT & Figma Flow Sync (`ds-graph` · Codex)
@@ -16,6 +16,7 @@ Use this workflow to trace dependencies across the Project, Knowledge, and Desig
 ## 2. Direct SSOT Editing & Rollback (Q24 / Q28)
 - Edit governed properties via `dss_edit_ssot`, respecting property ownership (`figma`, `code`, `shared`).
 - Review revisions and roll back cleanly via `dss_history_rollback`.
+- Share one company design system across projects via `dss_inherit` (`cli.mjs inherit create|plan|apply`, Q25): `create` a child from a base spec with local overrides, `plan` a newer base version (safe, conflicting, breaking), then `apply` the chosen changes. Local overrides stay. Never try to approve breaking changes yourself: when `pendingApprovalPaths` is not empty, show the user the `nextStep` command and let them type `yes` in their own terminal.
 
 ## 3. Permission-Gated Figma Flow 1.5.1 Sync (Q9 / Q28 / Q53)
 - `dss_figma_sync` defaults to a **strict deny-all `FigmaPermissionPolicy`**. Require explicit `allowedFileKeys`, `allowedOperations`, and read/write/live-sync grants before running:

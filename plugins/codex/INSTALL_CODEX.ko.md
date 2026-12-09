@@ -70,13 +70,13 @@ codex plugin list
 codex exec --sandbox workspace-write --approve-for-me "디자인 시스템을 생성해줘"
 ```
 
-### 제공되는 48개 MCP 도구
+### 제공되는 49개 MCP 도구
 
 - **입력·조사·참조**: `dss_classify_and_interview`, `dss_research`, `dss_research_domain`, `dss_ingest_references`
 - **방향·조합·피드백·생성**: `dss_propose_directions`, `dss_remix_directions`, `dss_apply_feedback`, `dss_generate_system`
 - **Anti-Slop·DESIGN.md·대비·트리아지·npm**: `dss_anti_slop_audit`, `dss_anti_slop_fix`, `dss_design_md`, `dss_solve_contrast`, `dss_triage_ecosystem`, `dss_npm_publish`
 - **추출·감사·마이그레이션**: `dss_extract_codebase`, `dss_audit_project`, `dss_generate_migration`
-- **SSOT·이력·취향**: `dss_edit_ssot`, `dss_history_rollback`, `dss_preferences`
+- **SSOT·이력·상속·취향**: `dss_edit_ssot`, `dss_history_rollback`, `dss_inherit`, `dss_preferences`
 - **품질·획일성·유사도·비교·근거**: `dss_evaluate_design`, `dss_check_cliches`, `dss_check_similarity`, `dss_auto_improve_design`, `dss_blind_compare`, `dss_record_decision`
 - **벤치마크**: `dss_benchmark_query`, `dss_benchmark_compare`, `dss_benchmark_register`
 - **Graph SSOT·변경 감지**: `dss_graph_status`, `dss_graph_impact`, `dss_graph_query`, `dss_graph_consistency`, `dss_watch_status`

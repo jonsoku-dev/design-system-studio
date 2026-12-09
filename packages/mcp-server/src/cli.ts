@@ -96,6 +96,7 @@ function formatHelpText(): string {
     '  triage [--mode license|skill|both]    Run 7-tier license compliance & skill install risk triage',
     '  npm-publish <prepare|dry-run|publish> Prepare, dry-run plan (default), or opt-in publish npm package',
     '  graph <status|query|impact|consistency>  Inspect/check Triple-Graph SSOT',
+    '  inherit <create|plan|apply> --child-id ID --spec FILE  Extend a shared base design system',
     '  benchmark <list|compare|register>     Query, compare, or register UI library benchmarks',
     '  figma <sync|resolve>                  Run permission-gated Figma Flow sync or resolve conflicts',
     '  improve <scan|report|decide|metrics>  Run self-improvement loop, review reports, or track metrics',
@@ -416,6 +417,52 @@ export async function runCli(
         }
         writeOut(stderr, `Error: unknown figma subcommand "${sub}". Use sync|resolve.`);
         return 1;
+      }
+
+      case 'inherit': {
+        const action = positionals[1];
+        const list = (key: string): string[] | undefined =>
+          getStringFlag(flags, key)
+            ?.split(',')
+            .map((item) => item.trim())
+            .filter(Boolean);
+        const overridesRaw = getStringFlag(flags, 'overrides-json');
+        const toolArgs: Record<string, unknown> = {
+          ...(overridesRaw ? (JSON.parse(overridesRaw) as Record<string, unknown>) : {}),
+          action,
+          childId: getStringFlag(flags, 'child-id'),
+          name: getStringFlag(flags, 'name'),
+          version: getStringFlag(flags, 'version'),
+          specPath: getStringFlag(flags, 'spec'),
+          protectedPaths: list('protect'),
+          includePaths: list('include'),
+          excludePaths: list('exclude'),
+          acceptConflictingPaths: list('accept-conflicts'),
+        };
+        const decidedBy = getStringFlag(flags, 'decided-by') ?? '';
+        if (action === 'apply' && decidedBy && !isDisallowedApprover(decidedBy) && isTty) {
+          const planRes = await server.callTool('dss_inherit', { ...toolArgs, action: 'plan' });
+          const plan = planRes.structuredContent as {
+            breakingChanges?: Array<{ path: string }>;
+            approval?: { reportId: string; contentHash: string };
+          };
+          const breakingPaths = plan.breakingChanges?.map((change) => change.path) ?? [];
+          if (
+            !planRes.isError &&
+            plan.approval &&
+            breakingPaths.length > 0 &&
+            (await confirmYes(
+              `Approve breaking upstream changes ${breakingPaths.join(', ')} for "${toolArgs['childId']}" as "${decidedBy}"? Type "yes" to proceed: `,
+            ))
+          ) {
+            toolArgs['humanApprovalToken'] = issueHumanApprovalToken(server.state, {
+              ...plan.approval,
+              issuedTo: decidedBy,
+            });
+            toolArgs['decidedBy'] = decidedBy;
+          }
+        }
+        return await invokeTool('dss_inherit', toolArgs);
       }
 
       case 'improve': {

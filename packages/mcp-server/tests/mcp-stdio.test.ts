@@ -205,7 +205,7 @@ describe('MCP Server over real child stdio', () => {
 
       const listRes = await client.sendRequest('tools/list');
       const toolsList = (listRes.result as { tools: Array<{ name: string }> }).tools;
-      expect(toolsList).toHaveLength(48);
+      expect(toolsList).toHaveLength(49);
       const toolNames = new Set(toolsList.map((t) => t.name));
       for (const required of [
         'dss_classify_and_interview',

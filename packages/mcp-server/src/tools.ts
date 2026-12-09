@@ -7,13 +7,18 @@ import {
 } from '@dss/benchmark-pipeline';
 import {
   analyzeImpact,
+  applySelectiveUpdate,
   type ChannelChangeInput,
+  type ComponentSpec,
   checkConsistency,
+  createInheritedSystem,
   type DesignSystemSpec,
   type GraphScope,
   type GraphUrn,
   getExplorerSummary,
   getNodeDetails,
+  hashContent,
+  type InheritedSystemRecord,
   invalidateEvidence,
   isDisallowedApprover,
   type KnowledgeVisibility,
@@ -21,9 +26,12 @@ import {
   mergeSpecChanges,
   normalizeActorId,
   type PropertyEditProposal,
+  planUpstreamUpdate,
   queryNaturalLanguage,
+  resolveEffectiveSpec,
   resolveMergeConflict,
   type SsotMergeResult,
+  type TokenEntry,
 } from '@dss/core-graph';
 import {
   type AiClicheContext,
@@ -165,6 +173,7 @@ import {
   updateFailureStore,
   VALID_APPROVAL_TRANSITIONS,
   type WorktreeFilePatch,
+  writePrivateFileAtomic,
 } from '@dss/self-improvement';
 import {
   consumeHumanApprovalToken,
@@ -1558,6 +1567,151 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           newRevision: restored.revision,
           specId: restored.spec.id,
           version: restored.spec.version,
+        };
+      },
+    },
+
+    {
+      definition: {
+        name: 'dss_inherit',
+        description:
+          'Share one base design system across projects (Q25). "create" makes a child system from a base spec (spec, specPath such as a generated project\'s spec/design-system.spec.json, or the active spec) with local overrides and pins the base version. "plan" compares the pinned base with a newer base (spec or specPath) and sorts upstream changes into safe, conflicting (local override or protected path) and breaking. "apply" adopts the chosen changes, keeps local overrides and pins the newer version. Breaking changes are adopted only with a humanApprovalToken that a person creates by typing "yes" in `dss inherit apply --decided-by <name>`; without one they stay pending. The child is saved in <stateDir>/inherited/<childId>.json and its effective spec becomes the active spec.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            action: { type: 'string', enum: ['create', 'plan', 'apply'] },
+            childId: {
+              type: 'string',
+              description: 'Child system ID in lowercase letters, digits and hyphens.',
+            },
+            name: { type: 'string', description: 'Child system name ("create").' },
+            version: { type: 'string', description: 'Child system version ("create").' },
+            spec: { type: 'object' },
+            specPath: { type: 'string' },
+            protectedPaths: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Paths such as "tokens.color.*" that upstream may never overwrite.',
+            },
+            tokenOverrides: { type: 'object', description: 'Token ID to changed fields.' },
+            localTokens: { type: 'array', items: { type: 'object' } },
+            componentOverrides: { type: 'object', description: 'Component ID to changed fields.' },
+            localComponents: { type: 'array', items: { type: 'object' } },
+            includePaths: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Upstream change paths to adopt ("apply"). Default: all.',
+            },
+            excludePaths: { type: 'array', items: { type: 'string' } },
+            acceptConflictingPaths: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Paths where the upstream change replaces the local override.',
+            },
+            decidedBy: { type: 'string' },
+            humanApprovalToken: {
+              type: 'string',
+              description: 'Single-use token a person created to approve the breaking changes.',
+            },
+          },
+          required: ['action', 'childId'],
+        },
+      },
+      handler: (args, state) => {
+        const action = asString(args['action']);
+        const childId = asString(args['childId']) ?? '';
+        if (!childId || slugify(childId) !== childId) {
+          throw new Error(
+            'dss_inherit requires "childId" in lowercase letters, digits and hyphens, such as "partner-app".',
+          );
+        }
+        const recordPath = path.join(state.paths.stateDir, 'inherited', `${childId}.json`);
+        const save = (child: InheritedSystemRecord, baseSpec: DesignSystemSpec): void =>
+          writePrivateFileAtomic(recordPath, `${JSON.stringify({ child, baseSpec }, null, 2)}\n`);
+
+        if (action === 'create') {
+          if (existsSync(recordPath)) {
+            throw new Error(
+              `Inherited system "${childId}" already exists. Use action "plan" or "apply".`,
+            );
+          }
+          const baseSpec = resolveSpec(args, state);
+          const child = createInheritedSystem(baseSpec, {
+            id: childId,
+            name: asString(args['name']) ?? childId,
+            version: asString(args['version']) ?? '1.0.0',
+            protectedPaths: asStringArray(args['protectedPaths']),
+            tokenOverrides: asRecord(args['tokenOverrides']) as
+              | Record<string, Partial<TokenEntry>>
+              | undefined,
+            localTokens: args['localTokens'] as TokenEntry[] | undefined,
+            componentOverrides: asRecord(args['componentOverrides']) as
+              | Record<string, Partial<ComponentSpec>>
+              | undefined,
+            localComponents: args['localComponents'] as ComponentSpec[] | undefined,
+          });
+          save(child, baseSpec);
+          const rev = state.pushSpecRevision(
+            resolveEffectiveSpec(baseSpec, child),
+            'dss_inherit',
+            `Created ${child.name} from ${baseSpec.id} v${baseSpec.version}`,
+            null,
+          );
+          return { child, revision: rev.revision, effectiveSpec: rev.spec };
+        }
+
+        if (action !== 'plan' && action !== 'apply') {
+          throw new Error('dss_inherit "action" must be "create", "plan" or "apply".');
+        }
+        const { child, baseSpec } = readJsonFileSafe<{
+          child: InheritedSystemRecord;
+          baseSpec: DesignSystemSpec;
+        }>(recordPath, `Inherited system "${childId}"`);
+        if (!asRecord(args['spec']) && !asString(args['specPath'])) {
+          throw new Error(`Action "${action}" requires the newer base as "spec" or "specPath".`);
+        }
+        const targetSpec = resolveSpec(args, state);
+        const plan = planUpstreamUpdate(baseSpec, targetSpec, child);
+        const approval = {
+          reportId: `inherit:${childId}`,
+          contentHash: hashContent(JSON.stringify(plan.breakingChanges)),
+        };
+        if (action === 'plan') return { ...plan, approval };
+
+        const humanApprovalToken = asString(args['humanApprovalToken']);
+        const approvalGranted = consumeHumanApprovalToken(state, {
+          ...approval,
+          token: humanApprovalToken,
+          decidedBy: asString(args['decidedBy']) ?? '',
+        });
+        if (humanApprovalToken && !approvalGranted) {
+          throw new Error(
+            `humanApprovalToken is not a valid, unused approval by "decidedBy" for the breaking changes of "${childId}" to ${targetSpec.version}.`,
+          );
+        }
+        const result = applySelectiveUpdate(baseSpec, targetSpec, child, {
+          includePaths: asStringArray(args['includePaths']),
+          excludePaths: asStringArray(args['excludePaths']),
+          acceptConflictingPaths: asStringArray(args['acceptConflictingPaths']),
+          advancePinnedVersion: true,
+          approvalGranted,
+        });
+        // The pin moves to targetSpec; skipped changes stay pinned in the child's snapshot.
+        save(result.updatedChild, targetSpec);
+        const rev = state.pushSpecRevision(
+          result.effectiveSpec,
+          'dss_inherit',
+          `Updated ${child.name} to ${targetSpec.id} v${targetSpec.version}`,
+          null,
+        );
+        return {
+          ...result,
+          revision: rev.revision,
+          ...(result.pendingApprovalPaths.length > 0
+            ? {
+                nextStep: `Breaking changes need a person. They run \`dss inherit apply --child-id ${childId} --spec <newer spec file> --decided-by <their name>\` in a terminal and type "yes".`,
+              }
+            : {}),
         };
       },
     },
@@ -4312,6 +4466,13 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
     },
     dss_history_rollback: {
       title: 'Inspect or Rollback SSOT History',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    dss_inherit: {
+      title: 'Inherit a Base Design System',
       readOnlyHint: false,
       destructiveHint: true,
       idempotentHint: false,
