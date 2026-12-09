@@ -1712,7 +1712,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M1 / M2",
-          "gap": "Upstream drift diffing, selective stale revalidation, semver bumping, and project version pinning verified in M1/M2."
+          "gap": "The benchmark CLI `update` command plans a new knowledge version from new analyses, revalidates only the affected patterns with --write, and never rewrites a published version; projects keep their pinned version."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -4726,7 +4726,7 @@
         "summary": "Synchronizes interview baseline, workspace modules, knowledge v1.0.0, project graph JSON, and coverage matrix.",
         "status": "verified",
         "sourcePath": "scripts/sync-project-graph.mjs",
-        "sha256": "43b816c3e3897bfabf4eab91da521690a301b72774a926a391a3af5b7490c8e7",
+        "sha256": "55d2bef2ecaa7362d1bd3c8018fba0562a2399feb2fa11a38fbd8dc8304190ad",
         "tags": [
           "graph-sync",
           "script"
@@ -11747,6 +11747,13 @@
         "source": "urn:dss:project:Module:packages/benchmark-pipeline/src/cli.ts@1.0.0",
         "relation": "depends_on",
         "target": "urn:dss:project:Module:packages/benchmark-pipeline@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/benchmark-pipeline/src/cli.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q46@1",
+        "source": "urn:dss:project:Module:packages/benchmark-pipeline/src/cli.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q46@1",
         "createdAt": "2026-12-06"
       },
       {

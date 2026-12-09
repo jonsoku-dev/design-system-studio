@@ -1053,8 +1053,9 @@ const DECISION_COVERAGE_OVERRIDES = {
       'packages/core-graph/src/inheritance.ts',
       'packages/core-graph/src/change-detector.ts',
       'packages/benchmark-pipeline/src/update-tracker.ts',
+      'packages/benchmark-pipeline/src/cli.ts',
     ],
-    docs: ['docs/interview/round-3.md#q46', 'docs/coverage/COVERAGE_MATRIX.md'],
+    docs: ['docs/interview/round-3.md#q46', 'docs/coverage/COVERAGE_MATRIX.md', 'CONTRIBUTING.md'],
     tests: [
       'packages/core-graph/tests/ssot-inheritance-failure.test.ts',
       'packages/core-graph/tests/change-and-impact.test.ts',
@@ -1062,7 +1063,7 @@ const DECISION_COVERAGE_OVERRIDES = {
     ],
     evidence: ['graph/project-graph.json'],
     evidenceSuites: ['M1', 'M2'],
-    gap: 'Upstream drift diffing, selective stale revalidation, semver bumping, and project version pinning verified in M1/M2.',
+    gap: 'The benchmark CLI `update` command plans a new knowledge version from new analyses, revalidates only the affected patterns with --write, and never rewrites a published version; projects keep their pinned version.',
   },
   Q47: {
     status: 'verified',
