@@ -1861,7 +1861,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M1 / M3 / M4",
-          "gap": "Failure linkage and personal-preference vs general-defect separation verified across M1/M3/M4."
+          "gap": "Design feedback is saved as a personal-preference failure linking the request, the result before and after, and the decision; rejected proposals are saved as general defects. MCP and Studio share .dss/failure-records.json."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -2422,7 +2422,7 @@
           "interviewDate": "2026-12-06",
           "coverageStatus": "verified",
           "milestone": "M1 / M4",
-          "gap": "FailureRecord Graph SSOT linkage, similarity lookup, loop reuse to skip repeated failed attempts, and retry-condition re-evaluation verified in M1/M4."
+          "gap": "A rejected proposal is saved to .dss/failure-records.json, and later improvement scans skip the same problem, also after a restart; retry conditions are re-evaluated in M1/M4."
         },
         "createdAt": "2026-12-06",
         "updatedAt": "2026-12-06"
@@ -4726,7 +4726,7 @@
         "summary": "Synchronizes interview baseline, workspace modules, knowledge v1.0.0, project graph JSON, and coverage matrix.",
         "status": "verified",
         "sourcePath": "scripts/sync-project-graph.mjs",
-        "sha256": "b376671cc729341f84f4496ccddc4bb2105198cf15c23939049877ffb6de1d24",
+        "sha256": "d5f775ed6fd8456fc42b325169d3dfd522c452a58dae323fea0d9a63942ebf6e",
         "tags": [
           "graph-sync",
           "script"
@@ -13055,6 +13055,13 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q50@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q50@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q53@1",
         "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
         "relation": "implements",
@@ -13108,6 +13115,13 @@
         "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
         "relation": "implements",
         "target": "urn:dss:project:DesignDecision:Q64@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q65@1",
+        "source": "urn:dss:project:Module:packages/mcp-server/src/tools.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q65@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -13325,6 +13339,20 @@
         "source": "urn:dss:project:Module:packages/self-improvement/src/failure-records.ts@1.0.0",
         "relation": "depends_on",
         "target": "urn:dss:project:Module:packages/self-improvement@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/failure-records.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q50@1",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/failure-records.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q50@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/failure-records.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q65@1",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/failure-records.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q65@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -13829,6 +13857,13 @@
         "source": "urn:dss:project:Module:packages/studio-app/src/state-store.ts@1.0.0",
         "relation": "implements",
         "target": "urn:dss:project:DesignDecision:Q32@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/studio-app/src/state-store.ts@1.0.0--implements-->urn:dss:project:DesignDecision:Q50@1",
+        "source": "urn:dss:project:Module:packages/studio-app/src/state-store.ts@1.0.0",
+        "relation": "implements",
+        "target": "urn:dss:project:DesignDecision:Q50@1",
         "createdAt": "2026-12-06"
       },
       {
@@ -15804,6 +15839,13 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q50@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q50@1",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q53@1",
         "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
         "relation": "tests",
@@ -15829,6 +15871,13 @@
         "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
         "relation": "tests",
         "target": "urn:dss:project:DesignDecision:Q64@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0--tests-->urn:dss:project:DesignDecision:Q65@1",
+        "source": "urn:dss:project:TestCase:packages/mcp-server/tests/tools-coverage.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:DesignDecision:Q65@1",
         "createdAt": "2026-12-06"
       },
       {

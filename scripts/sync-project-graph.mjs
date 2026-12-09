@@ -1122,17 +1122,21 @@ const DECISION_COVERAGE_OVERRIDES = {
     code: [
       'packages/core-graph/src/failure-store.ts',
       'packages/design-intelligence/src/evaluator.ts',
+      'packages/self-improvement/src/failure-records.ts',
       'packages/self-improvement/src/loop.ts',
+      'packages/mcp-server/src/tools.ts',
+      'packages/studio-app/src/state-store.ts',
     ],
     docs: ['docs/interview/round-3.md#q50', 'docs/coverage/COVERAGE_MATRIX.md'],
     tests: [
       'packages/core-graph/tests/ssot-inheritance-failure.test.ts',
       'packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts',
       'packages/self-improvement/tests/loop-and-approval.test.ts',
+      'packages/mcp-server/tests/tools-coverage.test.ts',
     ],
     evidence: ['graph/project-graph.json'],
     evidenceSuites: ['M1', 'M3', 'M4'],
-    gap: 'Failure linkage and personal-preference vs general-defect separation verified across M1/M3/M4.',
+    gap: 'Design feedback is saved as a personal-preference failure linking the request, the result before and after, and the decision; rejected proposals are saved as general defects. MCP and Studio share .dss/failure-records.json.',
   },
 
   Q51: {
@@ -1387,15 +1391,21 @@ const DECISION_COVERAGE_OVERRIDES = {
   Q65: {
     status: 'verified',
     milestone: 'M1 / M4',
-    code: ['packages/core-graph/src/failure-store.ts', 'packages/self-improvement/src/loop.ts'],
+    code: [
+      'packages/core-graph/src/failure-store.ts',
+      'packages/self-improvement/src/failure-records.ts',
+      'packages/self-improvement/src/loop.ts',
+      'packages/mcp-server/src/tools.ts',
+    ],
     docs: ['docs/interview/round-4.md#q65', 'docs/coverage/COVERAGE_MATRIX.md'],
     tests: [
       'packages/core-graph/tests/ssot-inheritance-failure.test.ts',
       'packages/self-improvement/tests/loop-and-approval.test.ts',
+      'packages/mcp-server/tests/tools-coverage.test.ts',
     ],
     evidence: ['graph/project-graph.json'],
     evidenceSuites: ['M1', 'M4'],
-    gap: 'FailureRecord Graph SSOT linkage, similarity lookup, loop reuse to skip repeated failed attempts, and retry-condition re-evaluation verified in M1/M4.',
+    gap: 'A rejected proposal is saved to .dss/failure-records.json, and later improvement scans skip the same problem, also after a restart; retry conditions are re-evaluated in M1/M4.',
   },
   Q66: {
     status: 'partial',
