@@ -309,10 +309,6 @@ export function evaluateSpdxExpression(fieldValue: string): LicenseMatch | null 
   return parsed;
 }
 
-function detectLicenseFromSpdxField(fieldValue: string): LicenseMatch | null {
-  return evaluateSpdxExpression(fieldValue);
-}
-
 const COMMONS_CLAUSE_REGEX =
   /(?:commons[- ]?clause|does\s+not\s+grant\s+you\s+the\s+right\s+to\s+sell\s+the\s+software|without\s+limiting\s+other\s+conditions[\s\S]{0,160}sell\s+the\s+software|the\s+software\s+itself[\s\S]{0,160}(?:commons[- ]?clause|prohibited|not\s+sell|commercial\s+resale))/i;
 
@@ -976,7 +972,7 @@ function collectPackageManifestLicenses(
   );
   const rootLicenseField =
     rootPkgContent !== null ? extractLicenseFieldFromPkgJsonContent(rootPkgContent) : undefined;
-  const rootMatch = rootLicenseField ? detectLicenseFromSpdxField(rootLicenseField) : null;
+  const rootMatch = rootLicenseField ? evaluateSpdxExpression(rootLicenseField) : null;
 
   const subPackageEntries: ManifestLicenseEntry[] = [];
   const subPackageRoots = ['packages', 'apps', 'registry'] as const;
@@ -987,7 +983,7 @@ function collectPackageManifestLicenses(
     if (content === null) return;
     const field = extractLicenseFieldFromPkgJsonContent(content);
     if (!field) return;
-    const match = detectLicenseFromSpdxField(field);
+    const match = evaluateSpdxExpression(field);
     if (!match) return;
     subPackageEntries.push({
       relPath: relPath.split(path.sep).join('/'),

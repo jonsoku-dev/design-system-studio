@@ -275,6 +275,17 @@ export function planKnowledgeUpdate(params: {
   const flaggedPatternIdSet = new Set<string>();
   const allConflicts: string[] = [];
 
+  const trackSourceUrns = (sourceId: string): GraphUrn[] => {
+    const urns = params.graphStore
+      .listNodes({ scope: 'knowledge', kind: 'BenchmarkSource' })
+      .filter((n) => n.slug === sourceId)
+      .map((n) => n.id);
+    for (const urn of urns) {
+      changedOriginUrns.add(urn);
+    }
+    return urns;
+  };
+
   for (const sourceId of [...new Set([...prevBySource.keys(), ...currBySource.keys()])].sort()) {
     const prev = prevBySource.get(sourceId);
     const curr = currBySource.get(sourceId);
@@ -282,18 +293,13 @@ export function planKnowledgeUpdate(params: {
     if (!prev || !curr) {
       const target = curr ?? prev;
       if (!target) continue;
-      const sourceNodes = params.graphStore
-        .listNodes({ scope: 'knowledge', kind: 'BenchmarkSource' })
-        .filter((n) => n.slug === sourceId);
-      for (const node of sourceNodes) {
-        changedOriginUrns.add(node.id);
-      }
+      const sourceUrns = trackSourceUrns(sourceId);
       detector.recordEvent({
         channel: 'external-library',
         kind: !prev ? 'added' : 'deleted',
         actor: 'benchmark-update-tracker',
         timestamp: detectedAt,
-        targetUrns: sourceNodes.map((n) => n.id),
+        targetUrns: sourceUrns,
         beforeHash: prev?.commitSha,
         afterHash: curr?.commitSha,
         summary: `Benchmark source "${sourceId}" ${!prev ? 'added' : 'removed'}`,
@@ -335,19 +341,14 @@ export function planKnowledgeUpdate(params: {
       flaggedPatternIdSet.add(id);
     }
 
-    const sourceNodes = params.graphStore
-      .listNodes({ scope: 'knowledge', kind: 'BenchmarkSource' })
-      .filter((n) => n.slug === sourceId);
-    for (const node of sourceNodes) {
-      changedOriginUrns.add(node.id);
-    }
+    const sourceUrns = trackSourceUrns(sourceId);
 
     detector.recordEvent({
       channel: 'external-library',
       kind: 'updated',
       actor: 'benchmark-update-tracker',
       timestamp: detectedAt,
-      targetUrns: sourceNodes.map((n) => n.id),
+      targetUrns: sourceUrns,
       beforeHash: prev.commitSha,
       afterHash: curr.commitSha,
       summary: `Upstream ${sourceId} changed (${prev.commitSha.slice(0, 8)} -> ${curr.commitSha.slice(0, 8)}), ${diff.componentDiffs.length} component diff(s)`,
