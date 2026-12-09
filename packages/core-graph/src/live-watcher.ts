@@ -12,6 +12,7 @@ import {
   resolveRealRoot,
 } from './change-detector.js';
 import type { GraphUrn } from './contracts.js';
+import { buildHardenedGitEnv, HARDENED_GIT_ARGS } from './git-hardening.js';
 import type { TripleGraphStore } from './graph-store.js';
 import { analyzeImpact, type ImpactAnalysisReport } from './impact-engine.js';
 
@@ -210,92 +211,16 @@ function safeCollectDirs(
   }
 }
 
-const STATIC_SAFE_GIT_CONFIG_ARGS: readonly string[] = [
-  '--no-pager',
-  '-c',
-  'core.fsmonitor=false',
-  '-c',
-  'core.hooksPath=/dev/null',
-  '-c',
-  'core.sshCommand=false',
-  '-c',
-  'core.editor=false',
-  '-c',
-  'core.pager=cat',
-  '-c',
-  'core.askpass=',
-  '-c',
-  'core.gitProxy=false',
-  '-c',
-  'core.alternateRefsCommand=false',
-  '-c',
-  'credential.helper=',
-  '-c',
-  'diff.external=',
-  '-c',
-  'protocol.ext.allow=never',
-  '-c',
-  'protocol.allow=never',
-  '-c',
-  'protocol.file.allow=never',
-  '-c',
-  'protocol.ssh.allow=never',
-  '-c',
-  'protocol.http.allow=never',
-  '-c',
-  'protocol.https.allow=never',
-  '-c',
-  'submodule.recurse=false',
-  '-c',
-  'gpg.program=false',
-  '-c',
-  'gpg.ssh.program=false',
-  '-c',
-  'gpg.x509.program=false',
-];
-
-function buildBaseHardenedGitEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {};
-  for (const [k, v] of Object.entries(process.env)) {
-    if (
-      k === 'GIT_CONFIG_COUNT' ||
-      k === 'GIT_CONFIG_PARAMETERS' ||
-      k.startsWith('GIT_CONFIG_KEY_') ||
-      k.startsWith('GIT_CONFIG_VALUE_')
-    ) {
-      continue;
-    }
-    env[k] = v;
-  }
-  env['GIT_CONFIG_NOSYSTEM'] = '1';
-  env['GIT_CONFIG_GLOBAL'] = '/dev/null';
-  env['GIT_TERMINAL_PROMPT'] = '0';
-  env['GIT_CONFIG_PARAMETERS'] = '';
-  env['GIT_NO_LAZY_FETCH'] = '1';
-  env['GIT_ALLOW_PROTOCOL'] = '';
-  env['GIT_SSH'] = 'false';
-  env['GIT_SSH_COMMAND'] = 'false';
-  env['GIT_ASKPASS'] = '';
-  env['GIT_EXTERNAL_DIFF'] = '';
-  env['GIT_PAGER'] = 'cat';
-  env['GIT_ATTR_NOSYSTEM'] = '1';
-  return env;
-}
-
 function collectDynamicGitConfigOverrides(rootDir: string): Map<string, string> | null {
   const overrides = new Map<string, string>();
   let raw = '';
   try {
-    raw = execFileSync(
-      'git',
-      [...STATIC_SAFE_GIT_CONFIG_ARGS, 'config', '--list', '--includes', '--null'],
-      {
-        cwd: rootDir,
-        env: buildBaseHardenedGitEnv(),
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      },
-    );
+    raw = execFileSync('git', [...HARDENED_GIT_ARGS, 'config', '--list', '--includes', '--null'], {
+      cwd: rootDir,
+      env: buildHardenedGitEnv(),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
   } catch {
     return null;
   }
@@ -396,27 +321,13 @@ function collectDynamicGitConfigOverrides(rootDir: string): Map<string, string> 
 
 function buildHardenedGitExecArgs(gitCommandArgs: string[]): string[] {
   return [
-    ...STATIC_SAFE_GIT_CONFIG_ARGS,
+    ...HARDENED_GIT_ARGS,
     '-c',
     'core.quotepath=false',
     '-c',
     'diff.external=',
     ...gitCommandArgs,
   ];
-}
-
-function buildHardenedGitEnv(dynamicOverrides: Map<string, string>): NodeJS.ProcessEnv {
-  const env = buildBaseHardenedGitEnv();
-  const entries = [...dynamicOverrides.entries()];
-  if (entries.length > 0) {
-    env['GIT_CONFIG_COUNT'] = String(entries.length);
-    for (let i = 0; i < entries.length; i += 1) {
-      const [key, value] = entries[i]!;
-      env[`GIT_CONFIG_KEY_${i}`] = key;
-      env[`GIT_CONFIG_VALUE_${i}`] = value;
-    }
-  }
-  return env;
 }
 
 interface GitWorkingEntry {
