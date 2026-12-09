@@ -2,15 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
+import { isDisallowedApprover } from '@dss/core-graph';
 import type { FigmaPermissionPolicy } from '@dss/integrations';
 import type { StudioModuleLoader } from './runtime-paths.js';
 import { createMcpServer, MCP_SERVER_NAME, MCP_SERVER_VERSION, runMcpStdio } from './server.js';
-import {
-  isDisallowedHumanApprovalActor,
-  isNonHumanPublishActor,
-  issueHumanApprovalToken,
-  issueHumanPublishToken,
-} from './state.js';
+import { issueHumanApprovalToken, issueHumanPublishToken } from './state.js';
 
 const ALLOWED_Q62_STATUSES: ReadonlySet<string> = new Set([
   'approved',
@@ -461,7 +457,7 @@ export async function runCli(
             nextStatus &&
             ALLOWED_Q62_STATUSES.has(nextStatus) &&
             reportId &&
-            !isDisallowedHumanApprovalActor(decidedBy) &&
+            !isDisallowedApprover(decidedBy) &&
             isTty
           ) {
             const confirmed = await promptInteractiveYes(
@@ -676,7 +672,7 @@ export async function runCli(
               !confirmationToken &&
               userExplicitlyApproved &&
               approvedBy &&
-              !isNonHumanPublishActor(approvedBy) &&
+              !isDisallowedApprover(approvedBy) &&
               isTty
             ) {
               const targetDesc = `${packageName ?? path.basename(bundleDir)}${version ? `@${version}` : ''} (prepare allowPublicPrivateOverride=true)`;
@@ -757,7 +753,7 @@ export async function runCli(
             !dryRun &&
             userExplicitlyApproved &&
             approvedBy &&
-            !isNonHumanPublishActor(approvedBy) &&
+            !isDisallowedApprover(approvedBy) &&
             isTty
           ) {
             const targetDesc = `${packageName ?? path.basename(bundleDir)}${version ? `@${version}` : ''} (access=${access ?? 'default'}${registry ? `, registry=${registry}` : ''})`;

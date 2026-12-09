@@ -16,6 +16,7 @@ import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import type { DesignSystemSpec } from '@dss/core-graph';
+import { computeOnDiskPublishBinding } from '@dss/design-intelligence';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createMcpServer,
@@ -25,7 +26,6 @@ import {
   runCli,
   validateWorktreeTestCommand,
 } from '../src/index.js';
-import { computeOnDiskPublishBinding } from '../src/state.js';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '..', '..', '..');

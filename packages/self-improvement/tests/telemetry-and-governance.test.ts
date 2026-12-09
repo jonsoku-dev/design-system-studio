@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { isNonHumanApproverId } from '@dss/core-graph';
 import {
   assertNoGovernanceTampering,
   assertPrivacySafeExport,
@@ -8,7 +9,6 @@ import {
   evaluateActionPolicy,
   GOVERNANCE_ACTION_CATEGORIES,
   GovernanceTamperError,
-  isNonHumanApproverId,
   listActionPolicies,
   PrivacyViolationError,
   SeparationOfPowersError,

@@ -1,12 +1,10 @@
 import { createHash } from 'node:crypto';
-import type { GraphUrn } from '@dss/core-graph';
+import { type GraphUrn, isNonHumanApproverId, normalizeActorId } from '@dss/core-graph';
 import {
   assertSeparationOfPowers,
   evaluateActionPolicy,
   type GovernanceActionCategory,
   type GovernanceActorRecord,
-  isNonHumanApproverId,
-  normalizeActorId,
   SeparationOfPowersError,
 } from './governance.js';
 

@@ -12,20 +12,10 @@ import {
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import type { DesignSystemSpec } from '@dss/core-graph';
+import { type DesignSystemSpec, isNonHumanApproverId } from '@dss/core-graph';
 import { validateDesignMd } from './anti-slop.js';
+import { isWithinOrEqualPath } from './safe-path.js';
 import { slugify } from './types.js';
-
-function isPathInsideCanonicalRoot(canonicalRoot: string, candidate: string): boolean {
-  const rel = path.relative(canonicalRoot, candidate);
-  return (
-    rel === '' ||
-    (rel !== '..' &&
-      !rel.startsWith(`..${path.sep}`) &&
-      !rel.startsWith('../') &&
-      !path.isAbsolute(rel))
-  );
-}
 
 export function ensureSafeWriteRootDir(rootDir: string): string {
   const absRoot = path.resolve(rootDir);
@@ -110,9 +100,9 @@ export function assertSafeRegularWriteTarget(
 
   const absTarget = path.resolve(targetFilePath);
   let lexicalRel: string;
-  if (isPathInsideCanonicalRoot(canonicalRoot, absTarget)) {
+  if (isWithinOrEqualPath(absTarget, canonicalRoot)) {
     lexicalRel = path.relative(canonicalRoot, absTarget);
-  } else if (isPathInsideCanonicalRoot(absRoot, absTarget)) {
+  } else if (isWithinOrEqualPath(absTarget, absRoot)) {
     lexicalRel = path.relative(absRoot, absTarget);
   } else {
     throw new Error(
@@ -162,7 +152,7 @@ export function assertSafeRegularWriteTarget(
       }
     }
     const realProbe = realpathSync(probe);
-    if (!isPathInsideCanonicalRoot(canonicalRoot, realProbe)) {
+    if (!isWithinOrEqualPath(realProbe, canonicalRoot)) {
       throw new Error(`Resolved path "${realProbe}" escapes canonical root "${canonicalRoot}".`);
     }
   }
@@ -171,7 +161,7 @@ export function assertSafeRegularWriteTarget(
   const parentDir = path.dirname(canonicalTarget);
   if (existsSync(parentDir)) {
     const realParent = realpathSync(parentDir);
-    if (!isPathInsideCanonicalRoot(canonicalRoot, realParent)) {
+    if (!isWithinOrEqualPath(realParent, canonicalRoot)) {
       throw new Error(`Resolved parent "${realParent}" escapes canonical root "${canonicalRoot}".`);
     }
   }
@@ -261,382 +251,6 @@ export interface ExecuteNpmPublishResult {
 }
 
 const DEFAULT_NPM_REGISTRY = 'https://registry.npmjs.org/';
-
-const NON_HUMAN_EXACT_TOKENS: ReadonlySet<string> = new Set([
-  // AI assistants / coding agents / automation actors
-  'antigravity',
-  'anthropic',
-  'codex',
-  'openai',
-  'chatgpt',
-  'llm',
-  'bot',
-  'agent',
-  'worker',
-  'system',
-  'assistant',
-  'automation',
-  'autopilot',
-  'orchestrator',
-  'copilot',
-  'cursor',
-  'devin',
-  'claudecode',
-  'claudeopus',
-  'claudesonnet',
-  'claudehaiku',
-  'githubactions',
-  'gitlabci',
-  'travisci',
-  'snykbot',
-  'cibot',
-  'o4mini',
-  // CI / dependency bots
-  'dependabot',
-  'renovate',
-  'circleci',
-  'jenkins',
-  'buildkite',
-  'teamcity',
-  // Model families (standalone or with version/tier words)
-  'opus',
-  'sonnet',
-  'haiku',
-  'gpt',
-  'gemini',
-  'grok',
-  'llama',
-  'mistral',
-  'qwen',
-  'deepseek',
-  'kimi',
-  'fable',
-  'o1',
-  'o3',
-  'o4',
-]);
-
-const NON_HUMAN_FUSED_DIGIT_TOKEN_PATTERN =
-  /^(?:gpt|opus|sonnet|haiku|claude|gemini|grok|llama|mistral|qwen|deepseek|kimi|fable|codex|antigravity|anthropic|copilot|cursor|devin|chatgpt|openai|llm|bot|agent|worker|assistant|automation|orchestrator|system|ai|auto|o[134])\d+[a-z0-9]*$/i;
-
-const CLAUDE_NON_HUMAN_COMPANION_TOKENS: ReadonlySet<string> = new Set([
-  'code',
-  'opus',
-  'sonnet',
-  'haiku',
-  'fable',
-  'kimi',
-  'gpt',
-  'gemini',
-  'grok',
-  'llama',
-  'mistral',
-  'qwen',
-  'deepseek',
-  'o1',
-  'o3',
-  'o4',
-  'bot',
-  'agent',
-  'cli',
-  'ai',
-  'auto',
-  'worker',
-  'assistant',
-  'automation',
-  'orchestrator',
-  'system',
-  'pro',
-  'ultra',
-  'flash',
-  'turbo',
-  'mini',
-  'nano',
-  'max',
-  'instant',
-  'desktop',
-  'studio',
-  'api',
-  'sdk',
-  'dev',
-  'model',
-  'llm',
-]);
-
-// Automation/tool/model words that identify "ai ..." or "auto ..." as non-human,
-// while allowing genuine human names like "Ai Tanaka" or "Auto Nakamura".
-const AI_AUTO_NON_HUMAN_COMPANION_TOKENS: ReadonlySet<string> = new Set([
-  'run',
-  'runner',
-  'approve',
-  'approver',
-  'approval',
-  'merge',
-  'merger',
-  'publish',
-  'publisher',
-  'deploy',
-  'deployer',
-  'release',
-  'script',
-  'task',
-  'job',
-  'pipeline',
-  'workflow',
-  'ops',
-  'ci',
-  'cd',
-  'cli',
-  'api',
-  'sdk',
-  'dev',
-  'code',
-  'coder',
-  'model',
-  'engine',
-  'service',
-  'tool',
-  'pilot',
-  'gen',
-  'generated',
-  'generator',
-  'review',
-  'reviewer',
-  'eval',
-  'evaluator',
-  'test',
-  'tester',
-  'check',
-  'checker',
-  'guard',
-  'sync',
-  'watch',
-  'watcher',
-  'daemon',
-  'cron',
-  'hook',
-  'trigger',
-  'action',
-  'actions',
-  'pro',
-  'ultra',
-  'flash',
-  'turbo',
-  'mini',
-  'nano',
-  'max',
-  'plus',
-  'studio',
-  'desktop',
-  'cloud',
-  'server',
-  'client',
-  'helper',
-  'mode',
-  'exec',
-  'executor',
-  'process',
-  'processor',
-  'handler',
-  'manager',
-  'controller',
-  'monitor',
-  'scanner',
-  'analyzer',
-  'builder',
-  'compiler',
-  'fixer',
-  'linter',
-  'formatter',
-  'user',
-  'account',
-  'actor',
-  'admin',
-  'chat',
-  'design',
-  'mcp',
-  'plugin',
-  'github',
-  'gitlab',
-  'bitbucket',
-  'azure',
-  'travis',
-  'snyk',
-  'claude',
-]);
-
-const O4_MODEL_TIER_TOKENS: ReadonlySet<string> = new Set([
-  'mini',
-  'pro',
-  'preview',
-  'high',
-  'turbo',
-  'nano',
-]);
-
-const DOTTED_MODEL_VERSION_REGEX =
-  /(?:^|[\s._:/@-])\p{L}[\p{L}\p{N}_-]*\s+\d+\.\d+(?:\.\d+)?(?=$|[\s._:/@-])/iu;
-const BOT_BRACKET_SUFFIX_REGEX = /\[bot\]$/i;
-
-const INVISIBLE_APPROVER_FORMAT_CHARS_REGEX =
-  /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF\uFFA0\p{Cf}]/gu;
-
-const CONFUSABLE_APPROVER_HOMOGLYPH_MAP: Readonly<Record<string, string>> = {
-  // Cyrillic lowercase confusables
-  '\u0430': 'a',
-  '\u0435': 'e',
-  '\u043E': 'o',
-  '\u0440': 'p',
-  '\u0441': 'c',
-  '\u0443': 'y',
-  '\u0445': 'x',
-  '\u0456': 'i',
-  '\u0458': 'j',
-  '\u0455': 's',
-  '\u04CF': 'l',
-  // Cyrillic uppercase confusables
-  '\u0410': 'A',
-  '\u0412': 'B',
-  '\u0415': 'E',
-  '\u041A': 'K',
-  '\u041C': 'M',
-  '\u041D': 'H',
-  '\u041E': 'O',
-  '\u0420': 'P',
-  '\u0421': 'C',
-  '\u0422': 'T',
-  '\u0425': 'X',
-  '\u0406': 'I',
-  '\u0408': 'J',
-  '\u0405': 'S',
-  '\u04C0': 'I',
-  // Greek lowercase confusables
-  '\u03B1': 'a',
-  '\u03B5': 'e',
-  '\u03B9': 'i',
-  '\u03BA': 'k',
-  '\u03BD': 'v',
-  '\u03BF': 'o',
-  '\u03C1': 'p',
-  '\u03C4': 't',
-  '\u03C5': 'u',
-  '\u03C7': 'x',
-  // Greek uppercase confusables
-  '\u0391': 'A',
-  '\u0392': 'B',
-  '\u0395': 'E',
-  '\u0396': 'Z',
-  '\u0397': 'H',
-  '\u0399': 'I',
-  '\u039A': 'K',
-  '\u039C': 'M',
-  '\u039D': 'N',
-  '\u039F': 'O',
-  '\u03A1': 'P',
-  '\u03A4': 'T',
-  '\u03A7': 'X',
-};
-
-function foldConfusableApproverHomoglyphs(input: string): string {
-  let out = '';
-  for (const ch of input) {
-    out += CONFUSABLE_APPROVER_HOMOGLYPH_MAP[ch] ?? ch;
-  }
-  return out;
-}
-
-function isNonHumanApproverCandidate(normalized: string): boolean {
-  if (!normalized) return true;
-  if (!/\p{L}/u.test(normalized)) return true;
-  if (BOT_BRACKET_SUFFIX_REGEX.test(normalized)) return true;
-  if (DOTTED_MODEL_VERSION_REGEX.test(normalized)) return true;
-
-  const rawTokens = normalized
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((tok) => tok.length > 0);
-  if (rawTokens.length === 0) return true;
-
-  const camelSplitTokens = normalized
-    .replace(/([\p{Ll}\p{N}])([\p{Lu}])/gu, '$1 $2')
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((tok) => tok.length > 0);
-
-  for (const tokenList of [rawTokens, camelSplitTokens]) {
-    for (const tok of tokenList) {
-      if (NON_HUMAN_EXACT_TOKENS.has(tok)) return true;
-      if (NON_HUMAN_FUSED_DIGIT_TOKEN_PATTERN.test(tok)) return true;
-      if (/^o[134](?:mini|pro|preview|high|turbo|nano|\d.*)$/i.test(tok)) return true;
-    }
-
-    for (let i = 0; i < tokenList.length; i += 1) {
-      const cur = tokenList[i]!;
-      const next = tokenList[i + 1];
-      if (cur === 'github' && (next === 'actions' || next === 'action')) return true;
-      if (cur === 'gitlab' && (next === 'ci' || next === 'runner')) return true;
-      if (cur === 'travis' && next === 'ci') return true;
-      if (cur === 'bitbucket' && (next === 'pipelines' || next === 'pipeline')) return true;
-      if (cur === 'azure' && (next === 'pipelines' || next === 'pipeline')) return true;
-      if (cur === 'snyk' && next === 'bot') return true;
-      if (cur === 'ci' && next === 'bot') return true;
-      if (cur === 'o4' && next && (O4_MODEL_TIER_TOKENS.has(next) || /^\d/.test(next))) {
-        return true;
-      }
-    }
-
-    if (tokenList.includes('claude')) {
-      if (tokenList.length === 1) return true;
-      for (let i = 0; i < tokenList.length; i += 1) {
-        if (tokenList[i] !== 'claude') continue;
-        const otherTokens = tokenList.filter((_, idx) => idx !== i);
-        if (
-          otherTokens.some(
-            (other) =>
-              CLAUDE_NON_HUMAN_COMPANION_TOKENS.has(other) ||
-              NON_HUMAN_EXACT_TOKENS.has(other) ||
-              /^\d/.test(other) ||
-              /^v\d/.test(other),
-          )
-        ) {
-          return true;
-        }
-      }
-    }
-
-    if (tokenList.includes('ai') || tokenList.includes('auto')) {
-      if (tokenList.length === 1) return true;
-      for (let i = 0; i < tokenList.length; i += 1) {
-        if (tokenList[i] !== 'ai' && tokenList[i] !== 'auto') continue;
-        const otherTokens = tokenList.filter((_, idx) => idx !== i);
-        if (
-          otherTokens.some(
-            (other) =>
-              AI_AUTO_NON_HUMAN_COMPANION_TOKENS.has(other) ||
-              NON_HUMAN_EXACT_TOKENS.has(other) ||
-              /^\d/.test(other) ||
-              /^v\d/.test(other),
-          )
-        ) {
-          return true;
-        }
-      }
-    }
-  }
-
-  return false;
-}
-
-export function isNonHumanApproverId(id: string | undefined): boolean {
-  const normalized =
-    typeof id === 'string'
-      ? id.normalize('NFKC').replace(INVISIBLE_APPROVER_FORMAT_CHARS_REGEX, '').trim()
-      : '';
-  if (!normalized) return true;
-  if (isNonHumanApproverCandidate(normalized)) return true;
-  const folded = foldConfusableApproverHomoglyphs(normalized);
-  return folded !== normalized && isNonHumanApproverCandidate(folded);
-}
 
 const SECRET_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }> = [
   { label: 'npm auth token', regex: /npm_[A-Za-z0-9]{16,}/ },
@@ -1399,7 +1013,7 @@ function compileComponentsWithTypeScript(
       if (existsSync(candidate)) {
         try {
           const realNodeModules = realpathSync(path.join(current, 'node_modules'));
-          if (!canonicalAbsDir || !isPathInsideCanonicalRoot(canonicalAbsDir, realNodeModules)) {
+          if (!canonicalAbsDir || !isWithinOrEqualPath(realNodeModules, canonicalAbsDir)) {
             return realNodeModules;
           }
         } catch {
@@ -1416,9 +1030,9 @@ function compileComponentsWithTypeScript(
 
   const isAllowedCompilerReadPath = (rawFileName: string): boolean => {
     const resolved = path.resolve(rawFileName);
-    const lexicalInsideAbs = isPathInsideCanonicalRoot(absDir, resolved);
+    const lexicalInsideAbs = isWithinOrEqualPath(resolved, absDir);
     const lexicalInsideCanonical =
-      canonicalAbsDir !== null && isPathInsideCanonicalRoot(canonicalAbsDir, resolved);
+      canonicalAbsDir !== null && isWithinOrEqualPath(resolved, canonicalAbsDir);
 
     if (lexicalInsideAbs || lexicalInsideCanonical) {
       const rel = lexicalInsideAbs
@@ -1438,7 +1052,7 @@ function compileComponentsWithTypeScript(
     const base = path.basename(realFile);
     if (
       tsLibDir &&
-      isPathInsideCanonicalRoot(tsLibDir, realFile) &&
+      isWithinOrEqualPath(realFile, tsLibDir) &&
       /^lib(?:\.[^/\\]+)*\.d\.ts$/i.test(base)
     ) {
       return true;
@@ -1446,7 +1060,7 @@ function compileComponentsWithTypeScript(
 
     if (
       trustedAncestorNodeModulesDir &&
-      isPathInsideCanonicalRoot(trustedAncestorNodeModulesDir, realFile) &&
+      isWithinOrEqualPath(realFile, trustedAncestorNodeModulesDir) &&
       (realFile.endsWith('.d.ts') || base === 'package.json')
     ) {
       return true;
@@ -1845,7 +1459,7 @@ function isConfinedRegularFile(absDir: string, relPath: string): boolean {
     }
     try {
       const realProbe = realpathSync(probe);
-      if (!isPathInsideCanonicalRoot(canonicalRoot, realProbe)) {
+      if (!isWithinOrEqualPath(realProbe, canonicalRoot)) {
         return false;
       }
     } catch {

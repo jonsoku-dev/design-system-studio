@@ -11,11 +11,11 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { isNonHumanApproverId } from '@dss/core-graph';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   executeNpmPublish,
   generateDesignSystemBundle,
-  isNonHumanApproverId,
   type NpmPublishCommandRunner,
   type ProjectBrief,
   planNpmPublish,

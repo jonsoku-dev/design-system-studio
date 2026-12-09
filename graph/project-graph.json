@@ -3325,6 +3325,24 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/core-graph/src/human-approval.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/core-graph/src/human-approval.ts",
+        "version": "1.0.0",
+        "title": "human-approval.ts",
+        "summary": "Source module in @dss/core-graph",
+        "status": "verified",
+        "sourcePath": "packages/core-graph/src/human-approval.ts",
+        "sha256": "0fa75408860f2a426574604c496922a9527f6997664737dc9f1c7143e5b613e4",
+        "tags": [
+          "core-graph",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/core-graph/src/impact-engine.ts@1.0.0",
         "scope": "project",
         "kind": "Module",
@@ -3352,7 +3370,7 @@
         "summary": "Source module in @dss/core-graph",
         "status": "verified",
         "sourcePath": "packages/core-graph/src/index.ts",
-        "sha256": "df7bf581ba1f806bfc47d2e3d84d1d18642ebcf27fe45cf19001227ee2db9d20",
+        "sha256": "e1a40d78b577a9a320d39a687d72f1f74b377f35118bbdfb3d3a606631baa31b",
         "tags": [
           "core-graph",
           "source-module"
@@ -3605,7 +3623,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/index.ts",
-        "sha256": "1d9f0a3376b296ce3774a835279f9a68a9aa9fcda7515f3b2ed3d0a0934f8ff4",
+        "sha256": "a50009ac8e776074f8b93c493c1e1e78b90090e278dd52c153552aadc66d8fa1",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3641,7 +3659,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/npm-publisher.ts",
-        "sha256": "128d82005bf3df8f827b391b8a3ac09d4c8a3469ff17dd53583317e2a61ca8a5",
+        "sha256": "5edb894b6cc4ac07a424733b301104e0015e4d025cd089566b744b2266f75a32",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3686,6 +3704,24 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/publish-token.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/design-intelligence/src/publish-token.ts",
+        "version": "1.0.0",
+        "title": "publish-token.ts",
+        "summary": "Source module in @dss/design-intelligence",
+        "status": "verified",
+        "sourcePath": "packages/design-intelligence/src/publish-token.ts",
+        "sha256": "3200bd3a2a3ca354724cae80bb6b828f46063af6df40db33dcb853f4275a1890",
+        "tags": [
+          "design-intelligence",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/design-intelligence/src/reference-ingester.ts@1.0.0",
         "scope": "project",
         "kind": "Module",
@@ -3696,6 +3732,24 @@
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/reference-ingester.ts",
         "sha256": "10d27f4cd7e98dc879c79841c87dcc4486a0243843fd5ca0817e09130feed3cf",
+        "tags": [
+          "design-intelligence",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/safe-path.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/design-intelligence/src/safe-path.ts",
+        "version": "1.0.0",
+        "title": "safe-path.ts",
+        "summary": "Source module in @dss/design-intelligence",
+        "status": "verified",
+        "sourcePath": "packages/design-intelligence/src/safe-path.ts",
+        "sha256": "11a69170f614266b9d21b726a82539a736e7474401464c71c5752063a5f6d5da",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3895,7 +3949,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/cli.ts",
-        "sha256": "02dca792c2e2625a595423d7523e357aa1c11105be997bc590144f3c97a1971c",
+        "sha256": "c8849a77c20776692241d8fe0a42e0ab4471d038f9a07ab8293b9e63780fbcd9",
         "tags": [
           "mcp-server",
           "source-module"
@@ -3913,7 +3967,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/index.ts",
-        "sha256": "0369ad0f411c9e1eec43b24080505060b1f1c394d1bf0dcc5e137dd10424aaba",
+        "sha256": "2100fc19a3d13e3231bb87b614cdb4d11c287594905cdcf3541c0a27cc3a4345",
         "tags": [
           "mcp-server",
           "source-module"
@@ -3985,7 +4039,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/state.ts",
-        "sha256": "caf1b7e4fe3c1b8a57fb6e005d91c67e012361db0825e8a689dfd8ac79162a31",
+        "sha256": "b60e010fb62ddccbe52084e4a8f8347a3bf3e006354cdf4ffe1f3a399f2390ab",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4021,7 +4075,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/tools.ts",
-        "sha256": "4501fc2424cb56e0899cf90f425235b7c1f88c2a4a57a08c2e8aa88d31cc0326",
+        "sha256": "6c3590de6437527c882faa94582eb551d79f97f62b1a155aa9b7f2140a51ff7e",
         "tags": [
           "mcp-server",
           "source-module"
@@ -4203,7 +4257,7 @@
         "summary": "Source module in @dss/self-improvement",
         "status": "verified",
         "sourcePath": "packages/self-improvement/src/approval-report.ts",
-        "sha256": "708891759630de46c571fceab6fc561a5c10aa5d40e428623c9d5b4eb68fce16",
+        "sha256": "efe6ad4f1a44e2e02b669b59f039b7808be12895f747010070ce7bc6c65d0f47",
         "tags": [
           "self-improvement",
           "source-module"
@@ -4266,6 +4320,24 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/governance-state.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/self-improvement/src/governance-state.ts",
+        "version": "1.0.0",
+        "title": "governance-state.ts",
+        "summary": "Source module in @dss/self-improvement",
+        "status": "verified",
+        "sourcePath": "packages/self-improvement/src/governance-state.ts",
+        "sha256": "893c95f400c2d1f5ac0a5f31f2bd8ebb795bdbcd0194ebb61a561338f825075b",
+        "tags": [
+          "self-improvement",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/self-improvement/src/governance.ts@1.0.0",
         "scope": "project",
         "kind": "Module",
@@ -4275,7 +4347,7 @@
         "summary": "Source module in @dss/self-improvement",
         "status": "verified",
         "sourcePath": "packages/self-improvement/src/governance.ts",
-        "sha256": "4f6b6f1d0651ba4662005d968b8eba8a779bc2cdce25e9890a379f1e40b8aa4c",
+        "sha256": "c4926dadea92a60d644866ca278d2a6c503117694709f4037f6f9726a9f1c06e",
         "tags": [
           "self-improvement",
           "source-module"
@@ -4293,7 +4365,7 @@
         "summary": "Source module in @dss/self-improvement",
         "status": "verified",
         "sourcePath": "packages/self-improvement/src/index.ts",
-        "sha256": "9f9e77121e76d91fdffab92e90c0d242b8d59ecf5f01bcbaae68836e4420936f",
+        "sha256": "b98827e9656365f95733c025a5bf5c8ccc7d0cc9906115fdc17cc71651681bd6",
         "tags": [
           "self-improvement",
           "source-module"
@@ -4474,7 +4546,7 @@
         "summary": "Source module in @dss/studio-app",
         "status": "verified",
         "sourcePath": "packages/studio-app/src/state-store.ts",
-        "sha256": "bc15715ea17161d09ca88c0099ef8f2af91d668133b6af88bee35bf04621c71b",
+        "sha256": "dc138bd7fc104bae36c1e4fddd31543ea1b9dde7b9ea466e05653bb8922eace3",
         "tags": [
           "source-module",
           "studio-app"
@@ -5228,7 +5300,7 @@
         "summary": "Vitest test suite in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/tests/npm-publisher.test.ts",
-        "sha256": "d694337d185e8139b053405f869b03da32a4c4a204b72c26e3e62393016259fb",
+        "sha256": "b07406801165900a5311f8c6e31ac921d96e5c354c160df8c8d4b700ed96a2b0",
         "tags": [
           "design-intelligence",
           "vitest"
@@ -5372,7 +5444,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/tools-coverage.test.ts",
-        "sha256": "afd0f435537273ccc89a13cae9a95c391b81ba79448c8483df306a674c1728ed",
+        "sha256": "38556d0065be1fc07d300251acb8dec3482f8bc8cb19832f204fbb6f96555c10",
         "tags": [
           "mcp-server",
           "vitest"
@@ -5444,7 +5516,7 @@
         "summary": "Vitest test suite in @dss/self-improvement",
         "status": "verified",
         "sourcePath": "packages/self-improvement/tests/telemetry-and-governance.test.ts",
-        "sha256": "232ff926803d643e35094c408f20011a38df1034b5a739d8760a3f09eb95f38f",
+        "sha256": "2992270ed41d86283ca3b0fac47544fb51a77d1b58c6e5ece1071d70c4df8f01",
         "tags": [
           "self-improvement",
           "vitest"
@@ -11899,6 +11971,13 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/core-graph/src/human-approval.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/core-graph@1.0.0",
+        "source": "urn:dss:project:Module:packages/core-graph/src/human-approval.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/core-graph@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/core-graph/src/impact-engine.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/core-graph@1.0.0",
         "source": "urn:dss:project:Module:packages/core-graph/src/impact-engine.ts@1.0.0",
         "relation": "depends_on",
@@ -12431,6 +12510,13 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/publish-token.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "source": "urn:dss:project:Module:packages/design-intelligence/src/publish-token.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/design-intelligence/src/reference-ingester.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
         "source": "urn:dss:project:Module:packages/design-intelligence/src/reference-ingester.ts@1.0.0",
         "relation": "depends_on",
@@ -12456,6 +12542,13 @@
         "source": "urn:dss:project:Module:packages/design-intelligence/src/reference-ingester.ts@1.0.0",
         "relation": "implements",
         "target": "urn:dss:project:DesignDecision:Q37@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/safe-path.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "source": "urn:dss:project:Module:packages/design-intelligence/src/safe-path.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/design-intelligence@1.0.0",
         "createdAt": "2026-12-06"
       },
       {
@@ -13121,6 +13214,13 @@
         "source": "urn:dss:project:Module:packages/self-improvement/src/dual-scope.ts@1.0.0",
         "relation": "implements",
         "target": "urn:dss:project:PolicyRule:P02@1",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/self-improvement/src/governance-state.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/self-improvement@1.0.0",
+        "source": "urn:dss:project:Module:packages/self-improvement/src/governance-state.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/self-improvement@1.0.0",
         "createdAt": "2026-12-06"
       },
       {

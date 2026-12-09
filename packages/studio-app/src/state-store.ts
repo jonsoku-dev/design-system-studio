@@ -3,11 +3,8 @@ import {
   chmodSync,
   existsSync,
   type FSWatcher,
-  lstatSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
-  realpathSync,
   renameSync,
   watch,
   writeFileSync,
@@ -34,6 +31,10 @@ import {
   type GraphUrn,
   getExplorerSummary,
   getNodeDetails,
+  type HumanApprovalTokenRecord,
+  type HumanPublishTokenRecord,
+  hashHumanToken,
+  isDisallowedApprover,
   isGraphUrn,
   LiveChangeWatcher,
   type LiveWatchEvent,
@@ -53,10 +54,13 @@ import {
   type AntiSlopAuditReport,
   addFeedback,
   applyRemix,
+  assertPublishableBundleDir,
   auditAntiSlop,
+  canonicalizePath,
   classifyInputSpecificity,
   commitGeneration,
   commitProposal,
+  computeOnDiskPublishBinding,
   createHttpWebFetcher,
   createImageProviderRegistry,
   createInterviewSession,
@@ -75,16 +79,21 @@ import {
   finalizeInterviewToBrief,
   findDirectionOfSpec,
   findDirectionsRecord,
+  findPublishBlocker,
   fixAntiSlopIssues,
   type GeneratedBundleReport,
   generateDesignMd,
   generateDesignSystemBundle,
   generateThreeDirections,
+  humanConfirmationError,
   type ImageGenerationRequest,
   type IngestedReferenceResult,
   ingestReferences,
   inspectSkillInstallRisk,
   interpretEmotionalFeedback,
+  isPublishTokenValid,
+  issuePublishToken,
+  isWithinOrEqualPath,
   type LocaleCode,
   type NpmPublishCommandRunner,
   originOf,
@@ -94,6 +103,7 @@ import {
   type PrepareNpmPackageOptions,
   type PrepareNpmPackageResult,
   type ProjectBrief,
+  type PublishTokenTarget,
   parseReferences,
   planNpmPublish,
   prepareNpmPackage,
@@ -138,19 +148,22 @@ import {
   DEFAULT_EXTERNAL_PROJECT_PERMISSIONS,
   DualScopeManager,
   type ExternalProjectOptIn,
+  findValidApprovalToken,
+  GOVERNANCE_STATE_FILENAME,
+  type GovernanceState,
   InvalidApprovalTransitionError,
-  isDecidedApprovalReport,
-  isNonHumanApproverId,
+  issueApprovalToken,
   isTelemetrySignalType,
   type LoopRunResult,
   mergeScannedApprovalReports,
-  normalizeActorId,
+  readGovernanceState,
   SelfImprovementLoop,
   SeparationOfPowersError,
   scrubSensitiveText,
   TELEMETRY_SIGNAL_TYPES,
   type TelemetryEvent,
   VALID_APPROVAL_TRANSITIONS,
+  writeGovernanceState,
 } from '@dss/self-improvement';
 import { StudioKnowledgeService } from './knowledge-loader.js';
 import type {
@@ -180,558 +193,8 @@ const MAX_UNDO_DEPTH = 40;
 const MAX_HISTORY_ENTRIES = 120;
 const DEFAULT_FIGMA_FILE_KEY = 'figma-studio-default';
 const DEFAULT_FIGMA_PAGE_ID = '0:1';
-const GOVERNANCE_STATE_FILENAME = 'governance-state.json';
-const MIN_HUMAN_TOKEN_TTL_MS = 1_000;
-const MAX_HUMAN_TOKEN_TTL_MS = 3_600_000;
-const DEFAULT_HUMAN_TOKEN_TTL_MS = 10 * 60_000;
-
-function clampHumanTokenTtlMs(ttlMs: number | undefined): number {
-  if (typeof ttlMs !== 'number' || !Number.isFinite(ttlMs) || ttlMs <= 0) {
-    return DEFAULT_HUMAN_TOKEN_TTL_MS;
-  }
-  return Math.min(MAX_HUMAN_TOKEN_TTL_MS, Math.max(MIN_HUMAN_TOKEN_TTL_MS, Math.trunc(ttlMs)));
-}
-
-interface SharedHumanApprovalTokenRecord {
-  tokenHash: string;
-  reportId: string;
-  contentHash: string;
-  issuedTo: string;
-  issuedAt: number;
-  expiresAt: number;
-  usedAt: number | null;
-}
-
-interface SharedHumanPublishTokenRecord {
-  tokenHash: string;
-  bundleDir: string;
-  packageName: string;
-  version: string;
-  access: 'public' | 'restricted';
-  registry: string;
-  visibility?: 'public' | 'personal' | 'private';
-  allowPublicPrivateOverride?: boolean;
-  bundleDigest: string;
-  issuedTo: string;
-  issuedAt: number;
-  expiresAt: number;
-  usedAt: number | null;
-  used: boolean;
-}
-
-interface SharedPersistedGovernanceState {
-  schemaVersion: '1.0.0';
-  updatedAt: string;
-  approvalReports: Record<string, ApprovalReport>;
-  humanApprovalTokens: Record<string, SharedHumanApprovalTokenRecord>;
-  humanPublishTokens: Record<string, SharedHumanPublishTokenRecord>;
-}
-
-function normalizePublishRegistry(raw: string | undefined): string {
-  return (raw ?? '').trim().replace(/\/+$/, '');
-}
-
-const NODE_MODULES_SEGMENT_REGEX = /(^|\/)node_modules(\/|$)/i;
-
-function hashStudioConfinedTarballEntry(canonicalBundleDir: string, relPath: string): string {
-  const normalizedRel = relPath.replace(/\\/g, '/').replace(/^\.\//, '');
-  if (!normalizedRel || path.isAbsolute(normalizedRel) || /^[A-Za-z]:[\\/]/.test(normalizedRel)) {
-    return 'non-file:invalid-path';
-  }
-  const segments = normalizedRel.split('/').filter((seg) => seg.length > 0 && seg !== '.');
-  if (segments.length === 0 || segments.some((seg) => seg === '..')) {
-    return 'non-file:invalid-path';
-  }
-
-  let resolvedRoot: string;
-  try {
-    resolvedRoot = realpathSync(canonicalBundleDir);
-  } catch {
-    return 'missing';
-  }
-
-  let current = resolvedRoot;
-  for (let i = 0; i < segments.length; i += 1) {
-    const next = path.join(current, segments[i]!);
-    let st;
-    try {
-      st = lstatSync(next);
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException)?.code;
-      if (code === 'ENOENT' || code === 'ENOTDIR') {
-        return 'missing';
-      }
-      return 'unreadable';
-    }
-    if (st.isSymbolicLink()) {
-      return 'non-file:symlink';
-    }
-    const isLast = i === segments.length - 1;
-    if (!isLast) {
-      if (!st.isDirectory()) {
-        return 'non-file:other';
-      }
-    } else {
-      if (st.isDirectory()) {
-        return 'non-file:directory';
-      }
-      if (!st.isFile()) {
-        return 'non-file:other';
-      }
-      try {
-        const realTarget = realpathSync(next);
-        if (!isWithinOrEqualStudioPath(realTarget, resolvedRoot)) {
-          return 'non-file:escaped';
-        }
-        const bytes = readFileSync(realTarget);
-        return createHash('sha256').update(bytes).digest('hex');
-      } catch {
-        return 'unreadable';
-      }
-    }
-    current = next;
-  }
-  return 'missing';
-}
-
-interface StudioDiskPublishBinding {
-  packageName: string;
-  version: string;
-  access: 'public' | 'restricted';
-  registry: string;
-  diskPackageName?: string;
-  diskVersion?: string;
-  diskRegistry?: string;
-  npmrcPaths: string[];
-  symlinkPaths: string[];
-  hasBundleDependencies: boolean;
-  hasBundledDependencies: boolean;
-  nodeModulesTarballPaths: string[];
-  bundledDependencyBlockers: string[];
-  readyToPublish: boolean;
-  bundleDigest: string;
-}
-
-function collectStudioBundleDiskEntries(canonicalBundleDir: string): {
-  entries: Map<string, string>;
-  npmrcPaths: string[];
-  symlinkPaths: string[];
-} {
-  const entries = new Map<string, string>();
-  const npmrcPaths: string[] = [];
-  const symlinkPaths: string[] = [];
-
-  if (!existsSync(canonicalBundleDir)) {
-    return { entries, npmrcPaths, symlinkPaths };
-  }
-
-  const walk = (dir: string): void => {
-    let dirEntries;
-    try {
-      dirEntries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    dirEntries.sort((a, b) => a.name.localeCompare(b.name));
-    for (const entry of dirEntries) {
-      const fullPath = path.join(dir, entry.name);
-      const rel = path.relative(canonicalBundleDir, fullPath).replace(/\\/g, '/');
-      if (entry.name.toLowerCase() === '.npmrc') {
-        npmrcPaths.push(rel);
-      }
-      if (entry.isSymbolicLink()) {
-        entries.set(rel, 'non-file:symlink');
-        symlinkPaths.push(rel);
-        continue;
-      }
-      if (entry.isDirectory()) {
-        if (entry.name === 'node_modules') {
-          continue;
-        }
-        walk(fullPath);
-        continue;
-      }
-      if (entry.isFile()) {
-        try {
-          const bytes = readFileSync(fullPath);
-          entries.set(rel, createHash('sha256').update(bytes).digest('hex'));
-        } catch {
-          entries.set(rel, 'unreadable');
-        }
-        continue;
-      }
-      entries.set(rel, 'non-file:other');
-    }
-  };
-
-  walk(canonicalBundleDir);
-  npmrcPaths.sort((a, b) => a.localeCompare(b));
-  symlinkPaths.sort((a, b) => a.localeCompare(b));
-  return { entries, npmrcPaths, symlinkPaths };
-}
-
-function computeStudioOnDiskPublishBinding(
-  canonicalBundleDir: string,
-  options: {
-    packageName?: string;
-    access?: 'public' | 'restricted';
-    registry?: string;
-    visibility?: 'public' | 'personal' | 'private';
-    allowPublicPrivateOverride?: boolean;
-  } = {},
-): StudioDiskPublishBinding {
-  const pkgPath = path.join(canonicalBundleDir, 'package.json');
-  let pkgJsonSha256 = 'missing';
-  let diskPackageName: string | undefined;
-  let diskVersion: string | undefined;
-  let diskRegistry: string | undefined;
-  let hasBundleDependencies = false;
-  let hasBundledDependencies = false;
-
-  if (existsSync(pkgPath)) {
-    try {
-      const rawBytes = readFileSync(pkgPath);
-      pkgJsonSha256 = createHash('sha256').update(rawBytes).digest('hex');
-      const parsed = JSON.parse(rawBytes.toString('utf8')) as Record<string, unknown>;
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        hasBundleDependencies = Object.prototype.hasOwnProperty.call(parsed, 'bundleDependencies');
-        hasBundledDependencies = Object.prototype.hasOwnProperty.call(
-          parsed,
-          'bundledDependencies',
-        );
-      }
-      const publishConfig =
-        parsed['publishConfig'] &&
-        typeof parsed['publishConfig'] === 'object' &&
-        !Array.isArray(parsed['publishConfig'])
-          ? (parsed['publishConfig'] as Record<string, unknown>)
-          : null;
-      if (typeof parsed['name'] === 'string' && parsed['name'].trim()) {
-        diskPackageName = parsed['name'].trim();
-      }
-      if (typeof parsed['version'] === 'string' && parsed['version'].trim()) {
-        diskVersion = parsed['version'].trim();
-      }
-      if (
-        publishConfig &&
-        typeof publishConfig['registry'] === 'string' &&
-        publishConfig['registry'].trim()
-      ) {
-        diskRegistry = normalizePublishRegistry(publishConfig['registry']);
-      }
-    } catch {
-      // Malformed package.json still hashed from raw bytes if readable
-    }
-  }
-
-  const plan = planNpmPublish(canonicalBundleDir, {
-    packageName: options.packageName,
-    access: options.access,
-    registry: options.registry,
-    visibility: options.visibility,
-    allowPublicPrivateOverride: options.allowPublicPrivateOverride,
-  });
-
-  const packageName = diskPackageName ?? plan.packageName;
-  const version = diskVersion ?? plan.version;
-  const access = plan.access;
-  const registry = normalizePublishRegistry(plan.registry);
-
-  const {
-    entries: allDiskEntries,
-    npmrcPaths,
-    symlinkPaths,
-  } = collectStudioBundleDiskEntries(canonicalBundleDir);
-  const nodeModulesTarballPaths: string[] = [];
-  for (const rel of plan.tarballFiles) {
-    const normalizedRel = rel.replace(/\\/g, '/').replace(/^\.\//, '');
-    if (NODE_MODULES_SEGMENT_REGEX.test(normalizedRel)) {
-      nodeModulesTarballPaths.push(normalizedRel);
-    }
-    if (
-      path.posix.basename(normalizedRel).toLowerCase() === '.npmrc' &&
-      !npmrcPaths.includes(normalizedRel)
-    ) {
-      npmrcPaths.push(normalizedRel);
-    }
-    if (!allDiskEntries.has(normalizedRel)) {
-      const entryHash = hashStudioConfinedTarballEntry(canonicalBundleDir, normalizedRel);
-      allDiskEntries.set(normalizedRel, entryHash);
-      if (entryHash === 'non-file:symlink' && !symlinkPaths.includes(normalizedRel)) {
-        symlinkPaths.push(normalizedRel);
-      }
-    } else if (
-      allDiskEntries.get(normalizedRel) === 'non-file:symlink' &&
-      !symlinkPaths.includes(normalizedRel)
-    ) {
-      symlinkPaths.push(normalizedRel);
-    }
-  }
-  npmrcPaths.sort((a, b) => a.localeCompare(b));
-  symlinkPaths.sort((a, b) => a.localeCompare(b));
-  nodeModulesTarballPaths.sort((a, b) => a.localeCompare(b));
-
-  const bundledDependencyBlockers: string[] = [];
-  if (hasBundleDependencies) {
-    bundledDependencyBlockers.push('package.json defines forbidden "bundleDependencies"');
-  }
-  if (hasBundledDependencies) {
-    bundledDependencyBlockers.push('package.json defines forbidden "bundledDependencies"');
-  }
-  if (nodeModulesTarballPaths.length > 0) {
-    bundledDependencyBlockers.push(
-      `tarball includes forbidden node_modules path(s): ${nodeModulesTarballPaths.join(', ')}`,
-    );
-  }
-
-  const fileHashes: Array<[string, string]> = [...allDiskEntries.entries()].sort(([a], [b]) =>
-    a.localeCompare(b),
-  );
-
-  const bundleDigest = createHash('sha256')
-    .update(
-      JSON.stringify({
-        packageName,
-        version,
-        access,
-        registry,
-        diskRegistry: diskRegistry ?? '',
-        packageJsonSha256: pkgJsonSha256,
-        hasBundleDependencies,
-        hasBundledDependencies,
-        nodeModulesTarballPaths,
-        npmrcPaths,
-        symlinkPaths,
-        files: fileHashes,
-      }),
-      'utf8',
-    )
-    .digest('hex');
-
-  return {
-    packageName,
-    version,
-    access,
-    registry,
-    diskPackageName,
-    diskVersion,
-    diskRegistry,
-    npmrcPaths,
-    symlinkPaths,
-    hasBundleDependencies,
-    hasBundledDependencies,
-    nodeModulesTarballPaths,
-    bundledDependencyBlockers,
-    readyToPublish: plan.readyToPublish,
-    bundleDigest,
-  };
-}
-
-const PROTECTED_STUDIO_SYMLINK_TARGET_PATTERN =
-  /(^|\/)(?:\.git|\.dss|\.dss-studio|\.env(?:rc|[._-][^/]*)?|\.npmrc)(\/|$)/i;
-
-function isWithinOrEqualStudioPath(candidate: string, root: string): boolean {
-  const rel = path.relative(root, candidate);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-}
-
-function canonicalizeStudioPath(
-  targetPath: string,
-  options: {
-    allowedCanonicalRoots?: readonly string[];
-    rawPath?: string;
-    baseRoot?: string;
-    rejectProtectedSymlinkTargets?: boolean;
-  } = {},
-): string {
-  const abs = path.resolve(targetPath);
-  const parsedRoot = path.parse(abs).root;
-  const segments = abs.slice(parsedRoot.length).split(path.sep).filter(Boolean);
-  const displayRaw = options.rawPath ?? targetPath;
-  const displayBase = options.baseRoot ?? parsedRoot;
-  const checkProtected = options.rejectProtectedSymlinkTargets !== false;
-
-  let current = parsedRoot;
-  for (let i = 0; i < segments.length; i += 1) {
-    const seg = segments[i]!;
-    const probe = path.join(current, seg);
-    let stat: ReturnType<typeof lstatSync>;
-    try {
-      stat = lstatSync(probe);
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException | undefined)?.code;
-      if (code === 'ENOENT') {
-        return path.join(current, ...segments.slice(i));
-      }
-      const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
-      traversalErr.message = `Path rejected ("${displayRaw}"): unable to inspect segment "${seg}" (${code ?? 'stat error'}).`;
-      throw traversalErr;
-    }
-
-    if (stat.isSymbolicLink()) {
-      let resolvedLink: string;
-      try {
-        resolvedLink = realpathSync(probe);
-      } catch (err) {
-        const code = (err as NodeJS.ErrnoException | undefined)?.code;
-        const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
-        traversalErr.message = `Symlink rejected ("${displayRaw}"): dangling or broken symlink at segment "${seg}" (${code ?? 'realpath failed'}).`;
-        throw traversalErr;
-      }
-
-      const posixResolved = resolvedLink.replace(/\\/g, '/');
-      if (checkProtected && PROTECTED_STUDIO_SYMLINK_TARGET_PATTERN.test(posixResolved)) {
-        const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
-        traversalErr.message = `Symlink rejected ("${displayRaw}"): symlink at segment "${seg}" resolves to protected path "${resolvedLink}".`;
-        throw traversalErr;
-      }
-
-      if (options.allowedCanonicalRoots && options.allowedCanonicalRoots.length > 0) {
-        const isAncestorOfAllowed = options.allowedCanonicalRoots.some((root) =>
-          isWithinOrEqualStudioPath(root, resolvedLink),
-        );
-        const isInsideAllowed = options.allowedCanonicalRoots.some((root) =>
-          isWithinOrEqualStudioPath(resolvedLink, root),
-        );
-        if (!isAncestorOfAllowed && !isInsideAllowed) {
-          const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
-          traversalErr.message = `Symlink rejected ("${displayRaw}"): symlink at segment "${seg}" escapes allowed roots.`;
-          throw traversalErr;
-        }
-      }
-
-      current = resolvedLink;
-    } else {
-      current = probe;
-    }
-  }
-
-  return current;
-}
-
-const PROTECTED_BUNDLE_DIR_SEGMENTS: ReadonlySet<string> = new Set([
-  '.git',
-  '.dss',
-  '.dss-studio',
-  'node_modules',
-  '.npmrc',
-]);
-
-const PROTECTED_STUDIO_STATE_FILES: ReadonlySet<string> = new Set([
-  'governance-state.json',
-  'studio-state.json',
-  'figma-policy.json',
-]);
-
-function hasProtectedBundleDirSegment(relativePath: string): boolean {
-  if (!relativePath) return false;
-  const segments = relativePath.split(/[\\/]+/).filter(Boolean);
-  for (const seg of segments) {
-    const lower = seg.toLowerCase();
-    if (
-      PROTECTED_BUNDLE_DIR_SEGMENTS.has(lower) ||
-      PROTECTED_STUDIO_STATE_FILES.has(lower) ||
-      /^\.env(?:rc|[._-].*)?$/i.test(lower)
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-const PLACEHOLDER_PUBLISH_ACTORS: ReadonlySet<string> = new Set([
-  'studio-operator',
-  'cli-operator',
-  'operator',
-  'default-operator',
-  'unknown',
-  'anonymous',
-]);
-
-function isDisallowedPublishActor(actor: string | undefined): boolean {
-  const trimmed = (actor ?? '').trim();
-  if (!trimmed) return true;
-  if (PLACEHOLDER_PUBLISH_ACTORS.has(normalizeActorId(trimmed))) return true;
-  return isNonHumanApproverId(trimmed);
-}
-
 function sha256(content: string): string {
   return createHash('sha256').update(content, 'utf8').digest('hex');
-}
-
-function normalizeSharedApprovalTokenRecord(
-  key: string,
-  raw: Record<string, unknown>,
-): SharedHumanApprovalTokenRecord | null {
-  const reportId = typeof raw['reportId'] === 'string' ? raw['reportId'] : '';
-  const issuedTo = typeof raw['issuedTo'] === 'string' ? raw['issuedTo'] : '';
-  const expiresAt = typeof raw['expiresAt'] === 'number' ? raw['expiresAt'] : 0;
-  if (!reportId || !issuedTo || !expiresAt) return null;
-
-  const rawToken = typeof raw['token'] === 'string' ? raw['token'] : '';
-  const tokenHash =
-    typeof raw['tokenHash'] === 'string' && raw['tokenHash']
-      ? raw['tokenHash']
-      : rawToken
-        ? sha256(rawToken)
-        : key;
-  const contentHash = typeof raw['contentHash'] === 'string' ? raw['contentHash'] : '';
-  const issuedAt = typeof raw['issuedAt'] === 'number' ? raw['issuedAt'] : 0;
-  const usedAt =
-    typeof raw['usedAt'] === 'number' ? raw['usedAt'] : raw['used'] === true ? Date.now() : null;
-
-  return {
-    tokenHash,
-    reportId,
-    contentHash,
-    issuedTo,
-    issuedAt,
-    expiresAt,
-    usedAt,
-  };
-}
-
-function normalizeSharedPublishTokenRecord(
-  key: string,
-  raw: Record<string, unknown>,
-): SharedHumanPublishTokenRecord | null {
-  const bundleDir = typeof raw['bundleDir'] === 'string' ? raw['bundleDir'] : '';
-  const issuedTo = typeof raw['issuedTo'] === 'string' ? raw['issuedTo'] : '';
-  const expiresAt = typeof raw['expiresAt'] === 'number' ? raw['expiresAt'] : 0;
-  if (!bundleDir || !issuedTo || !expiresAt) return null;
-
-  const rawToken = typeof raw['token'] === 'string' ? raw['token'] : '';
-  const tokenHash =
-    typeof raw['tokenHash'] === 'string' && raw['tokenHash']
-      ? raw['tokenHash']
-      : rawToken
-        ? sha256(rawToken)
-        : key;
-  const usedAt =
-    typeof raw['usedAt'] === 'number' ? raw['usedAt'] : raw['used'] === true ? Date.now() : null;
-
-  return {
-    tokenHash,
-    bundleDir,
-    packageName: typeof raw['packageName'] === 'string' ? raw['packageName'] : '',
-    version: typeof raw['version'] === 'string' ? raw['version'] : '',
-    access:
-      raw['access'] === 'public' || raw['access'] === 'restricted' ? raw['access'] : 'restricted',
-    registry: typeof raw['registry'] === 'string' ? normalizePublishRegistry(raw['registry']) : '',
-    visibility:
-      raw['visibility'] === 'public' ||
-      raw['visibility'] === 'personal' ||
-      raw['visibility'] === 'private'
-        ? raw['visibility']
-        : undefined,
-    allowPublicPrivateOverride: raw['allowPublicPrivateOverride'] === true,
-    bundleDigest: typeof raw['bundleDigest'] === 'string' ? raw['bundleDigest'] : '',
-    issuedTo,
-    issuedAt: typeof raw['issuedAt'] === 'number' ? raw['issuedAt'] : 0,
-    expiresAt,
-    usedAt,
-    used: raw['used'] === true || usedAt !== null,
-  };
 }
 
 const SENSITIVE_TELEMETRY_KEY_PATTERN =
@@ -1342,8 +805,8 @@ export class StudioStateStore {
   private lastWatchEvent: LiveWatchEvent | null = null;
   private readonly allowPrivateNetwork: boolean;
   private readonly loadWarnings: string[] = [];
-  private readonly humanApprovalTokens = new Map<string, SharedHumanApprovalTokenRecord>();
-  private readonly humanPublishTokens = new Map<string, SharedHumanPublishTokenRecord>();
+  private readonly humanApprovalTokens = new Map<string, HumanApprovalTokenRecord>();
+  private readonly humanPublishTokens = new Map<string, HumanPublishTokenRecord>();
   private readonly npmCommandRunner?: NpmPublishCommandRunner;
   private lastAntiSlopAudit: AntiSlopAuditReport | null = null;
   private lastDesignMd: string | null = null;
@@ -1396,7 +859,7 @@ export class StudioStateStore {
         // The bundle was moved or deleted, so there is no DESIGN.md to restore.
       }
     }
-    this.syncSharedGovernanceStateFromDisk();
+    this.withGovernanceState(readGovernanceState);
     this.hydrateExtensions();
     this.hydrateDualScope();
     this.graphStore = this.buildHydratedGraphStore();
@@ -1560,100 +1023,14 @@ export class StudioStateStore {
     return this.createDefaultState();
   }
 
-  private syncSharedGovernanceStateFromDisk(): void {
-    if (!existsSync(this.governanceStatePath)) return;
-    try {
-      const raw = JSON.parse(
-        readFileSync(this.governanceStatePath, 'utf8'),
-      ) as Partial<SharedPersistedGovernanceState>;
-      if (raw.approvalReports && typeof raw.approvalReports === 'object') {
-        const byId = new Map(this.state.approvalReports.map((r) => [r.id, r]));
-        for (const [id, report] of Object.entries(raw.approvalReports)) {
-          if (!report || typeof report !== 'object' || typeof report.id !== 'string') continue;
-          const current = byId.get(id);
-          if (!current) {
-            byId.set(id, report);
-            continue;
-          }
-          // H1: Never let an undecided report on disk clobber a decided report in memory.
-          const currentDecided = isDecidedApprovalReport(current);
-          const incomingDecided = isDecidedApprovalReport(report);
-          if (currentDecided && !incomingDecided) {
-            continue;
-          }
-          if (
-            (!currentDecided && incomingDecided) ||
-            (typeof report.updatedAt === 'string' &&
-              typeof current.updatedAt === 'string' &&
-              report.updatedAt > current.updatedAt)
-          ) {
-            byId.set(id, report);
-          }
-        }
-        this.state.approvalReports = [...byId.values()];
-      }
-      if (raw.humanApprovalTokens && typeof raw.humanApprovalTokens === 'object') {
-        for (const [tokKey, rec] of Object.entries(raw.humanApprovalTokens)) {
-          if (!rec || typeof rec !== 'object') continue;
-          const normalized = normalizeSharedApprovalTokenRecord(
-            tokKey,
-            rec as unknown as Record<string, unknown>,
-          );
-          if (!normalized) continue;
-          const current = this.humanApprovalTokens.get(normalized.tokenHash);
-          if (!current) {
-            this.humanApprovalTokens.set(normalized.tokenHash, normalized);
-          } else if (normalized.usedAt !== null && current.usedAt === null) {
-            current.usedAt = normalized.usedAt;
-          }
-        }
-      }
-      if (raw.humanPublishTokens && typeof raw.humanPublishTokens === 'object') {
-        for (const [tokKey, rec] of Object.entries(raw.humanPublishTokens)) {
-          if (!rec || typeof rec !== 'object') continue;
-          const normalized = normalizeSharedPublishTokenRecord(
-            tokKey,
-            rec as unknown as Record<string, unknown>,
-          );
-          if (!normalized) continue;
-          const current = this.humanPublishTokens.get(normalized.tokenHash);
-          if (!current) {
-            this.humanPublishTokens.set(normalized.tokenHash, normalized);
-          } else if ((normalized.used || normalized.usedAt !== null) && !current.used) {
-            current.used = true;
-            current.usedAt = normalized.usedAt ?? Date.now();
-          }
-        }
-      }
-    } catch {
-      // Ignore malformed shared governance-state.json on best-effort read
-    }
-  }
-
-  private persistSharedGovernanceState(): void {
-    this.syncSharedGovernanceStateFromDisk();
-    mkdirSync(path.dirname(this.governanceStatePath), { recursive: true });
-    const payload: SharedPersistedGovernanceState = {
-      schemaVersion: '1.0.0',
-      updatedAt: new Date().toISOString(),
-      approvalReports: Object.fromEntries(this.state.approvalReports.map((r) => [r.id, r])),
-      humanApprovalTokens: Object.fromEntries(this.humanApprovalTokens.entries()),
-      humanPublishTokens: Object.fromEntries(this.humanPublishTokens.entries()),
-    };
-    const serialized = `${JSON.stringify(payload, null, 2)}\n`;
-    const tmpPath = `${this.governanceStatePath}.${process.pid}.${Date.now()}.tmp`;
-    writeFileSync(tmpPath, serialized, { encoding: 'utf8', mode: 0o600 });
-    try {
-      chmodSync(tmpPath, 0o600);
-    } catch {
-      // Best-effort POSIX chmod
-    }
-    renameSync(tmpPath, this.governanceStatePath);
-    try {
-      chmodSync(this.governanceStatePath, 0o600);
-    } catch {
-      // Best-effort POSIX chmod
-    }
+  private withGovernanceState(access: (filePath: string, state: GovernanceState) => void): void {
+    const approvalReports = new Map(this.state.approvalReports.map((r) => [r.id, r]));
+    access(this.governanceStatePath, {
+      approvalReports,
+      humanApprovalTokens: this.humanApprovalTokens,
+      humanPublishTokens: this.humanPublishTokens,
+    });
+    this.state.approvalReports = [...approvalReports.values()];
   }
 
   private writeStateAtomic(nextState: PersistedStudioState): void {
@@ -2191,7 +1568,7 @@ export class StudioStateStore {
   }
 
   getBootstrapState(): StudioBootstrapPayload {
-    this.syncSharedGovernanceStateFromDisk();
+    this.withGovernanceState(readGovernanceState);
     const knowledge = this.knowledgeService.load();
     const redistributableCount = knowledge.catalog.sources.filter((s) => s.redistributable).length;
     const restrictedCount = knowledge.catalog.sources.length - redistributableCount;
@@ -3252,7 +2629,7 @@ export class StudioStateStore {
       }
     }
 
-    this.syncSharedGovernanceStateFromDisk();
+    this.withGovernanceState(readGovernanceState);
 
     const loopResult = this.selfImprovementLoop.run({
       config: {
@@ -3290,7 +2667,7 @@ export class StudioStateStore {
       totalReports: this.state.approvalReports.length,
     });
     if (mergeResult.addedOrUpdatedIds.length > 0) {
-      this.persistSharedGovernanceState();
+      this.withGovernanceState(writeGovernanceState);
     }
 
     return {
@@ -3307,14 +2684,14 @@ export class StudioStateStore {
     issuedTo: string;
     expiresAt: number;
   } {
-    this.syncSharedGovernanceStateFromDisk();
+    this.withGovernanceState(readGovernanceState);
     const reportId = input.reportId.trim();
     const issuedTo = input.issuedTo.trim();
     const existing = this.state.approvalReports.find((r) => r.id === reportId);
     if (!existing) {
       throw new Error(`Approval report "${reportId}" not found.`);
     }
-    if (!issuedTo || isDisallowedPublishActor(issuedTo)) {
+    if (isDisallowedApprover(issuedTo)) {
       throw new SeparationOfPowersError(
         'HUMAN_APPROVAL_REQUIRED',
         `Cannot issue human approval token to non-human/placeholder actor "${issuedTo}"; specify a real human operator name.`,
@@ -3323,30 +2700,21 @@ export class StudioStateStore {
           : { proposerId: '', implementerId: '', evaluatorId: '', approverId: issuedTo },
       );
     }
-    const ttlMs = clampHumanTokenTtlMs(input.ttlMs);
-    const now = Date.now();
-    const token = `hat_${randomBytes(24).toString('hex')}`;
-    const tokenHash = sha256(token);
     const contentHash = computeReportContentHash(existing);
-    const expiresAt = now + ttlMs;
-    this.humanApprovalTokens.set(tokenHash, {
-      tokenHash,
-      reportId,
-      contentHash,
-      issuedTo,
-      issuedAt: now,
-      expiresAt,
-      usedAt: null,
-    });
-    this.persistSharedGovernanceState();
-    return { token, reportId, contentHash, issuedTo, expiresAt };
+    const { token, record } = issueApprovalToken(
+      { id: reportId, contentHash },
+      { issuedTo, ttlMs: input.ttlMs },
+    );
+    this.humanApprovalTokens.set(record.tokenHash, record);
+    this.withGovernanceState(writeGovernanceState);
+    return { token, reportId, contentHash, issuedTo, expiresAt: record.expiresAt };
   }
 
   decideApprovalReport(input: SelfImprovementDecideInput & { humanApprovalToken?: string }): {
     report: ApprovalReport;
     reports: ApprovalReport[];
   } {
-    this.syncSharedGovernanceStateFromDisk();
+    this.withGovernanceState(readGovernanceState);
     const idx = this.state.approvalReports.findIndex((r) => r.id === input.reportId);
     if (idx < 0) {
       throw new Error(`Approval report "${input.reportId}" not found.`);
@@ -3365,7 +2733,7 @@ export class StudioStateStore {
     }
 
     const decidedBy = (input.decidedBy ?? '').trim();
-    if (!decidedBy || isDisallowedPublishActor(decidedBy)) {
+    if (isDisallowedApprover(decidedBy)) {
       throw new SeparationOfPowersError(
         'HUMAN_APPROVAL_REQUIRED',
         `Non-human/placeholder actor "${decidedBy}" cannot transition approval report "${existing.id}"; specify an explicit human operator name.`,
@@ -3377,19 +2745,13 @@ export class StudioStateStore {
 
     // H1 + H7 + L3 + M13 M5b: humanApprovalToken (bound to reportId + contentHash + issuedTo) is MANDATORY
     // for ALL report status transitions ('approved', 'rejected', 'on_hold', 'discussing', 'needs_improvement', 'pending').
-    const tokenHash = tok ? sha256(tok) : '';
-    const record = tokenHash ? this.humanApprovalTokens.get(tokenHash) : undefined;
-    const expectedContentHash = computeReportContentHash(existing);
-    if (
-      !tok ||
-      !record ||
-      record.usedAt !== null ||
-      Date.now() > record.expiresAt ||
-      record.reportId !== existing.id ||
-      !record.contentHash ||
-      record.contentHash !== expectedContentHash ||
-      normalizeActorId(record.issuedTo) !== normalizeActorId(decidedBy)
-    ) {
+    const record = findValidApprovalToken(this.humanApprovalTokens, {
+      token: tok,
+      reportId: existing.id,
+      contentHash: computeReportContentHash(existing),
+      decidedBy,
+    });
+    if (!record) {
       throw new SeparationOfPowersError(
         'HUMAN_APPROVAL_REQUIRED',
         `Transitioning report "${existing.id}" to "${input.nextStatus}" requires a valid, unused, unexpired humanApprovalToken from /api/approvals/issue-token bound to reportId, contentHash, and decidedBy.`,
@@ -3420,7 +2782,7 @@ export class StudioStateStore {
       reportId: updated.id,
       status: updated.status,
     });
-    this.persistSharedGovernanceState();
+    this.withGovernanceState(writeGovernanceState);
 
     return {
       report: updated,
@@ -3434,7 +2796,7 @@ export class StudioStateStore {
     // - reject permissions.autoApplyLowRisk === true
     // - canonicalize & confine dataDir (if supplied) and every allowedPaths entry inside workspaceRoot/stateDir
     const optedInBy = typeof input.optedInBy === 'string' ? input.optedInBy.trim() : '';
-    if (!optedInBy || isDisallowedPublishActor(optedInBy)) {
+    if (isDisallowedApprover(optedInBy)) {
       throw new SeparationOfPowersError(
         'HUMAN_APPROVAL_REQUIRED',
         `Studio Scope B external opt-in requires an explicit human "optedInBy" actor; rejected "${String(input.optedInBy ?? '')}" (Q61/Q67).`,
@@ -3449,10 +2811,10 @@ export class StudioStateStore {
       );
     }
 
-    const canonicalWorkspaceRoot = canonicalizeStudioPath(this.workspaceRoot, {
+    const canonicalWorkspaceRoot = canonicalizePath(this.workspaceRoot, {
       rejectProtectedSymlinkTargets: false,
     });
-    const canonicalStateDir = canonicalizeStudioPath(this.stateDir, {
+    const canonicalStateDir = canonicalizePath(this.stateDir, {
       rejectProtectedSymlinkTargets: false,
     });
     const confineOptInPath = (rawPath: string, label: string): string => {
@@ -3463,14 +2825,14 @@ export class StudioStateStore {
         );
       }
       const candidate = path.resolve(this.workspaceRoot, trimmed);
-      const canonical = canonicalizeStudioPath(candidate, {
+      const canonical = canonicalizePath(candidate, {
         allowedCanonicalRoots: [canonicalWorkspaceRoot, canonicalStateDir],
         rawPath: trimmed,
         baseRoot: this.workspaceRoot,
         rejectProtectedSymlinkTargets: true,
       });
-      const insideWorkspace = isWithinOrEqualStudioPath(canonical, canonicalWorkspaceRoot);
-      const insideStateDir = isWithinOrEqualStudioPath(canonical, canonicalStateDir);
+      const insideWorkspace = isWithinOrEqualPath(canonical, canonicalWorkspaceRoot);
+      const insideStateDir = isWithinOrEqualPath(canonical, canonicalStateDir);
       if (!insideWorkspace && !insideStateDir) {
         const err = new ReferencePathTraversalError(trimmed, this.workspaceRoot);
         err.message = `Scope B opt-in ${label} rejected: "${trimmed}" escapes workspaceRoot/stateDir.`;
@@ -3565,21 +2927,21 @@ export class StudioStateStore {
   }): Promise<{ results: IngestedReferenceResult[]; count: number }> {
     let baseDir = input.scope === 'project' ? this.stateDir : this.workspaceRoot;
     if (input.baseDir) {
-      const canonicalWorkspaceRoot = canonicalizeStudioPath(this.workspaceRoot, {
+      const canonicalWorkspaceRoot = canonicalizePath(this.workspaceRoot, {
         rejectProtectedSymlinkTargets: false,
       });
-      const canonicalStateDir = canonicalizeStudioPath(this.stateDir, {
+      const canonicalStateDir = canonicalizePath(this.stateDir, {
         rejectProtectedSymlinkTargets: false,
       });
       const candidateBase = path.resolve(this.workspaceRoot, input.baseDir);
-      const canonicalBase = canonicalizeStudioPath(candidateBase, {
+      const canonicalBase = canonicalizePath(candidateBase, {
         allowedCanonicalRoots: [canonicalWorkspaceRoot, canonicalStateDir],
         rawPath: input.baseDir,
         baseRoot: this.workspaceRoot,
         rejectProtectedSymlinkTargets: true,
       });
-      const insideWs = isWithinOrEqualStudioPath(canonicalBase, canonicalWorkspaceRoot);
-      const insideState = isWithinOrEqualStudioPath(canonicalBase, canonicalStateDir);
+      const insideWs = isWithinOrEqualPath(canonicalBase, canonicalWorkspaceRoot);
+      const insideState = isWithinOrEqualPath(canonicalBase, canonicalStateDir);
       if (!insideWs && !insideState) {
         throw new ReferencePathTraversalError(input.baseDir, this.workspaceRoot);
       }
@@ -3767,67 +3129,26 @@ export class StudioStateStore {
         'A bundleDir is required (generate a design system bundle first or pass bundleDir inside projectDir/workspaceRoot).',
       );
     }
-    const canonicalWorkspaceRoot = canonicalizeStudioPath(this.workspaceRoot, {
+    const canonicalWorkspaceRoot = canonicalizePath(this.workspaceRoot, {
       rejectProtectedSymlinkTargets: false,
     });
-    const canonicalStateDir = canonicalizeStudioPath(this.stateDir, {
+    const canonicalStateDir = canonicalizePath(this.stateDir, {
       rejectProtectedSymlinkTargets: false,
     });
     const candidate = path.isAbsolute(requested)
       ? path.resolve(requested)
       : path.resolve(this.stateDir, requested);
-    const canonicalCandidate = canonicalizeStudioPath(candidate, {
+    const canonicalCandidate = canonicalizePath(candidate, {
       allowedCanonicalRoots: [canonicalWorkspaceRoot, canonicalStateDir],
       rawPath: requested,
       baseRoot: this.workspaceRoot,
       rejectProtectedSymlinkTargets: true,
     });
-    const insideState = isWithinOrEqualStudioPath(canonicalCandidate, canonicalStateDir);
-    const insideWorkspace = isWithinOrEqualStudioPath(canonicalCandidate, canonicalWorkspaceRoot);
-    if (!insideState && !insideWorkspace) {
-      throw new ReferencePathTraversalError(requested, this.workspaceRoot);
-    }
-    // Carbon R6 D5 + M14 M3: Refuse workspaceRoot root, stateDir root, and generated parent root.
-    const generatedRoot = path.join(canonicalStateDir, 'generated');
-    if (
-      canonicalCandidate === canonicalWorkspaceRoot ||
-      canonicalCandidate === canonicalStateDir ||
-      canonicalCandidate === generatedRoot
-    ) {
-      throw new ReferencePathTraversalError(requested, this.workspaceRoot);
-    }
-    const relFromGenerated = path.relative(generatedRoot, canonicalCandidate);
-    const isInsideStateGenerated =
-      relFromGenerated !== '' &&
-      !relFromGenerated.startsWith('..') &&
-      !path.isAbsolute(relFromGenerated);
-    if (isInsideStateGenerated) {
-      // M14 M3: Allow generated bundles under <canonicalStateDir>/generated/<subdir>
-      // (including default .dss-studio/generated/<slug>) while rejecting protected segments inside it.
-      if (hasProtectedBundleDirSegment(relFromGenerated)) {
-        throw new ReferencePathTraversalError(requested, this.workspaceRoot);
-      }
-      return canonicalCandidate;
-    }
-
-    const relFromWorkspace = insideWorkspace
-      ? path.relative(canonicalWorkspaceRoot, canonicalCandidate)
-      : '';
-    const relFromState = insideState ? path.relative(canonicalStateDir, canonicalCandidate) : '';
-    if (
-      hasProtectedBundleDirSegment(relFromWorkspace) ||
-      hasProtectedBundleDirSegment(relFromState)
-    ) {
-      throw new ReferencePathTraversalError(requested, this.workspaceRoot);
-    }
-    const stateDirBase = path.basename(canonicalStateDir).toLowerCase();
-    if (
-      insideState &&
-      (PROTECTED_BUNDLE_DIR_SEGMENTS.has(stateDirBase) ||
-        /^\.env(?:rc|[._-].*)?$/i.test(stateDirBase))
-    ) {
-      throw new ReferencePathTraversalError(requested, this.workspaceRoot);
-    }
+    assertPublishableBundleDir(canonicalCandidate, {
+      rawPath: requested,
+      workspaceRoot: this.workspaceRoot,
+      stateDir: this.stateDir,
+    });
     return canonicalCandidate;
   }
 
@@ -3974,90 +3295,7 @@ export class StudioStateStore {
     let authorizedOverride = false;
 
     if (input.allowPublicPrivateOverride === true) {
-      this.syncSharedGovernanceStateFromDisk();
-      const failGate = (message: string): never => {
-        const err = new Error(message) as Error & { code?: string };
-        err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
-        throw err;
-      };
-
-      const approvedBy = (input.approvedBy ?? '').trim();
-      const confirmationToken = (input.confirmationToken ?? '').trim();
-      if (input.userExplicitlyApproved !== true) {
-        failGate(
-          'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: allowPublicPrivateOverride=true on /api/npm/prepare requires userExplicitlyApproved: true, a real human approvedBy, and a valid human publish confirmationToken.',
-        );
-      }
-      if (!approvedBy || isDisallowedPublishActor(approvedBy)) {
-        failGate(
-          `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: allowPublicPrivateOverride=true on /api/npm/prepare requires a real human operator in approvedBy; rejected "${approvedBy}".`,
-        );
-      }
-
-      const current = computeStudioOnDiskPublishBinding(safeBundleDir, {
-        packageName: input.packageName,
-        access: input.access,
-        registry: input.registry,
-        visibility: input.visibility,
-        allowPublicPrivateOverride: true,
-      });
-      if (current.npmrcPaths.length > 0) {
-        failGate(
-          `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: forbidden .npmrc file(s) detected inside bundleDir (${current.npmrcPaths.join(', ')}). Remove all .npmrc files and re-confirm.`,
-        );
-      }
-      if (current.symlinkPaths.length > 0) {
-        failGate(
-          `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: symbolic link(s) detected inside bundleDir (${current.symlinkPaths.join(', ')}). Remove all symbolic links and re-confirm.`,
-        );
-      }
-      if (!current.readyToPublish && current.bundledDependencyBlockers.length > 0) {
-        failGate(
-          `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: ${current.bundledDependencyBlockers.join('; ')}. Remove bundleDependencies/bundledDependencies and node_modules/ inclusions before preparing with public override.`,
-        );
-      }
-
-      const record = confirmationToken
-        ? this.humanPublishTokens.get(sha256(confirmationToken))
-        : undefined;
-      const callerVersionMismatch =
-        Boolean(input.version?.trim()) && input.version!.trim() !== current.version;
-      const callerPkgMismatch =
-        Boolean(input.packageName?.trim()) && input.packageName!.trim() !== current.packageName;
-      const callerRegMismatch =
-        Boolean(input.registry?.trim()) &&
-        normalizePublishRegistry(input.registry) !== current.registry;
-      const diskRegConflict =
-        Boolean(current.diskRegistry) && current.diskRegistry !== current.registry;
-
-      if (
-        !record ||
-        record.used ||
-        record.usedAt !== null ||
-        Date.now() > record.expiresAt ||
-        !record.bundleDigest ||
-        record.bundleDir !== safeBundleDir ||
-        normalizeActorId(record.issuedTo) !== normalizeActorId(approvedBy) ||
-        callerVersionMismatch ||
-        callerPkgMismatch ||
-        callerRegMismatch ||
-        diskRegConflict ||
-        record.packageName !== current.packageName ||
-        record.version !== current.version ||
-        record.access !== current.access ||
-        normalizePublishRegistry(record.registry) !== current.registry ||
-        (record.visibility ?? '') !== (input.visibility ?? '') ||
-        record.allowPublicPrivateOverride !== true ||
-        record.bundleDigest !== current.bundleDigest
-      ) {
-        throw failGate(
-          'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: allowPublicPrivateOverride=true on /api/npm/prepare requires a valid, unused, unexpired human publish confirmationToken bound to bundleDir, allowPublicPrivateOverride=true, on-disk digest, and human approvedBy.',
-        );
-      }
-
-      record.used = true;
-      record.usedAt = Date.now();
-      this.persistSharedGovernanceState();
+      this.confirmPublishToken(safeBundleDir, input, true);
       authorizedOverride = true;
     }
 
@@ -4083,229 +3321,69 @@ export class StudioStateStore {
     });
   }
 
-  issueHumanPublishToken(input: {
-    bundleDir?: string;
-    packageName?: string;
-    version?: string;
-    access?: 'public' | 'restricted';
-    registry?: string;
-    visibility?: 'public' | 'personal' | 'private';
-    allowPublicPrivateOverride?: boolean;
-    issuedTo: string;
-    ttlMs?: number;
-  }): {
-    token: string;
-    bundleDir: string;
-    packageName: string;
-    version: string;
-    access: 'public' | 'restricted';
-    registry: string;
-    visibility?: 'public' | 'personal' | 'private';
-    allowPublicPrivateOverride?: boolean;
-    bundleDigest: string;
-    issuedTo: string;
-    issuedAt: number;
-    expiresAt: number;
-  } {
-    const safeBundleDir = this.resolveConfinedBundleDir(input.bundleDir);
-    const issuedTo = (input.issuedTo ?? '').trim();
-    if (!issuedTo || isDisallowedPublishActor(issuedTo)) {
-      const err = new Error(
-        `Cannot issue human npm publish token to non-human/placeholder actor "${issuedTo}"; specify a real human operator name.`,
-      ) as Error & { code?: string };
-      err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
-      throw err;
-    }
-    const binding = computeStudioOnDiskPublishBinding(safeBundleDir, {
-      packageName: input.packageName,
-      access: input.access,
-      registry: input.registry,
-      visibility: input.visibility,
-      allowPublicPrivateOverride: input.allowPublicPrivateOverride,
-    });
-    const failMismatch = (reason: string): never => {
-      const err = new Error(reason) as Error & { code?: string };
-      err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
-      throw err;
-    };
-    if (binding.npmrcPaths.length > 0) {
-      failMismatch(
-        `Cannot issue publish token: forbidden .npmrc file(s) detected inside bundleDir (${binding.npmrcPaths.join(', ')}). Remove all .npmrc files before issuing a publish token.`,
-      );
-    }
-    if (binding.symlinkPaths.length > 0) {
-      failMismatch(
-        `Cannot issue publish token: symbolic link(s) detected inside bundleDir (${binding.symlinkPaths.join(', ')}). Remove all symbolic links before issuing a publish token.`,
-      );
-    }
-    if (!binding.readyToPublish && binding.bundledDependencyBlockers.length > 0) {
-      failMismatch(
-        `Cannot issue publish token: ${binding.bundledDependencyBlockers.join('; ')}. Remove bundleDependencies/bundledDependencies and node_modules/ inclusions before issuing a publish token.`,
-      );
-    }
-    if (
-      input.packageName?.trim() &&
-      binding.diskPackageName &&
-      input.packageName.trim() !== binding.diskPackageName
-    ) {
-      failMismatch(
-        `Cannot issue publish token: requested packageName "${input.packageName.trim()}" does not match on-disk package.json name "${binding.diskPackageName}".`,
-      );
-    }
-    if (
-      input.version?.trim() &&
-      binding.diskVersion &&
-      input.version.trim() !== binding.diskVersion
-    ) {
-      failMismatch(
-        `Cannot issue publish token: requested version "${input.version.trim()}" does not match on-disk package.json version "${binding.diskVersion}".`,
-      );
-    }
-    if (
-      input.registry?.trim() &&
-      binding.diskRegistry &&
-      normalizePublishRegistry(input.registry) !== binding.diskRegistry
-    ) {
-      failMismatch(
-        `Cannot issue publish token: requested registry "${input.registry.trim()}" does not match on-disk package.json publishConfig.registry "${binding.diskRegistry}".`,
-      );
-    }
+  issueHumanPublishToken(
+    input: Partial<PublishTokenTarget> & { issuedTo: string; ttlMs?: number },
+  ): Omit<HumanPublishTokenRecord, 'tokenHash' | 'usedAt' | 'used'> & { token: string } {
+    const bundleDir = this.resolveConfinedBundleDir(input.bundleDir);
+    const { token, record } = issuePublishToken({ ...input, bundleDir }, input);
+    this.humanPublishTokens.set(record.tokenHash, record);
+    this.withGovernanceState(writeGovernanceState);
+    const { tokenHash: _tokenHash, usedAt: _usedAt, used: _used, ...issued } = record;
+    return { token, ...issued };
+  }
 
-    const ttlMs = clampHumanTokenTtlMs(input.ttlMs);
-    const now = Date.now();
-    const token = `hpt_${randomBytes(24).toString('hex')}`;
-    const tokenHash = sha256(token);
-    const expiresAt = now + ttlMs;
-    const allowPublicPrivateOverride = input.allowPublicPrivateOverride === true;
-    const record: SharedHumanPublishTokenRecord = {
-      tokenHash,
-      bundleDir: safeBundleDir,
-      packageName: binding.packageName,
-      version: binding.version,
-      access: binding.access,
-      registry: binding.registry,
-      visibility: input.visibility,
-      allowPublicPrivateOverride,
-      bundleDigest: binding.bundleDigest,
-      issuedTo,
-      issuedAt: now,
-      expiresAt,
-      usedAt: null,
-      used: false,
+  private confirmPublishToken(
+    bundleDir: string,
+    input: Omit<PublishTokenTarget, 'bundleDir'> & {
+      userExplicitlyApproved?: boolean;
+      approvedBy?: string;
+      confirmationToken?: string;
+    },
+    consume: boolean,
+  ): { approvedBy: string; confirmationToken: string } {
+    this.withGovernanceState(readGovernanceState);
+    const approvedBy = (input.approvedBy ?? '').trim();
+    const confirmationToken = (input.confirmationToken ?? '').trim();
+    const fail = (reason: string): never => {
+      throw humanConfirmationError(`NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: ${reason}`);
     };
-    this.humanPublishTokens.set(tokenHash, record);
-    this.persistSharedGovernanceState();
-    return {
-      token,
-      bundleDir: safeBundleDir,
-      packageName: binding.packageName,
-      version: binding.version,
-      access: binding.access,
-      registry: binding.registry,
-      visibility: input.visibility,
-      allowPublicPrivateOverride,
-      bundleDigest: binding.bundleDigest,
-      issuedTo,
-      issuedAt: now,
-      expiresAt,
-    };
+    if (input.userExplicitlyApproved !== true) {
+      fail('userExplicitlyApproved must be explicitly true.');
+    }
+    if (isDisallowedApprover(approvedBy)) {
+      fail(
+        `approvedBy "${approvedBy}" must be a real human operator name (not a bot or placeholder).`,
+      );
+    }
+    const target = { ...input, bundleDir, approvedBy };
+    const binding = computeOnDiskPublishBinding(bundleDir, target);
+    const blocker = findPublishBlocker(binding);
+    if (blocker) fail(blocker);
+
+    const record = this.humanPublishTokens.get(hashHumanToken(confirmationToken));
+    if (!isPublishTokenValid(record, target, binding)) {
+      throw humanConfirmationError(
+        'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: on-disk bundle identity/version/access/registry/digest mismatch or invalid token; explicit human re-confirmation via /api/npm/issue-publish-token is required.',
+      );
+    }
+    if (consume) {
+      record.used = true;
+      record.usedAt = Date.now();
+      this.withGovernanceState(writeGovernanceState);
+    }
+    return { approvedBy, confirmationToken };
   }
 
   publishNpmPackageForStudio(
     input: ExecuteNpmPublishOptions & { bundleDir?: string; version?: string },
   ): ExecuteNpmPublishResult {
-    this.syncSharedGovernanceStateFromDisk();
     const safeBundleDir = this.resolveConfinedBundleDir(input.bundleDir);
     const dryRun = input.dryRun ?? true;
-    const approvedBy = (input.approvedBy ?? '').trim();
-    const confirmationToken = (input.confirmationToken ?? '').trim();
-
-    const failGate = (message: string): never => {
-      const err = new Error(message) as Error & { code?: string };
-      err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
-      throw err;
-    };
-
-    if (input.userExplicitlyApproved !== true) {
-      failGate(
-        'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: userExplicitlyApproved must be explicitly true.',
-      );
-    }
-    if (!approvedBy || isDisallowedPublishActor(approvedBy)) {
-      failGate(
-        `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: approvedBy "${approvedBy}" must be a real human operator name (not a bot or placeholder).`,
-      );
-    }
-
-    // M13 H2 / M14 H2: Always re-read package.json + compute plan & SHA-256 bundleDigest directly from disk
-    // across ALL non-node_modules files/dotfiles, and refuse if ANY .npmrc exists anywhere inside bundleDir.
-    const current = computeStudioOnDiskPublishBinding(safeBundleDir, {
-      packageName: input.packageName,
-      access: input.access,
-      registry: input.registry,
-      visibility: input.visibility,
-      allowPublicPrivateOverride: input.allowPublicPrivateOverride,
-    });
-    if (current.npmrcPaths.length > 0) {
-      failGate(
-        `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: forbidden .npmrc file(s) detected inside bundleDir (${current.npmrcPaths.join(', ')}). Remove all .npmrc files and re-confirm publish.`,
-      );
-    }
-    if (current.symlinkPaths.length > 0) {
-      failGate(
-        `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: symbolic link(s) detected inside bundleDir (${current.symlinkPaths.join(', ')}). Remove all symbolic links and re-confirm publish.`,
-      );
-    }
-    if (!current.readyToPublish && current.bundledDependencyBlockers.length > 0) {
-      failGate(
-        `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: ${current.bundledDependencyBlockers.join('; ')}. Remove bundleDependencies/bundledDependencies and node_modules/ inclusions before publishing.`,
-      );
-    }
-
-    const record = confirmationToken
-      ? this.humanPublishTokens.get(sha256(confirmationToken))
-      : undefined;
-    const callerVersionMismatch =
-      Boolean(input.version?.trim()) && input.version!.trim() !== current.version;
-    const callerPkgMismatch =
-      Boolean(input.packageName?.trim()) && input.packageName!.trim() !== current.packageName;
-    const callerRegMismatch =
-      Boolean(input.registry?.trim()) &&
-      normalizePublishRegistry(input.registry) !== current.registry;
-    const diskRegConflict =
-      Boolean(current.diskRegistry) && current.diskRegistry !== current.registry;
-
-    if (
-      !record ||
-      record.used ||
-      record.usedAt !== null ||
-      Date.now() > record.expiresAt ||
-      !record.bundleDigest ||
-      record.bundleDir !== safeBundleDir ||
-      normalizeActorId(record.issuedTo) !== normalizeActorId(approvedBy) ||
-      callerVersionMismatch ||
-      callerPkgMismatch ||
-      callerRegMismatch ||
-      diskRegConflict ||
-      record.packageName !== current.packageName ||
-      record.version !== current.version ||
-      record.access !== current.access ||
-      normalizePublishRegistry(record.registry) !== current.registry ||
-      (record.visibility ?? '') !== (input.visibility ?? '') ||
-      Boolean(record.allowPublicPrivateOverride) !== Boolean(input.allowPublicPrivateOverride) ||
-      record.bundleDigest !== current.bundleDigest
-    ) {
-      throw failGate(
-        'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: on-disk bundle identity/version/access/registry/digest mismatch or invalid token; explicit human re-confirmation via /api/npm/issue-publish-token is required.',
-      );
-    }
-
-    // Only burn the single-use hpt_* token on actual non-dry-run publish.
-    if (!dryRun) {
-      record.used = true;
-      record.usedAt = Date.now();
-      this.persistSharedGovernanceState();
-    }
+    const { approvedBy, confirmationToken } = this.confirmPublishToken(
+      safeBundleDir,
+      input,
+      !dryRun,
+    );
 
     return executeNpmPublish(safeBundleDir, {
       packageName: input.packageName,

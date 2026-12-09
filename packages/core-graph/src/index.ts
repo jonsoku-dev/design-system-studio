@@ -5,6 +5,7 @@ export * from './consistency-checker.js';
 export * from './contracts.js';
 export * from './failure-store.js';
 export * from './graph-store.js';
+export * from './human-approval.js';
 export * from './impact-engine.js';
 export * from './inheritance.js';
 export * from './interview-sync.js';

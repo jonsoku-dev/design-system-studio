@@ -1,11 +1,4 @@
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   type CustomBenchmarkRegistrationInput,
@@ -22,9 +15,11 @@ import {
   getExplorerSummary,
   getNodeDetails,
   invalidateEvidence,
+  isDisallowedApprover,
   type KnowledgeVisibility,
   LiveChangeWatcher,
   mergeSpecChanges,
+  normalizeActorId,
   type PropertyEditProposal,
   queryNaturalLanguage,
   resolveMergeConflict,
@@ -38,11 +33,13 @@ import {
   addFeedback,
   answerInterviewQuestion,
   applyRemix,
+  assertPublishableBundleDir,
   auditAntiSlop,
   auditProjectAgainstSystem,
   type BlindComparisonCandidate,
   type BlindEvaluator,
   type ComponentScale,
+  canonicalizePath,
   checkStructuralSimilarity,
   classifyInputSpecificity,
   commitGeneration,
@@ -68,13 +65,16 @@ import {
   generateDesignSystemBundle,
   generateMigrationGuide,
   generateThreeDirections,
+  humanConfirmationError,
   type InterviewMode,
   ingestReferences,
   inspectSkillInstallRisk,
   interpretEmotionalFeedback,
+  isWithinOrEqualPath,
   type LocaleCode,
   originOf,
   overlayTokens,
+  PROTECTED_INTERNAL_STATE_FILES,
   type PreferenceScope,
   type PreferenceScopeContext,
   type ProjectBrief,
@@ -144,7 +144,6 @@ import {
   type ImprovementTrigger,
   InvalidApprovalTransitionError,
   mergeScannedApprovalReports,
-  normalizeActorId,
   type OrcaGovernanceAuditInput,
   type OrcaWorkerReceipt,
   type ReviewSnapshotEvidence,
@@ -164,133 +163,19 @@ import {
 import {
   consumeHumanApprovalToken,
   consumeHumanPublishToken,
-  isDisallowedHumanApprovalActor,
-  isNonHumanPublishActor,
   persistGovernanceState,
   type StudioRuntimeState,
   saveApprovalReport,
   syncGovernanceStateFromDisk,
 } from './state.js';
 
-const PROTECTED_SYMLINK_TARGET_PATTERN =
-  /(^|\/)(?:\.git|\.dss|\.dss-studio|\.env(?:rc|[._-][^/]*)?|\.npmrc)(\/|$)/i;
-
 const PROTECTED_ENV_SEGMENT_PATTERN = /(^|\/)\.env(?:rc|[._-][^/]*)?(\/|$)/i;
 const PROTECTED_NPMRC_SEGMENT_PATTERN = /(^|\/)\.npmrc(\/|$)/i;
-
-function isWithinOrEqualPath(candidate: string, root: string): boolean {
-  const rel = path.relative(root, candidate);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-}
-
-function canonicalizePath(
-  targetPath: string,
-  options: {
-    allowedCanonicalRoots?: readonly string[];
-    rawPath?: string;
-    baseRoot?: string;
-    rejectProtectedSymlinkTargets?: boolean;
-  } = {},
-): string {
-  const abs = path.resolve(targetPath);
-  const parsedRoot = path.parse(abs).root;
-  const segments = abs.slice(parsedRoot.length).split(path.sep).filter(Boolean);
-  const displayRaw = options.rawPath ?? targetPath;
-  const displayBase = options.baseRoot ?? parsedRoot;
-  const checkProtected = options.rejectProtectedSymlinkTargets !== false;
-
-  let current = parsedRoot;
-  for (let i = 0; i < segments.length; i += 1) {
-    const seg = segments[i]!;
-    const probe = path.join(current, seg);
-    let stat: ReturnType<typeof lstatSync>;
-    try {
-      stat = lstatSync(probe);
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException | undefined)?.code;
-      if (code === 'ENOENT') {
-        return path.join(current, ...segments.slice(i));
-      }
-      const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
-      traversalErr.message = `Path rejected ("${displayRaw}"): unable to inspect segment "${seg}" (${code ?? 'stat error'}).`;
-      throw traversalErr;
-    }
-
-    if (stat.isSymbolicLink()) {
-      let resolvedLink: string;
-      try {
-        resolvedLink = realpathSync(probe);
-      } catch (err) {
-        const code = (err as NodeJS.ErrnoException | undefined)?.code;
-        const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
-        traversalErr.message = `Symlink rejected ("${displayRaw}"): dangling or broken symlink at segment "${seg}" (${code ?? 'realpath failed'}).`;
-        throw traversalErr;
-      }
-
-      const posixResolved = resolvedLink.replace(/\\/g, '/');
-      if (checkProtected && PROTECTED_SYMLINK_TARGET_PATTERN.test(posixResolved)) {
-        const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
-        traversalErr.message = `Symlink rejected ("${displayRaw}"): symlink at segment "${seg}" resolves to protected path "${resolvedLink}".`;
-        throw traversalErr;
-      }
-
-      if (options.allowedCanonicalRoots && options.allowedCanonicalRoots.length > 0) {
-        const isAncestorOfAllowed = options.allowedCanonicalRoots.some((root) =>
-          isWithinOrEqualPath(root, resolvedLink),
-        );
-        const isInsideAllowed = options.allowedCanonicalRoots.some((root) =>
-          isWithinOrEqualPath(resolvedLink, root),
-        );
-        if (!isAncestorOfAllowed && !isInsideAllowed) {
-          const traversalErr = new ReferencePathTraversalError(displayRaw, displayBase);
-          traversalErr.message = `Symlink rejected ("${displayRaw}"): symlink at segment "${seg}" escapes allowed roots.`;
-          throw traversalErr;
-        }
-      }
-
-      current = resolvedLink;
-    } else {
-      current = probe;
-    }
-  }
-
-  return current;
-}
 
 function isPathInsideRoot(candidate: string, root: string): boolean {
   const realRoot = canonicalizePath(root, { rejectProtectedSymlinkTargets: false });
   const realCandidate = canonicalizePath(candidate, { rejectProtectedSymlinkTargets: false });
   return isWithinOrEqualPath(realCandidate, realRoot);
-}
-
-const PROTECTED_INTERNAL_STATE_FILES = new Set([
-  'governance-state.json',
-  'studio-state.json',
-  'figma-policy.json',
-]);
-
-const PROTECTED_NPM_BUNDLE_DIR_SEGMENTS = new Set([
-  '.git',
-  '.dss',
-  '.dss-studio',
-  'node_modules',
-  '.npmrc',
-]);
-
-function hasProtectedNpmBundleSegment(relativePath: string): boolean {
-  if (!relativePath) return false;
-  const segments = relativePath.split(/[\\/]+/).filter(Boolean);
-  for (const seg of segments) {
-    const lower = seg.toLowerCase();
-    if (
-      PROTECTED_NPM_BUNDLE_DIR_SEGMENTS.has(lower) ||
-      PROTECTED_INTERNAL_STATE_FILES.has(lower) ||
-      /^\.env(?:rc|[._-].*)?$/i.test(lower)
-    ) {
-      return true;
-    }
-  }
-  return false;
 }
 
 export function resolveSafeInputPath(
@@ -367,77 +252,6 @@ export function resolveSafeOutputPath(rawPath: string, state: StudioRuntimeState
     throw err;
   }
   return canonical;
-}
-
-function resolveConfinedNpmBundleDir(rawBundleDir: string, state: StudioRuntimeState): string {
-  const canonicalCandidate = resolveSafeInputPath(rawBundleDir, state);
-  const canonicalWorkspaceRoot = canonicalizePath(state.paths.workspaceRoot, {
-    rejectProtectedSymlinkTargets: false,
-  });
-  const canonicalStateDir = canonicalizePath(state.paths.stateDir, {
-    rejectProtectedSymlinkTargets: false,
-  });
-
-  // M14 M2: Reject workspaceRoot itself ("."), stateDir root itself, and generated parent dir.
-  const generatedRoot = path.join(canonicalStateDir, 'generated');
-  if (
-    canonicalCandidate === canonicalWorkspaceRoot ||
-    canonicalCandidate === canonicalStateDir ||
-    canonicalCandidate === generatedRoot
-  ) {
-    const err = new ReferencePathTraversalError(rawBundleDir, state.paths.workspaceRoot);
-    err.message = `dss_npm_publish bundleDir rejected: "${rawBundleDir}" cannot target workspaceRoot or stateDir root directly.`;
-    throw err;
-  }
-
-  const baseName = path.basename(canonicalCandidate).toLowerCase();
-  if (PROTECTED_INTERNAL_STATE_FILES.has(baseName)) {
-    const err = new ReferencePathTraversalError(rawBundleDir, state.paths.workspaceRoot);
-    err.message = `dss_npm_publish bundleDir rejected: "${rawBundleDir}" cannot target protected internal state file "${baseName}".`;
-    throw err;
-  }
-
-  const relFromGenerated = path.relative(generatedRoot, canonicalCandidate);
-  const isInsideStateGenerated =
-    relFromGenerated !== '' &&
-    !relFromGenerated.startsWith('..') &&
-    !path.isAbsolute(relFromGenerated);
-  if (isInsideStateGenerated) {
-    if (hasProtectedNpmBundleSegment(relFromGenerated)) {
-      const err = new ReferencePathTraversalError(rawBundleDir, state.paths.workspaceRoot);
-      err.message = `dss_npm_publish bundleDir rejected: "${rawBundleDir}" contains protected segment inside generated bundle path.`;
-      throw err;
-    }
-    return canonicalCandidate;
-  }
-
-  const insideWorkspace = isWithinOrEqualPath(canonicalCandidate, canonicalWorkspaceRoot);
-  const insideState = isWithinOrEqualPath(canonicalCandidate, canonicalStateDir);
-  const relFromWorkspace = insideWorkspace
-    ? path.relative(canonicalWorkspaceRoot, canonicalCandidate)
-    : '';
-  const relFromState = insideState ? path.relative(canonicalStateDir, canonicalCandidate) : '';
-  if (
-    hasProtectedNpmBundleSegment(relFromWorkspace) ||
-    hasProtectedNpmBundleSegment(relFromState)
-  ) {
-    const err = new ReferencePathTraversalError(rawBundleDir, state.paths.workspaceRoot);
-    err.message = `dss_npm_publish bundleDir rejected: "${rawBundleDir}" targets protected directory or sensitive file (.git/.dss/.dss-studio/node_modules/.env*/.npmrc).`;
-    throw err;
-  }
-
-  const stateDirBase = path.basename(canonicalStateDir).toLowerCase();
-  if (
-    insideState &&
-    (PROTECTED_NPM_BUNDLE_DIR_SEGMENTS.has(stateDirBase) ||
-      /^\.env(?:rc|[._-].*)?$/i.test(stateDirBase))
-  ) {
-    const err = new ReferencePathTraversalError(rawBundleDir, state.paths.workspaceRoot);
-    err.message = `dss_npm_publish bundleDir rejected: "${rawBundleDir}" targets protected state directory "${stateDirBase}" outside generated/<bundle>.`;
-    throw err;
-  }
-
-  return canonicalCandidate;
 }
 
 function assertNotProtectedStudioDir(
@@ -3186,7 +3000,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           : { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy };
 
         // H8 + M15b: Reject non-human/automation or placeholder decidedBy across ALL approval report transitions.
-        if (isDisallowedHumanApprovalActor(decidedBy)) {
+        if (isDisallowedApprover(decidedBy)) {
           throw new SeparationOfPowersError(
             'HUMAN_APPROVAL_REQUIRED',
             `Non-human/automation or placeholder actor "${decidedBy}" cannot transition report "${existing.id}" to "${nextStatus}" over MCP; explicit human operator decision is required (Q61/Q64).`,
@@ -4341,7 +4155,12 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         if (!rawBundleDir) {
           throw new Error('dss_npm_publish requires a bundleDir inside workspaceRoot or stateDir.');
         }
-        const safeBundleDir = resolveConfinedNpmBundleDir(rawBundleDir, state);
+        const safeBundleDir = resolveSafeInputPath(rawBundleDir, state);
+        assertPublishableBundleDir(safeBundleDir, {
+          rawPath: rawBundleDir,
+          workspaceRoot: state.paths.workspaceRoot,
+          stateDir: state.paths.stateDir,
+        });
         const action = (asString(args['action']) ?? 'dry-run') as 'prepare' | 'dry-run' | 'publish';
         const packageName = asString(args['packageName']);
         const visibility = asString(args['visibility']) as
@@ -4356,21 +4175,16 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         if (action === 'prepare') {
           let authorizedOverride = false;
           if (allowPublicPrivateOverride === true) {
-            const failPrepareOverrideGate = (reason: string): never => {
-              const err = new Error(reason) as Error & { code?: string };
-              err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
-              throw err;
-            };
             const userExplicitlyApproved = asBoolean(args['userExplicitlyApproved']);
             const approvedBy = asString(args['approvedBy'])?.trim() ?? '';
             const confirmationToken = asString(args['confirmationToken'])?.trim();
             if (userExplicitlyApproved !== true) {
-              failPrepareOverrideGate(
+              throw humanConfirmationError(
                 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: allowPublicPrivateOverride=true on action "prepare" requires userExplicitlyApproved: true, a real human approvedBy, and a valid human publish confirmationToken.',
               );
             }
-            if (!approvedBy || isNonHumanPublishActor(approvedBy)) {
-              failPrepareOverrideGate(
+            if (isDisallowedApprover(approvedBy)) {
+              throw humanConfirmationError(
                 `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: allowPublicPrivateOverride=true on action "prepare" requires a real human operator in approvedBy; rejected "${approvedBy}".`,
               );
             }
@@ -4386,7 +4200,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
               allowPublicPrivateOverride: true,
             });
             if (!consumed) {
-              failPrepareOverrideGate(
+              throw humanConfirmationError(
                 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: allowPublicPrivateOverride=true on action "prepare" requires a valid, unused, unexpired human publish confirmationToken bound to bundleDir, allowPublicPrivateOverride=true, and human approvedBy.',
               );
             }
@@ -4423,29 +4237,23 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           );
         }
 
-        const failPublishGate = (reason: string): never => {
-          const err = new Error(reason) as Error & { code?: string };
-          err.code = 'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED';
-          throw err;
-        };
-
         const dryRun = asBoolean(args['dryRun']);
         if (dryRun !== false) {
-          failPublishGate(
+          throw humanConfirmationError(
             'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: action "publish" requires explicit dryRun: false alongside human approval and a server-issued confirmationToken (use action: "dry-run" to plan safely).',
           );
         }
 
         const userExplicitlyApproved = asBoolean(args['userExplicitlyApproved']) === true;
         if (!userExplicitlyApproved) {
-          failPublishGate(
+          throw humanConfirmationError(
             'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: userExplicitlyApproved must be explicitly true.',
           );
         }
 
         const approvedBy = asString(args['approvedBy']);
-        if (!approvedBy || isNonHumanPublishActor(approvedBy)) {
-          failPublishGate(
+        if (isDisallowedApprover(approvedBy)) {
+          throw humanConfirmationError(
             `NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: approvedBy "${approvedBy ?? ''}" must identify a valid non-automation human operator.`,
           );
         }
@@ -4463,7 +4271,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           allowPublicPrivateOverride,
         });
         if (!tokenValid) {
-          failPublishGate(
+          throw humanConfirmationError(
             'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED: on-disk bundle identity/version/access/registry/digest mismatch or invalid confirmationToken; explicit human re-confirmation is required.',
           );
         }
