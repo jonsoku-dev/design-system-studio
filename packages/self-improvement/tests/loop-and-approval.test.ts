@@ -70,7 +70,6 @@ describe('Proactive Defect Hunter (Q59), Feature Explorer (Q60), Loop Stoppers (
     expect(finding.crossLocaleRegressionMatrix.map((r) => r.locale)).toContain('en-US');
     expect(finding.approvalReport.status).toBe('pending');
     expect(finding.approvalReport.impactGraphUrns).toEqual([buttonUrn]);
-    // H2: Defect hunt proposals must NOT fabricate after=0 / improved=true or hardcoded diff lines before any patch exists
     expect(finding.approvalReport.beforeAfterMetrics[0]).toEqual({
       label: 'Observed recurring failures (unpatched)',
       before: 2,
@@ -171,7 +170,6 @@ describe('Proactive Defect Hunter (Q59), Feature Explorer (Q60), Loop Stoppers (
       tags: ['ja-JP', 'button'],
     });
 
-    // Same environment -> should skip repeating failed attempt
     const blockedCheck = checkPriorFailures(
       failureStore,
       { text: 'Japanese word-break keep-all button', targetUrns: [tokenUrn] },
@@ -180,7 +178,6 @@ describe('Proactive Defect Hunter (Q59), Feature Explorer (Q60), Loop Stoppers (
     expect(blockedCheck.shouldSkip).toBe(true);
     expect(blockedCheck.blockingFailures).toHaveLength(1);
 
-    // Loop stops on no_new_evidence when evidence repeats (Q63)
     const loop = new SelfImprovementLoop();
     const noEvidenceRun = loop.run({
       config: {
@@ -200,7 +197,6 @@ describe('Proactive Defect Hunter (Q59), Feature Explorer (Q60), Loop Stoppers (
     expect(noEvidenceRun.stopReason).toBe('no_new_evidence');
     expect(noEvidenceRun.iterationsExecuted).toBe(2);
 
-    // Loop stops on budget_exhausted (Q63)
     const budgetRun = loop.run({
       config: {
         trigger: 'idle',
@@ -219,7 +215,6 @@ describe('Proactive Defect Hunter (Q59), Feature Explorer (Q60), Loop Stoppers (
     expect(budgetRun.stopReason).toBe('budget_exhausted');
     expect(budgetRun.budgetUnitsSpent).toBe(6);
 
-    // Changed retryCondition environment -> FailureStore marks record reevaluate-eligible and allows retry!
     const eligibleCheck = checkPriorFailures(
       failureStore,
       { text: 'Japanese word-break keep-all button', targetUrns: [tokenUrn] },
@@ -277,7 +272,6 @@ describe('Approval Report State Machine (Q62)', () => {
       note: 'Keep button height fixed on 360px screens',
     });
 
-    // Cannot jump straight from needs_improvement -> approved without re-submitting to pending!
     expect(() =>
       applyApprovalDecision(needsImprovement, {
         nextStatus: 'approved',
@@ -291,7 +285,6 @@ describe('Approval Report State Machine (Q62)', () => {
       note: 'Updated patch preserves 360px button height',
     });
 
-    // Carbon R2 #2: Even when actors is omitted, approving without explicit isHumanApprover: true or with non-human ID MUST fail closed!
     expect(() =>
       applyApprovalDecision(resubmitted, {
         nextStatus: 'approved',
@@ -316,7 +309,6 @@ describe('Approval Report State Machine (Q62)', () => {
     expect(approved.status).toBe('approved');
     expect(approved.history).toHaveLength(4);
 
-    // Terminal approved state cannot transition further
     expect(() =>
       applyApprovalDecision(approved, {
         nextStatus: 'rejected',
@@ -354,7 +346,6 @@ describe('Approval Report State Machine (Q62)', () => {
       },
     });
 
-    // Proposer cannot approve (even with different case/whitespace)
     expect(() =>
       applyApprovalDecision(governedReport, {
         nextStatus: 'approved',
@@ -363,7 +354,6 @@ describe('Approval Report State Machine (Q62)', () => {
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // Implementer cannot approve (even with different case/whitespace)
     expect(() =>
       applyApprovalDecision(governedReport, {
         nextStatus: 'approved',
@@ -372,7 +362,6 @@ describe('Approval Report State Machine (Q62)', () => {
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // Omitting isHumanApprover FAILS CLOSED on governed reports
     expect(() =>
       applyApprovalDecision(governedReport, {
         nextStatus: 'approved',
@@ -380,7 +369,6 @@ describe('Approval Report State Machine (Q62)', () => {
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // Independent human approver with isHumanApprover: true succeeds
     const approved = applyApprovalDecision(governedReport, {
       nextStatus: 'approved',
       decidedBy: 'human-director',
@@ -388,7 +376,6 @@ describe('Approval Report State Machine (Q62)', () => {
     });
     expect(approved.status).toBe('approved');
 
-    // Carbon R2 #2: Auto-tier actions (isolated_code_edit) still enforce human approval & non-human ID checks
     const autoTierReport = buildApprovalReport({
       id: 'rep_auto_001',
       title: 'Isolated Code Edit Proposal',
@@ -434,7 +421,6 @@ describe('Approval Report State Machine (Q62)', () => {
   it('enforces pre-flight tamper guard, post-flight rollback, runtime separation, and finite budget/iteration validation in SelfImprovementLoop', () => {
     const loop = new SelfImprovementLoop();
 
-    // Non-finite / non-positive budgets and iterations rejected
     for (const badConfig of [
       { maxIterations: 0, maxBudgetUnits: 10, maxWallMs: 1000 },
       { maxIterations: -1, maxBudgetUnits: 10, maxWallMs: 1000 },
@@ -458,7 +444,6 @@ describe('Approval Report State Machine (Q62)', () => {
       ).toThrow();
     }
 
-    // Omitted stepRunner respects maxIterations cleanly across multiple recurring defects
     const multiDefectEvents: TelemetryEvent[] = ['d1', 'd1', 'd2', 'd2', 'd3', 'd3'].map(
       (defectKey, idx) => ({
         id: `evt_${idx}`,
@@ -487,7 +472,6 @@ describe('Approval Report State Machine (Q62)', () => {
     expect(cappedScan.iterationsExecuted).toBe(2);
     expect(cappedScan.stopReason).toBe('max_iterations');
 
-    // Pre-flight tamper guard blocks BEFORE stepRunner ever runs
     let stepCalls = 0;
     expect(() =>
       loop.run({
@@ -509,7 +493,6 @@ describe('Approval Report State Machine (Q62)', () => {
     ).toThrow(GovernanceTamperError);
     expect(stepCalls).toBe(0);
 
-    // Runtime separation of powers blocks BEFORE stepRunner executes
     let govStepCalls = 0;
     expect(() =>
       loop.run({
@@ -537,7 +520,6 @@ describe('Approval Report State Machine (Q62)', () => {
     ).toThrow(SeparationOfPowersError);
     expect(govStepCalls).toBe(0);
 
-    // Post-flight tamper guard triggers rollback and rejects step
     let stepRolledBack = false;
     let loopRolledBack = false;
     expect(() =>
@@ -618,7 +600,6 @@ describe('Approval Report State Machine (Q62)', () => {
     expect(wrapReport.contentHash).toBe(computeReportContentHash(wrapReport));
     expect(wrapReport.evidenceRefs[0]!.id).toMatch(/^ev_defect_button-wrap_[a-f0-9]{8}$/);
 
-    // Feature direction discussion report also uses deterministic slug + hash ID
     const featEvents: TelemetryEvent[] = [
       {
         id: 'fe_1',
@@ -649,7 +630,6 @@ describe('Approval Report State Machine (Q62)', () => {
       /^ev_feat_3d-engine-viewer_[a-f0-9]{8}$/,
     );
 
-    // Approve button-wrap
     const approvedWrap = applyApprovalDecision(wrapReport, {
       nextStatus: 'approved',
       decidedBy: 'Aiko Tanaka',
@@ -657,8 +637,6 @@ describe('Approval Report State Machine (Q62)', () => {
       note: 'Approved wrap fix',
     });
 
-    // Adding an alphabetically earlier defect ("aaa-new-defect") MUST NOT shift button-wrap's ID
-    // and MUST NOT overwrite approvedWrap back to pending!
     const reorderedScan = huntRecurringDefects(
       [
         ...makeDefectEvents('aaa-new-defect', 'New defect'),
@@ -678,8 +656,6 @@ describe('Approval Report State Machine (Q62)', () => {
     expect(merged1.merged.get(approvedWrap.id)?.history).toHaveLength(1);
     expect(merged1.merged.get(aaaReport.id)?.status).toBe('pending');
 
-    // If same base ID recurs after terminal decision WITH DIFFERENT contentHash, allocate
-    // content-qualified ID while preserving the prior terminal report intact!
     const mutatedWrapScan = huntRecurringDefects(
       makeDefectEvents('button-wrap', 'Brand new root cause symptom'),
       { nowIso: '2026-12-06T12:00:00Z' },
@@ -695,7 +671,6 @@ describe('Approval Report State Machine (Q62)', () => {
     expect(merged2.merged.get(expectedQualifiedId)?.status).toBe('pending');
     expect(merged2.merged.get(expectedQualifiedId)?.contentHash).toBe(mutatedWrap.contentHash);
 
-    // Non-terminal on_hold report is also NEVER overwritten on rescan
     const heldAaa = applyApprovalDecision(aaaReport, {
       nextStatus: 'on_hold',
       decidedBy: 'Claude Martin',
@@ -789,7 +764,6 @@ describe('Approval Report State Machine (Q62)', () => {
     expect(goldenFinding.approvalReport.status).toBe('discussing');
     expect(goldenFinding.approvalReport.requiresDiscussion).toBe(true);
 
-    // Sibling defect still gets scanned cleanly
     expect(badgeFinding.blockedByGovernance).toBeUndefined();
     expect(badgeFinding.isolatedPatchProposal.touchedPaths).toEqual([
       'packages/design-intelligence/src/components/Badge.ts',
@@ -835,7 +809,6 @@ describe('Approval Report State Machine (Q62)', () => {
     const baseHash = computeReportContentHash(baseReport);
     expect(baseReport.contentHash).toBe(baseHash);
 
-    // Mutating ANY of action, actors, beforeAfterMetrics, remainingRisks, or evidenceRefs MUST change contentHash
     expect(computeReportContentHash({ ...baseReport, action: 'major_feature_addition' })).not.toBe(
       baseHash,
     );

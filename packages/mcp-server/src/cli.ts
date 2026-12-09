@@ -238,10 +238,7 @@ export async function runCli(
           );
           return 1;
         }
-        // Single-line JSON output so child process launchers can parse the readiness line immediately
-        // (operatorSecret is intentionally NEVER included in stdout JSON or MCP responses).
         writeOut(stdout, JSON.stringify(res.structuredContent));
-        // Deliver out-of-band operator secret ONLY to stderr for interactive human operator entry.
         const operatorSecret = server.state.studioHandle?.operatorSecret;
         if (operatorSecret) {
           writeOut(
@@ -725,9 +722,6 @@ export async function runCli(
           let confirmationToken =
             getStringFlag(flags, 'confirmation-token') ?? getStringFlag(flags, 'human-token');
 
-          // H5: NEVER auto-mint publish confirmation tokens from non-TTY CLI flags.
-          // Accept ONLY either a pre-issued single-use --confirmation-token persisted in stateDir
-          // OR true interactive human TTY confirmation (with a valid human approvedBy).
           if (
             !confirmationToken &&
             !dryRun &&

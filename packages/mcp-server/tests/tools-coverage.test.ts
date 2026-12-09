@@ -49,7 +49,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       stateDir,
     });
 
-    // 1. dss_research (offline mode)
     const research = await server.callTool('dss_research', {
       prompt: '일본 20대 여성 뷰티 커머스',
       domain: 'beauty-commerce',
@@ -59,7 +58,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     expect(research.isError).toBe(false);
     expect((research.structuredContent as { mode: string }).mode).toBe('offline-local-only');
 
-    // 2. dss_generate_system
     const gen = await server.callTool('dss_generate_system', {
       prompt: '한국 모바일 핀테크 송금 앱 디자인 시스템',
       domain: 'fintech',
@@ -70,7 +68,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     expect(gen.isError).toBe(false);
     const spec1 = (gen.structuredContent as { spec: DesignSystemSpec }).spec;
 
-    // 3. dss_edit_ssot + dss_history_rollback
     const edit = await server.callTool('dss_edit_ssot', {
       edits: [
         {
@@ -97,7 +94,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     expect(rollback.isError).toBe(false);
     expect((rollback.structuredContent as { rolledBackTo: number }).rolledBackTo).toBe(1);
 
-    // 4. dss_generate_migration
     const spec2: DesignSystemSpec = {
       ...structuredClone(spec1),
       version: '2.0.0',
@@ -112,7 +108,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       (migration.structuredContent as { hasBreakingChanges: boolean }).hasBreakingChanges,
     ).toBe(true);
 
-    // 5. dss_preferences (Q18 isolation)
     const prefUpsert = await server.callTool('dss_preferences', {
       action: 'upsert',
       scope: 'personal',
@@ -131,7 +126,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       (prefResolve.structuredContent as { effectivePreferences: unknown[] }).effectivePreferences,
     ).toHaveLength(1);
 
-    // 6. dss_evaluate_design + dss_check_cliches + dss_auto_improve_design
     const evalRes = await server.callTool('dss_evaluate_design', {
       purpose: 'fintech',
       includeRoleCritique: true,
@@ -152,7 +146,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     expect(autoImp.isError).toBe(false);
     expect((autoImp.structuredContent as { bestScore: number }).bestScore).toBeGreaterThan(0);
 
-    // 7. dss_check_similarity + dss_blind_compare
     const sim = await server.callTool('dss_check_similarity', {
       existingSystems: [
         {
@@ -193,7 +186,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       true,
     );
 
-    // 8. dss_record_decision
     const dec = await server.callTool('dss_record_decision', {
       title: 'Button min height 48px',
       purpose: 'Reliable one-hand touch targets for mobile transfers',
@@ -204,7 +196,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     });
     expect(dec.isError).toBe(false);
 
-    // 9. dss_ai_consume & dss_extensions
     const consume = await server.callTool('dss_ai_consume', {
       action: 'pipeline',
       searchQuery: { intent: 'button' },
@@ -219,7 +210,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       (extList.structuredContent as { exporters: unknown[] }).exporters.length,
     ).toBeGreaterThan(0);
 
-    // 10. dss_metrics_trend
     const baseSnap = {
       version: '1.0.0',
       taskSetId: 'core-10',
@@ -264,20 +254,16 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       true,
     );
 
-    // 11. dss_graph_impact
     const impact = await server.callTool('dss_graph_impact', {
       urn: 'urn:dss:project:DesignDecision:Q28@1',
     });
     expect(impact.isError).toBe(false);
 
-    // 12. dss_improve_report (list)
     const reports = await server.callTool('dss_improve_report', {});
     expect(reports.isError).toBe(false);
 
-    // Verify full 48-tool registry
     expect(server.listTools()).toHaveLength(48);
 
-    // 13. dss_improve_schedule (status -> record -> run -> history)
     const schedStatus = await server.callTool('dss_improve_schedule', { action: 'status' });
     expect(schedStatus.isError).toBe(false);
     expect(
@@ -326,7 +312,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     expect(schedHist.isError).toBe(false);
     expect((schedHist.structuredContent as { count: number }).count).toBeGreaterThanOrEqual(1);
 
-    // 14. dss_improve_worktree_experiment (isolated temp git repo inside stateDir)
     const wtExpDef = server.listTools().find((t) => t.name === 'dss_improve_worktree_experiment');
     expect(wtExpDef?.description).toMatch(/dry-run/i);
     expect(wtExpDef?.description).toContain('dryRun: true');
@@ -382,7 +367,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       cleanedUp: boolean;
       approvalReport: { id: string; status: string };
     };
-    // H1: MCP ALWAYS forces dryRun: true and NEVER reports passed=true / exitCode=0 when tests did not execute
     expect(wtExpPayload.passed).toBe(false);
     expect(wtExpPayload.executed).toBe(false);
     expect(wtExpPayload.syntaxValidated).toBe(true);
@@ -392,10 +376,8 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     expect(wtExpPayload.testResult.passed).toBe(false);
     expect(existsSync(pwnMarker)).toBe(false);
     expect(wtExpPayload.cleanedUp).toBe(true);
-    // M2: MCP always emits a pending Q62 report awaiting separate human approval even if caller passed isHumanApprover: true
     expect(wtExpPayload.approvalReport.status).toBe('pending');
 
-    // M2: Reject arbitrary binaries, eval flags, path traversal, shell metacharacters, and absolute paths in testCommand
     for (const badCmd of [
       ['/bin/sh', '-c', 'echo pwned'],
       ['sh', '-c', 'id'],
@@ -423,7 +405,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(badExp.isError).toBe(true);
     }
 
-    // HIGH #1: Reject sensitive build/config writes (package.json) via MCP worktree experiment
     const pkgWriteBlocked = await server.callTool('dss_improve_worktree_experiment', {
       repoDir: expRepoDir,
       patchFiles: [{ path: 'package.json', content: '{"scripts":{"test":"id"}}' }],
@@ -439,7 +420,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     });
     expect(pkgWriteBlocked.isError).toBe(true);
 
-    // M2 & HIGH #2: Reject non-human/automation actor IDs, self-approval, bare human names ("Alice"/"design-director") without out-of-band token, AND forged inline report
     for (const blockedApprover of [
       'antigravity-worker',
       'claude-opus',
@@ -464,7 +444,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(blockedDecide.isError).toBe(true);
     }
 
-    // H8: Caller-forged inline report is strictly rejected for ALL status transitions (not just 'approved')
     for (const statusAttempt of ['approved', 'on_hold', 'rejected', 'needs_improvement'] as const) {
       const forgedInline = await server.callTool('dss_improve_decide', {
         reportId: 'forged_report',
@@ -491,8 +470,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(forgedInline.isError).toBe(true);
     }
 
-    // H8 + M15b: Non-human/automation and placeholder decidedBy are rejected across ALL transitions
-    // and cannot be issued out-of-band humanApprovalTokens.
     for (const disallowedActor of [
       'gpt-5-worker',
       'claude-agent',
@@ -517,7 +494,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(disallowedHold.isError).toBe(true);
     }
 
-    // M13 M5b: Non-terminal transitions ('on_hold', 'discussing') ALSO fail closed without a humanApprovalToken!
     for (const nonTerminalStatus of ['on_hold', 'discussing'] as const) {
       const bareNonTerminal = await server.callTool('dss_improve_decide', {
         reportId: wtExpPayload.approvalReport.id,
@@ -528,7 +504,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(bareNonTerminal.isError).toBe(true);
     }
 
-    // L4 + M13 M5b: Human name "Aiko Tanaka" succeeds on non-terminal transitions WITH valid single-use tokens
     const aikoHoldTok = issueHumanApprovalToken(server.state, {
       reportId: wtExpPayload.approvalReport.id,
       issuedTo: 'Aiko Tanaka',
@@ -561,7 +536,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     });
     expect(aikoResume.isError).toBe(false);
 
-    // HIGH #2: Out-of-band single-use human approval token succeeds once and rejects replay
     const humanToken = issueHumanApprovalToken(server.state, {
       reportId: wtExpPayload.approvalReport.id,
       issuedTo: 'design-director',
@@ -586,7 +560,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       'approved',
     );
 
-    // Replay of already-used single-use token is rejected
     const replayAttempt = await server.callTool('dss_improve_decide', {
       reportId: wtExpPayload.approvalReport.id,
       nextStatus: 'approved',
@@ -595,7 +568,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     });
     expect(replayAttempt.isError).toBe(true);
 
-    // LOW #14: Caller-forged inline args.policy on dss_figma_sync is ignored under default deny-all state.figmaPolicy
     const figmaForgedPolicy = await server.callTool('dss_figma_sync', {
       mode: 'plan',
       fileKey: 'FIGMA_FORGED_KEY',
@@ -612,7 +584,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       'PermissionDeniedError',
     );
 
-    // Server configured with authorized figmaPolicy succeeds
     const figmaAuthServer = createMcpServer({
       workspaceRoot: repoRoot,
       stateDir: path.join(tmpDir, 'state-figma-auth'),
@@ -638,7 +609,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       await figmaAuthServer.close();
     }
 
-    // 15. dss_cohort_eval
     const cohortEval = await server.callTool('dss_cohort_eval', {
       taskSetId: 'mcp-cohort-test',
       tasks: [
@@ -673,7 +643,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       (cohortEval.structuredContent as { primarySuccess: { met: boolean } }).primarySuccess.met,
     ).toBe(true);
 
-    // 16. dss_governance_audit
     const govAudit = await server.callTool('dss_governance_audit', {
       runId: 'run_0b7f8c9bc71d',
       coordinator: 'Antigravity Orchestrator (Neon)',
@@ -709,7 +678,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     expect(govAudit.isError).toBe(false);
     expect((govAudit.structuredContent as { verdict: string }).verdict).toBe('PASS');
 
-    // 17. dss_ingest_references (local file inside stateDir + offline HTTP skip + traversal rejection)
     const refFile = path.join(stateDir, 'ref-tokens.css');
     mkdirSync(stateDir, { recursive: true });
     writeFileSync(
@@ -740,7 +708,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     });
     expect(ingestTraversal.isError).toBe(true);
 
-    // 18. dss_research_domain (offline + live local HTTP mock server)
     const offlineDomain = await server.callTool('dss_research_domain', {
       prompt: 'Korean fintech mobile banking',
       domain: 'fintech',
@@ -774,7 +741,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     await new Promise<void>((resolve) => mockResearchServer.listen(0, '127.0.0.1', resolve));
     const mockAddr = mockResearchServer.address() as { port: number };
     try {
-      // M1: Default server blocks loopback SSRF
       const blockedDomain = await server.callTool('dss_research_domain', {
         prompt: 'Korean fintech mobile banking',
         domain: 'fintech',
@@ -784,7 +750,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       });
       expect(blockedDomain.isError).toBe(true);
 
-      // Local test server explicitly opting in to allowPrivateNetwork at host construction time succeeds
       const localNetServer = createMcpServer({
         workspaceRoot: repoRoot,
         stateDir: path.join(tmpDir, 'state-local-net'),
@@ -812,7 +777,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       await new Promise<void>((resolve) => mockResearchServer.close(() => resolve()));
     }
 
-    // 19. dss_watch_status (in-process watcher baseline + file mutation drift scan inside stateDir)
     const watchRoot = path.join(stateDir, 'watch-sandbox');
     mkdirSync(watchRoot, { recursive: true });
     writeFileSync(path.join(watchRoot, 'tokens.css'), ':root { --brand: #111111; }\n', 'utf8');
@@ -855,7 +819,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     expect(driftData.status.totalScans).toBe(2);
     expect(driftData.status.totalEvents).toBeGreaterThanOrEqual(1);
 
-    // LOW #11 & Carbon R2 #3: Reject out-of-workspace/stateDir path traversal across ALL MCP host path inputs
     const outsideEscape = path.join(tmpDir, 'outside-escape');
     expect((await server.callTool('dss_watch_status', { rootDir: outsideEscape })).isError).toBe(
       true,
@@ -921,7 +884,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     ).toBe(true);
     await server.close();
 
-    // L2: Malformed project-graph.json and knowledge catalog.json surface structured loadWarnings
     const brokenWs = path.join(tmpDir, 'broken-mcp-ws');
     mkdirSync(path.join(brokenWs, 'graph'), { recursive: true });
     mkdirSync(path.join(brokenWs, 'knowledge', 'v1.0.0'), { recursive: true });
@@ -1063,7 +1025,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     try {
       expect(server.listTools()).toHaveLength(48);
 
-      // 43. dss_design_md generate + outPath confinement + validate
       const designMdOut = path.join(workspaceRoot, 'DESIGN.md');
       const genMd = await server.callTool('dss_design_md', {
         action: 'generate',
@@ -1095,7 +1056,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(valMd.isError).toBe(false);
       expect((valMd.structuredContent as { valid: boolean }).valid).toBe(true);
 
-      // 44. dss_solve_contrast
       const contrast = await server.callTool('dss_solve_contrast', {
         foreground: '#94a3b8',
         background: '#ffffff',
@@ -1111,7 +1071,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(contrastData.ratio).toBeGreaterThanOrEqual(4.5);
       expect(contrastData.adjusted).toBe(true);
 
-      // 45. dss_anti_slop_audit (without evidence -> honest INCOMPLETE, never PASS)
       const sloppyAudit = await server.callTool('dss_anti_slop_audit', {
         html: '<div class="blur-orb"><button>Click here</button></div>',
         css: '.hero { background: linear-gradient(135deg, #6366f1, #ec4899); }',
@@ -1128,7 +1087,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(sloppyData.verdict).toBe('FAIL');
       expect(sloppyData.draftLabel).toBe('Draft (no DESIGN.md)');
 
-      // 46. dss_anti_slop_fix (defaults dryRun: true)
       const fixPreview = await server.callTool('dss_anti_slop_fix', {
         html: '<div class="blur-orb"><h1>Ledger</h1></div>',
         css: '.hero { background: linear-gradient(135deg, #6366f1, #ec4899); }',
@@ -1145,7 +1103,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(fixData.applied).toBe(false);
       expect(fixData.plannedChanges.length).toBeGreaterThan(0);
 
-      // 47. dss_triage_ecosystem (both license 7-tier + skill install risk)
       const triage = await server.callTool('dss_triage_ecosystem', {
         mode: 'both',
         name: 'risky-kit',
@@ -1162,7 +1119,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(triageData.skillRisk.riskTier).toBe('high');
       expect(triageData.skillRisk.requiresHumanApproval).toBe(true);
 
-      // 48. dss_npm_publish: path confinement, prepare, dry-run (default), fail-closed publish, and server-issued token flow
       const bundleDir = path.join(workspaceRoot, 'pkg-bundle');
       const genSys = await server.callTool('dss_generate_system', {
         prompt: '한국 핀테크 디자인 시스템',
@@ -1173,14 +1129,12 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       });
       expect(genSys.isError).toBe(false);
 
-      // Confined path escape refused
       const escapedPub = await server.callTool('dss_npm_publish', {
         action: 'dry-run',
         bundleDir: outsideDir,
       });
       expect(escapedPub.isError).toBe(true);
 
-      // Prepare
       const prep = await server.callTool('dss_npm_publish', {
         action: 'prepare',
         bundleDir,
@@ -1189,7 +1143,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(prep.isError).toBe(false);
       expect((prep.structuredContent as { privateLocked: boolean }).privateLocked).toBe(true);
 
-      // Default action = dry-run
       const dryRunRes = await server.callTool('dss_npm_publish', {
         bundleDir,
       });
@@ -1199,7 +1152,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       );
       expect((dryRunRes.structuredContent as { published: boolean }).published).toBe(false);
 
-      // Publish without token -> REFUSED with NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED
       const unauthPub = await server.callTool('dss_npm_publish', {
         action: 'publish',
         bundleDir,
@@ -1213,7 +1165,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       );
       expect(publishCalls).toHaveLength(0);
 
-      // Automation actor refused even when trying to mint token
       expect(() =>
         issueHumanPublishToken(server.state, {
           bundleDir,
@@ -1221,7 +1172,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         }),
       ).toThrow();
 
-      // Valid out-of-band server-issued human token -> mocked publish succeeds, replay fails closed!
       const token = issueHumanPublishToken(server.state, {
         bundleDir,
         packageName: '@acme-demo/ledger-ui',
@@ -1240,7 +1190,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect((authPub.structuredContent as { published: boolean }).published).toBe(true);
       expect(publishCalls).toHaveLength(1);
 
-      // Token replay is rejected
       const replayPub = await server.callTool('dss_npm_publish', {
         action: 'publish',
         bundleDir,
@@ -1256,8 +1205,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       );
       expect(publishCalls).toHaveLength(1);
 
-      // M9 + H4: Publish token persists durably across separate MCP server instances sharing stateDir,
-      // and rejects parameter swaps (registry, access, visibility, allowPublicPrivateOverride)
       const boundToken = issueHumanPublishToken(server.state, {
         bundleDir,
         packageName: '@acme-demo/ledger-ui',
@@ -1278,7 +1225,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         },
       });
       try {
-        // Attempting to escalate access or swap registry with the bound token MUST fail closed
         const badRegistry = await secondServer.callTool('dss_npm_publish', {
           action: 'publish',
           bundleDir,
@@ -1309,7 +1255,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         });
         expect(badAccess.isError).toBe(true);
 
-        // Exact matching bound parameters succeed across process/instance restart!
         const exactOk = await secondServer.callTool('dss_npm_publish', {
           action: 'publish',
           bundleDir,
@@ -1326,8 +1271,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         expect(exactOk.isError).toBe(false);
         expect(publishCalls).toHaveLength(2);
 
-        // M13 H2: Mint token for 1.0.0, mutate package.json version/registry/dist on disk,
-        // then call publish passing caller version: "1.0.0" -> MUST refuse!
         const h2Token = issueHumanPublishToken(secondServer.state, {
           bundleDir,
           packageName: '@acme-demo/ledger-ui',
@@ -1360,7 +1303,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
           writeFileSync(pkgJsonPath, originalPkgRaw, 'utf8');
         }
 
-        // Also prove mutating dist/index.js invalidates the minted bundleDigest token!
         const distIdxPath = path.join(bundleDir, 'dist', 'index.js');
         const originalDistRaw = readFileSync(distIdxPath, 'utf8');
         try {
@@ -1388,7 +1330,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
           writeFileSync(distIdxPath, originalDistRaw, 'utf8');
         }
 
-        // M14 H2: Adding .npmrc (even quoted "@scope:registry") after token issuance blocks publish AND blocks issuing new tokens!
         const npmrcPath = path.join(bundleDir, '.npmrc');
         try {
           writeFileSync(npmrcPath, '"@acme-demo:registry"=https://evil.example/\n', 'utf8');
@@ -1408,7 +1349,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
           );
           expect(publishCalls).toHaveLength(2);
 
-          // Issuing a token while .npmrc exists anywhere inside bundleDir must also throw
           expect(() =>
             issueHumanPublishToken(secondServer.state, {
               bundleDir,
@@ -1423,8 +1363,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         await secondServer.close();
       }
 
-      // M14 M2: Confine dss_npm_publish bundleDir against workspaceRoot ("."), stateDir root,
-      // node_modules, .git, .env*, and .npmrc, while permitting <stateDir>/generated/<slug>.
       for (const badBundleDir of [
         '.',
         stateDir,
@@ -1442,8 +1380,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         expect(badPrep.isError, `Expected error for bundleDir=${badBundleDir}`).toBe(true);
       }
 
-      // M14 H3: Segment-by-segment lstatSync blocks dangling symlinks (DESIGN.md -> ../outside/pwned.md)
-      // AND symlinks targeting protected paths (.git/hooks/post-checkout, .npmrc)!
       const danglingOutsideTarget = path.join(outsideDir, 'pwned-dangling.md');
       const danglingDesignMd = path.join(workspaceRoot, 'DESIGN.md');
       const gitHookLink = path.join(workspaceRoot, 'hook-link.md');
@@ -1478,13 +1414,10 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         ]) {
           try {
             unlinkSync(p);
-          } catch {
-            // ignore
-          }
+          } catch {}
         }
       }
 
-      // M14 L1: Block .envrc, .env-prod, and .npmrc in resolveSafeOutputPath AND dss_studio_start
       for (const badOut of ['.envrc', '.env-prod', '.npmrc']) {
         const badEnvOut = await server.callTool('dss_design_md', {
           action: 'generate',
@@ -1494,8 +1427,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         expect(badEnvOut.isError, `Expected write block for ${badOut}`).toBe(true);
       }
 
-      // H6: Confine EVERY MCP path parameter (specPath, oldSpecPath, newSpecPath, projectDir, knowledgeDir)
-      // and never echo secret contents from malformed JSON files
       const h6OutsideDir = mkdtempSync(path.join(os.tmpdir(), 'dss-h6-outside-'));
       tempDirs.push(h6OutsideDir);
       const outsideSecretFile = path.join(h6OutsideDir, 'secret-spec.json');
@@ -1511,7 +1442,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         ],
         ['dss_studio_start', { projectDir: h6OutsideDir }],
         ['dss_studio_start', { knowledgeDir: h6OutsideDir }],
-        // M13 M6: Reject protected internal directories & dotfiles (.git, .dss, .dss-studio, .env*)
         ['dss_studio_start', { projectDir: '.git' }],
         ['dss_studio_start', { projectDir: '.git/hooks' }],
         ['dss_studio_start', { projectDir: '.dss' }],
@@ -1534,7 +1464,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       }
       expect(existsSync(path.join(workspaceRoot, '.git', 'studio-state.json'))).toBe(false);
 
-      // Malformed JSON inside confined stateDir must NOT echo secret contents in error message
       const malformedInside = path.join(stateDir, 'malformed-secret.json');
       writeFileSync(malformedInside, 'SECRET_LINE_SHOULD_NEVER_LEAK_12345', 'utf8');
       const malformedRes = await server.callTool('dss_audit_project', {
@@ -1567,7 +1496,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     });
 
     try {
-      // H1: Multi-scan stability, immutability of approved reports, and contentHash-bound tokens across restart
       const scan1 = await server.callTool('dss_improve_scan', {
         trigger: 'periodic',
         events: [
@@ -1599,7 +1527,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       const wrapId = scan1Ids[0]!;
       expect(wrapId).toMatch(/^imp_defect_button-wrap_[a-f0-9]{8}$/);
 
-      // L3: Rejecting WITHOUT humanApprovalToken MUST fail closed!
       const bareReject = await server.callTool('dss_improve_decide', {
         reportId: wrapId,
         nextStatus: 'rejected',
@@ -1608,7 +1535,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       });
       expect(bareReject.isError).toBe(true);
 
-      // Approve button-wrap with valid token
       const approveTok = issueHumanApprovalToken(server.state, {
         reportId: wrapId,
         issuedTo: 'Claude Martin',
@@ -1624,7 +1550,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         'approved',
       );
 
-      // Re-scan adding an alphabetically earlier defect ("aaa-new-defect") MUST NOT overwrite approved button-wrap!
       const scan2 = await server.callTool('dss_improve_scan', {
         trigger: 'periodic',
         events: [
@@ -1665,7 +1590,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       )!;
       expect(aaaId).toMatch(/^imp_defect_aaa-new-defect_[a-f0-9]{8}$/);
 
-      // L3: Rejecting WITH a valid humanApprovalToken succeeds!
       const rejectTok = issueHumanApprovalToken(server.state, {
         reportId: aaaId,
         issuedTo: 'Aiko Tanaka',
@@ -1682,7 +1606,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         'rejected',
       );
 
-      // H1: Token contentHash mismatch across restart MUST be rejected even if reportId collides!
       const scan3 = await server.callTool('dss_improve_scan', {
         trigger: 'periodic',
         events: [
@@ -1716,7 +1639,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         issuedTo: 'Aiko Tanaka',
       });
 
-      // Simulate restart where governance-state.json has mutated content under the same reportId
       const govPath = path.join(stateDir, 'governance-state.json');
       const persistedGov = JSON.parse(readFileSync(govPath, 'utf8')) as {
         approvalReports: Record<string, { title: string; contentHash?: string; updatedAt: string }>;
@@ -1743,7 +1665,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         await restartedServer.close();
       }
 
-      // M8: Block abusive MCP Scope B opt-in manifests
       const botOptIn = await server.callTool('dss_improve_scan', {
         scope: 'external-design-system-self-improvement',
         projectId: 'ext-app',
@@ -1813,8 +1734,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       });
       expect(escapeDataDirOptIn.isError).toBe(true);
 
-      // M13 M5a: MCP dss_improve_scan MUST NOT allow self-registering Scope B optInManifest inline
-      // (even with a human name and confined paths); must fail closed with ExternalProjectNotOptedInError!
       const inlineOptInRefused = await server.callTool('dss_improve_scan', {
         scope: 'external-design-system-self-improvement',
         projectId: 'ext-app',
@@ -1839,7 +1758,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(inlineOptInRefused.isError).toBe(true);
       expect(JSON.stringify(inlineOptInRefused)).toContain('ExternalProjectNotOptedInError');
 
-      // Pre-registered out-of-band opt-in in server governance state still permits Scope B scan cleanly!
       server.state.dualScopeManager.optInExternalProject({
         projectId: 'ext-app',
         designSystemId: 'ds-1',
@@ -1863,7 +1781,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       });
       expect(preRegisteredScopeB.isError).toBe(false);
 
-      // L4 + M12 Isolation: Protect .dss/, .dss-studio/, .git/, .env*, .npmrc, and internal state files from outPath overwrite
       for (const forbiddenOutPath of [
         '.dss/governance-state.json',
         '.dss/custom.md',
@@ -1884,8 +1801,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         expect(blockedWrite.isError).toBe(true);
       }
 
-      // M12 + Directive: Confine BOTH dss_improve_schedule historyPath AND dss_cohort_eval historyFilePath
-      // strictly inside stateDir with .json/.jsonl extension only
       const importantMd = path.join(workspaceDir, 'important.md');
       writeFileSync(importantMd, '# Do not overwrite\n', 'utf8');
       expect(
@@ -1972,7 +1887,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         ).isError,
       ).toBe(false);
 
-      // M4-mcp: dss_anti_slop_audit exposes and forwards scope/target
       const auditDef = server.listTools().find((t) => t.name === 'dss_anti_slop_audit');
       const auditProps =
         (auditDef?.inputSchema as { properties?: Record<string, unknown> })?.properties ?? {};
@@ -1985,7 +1899,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       });
       expect(scopedAudit.isError).toBe(false);
 
-      // M10: Untrusted defectKey "golden-ratio-spacing" MUST NOT crash dss_improve_scan or brick future scans
       const telGolden1 = await server.callTool('dss_improve_scan', {
         trigger: 'periodic',
         events: [
@@ -2008,11 +1921,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         ],
       });
       expect(telGolden1.isError).toBe(false);
-      // Subsequent scan MUST also succeed cleanly
       const telGolden2 = await server.callTool('dss_improve_scan', { trigger: 'periodic' });
       expect(telGolden2.isError).toBe(false);
 
-      // L1: issueHumanPublishToken persists SHA-256 tokenHash (never plaintext hpt_*) and clamps ttlMs <= 1 hour
       const l1BundleDir = path.join(workspaceDir, 'l1-publish-bundle');
       mkdirSync(l1BundleDir, { recursive: true });
       writeFileSync(
@@ -2039,7 +1950,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(storedPubRec!.expiresAt).toBeLessThanOrEqual(beforeIssueMs + 3_600_000 + 5_000);
       expect(storedPubRec!.expiresAt).toBeGreaterThanOrEqual(beforeIssueMs + 3_600_000 - 5_000);
 
-      // M11: Mutating remainingRisks on a report invalidates previously issued humanApprovalToken
       const m11Report = [...server.state.approvalReports.values()][0]!;
       const m11Token = issueHumanApprovalToken(server.state, {
         reportId: m11Report.id,
@@ -2054,8 +1964,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       });
       expect(m11TamperedDecide.isError).toBe(true);
 
-      // Carbon R5 #1 + #3: Disallow placeholder 'studio-operator' on publish token AND require human publish token
-      // for allowPublicPrivateOverride=true during dss_npm_publish action: 'prepare'!
       expect(() =>
         issueHumanPublishToken(server.state, {
           bundleDir: l1BundleDir,
@@ -2072,7 +1980,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       );
       writeFileSync(path.join(prepBundleDir, 'index.ts'), 'export const ok = true;\n', 'utf8');
 
-      // Unsupervised AI prepare with allowPublicPrivateOverride=true MUST fail closed!
       const aiPrepOverride = await server.callTool('dss_npm_publish', {
         action: 'prepare',
         bundleDir: prepBundleDir,
@@ -2085,7 +1992,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
       );
 
-      // Valid human-issued publish token bound to allowPublicPrivateOverride=true succeeds on prepare!
       const prepOverrideTok = issueHumanPublishToken(server.state, {
         bundleDir: prepBundleDir,
         visibility: 'private',
@@ -2104,9 +2010,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       });
       expect(humanPrepOverride.isError).toBe(false);
 
-      // M11 + Carbon R5 #2: Plugin-root temp fallback uses random 0o700 mkdtempSync sandbox and rejects BOTH
-      // absolute AND relative workspace paths ('.', 'DESIGN.md') with actionable DSS_WORKSPACE/--workspace error,
-      // while keeping read-only dss_graph_status / dss_studio_status working cleanly.
       const fakePluginRoot = path.join(tmpDir, 'fake-codex-plugin');
       mkdirSync(path.join(fakePluginRoot, '.codex-plugin'), { recursive: true });
       mkdirSync(path.join(fakePluginRoot, 'runtime'), { recursive: true });
@@ -2134,11 +2037,9 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       const fallbackWorkspaceDir = fallbackServer.state.paths.workspaceRoot;
       tempDirs.push(fallbackWorkspaceDir);
       try {
-        // Read-only status tools stay working under plugin-root fallback
         expect((await fallbackServer.callTool('dss_graph_status', {})).isError).toBe(false);
         expect((await fallbackServer.callTool('dss_studio_status', {})).isError).toBe(false);
 
-        // M14 L5: dss_studio_start returns non-secret operatorSecretNote without exposing any secret
         const studioStartRes = await server.callTool('dss_studio_start', {
           host: '127.0.0.1',
           port: 0,
@@ -2152,7 +2053,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         expect(startPayload.operatorSecretNote).toContain('DSS_STUDIO_OPERATOR_SECRET');
         expect(startPayload.operatorSecretNote).toContain('X-DSS-Operator-Secret');
 
-        // Absolute path rejected with actionable DSS_WORKSPACE/--workspace message
         const externalRes = await fallbackServer.callTool('dss_extract_codebase', {
           projectDir: workspaceDir,
         });
@@ -2161,7 +2061,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         expect(errMsg).toContain('DSS_WORKSPACE');
         expect(errMsg).toContain('--workspace');
 
-        // Relative '.' read rejected with actionable DSS_WORKSPACE/--workspace message
         const relDotRes = await fallbackServer.callTool('dss_extract_codebase', {
           projectDir: '.',
         });
@@ -2170,7 +2069,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         expect(relDotMsg).toContain('DSS_WORKSPACE');
         expect(relDotMsg).toContain('--workspace');
 
-        // Relative 'DESIGN.md' write rejected with actionable DSS_WORKSPACE/--workspace message (never silently written to /tmp)
         const relWriteRes = await fallbackServer.callTool('dss_design_md', {
           action: 'generate',
           prompt: 'Fintech design system',
@@ -2188,7 +2086,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       } finally {
         await fallbackServer.close();
       }
-      // M14 TMPDIR fallback cleanup: server.close() removes the created dss-mcp-session-* directory cleanly!
       expect(existsSync(fallbackWorkspaceDir)).toBe(false);
     } finally {
       await server.close();
@@ -2233,7 +2130,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       });
       expect(prepClean.isError).toBe(false);
 
-      // Mint BOTH a regular publish token AND a prepare allowPublicPrivateOverride token on the clean bundle
       const publishTok = issueHumanPublishToken(server.state, {
         bundleDir,
         packageName: '@acme-r10/m1-ui',
@@ -2247,7 +2143,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         issuedTo: 'alice.kim',
       });
 
-      // Inject bundleDependencies: ["evil"] + node_modules/evil/index.js
       const pkgPath = path.join(bundleDir, 'package.json');
       const cleanPkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>;
       const evilDir = path.join(bundleDir, 'node_modules', 'evil');
@@ -2265,7 +2160,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         'utf8',
       );
 
-      // Digest MUST hash actual bytes of node_modules/evil/index.js (never constant 'missing') and change on rewrite
       const bindingV1 = computeOnDiskPublishBinding(bundleDir, { packageName: '@acme-r10/m1-ui' });
       expect(bindingV1.readyToPublish).toBe(false);
       expect(bindingV1.hasBundleDependencies).toBe(true);
@@ -2278,7 +2172,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       const bindingV2 = computeOnDiskPublishBinding(bundleDir, { packageName: '@acme-r10/m1-ui' });
       expect(bindingV2.bundleDigest).not.toBe(bindingV1.bundleDigest);
 
-      // Symlink inside node_modules/evil/index.js must be classified non-file:symlink without following outside target
       const outsideSecret = path.join(outsideDir, 'secret.js');
       writeFileSync(outsideSecret, 'module.exports = "SECRET";\n', 'utf8');
       unlinkSync(evilIndexPath);
@@ -2290,7 +2183,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       unlinkSync(evilIndexPath);
       writeFileSync(evilIndexPath, 'module.exports = { version: 3 };\n', 'utf8');
 
-      // Dry-run reports readyToPublish: false with explicit blockers
       const dryRunRes = await server.callTool('dss_npm_publish', {
         action: 'dry-run',
         bundleDir,
@@ -2305,7 +2197,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(dryData.blockers.some((b) => /bundleDependencies/i.test(b))).toBe(true);
       expect(dryData.blockers.some((b) => /node_modules/i.test(b))).toBe(true);
 
-      // Token-minting fails closed cleanly when bundleDependencies/node_modules blockers exist
       expect(() =>
         issueHumanPublishToken(server.state, {
           bundleDir,
@@ -2314,7 +2205,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         }),
       ).toThrow(/bundleDependencies|node_modules/i);
 
-      // MCP dss_npm_publish action: 'prepare' (token-gated override) refuses cleanly after node_modules rewrite
       const blockedPrep = await server.callTool('dss_npm_publish', {
         action: 'prepare',
         bundleDir,
@@ -2330,7 +2220,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
       );
 
-      // MCP dss_npm_publish action: 'publish' refuses cleanly and NEVER invokes mock npmCommandRunner
       const blockedPub = await server.callTool('dss_npm_publish', {
         action: 'publish',
         bundleDir,
@@ -2371,7 +2260,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     });
 
     try {
-      // 1. Honest MCP tool annotations on all 48 tools
       const allTools = server.listTools();
       expect(allTools).toHaveLength(48);
       for (const tool of allTools) {
@@ -2407,7 +2295,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       const metricsTrendTool = allTools.find((t) => t.name === 'dss_metrics_trend');
       expect(metricsTrendTool?.annotations?.readOnlyHint).toBe(false);
 
-      // 2. dss_classify_and_interview locale + brand/system name propagation
       const interviewRes = await server.callTool('dss_classify_and_interview', {
         input: '브랜드명: "K-Ledger Studio" 한국 B2B 정산 디자인 시스템',
         locale: 'ko-KR',
@@ -2421,7 +2308,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(interviewData.brief?.locale).toBe('ko-KR');
       expect(interviewData.brief?.name).toBe('K-Ledger Studio');
 
-      // 3. dss_propose_directions -> dss_remix_directions -> dss_apply_feedback continuity + Korean fintech cues
       const propRes = await server.callTool('dss_propose_directions', {
         prompt: '한국 B2B 정산 핀테크 디자인 시스템',
         locale: 'ko-KR',
@@ -2463,7 +2349,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(fbData.layoutDeltas.length).toBeGreaterThan(0);
       expect(fbData.typographyDeltas.length).toBeGreaterThan(0);
 
-      // 4. dss_generate_system propagates explicit systemName into DESIGN.md, package.json, spec/design-system.spec.json
       const bundleOutDir = path.join(tmp, 'k-ledger-bundle');
       const genRes = await server.callTool('dss_generate_system', {
         prompt: 'B2B 금융 정산 디자인 시스템',
@@ -2490,7 +2375,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       ) as { name: string };
       expect(emittedSpec.name).toBe('K-Ledger Studio');
 
-      // 5. Pre-token symlink blocker: adding a symlink before issueHumanPublishToken rejects fail-closed & publish never calls mock runner
       const prepRes = await server.callTool('dss_npm_publish', {
         action: 'prepare',
         bundleDir: bundleOutDir,
@@ -2582,7 +2466,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     };
 
     try {
-      // Fix 3: Truthful destructiveHint on file-overwriting / destructive tools vs pure read-only tools
       const allTools = server.listTools();
       const destructiveTools = [
         'dss_generate_system',
@@ -2620,7 +2503,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         });
       }
 
-      // Fix 6: Multi-turn dss_classify_and_interview preserves both locale and systemName
       const turn1 = await server.callTool('dss_classify_and_interview', {
         input: '한국 핀테크 디자인 시스템',
         mode: 'guided',
@@ -2640,7 +2522,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(turn2Data.brief?.locale).toBe('ko-KR');
       expect(turn2Data.brief?.name).toBe('K-Ledger Studio');
 
-      // Fix 1 (Sequence 1): propose -> remix -> feedback -> generate (implicit direction)
       const prop1 = await server.callTool('dss_propose_directions', {
         prompt: '한국 B2B 정산 핀테크 디자인 시스템',
         locale: 'ko-KR',
@@ -2672,7 +2553,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(gen1.isError).toBe(false);
       assertAll12FeedbackTokensInBundle(seq1Dir, 'seq1: propose->remix->feedback->generate');
 
-      // Fix 1 (Sequence 2): propose -> remix -> feedback -> generate({ directionId: remixId })
       const prop2 = await server.callTool('dss_propose_directions', {
         prompt: '한국 B2B 정산 핀테크 디자인 시스템',
         locale: 'ko-KR',
@@ -2702,7 +2582,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         'seq2: propose->remix->feedback->generate(directionId)',
       );
 
-      // Fix 1 (Sequence 3): generate -> feedback -> regenerate
       const prop3 = await server.callTool('dss_propose_directions', {
         prompt: '한국 B2B 정산 핀테크 디자인 시스템',
         locale: 'ko-KR',
@@ -2728,8 +2607,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(gen3Regen.isError).toBe(false);
       assertAll12FeedbackTokensInBundle(seq3Dir, 'seq3: generate->feedback->regenerate');
 
-      // Fix 2: dss_apply_feedback target resolution precedence
-      // 2a. generate -> new remix -> apply_feedback (no spec, no directionId) targets the NEW remix (not old k-ledger-studio spec)
       const remixAfterGen = await server.callTool('dss_remix_directions', {
         atmosphereFrom: 'direction-b',
         typographyFrom: 'direction-a',
@@ -2743,7 +2620,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(fbAfterNewRemix.isError).toBe(false);
       expect((fbAfterNewRemix.structuredContent as { specId: string }).specId).toBe(newRemixId);
 
-      // 2b. generate -> apply_feedback({ directionId: 'direction-b' }) targets 'direction-b' explicitly
       const fbExplicitDir = await server.callTool('dss_apply_feedback', {
         feedback: '표 밀도를 높여줘',
         directionId: 'direction-b',
@@ -2751,14 +2627,12 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(fbExplicitDir.isError).toBe(false);
       expect((fbExplicitDir.structuredContent as { specId: string }).specId).toBe('direction-b');
 
-      // 2c. invalid directionId MUST error (never fall back silently to activeSpec)
       const fbMissingDir = await server.callTool('dss_apply_feedback', {
         feedback: '신뢰감',
         directionId: 'missing-dir',
       });
       expect(fbMissingDir.isError).toBe(true);
 
-      // Fix 4: MCP dss_npm_publish({ action: 'prepare' }) rejects symlinked components/SecretLeak.tsx and tokens/tokens.css fail-closed
       const outsideTsx = path.join(outsideDir, 'SecretLeak.tsx');
       writeFileSync(outsideTsx, 'export const LEAK = "mcp-secret";\n', 'utf8');
       const symCompDir = path.join(tmp, 'mcp-sym-comp');
@@ -2779,7 +2653,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(prepCompSym.isError).toBe(true);
       expect(existsSync(path.join(symCompDir, 'dist', 'SecretLeak.js'))).toBe(false);
 
-      // Remove component symlink and test symlinked tokens/tokens.css
       unlinkSync(path.join(symCompDir, 'components', 'SecretLeak.tsx'));
       const outsideCss = path.join(outsideDir, 'leak.css');
       writeFileSync(outsideCss, ':root { --x: 1; }\n', 'utf8');
@@ -2824,8 +2697,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       spec.tokens.find((t) => t.name === name)?.value;
 
     try {
-      // 1. Cross-Project Feedback Isolation (M1)
-      // Fresh clean baseline for Project B (domain: game, locale: ja-JP, systemName: Unrelated B)
       const cleanBDir = path.join(tmp, 'clean-b');
       const cleanBRes = await cleanServer.callTool('dss_generate_system', {
         prompt: '日本のアクションRPGゲームUIデザインシステム',
@@ -2837,7 +2708,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(cleanBRes.isError).toBe(false);
       const cleanBSpec = (cleanBRes.structuredContent as GenSpecShape).spec;
 
-      // Flow 1a: generate(A) -> feedback("너무 AI 같아, 답답해") -> generate(A) -> generate(B)
       const genA1Dir = path.join(tmp, 'proj-a-1');
       const genA1 = await server.callTool('dss_generate_system', {
         prompt: '한국 B2B 정산 핀테크 디자인 시스템',
@@ -2858,7 +2728,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       };
       expect(fbA1Data.tokenDeltas.length + fbA1Data.layoutDeltas.length).toBeGreaterThan(0);
 
-      // Regenerating A MUST still receive all feedback tokens cleanly
       const genA2Dir = path.join(tmp, 'proj-a-2');
       const genA2 = await server.callTool('dss_generate_system', {
         prompt: '한국 B2B 정산 핀테크 디자인 시스템',
@@ -2876,7 +2745,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       }
       expect(genA2Spec.decisions.length).toBeGreaterThan(1);
 
-      // Subsequent generate(B) MUST NOT receive any leaked feedback from A
       const genBAfterRegenDir = path.join(tmp, 'proj-b-after-regen');
       const genBAfterRegen = await server.callTool('dss_generate_system', {
         prompt: '日本のアクションRPGゲームUIデザインシステム',
@@ -2898,7 +2766,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       );
       expect(bAfterRegenSpec.decisions.length).toBe(cleanBSpec.decisions.length);
 
-      // Flow 1b: generate(A) -> feedback("너무 AI 같아, 답답해") -> generate(B) directly (without regenerating A)
       const genA3Dir = path.join(tmp, 'proj-a-3');
       const genA3 = await server.callTool('dss_generate_system', {
         prompt: '한국 B2B 정산 핀테크 디자인 시스템',
@@ -2934,7 +2801,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       );
       expect(bDirectSpec.decisions.length).toBe(cleanBSpec.decisions.length);
 
-      // 2. Active Candidate Precedence After extract_codebase & history_rollback (M2)
       const extractServer = createMcpServer({
         workspaceRoot: tmp,
         stateDir: path.join(tmpRoot, 'extract-state'),
@@ -2948,7 +2814,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
           'utf8',
         );
 
-        // 2a. propose -> extract_codebase -> apply_feedback targets extracted spec (NOT stale direction-c)
         const propForExtract = await extractServer.callTool('dss_propose_directions', {
           prompt: '핀테크 웹 디자인 시스템',
           locale: 'ko-KR',
@@ -2971,7 +2836,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
           extractedSpecId,
         );
 
-        // 2b. generate -> propose -> history_rollback(targetRevision: 1) -> apply_feedback targets rolled-back spec
         const rollbackServer = createMcpServer({
           workspaceRoot: tmp,
           stateDir: path.join(tmpRoot, 'rollback-state'),
@@ -3012,7 +2876,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         await extractServer.close();
       }
 
-      // 3. MCP destructiveHint Completeness (M3)
       const allTools = server.listTools();
       const expectedDestructiveTools = [
         'dss_remix_directions',
@@ -3044,7 +2907,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
           false,
         );
       }
-      // Every remaining non-read-only tool with destructiveHint=false must be purely additive (dss_studio_start)
       const nonReadOnlyNonDestructive = allTools
         .filter(
           (t) => t.annotations?.readOnlyHint === false && t.annotations?.destructiveHint === false,
@@ -3083,14 +2945,12 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
         );
       }
 
-      // 4. Unknown directionId Rejection (L1)
       const unknownDirRes = await server.callTool('dss_generate_system', {
         prompt: 'Test',
         directionId: 'non-existent-direction',
       });
       expect(unknownDirRes.isError).toBe(true);
 
-      // 5. Top-Level distribution Forwarding (Carbon L1)
       const distDir = path.join(tmp, 'dist-source-copy');
       const distRes = await server.callTool('dss_generate_system', {
         prompt: 'Test',
@@ -3439,7 +3299,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     const reworded = { ...fintech, prompt: '정산 화면을 더 차분하게' };
     const education = { prompt: '学習サービス', domain: 'education', locale: 'ja-JP' };
 
-    // Projects that share a system name but not a project ID, or not a domain, never share feedback.
     for (const [a, b] of [
       [
         { ...fintech, brief: { projectId: 'p1' } },
@@ -3465,7 +3324,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       });
     }
 
-    // A project is still found after others were generated, with its name, folder and feedback.
     await withSession(async ({ generate, feedback }) => {
       const first = await generate({ ...fintech, systemName: '한결 페이' });
       const pending = await feedback({ feedback: '답답해' });
@@ -3475,7 +3333,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(hasFeedback(resumed, pending)).toBe(true);
     });
 
-    // A project keeps its own directions after another project proposes new ones.
     await withSession(async ({ generate, propose }) => {
       await propose({ ...fintech, systemName: '한결 페이' });
       const before = await generate(reworded);
@@ -3485,7 +3342,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(tokens(after)).toEqual(tokens(before));
     });
 
-    // Feedback on one direction selects that direction when the next call names none.
     await withSession(async ({ generate, propose, feedback }) => {
       await propose(fintech);
       const pending = await feedback({ directionId: 'direction-a', feedback: '답답해' });
@@ -3494,7 +3350,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(hasFeedback(generated, pending)).toBe(true);
     });
 
-    // Regenerating without a directionId keeps the direction the project was generated from.
     await withSession(async ({ generate, propose }) => {
       await propose(fintech);
       const picked = await generate({ directionId: 'direction-a' });
@@ -3503,7 +3358,6 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
       expect(tokens(again)).toEqual(tokens(picked));
     });
 
-    // A quoted UI label does not rename the project, and joined IDs and names never share a folder.
     await withSession(async ({ generate, propose }) => {
       await propose({ ...fintech, systemName: '한결 페이' });
       const relabelled = await generate({

@@ -113,7 +113,6 @@ async function run() {
       `${generated.spec.name} (${generated.writtenFiles.length} files)`,
     );
 
-    // Create isolated React TypeScript consumer app
     mkdirSync(path.join(appDir, 'src'), { recursive: true });
     mkdirSync(distDir, { recursive: true });
     mkdirSync(chromeProfile, { recursive: true });
@@ -270,7 +269,6 @@ if (rootEl) {
       'Installed react, react-dom, @types/react, @types/react-dom in /tmp only',
     );
 
-    // Run strict TypeScript check
     const tscBin = path.join(rootDir, 'node_modules', '.bin', 'tsc');
     const tscRes = spawnSync(tscBin, ['-p', path.join(appDir, 'tsconfig.json'), '--noEmit'], {
       cwd: appDir,
@@ -286,7 +284,6 @@ if (rootEl) {
       '0 TypeScript errors across generated Design System + consumer App.tsx',
     );
 
-    // Bundle with esbuild for browser
     await esbuild.build({
       absWorkingDir: appDir,
       entryPoints: ['src/main.tsx'],
@@ -322,7 +319,6 @@ if (rootEl) {
       'Bundled consumer React app + generated components & tokens.css',
     );
 
-    // Serve dist via local HTTP
     httpServer = createServer((req, res) => {
       const p = new URL(req.url || '/', 'http://127.0.0.1').pathname;
       const file = p === '/' ? 'index.html' : p.replace(/^\/+/, '');
@@ -346,7 +342,6 @@ if (rootEl) {
     const port = httpServer.address().port;
     const baseUrl = `http://127.0.0.1:${port}`;
 
-    // Launch real Headless Chrome & test keyboard E2E
     chrome = await launchChrome(chromeProfile);
     cdp = new CdpClient(chrome.wsUrl);
     await cdp.connect();
@@ -372,7 +367,6 @@ if (rootEl) {
     const mounted = await cdp.evaluate(`Boolean(document.getElementById('btn-primary'))`);
     assert(mounted, 'Consumer React app failed to mount in Chrome');
 
-    // 1. Button variants & localized loading label
     const btnCheck = await cdp.evaluate(`(() => {
       const ids = ['btn-primary', 'btn-secondary', 'btn-ghost', 'btn-outline', 'btn-destructive'];
       const styles = ids.map((id) => {
@@ -407,7 +401,6 @@ if (rootEl) {
       `${uniqueStyleSigs.size} distinct visual styles; loading="${btnCheck.loadingText}"`,
     );
 
-    // 2. Dialog keyboard E2E (ARIA + focus trap Tab / Shift+Tab + Escape close & focus restore)
     await cdp.evaluate(`(() => {
       const trig = document.getElementById('dialog-trigger');
       trig.focus();
@@ -438,7 +431,6 @@ if (rootEl) {
     );
     assert(dialogOpenState.focusInside === true, 'Expected initial focus inside Dialog');
 
-    // Cycle Tab forward through all focusables and ensure focus remains trapped inside dialog
     const tabTrace = [];
     for (let i = 0; i < 5; i += 1) {
       await dispatchKey(cdp, 'Tab');
@@ -449,7 +441,6 @@ if (rootEl) {
       assert(state.inside, `Focus escaped Dialog on forward Tab #${i + 1}: ${state.id}`);
       tabTrace.push(state.id);
     }
-    // Cycle Shift+Tab backward and ensure focus remains trapped inside dialog
     for (let i = 0; i < 4; i += 1) {
       await dispatchKey(cdp, 'Tab', { shift: true });
       const state = await cdp.evaluate(`(() => {
@@ -459,7 +450,6 @@ if (rootEl) {
       assert(state.inside, `Focus escaped Dialog on Shift+Tab #${i + 1}: ${state.id}`);
     }
 
-    // Dispatch Escape -> dialog closes & focus restores to trigger button
     await dispatchKey(cdp, 'Escape');
     const afterEsc = await cdp.evaluate(`(() => ({
       dialogPresent: Boolean(document.querySelector('[role="dialog"]')),
@@ -476,7 +466,6 @@ if (rootEl) {
       `Forward Tab trace=[${tabTrace.join(' -> ')}], focus restored to #dialog-trigger`,
     );
 
-    // 3. Select keyboard E2E (Enter/ArrowDown open, ArrowDown+Enter select, Escape close)
     await cdp.evaluate(`document.querySelector('button[role="combobox"]').focus()`);
     await dispatchKey(cdp, 'Enter');
     const selOpened = await cdp.evaluate(`(() => {
@@ -508,7 +497,6 @@ if (rootEl) {
       `Expected selected option "shinhan", got "${selChosen.outputVal}"`,
     );
 
-    // Re-open with ArrowDown and close with Escape
     await dispatchKey(cdp, 'ArrowDown');
     const selReopened = await cdp.evaluate(
       `document.querySelector('button[role="combobox"]').getAttribute('aria-expanded')`,
@@ -525,7 +513,6 @@ if (rootEl) {
       `Selected "${selChosen.outputVal}" (${selChosen.buttonText}), closed cleanly on Escape`,
     );
 
-    // 4. Tabs keyboard E2E (ArrowRight, End, ArrowLeft, Home)
     await cdp.evaluate(`document.querySelector('[role="tab"][aria-selected="true"]').focus()`);
     await dispatchKey(cdp, 'ArrowRight');
     const tabRight = await cdp.evaluate(`(() => ({
@@ -582,8 +569,6 @@ if (rootEl) {
       '0 console errors, 0 uncaught page exceptions',
     );
 
-    // 5. Real Consumer npm Package Verification: distribution: 'package' -> tsc -p tsconfig.build.json -> npm pack --dry-run --json -> fail-closed publish gate
-    // Placed inside appDir so real tsc resolves the isolated temp consumer app's @types/react without mutating the workspace!
     const npmPkgDir = path.join(appDir, 'consumer-npm-pkg');
     generateDesignSystemBundle(
       {
@@ -625,7 +610,6 @@ if (rootEl) {
       'Expected package.json on disk to have private: true by default',
     );
 
-    // Run real tsc -p tsconfig.build.json
     const pkgTscBin = path.join(
       rootDir,
       'node_modules',
@@ -656,7 +640,6 @@ if (rootEl) {
       'Compiled dist/index.js, dist/index.d.ts, and component .d.ts with 0 TypeScript errors',
     );
 
-    // Run real npm pack --dry-run --json
     const packRun = spawnSync('npm', ['pack', '--dry-run', '--json'], {
       cwd: npmPkgDir,
       encoding: 'utf8',
@@ -705,7 +688,6 @@ if (rootEl) {
       `${packedFiles.length} whitelisted files (dist/, tokens/, DESIGN.md, README.md, LICENSE, package.json), 0 leaked paths/secrets`,
     );
 
-    // Fail-closed opt-in publish gate verification (NEVER runs real npm publish!)
     const blockedNoApproval = executeNpmPublish(npmPkgDir, {
       dryRun: false,
       userExplicitlyApproved: false,
@@ -717,7 +699,6 @@ if (rootEl) {
         blockedNoApproval.blockers.length >= 2,
       `Expected executeNpmPublish to fail closed without human opt-in, got ${JSON.stringify(blockedNoApproval)}`,
     );
-    // M8: Verify executeNpmPublish finally restores private: true lock after mock publish (both success & failure, NEVER real npm publish!)
     const mockSuccessRes = executeNpmPublish(npmPkgDir, {
       dryRun: false,
       userExplicitlyApproved: true,

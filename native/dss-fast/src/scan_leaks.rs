@@ -1,5 +1,3 @@
-//! Multi-threaded text scanner for absolute path leaks and secret patterns.
-
 use std::collections::HashSet;
 use std::io;
 use std::path::Path;
@@ -60,7 +58,6 @@ fn is_word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
-/// Finds `X:<sep>users` (case-insensitive) where `sep` is the separator after the drive colon.
 fn find_windows_users<'a>(line: &'a str, sep: &[u8]) -> Option<&'a str> {
     let bytes = line.as_bytes();
     let len = 2 + sep.len() + 5;

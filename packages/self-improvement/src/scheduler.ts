@@ -183,9 +183,7 @@ export class TriggerScheduler {
       if (!line) continue;
       try {
         records.push(JSON.parse(line) as ScheduledRunRecord);
-      } catch {
-        // Ignore malformed trailing lines
-      }
+      } catch {}
     }
     return records;
   }

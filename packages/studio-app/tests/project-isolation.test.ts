@@ -9,7 +9,6 @@ const root = mkdtempSync(path.join(os.tmpdir(), 'dss-studio-isolation-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 type Brief = { prompt?: string; domain?: DomainKind; locale?: LocaleCode; brandName?: string };
-/** `full` introduces a project. `short` is the least a later call has to say to mean the same project. */
 const PROJECTS: Array<{ full: Brief & { prompt: string }; short: Brief }> = [
   {
     full: { prompt: '정산 서비스', domain: 'fintech', locale: 'ko-KR', brandName: '한결 페이' },
@@ -59,7 +58,6 @@ type Step = { project: number; action: (typeof ACTIONS)[number]; form: (typeof F
 
 let workspaces = 0;
 
-/** Runs the steps in one workspace and returns, per project, what each of its generations produced. */
 function runWorkspace(steps: Step[]): Map<number, unknown[]> {
   workspaces += 1;
   const projectDir = path.join(root, `run-${workspaces}`, 'studio');

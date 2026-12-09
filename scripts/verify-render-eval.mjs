@@ -165,7 +165,6 @@ async function startHtmlMapServer(routesMap) {
   };
 }
 
-// Shared in-browser DOM contrast + overflow + tap target + rAF probe expression
 function buildDomProbeSnippet(expectedWidth = 0) {
   return `(() => {
   function parseRgba(str) {
@@ -289,9 +288,6 @@ function parseCssDurationMs(durationStr) {
   return parseFloat(first) || 0;
 }
 
-// ============================================================================
-// Suite 2 Helper: Build localized Culture & Typography Preview HTML
-// ============================================================================
 function buildCulturePreviewHtml({
   locale,
   domain,
@@ -544,9 +540,6 @@ ${trustItems}
 </html>`;
 }
 
-// ============================================================================
-// Suite 5 Helper: Build 4 Blind Comparison Candidates with Identical Structure
-// ============================================================================
 function buildBlindCandidates() {
   const sharedBodyHtml = `
   <div class="shell">
@@ -824,9 +817,6 @@ async function run() {
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
 
-    // =========================================================================
-    // SUITE 1: Q06 & Q41 OSS Pattern Runtime Benchmark (7 Clean-Room Specimens)
-    // =========================================================================
     console.log('[render-eval] Suite 1: Q06/Q41 OSS Pattern Runtime Benchmark...');
     const catalogPath = path.join(rootDir, 'knowledge', 'v1.0.0', 'catalog.json');
     const catalog = existsSync(catalogPath)
@@ -846,13 +836,11 @@ async function run() {
 
       const desktopMetrics = await cdp.evaluate(DOM_PROBE_SNIPPET);
 
-      // Keyboard check 1: Tab navigation
       await cdp.evaluate(`document.getElementById('btn-primary-action').focus()`);
       await pressKey(cdp, 'Tab', 'Tab', 9);
       const tabFocusedId = await cdp.evaluate(`document.activeElement?.id || ''`);
       const keyboardTabNavigationPassed = tabFocusedId === 'btn-open-dialog';
 
-      // Keyboard check 2: Enter opens dialog, Escape closes dialog & restores focus
       await cdp.evaluate(`document.getElementById('btn-open-dialog').focus()`);
       await pressKey(cdp, 'Enter', 'Enter', 13);
       const dialogOpen = await cdp.evaluate(`!document.getElementById('dialog-backdrop').hidden`);
@@ -862,7 +850,6 @@ async function run() {
       );
       const keyboardDialogEnterEscapePassed = Boolean(dialogOpen && dialogClosedAndReturned);
 
-      // Keyboard check 3: ArrowRight switches tabs
       await cdp.evaluate(`document.getElementById('tab-0').focus()`);
       await pressKey(cdp, 'ArrowRight', 'ArrowRight', 39);
       const tab1Selected = await cdp.evaluate(
@@ -872,7 +859,6 @@ async function run() {
       const keyboardAllPassed =
         keyboardTabNavigationPassed && keyboardDialogEnterEscapePassed && keyboardTabsArrowPassed;
 
-      // Compositor-only motion + rAF frame timing
       await cdp.evaluate(`document.getElementById('btn-trigger-motion').click()`);
       const motionProps = await cdp.evaluate(
         `getComputedStyle(document.getElementById('motion-target')).transitionProperty`,
@@ -880,7 +866,6 @@ async function run() {
       const compositorOnlyMotion = !/\b(width|height|top|left|margin|padding)\b/i.test(motionProps);
       const rafStats = await cdp.evaluate(RAF_SAMPLE_SNIPPET);
 
-      // Reduced-motion emulation check
       await setReducedMotion(cdp, true);
       const reducedDurRaw = await cdp.evaluate(
         `getComputedStyle(document.getElementById('motion-target')).transitionDuration`,
@@ -889,7 +874,6 @@ async function run() {
       const reducedMotionRespected = reducedMotionDurationMs <= 10;
       await setReducedMotion(cdp, false);
 
-      // Mobile overflow check
       await cdp.setViewport(390, 844, true);
       const mobileOverflowPx = await cdp.evaluate(
         `Math.max(0, Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth))`,
@@ -1022,7 +1006,6 @@ async function run() {
       ),
       'Local machine path or .benchmark-workspace leak detected in runtime benchmark outputs.',
     );
-    // Verify strict Q44 boundary on restricted references
     for (const restrictedId of ['toss-tds', 'line-design-system']) {
       const restrictedItem = (upstreamSourceExecution.items || []).find(
         (i) => i.libraryId === restrictedId,
@@ -1060,9 +1043,6 @@ async function run() {
       leakScanClean: leakScan.clean,
     };
 
-    // =========================================================================
-    // SUITE 2: Q35 & Q36 Culture & Font-Loaded Typography Verification
-    // =========================================================================
     console.log('[render-eval] Suite 2: Q35/Q36 Culture & Typography Verification...');
     const cultureCases = [
       {
@@ -1116,7 +1096,6 @@ async function run() {
 
     const cultureResults = [];
     for (const c of cultureCases) {
-      // Desktop 1440x900
       await cdp.setViewport(1440, 900, false);
       await cdp.navigateAndWait(`${cultureServer.url}/culture-${c.slug}.html`);
       const deskCheck = await cdp.evaluate(`(async () => {
@@ -1161,7 +1140,6 @@ async function run() {
       await cdp.capturePng(path.join(visualDir, deskPng));
       summary.screenshots.push(deskPng);
 
-      // Mobile 390x844
       await cdp.setViewport(390, 844, true);
       await cdp.navigateAndWait(`${cultureServer.url}/culture-${c.slug}.html`);
       const mobOverflow = await cdp.evaluate(`(async () => {
@@ -1186,9 +1164,6 @@ async function run() {
     }
     summary.suites.cultureTypography = { passed: true, locales: cultureResults };
 
-    // =========================================================================
-    // SUITE 3: Q38 Studio Motion Speed + rAF FPS + Reduced Motion Verification
-    // =========================================================================
     console.log('[render-eval] Suite 3: Q38 Studio Motion Speed & rAF FPS Profiling...');
     studio = await startStudioServer({
       workspaceRoot: rootDir,
@@ -1241,7 +1216,6 @@ async function run() {
       `Expected 0.25x (${dur025x}ms) ~ 4x of 1.0x (${dur1x}ms)`,
     );
 
-    // Play motion at 1.0x and inspect real rAF telemetry
     await readDurationForSpeed('1');
     const transitionProp = await cdp.evaluate(
       `getComputedStyle(document.getElementById('motion-demo-puck')).transitionProperty`,
@@ -1272,7 +1246,6 @@ async function run() {
       `Invalid rAF telemetry: ${JSON.stringify(telemetry)}`,
     );
 
-    // Toggle reduced-motion ON and assert <= 10ms clamp
     await cdp.evaluate(`(() => {
       const cb = document.querySelector('[data-testid="toggle-reduced-motion"]');
       cb.checked = true;
@@ -1293,7 +1266,6 @@ async function run() {
       `Expected reduced-motion clamp in readout, got: ${reducedReadout}`,
     );
 
-    // Verify Foundations tab mobile responsive wrapping (390x844)
     await cdp.setViewport(390, 844, true);
     const studioMobileOverflow = await cdp.evaluate(
       `Math.max(0, Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth))`,
@@ -1312,9 +1284,6 @@ async function run() {
       studioMobileOverflowPx: studioMobileOverflow,
     };
 
-    // =========================================================================
-    // SUITE 4: Q48 Real Chrome Browser-Verified Auto-Improvement Loop
-    // =========================================================================
     console.log('[render-eval] Suite 4: Q48 Chrome-in-the-Loop Auto-Improvement...');
     let currentLoopHtml = '<!doctype html><html><body></body></html>';
     const loopHttp = createServer((_req, res) => {
@@ -1336,7 +1305,6 @@ async function run() {
       const probed = await cdp.evaluate(buildDomProbeSnippet(390));
       const raf = await cdp.evaluate(RAF_SAMPLE_SNIPPET);
 
-      // Check reduced-motion compliance in Chrome
       await setReducedMotion(cdp, true);
       const btnDur = parseCssDurationMs(
         await cdp.evaluate(`(() => {
@@ -1497,7 +1465,6 @@ async function run() {
     );
     assert(repairRun.bestEvaluation.passed, 'Expected repaired state to pass evaluation');
 
-    // Separate regression-injection run
     const regressionRun = await runBrowserVerifiedImprovementLoop(repairRun.bestState, {
       purpose: 'fintech',
       qualityTarget: 99,
@@ -1541,9 +1508,6 @@ async function run() {
       },
     };
 
-    // =========================================================================
-    // SUITE 5: Q49 Chrome-Rendered Attribution-Stripped Blind Comparison
-    // =========================================================================
     console.log('[render-eval] Suite 5: Q49 Chrome-Rendered Blind Comparison...');
     const blindCandidates = buildBlindCandidates();
     const blindRoutes = new Map(blindCandidates.map((c) => [`/${c.id}.html`, c.renderedHtml]));
@@ -1562,7 +1526,6 @@ async function run() {
       measuredById.set(c.id, { ...desk, mobileOverflowPx: mobOverflow });
     }
 
-    // Map stripped blindView back to its Chrome-measured geometry via anonymized visual token values (never brand name!)
     const extractVisualFingerprint = (spec) => {
       const findTok = (name) =>
         String(spec?.tokens?.find((t) => t.name === name)?.value ?? '')
@@ -1585,7 +1548,6 @@ async function run() {
           const styleKey = extractVisualFingerprint(blindView.spec);
           const m = styleFingerprintToMetrics.get(styleKey);
           assert(m, `Missing Chrome metrics for ${blindView.blindLabel}`);
-          // Confirm attribution was stripped
           assert(
             !/DSS Generated|Material UI|shadcn|SEED Design/i.test(blindView.renderedHtml),
             'Attribution leaked into blindView HTML!',
@@ -1645,7 +1607,6 @@ async function run() {
       );
     }
 
-    // Render 2x2 side-by-side stripped blind comparison board & capture PNG
     const candidateById = new Map(blindCandidates.map((c) => [c.id, c]));
     blindRoutes.set(
       '/blind-board.html',
@@ -1672,9 +1633,6 @@ async function run() {
       })),
     };
 
-    // =========================================================================
-    // SUITE 6: 4-Width Chrome Anti-Slop 67-Check Evidence Gate (320/768/1440/1920)
-    // =========================================================================
     console.log(
       '[render-eval] Suite 6: 4-Width Chrome Anti-Slop 67-Check Evidence Gate (320 / 768 / 1440 / 1920)...',
     );
@@ -1720,7 +1678,6 @@ async function run() {
       beautyBundleDir,
     );
 
-    // Static file server for crafted bundles & direction HTMLs
     const craftRoutes = new Map();
     for (const d of fintechDirs) {
       craftRoutes.set(`/fintech/${d.id}.html`, d.prototypeHtml);
@@ -1858,7 +1815,6 @@ async function run() {
     const antiSlopTargetResults = [];
     try {
       for (const target of probeEvidenceTargets) {
-        // 1. Offline audit without evidence -> MUST return honest 'INCOMPLETE' (never 'PASS')
         const offlineAudit = auditAntiSlop({
           html: target.html,
           css: target.css,
@@ -1880,7 +1836,6 @@ async function run() {
           `Suite 6 offline audit for ${target.id} must be honest INCOMPLETE without evidence, got ${offlineAudit.verdict}`,
         );
 
-        // 2. Probe ALL 4 widths (320 / 768 / 1440 / 1920) in real Chrome CDP
         const viewportEvidence = {};
         let desktopMetrics = null;
         let keyboardVerified = false;
@@ -1922,7 +1877,6 @@ async function run() {
               `Suite 6 computed WCAG AA contrast violation on ${target.id}: ${desktopMetrics.contrastViolations}`,
             );
 
-            // Live Tab keyboard navigation check
             await cdp.evaluate(`document.body.focus()`);
             await pressKey(cdp, 'Tab');
             const activeInfo = await cdp.evaluate(
@@ -1934,7 +1888,6 @@ async function run() {
               `Suite 6 keyboard Tab probe failed on ${target.id}: activeElement=${JSON.stringify(activeInfo)}`,
             );
 
-            // Reduced-motion check
             await setReducedMotion(cdp, true);
             const rmMatch = await cdp.evaluate(
               `window.matchMedia('(prefers-reduced-motion: reduce)').matches`,
@@ -1948,7 +1901,6 @@ async function run() {
           }
         }
 
-        // Build evidence checkOverrides strictly from live Chrome DOM / contrast / keyboard / reduced-motion measurements
         const checkOverrides = {};
         for (const def of ANTI_SLOP_CHECKS) {
           if (def.automation !== 'evidence') continue;

@@ -257,14 +257,11 @@ export function mergeScannedApprovalReports(
     const prevHash = prev.contentHash ?? computeReportContentHash(prev);
     if (isDecidedApprovalReport(prev)) {
       if (prevHash === incomingHash) {
-        // Identical content for an already-decided report: preserve intact.
         storedReportIds.push(prev.id);
         continue;
       }
 
       if (isTerminalApprovalStatus(prev.status)) {
-        // Prior terminal report had different content: allocate content-qualified ID
-        // so the prior terminal report stays untouched.
         const qualifiedId = `${report.id}_${incomingHash.slice(0, 8)}`;
         const existingQualified = merged.get(qualifiedId);
         if (!existingQualified) {
@@ -281,14 +278,11 @@ export function mergeScannedApprovalReports(
         continue;
       }
 
-      // Non-terminal decided report (on_hold or existing human review history): never overwrite.
       storedReportIds.push(prev.id);
       continue;
     }
 
-    // Existing report is undecided (pending/discussing with empty history)
     if (prevHash === incomingHash) {
-      // Ensure contentHash is populated on legacy records without churning timestamps
       if (!prev.contentHash) {
         merged.set(prev.id, { ...prev, contentHash: prevHash });
         addedOrUpdatedIds.push(prev.id);
@@ -403,9 +397,6 @@ export function applyApprovalDecision(
           approverId: decision.decidedBy,
         };
 
-    // Always enforce human-approver identity and explicit isHumanApprover === true
-    // regardless of action tier (including auto-tier actions like isolated_code_edit
-    // and reports without actors), so automation cannot bypass human approval (Q61/Q64).
     if (isNonHumanApproverId(decision.decidedBy)) {
       throw new SeparationOfPowersError(
         'HUMAN_APPROVAL_REQUIRED',

@@ -257,9 +257,6 @@ export async function startStudioServer(
     npmCommandRunner: options.npmCommandRunner,
   });
 
-  // L8 + M12: Per-session HttpOnly cookie secret + HTML meta header nonce delivered ONLY on GET /,
-  // plus out-of-band operatorSecret that is NEVER embedded in HTML, NEVER exposed via /api/state or SSE,
-  // and NEVER returned by MCP dss_studio_start.
   const sessionCookieSecret = randomBytes(24).toString('hex');
   const sessionHeaderNonce = randomBytes(24).toString('hex');
   const operatorSecret =
@@ -390,17 +387,12 @@ export async function startStudioServer(
       }
     }
 
-    // L8 + H7 + M8 + M12: Privileged human-gate endpoints strictly require loopback Origin/Referer,
-    // HttpOnly dss_studio_session cookie, X-DSS-Studio-Session nonce, AND out-of-band X-DSS-Operator-Secret.
     if (STATE_CHANGING_METHODS.has(method) && PRIVILEGED_OPERATOR_ENDPOINTS.has(pathname)) {
       assertPrivilegedOperatorAuth(req, pathname, hasValidSameOrigin);
     } else if (STATE_CHANGING_METHODS.has(method) && SENSITIVE_STUDIO_ENDPOINTS.has(pathname)) {
       if (pathname === '/api/npm/prepare') {
-        // Carbon R6 D5: ALL /api/npm/prepare calls strictly require dss_studio_session cookie + X-DSS-Studio-Session nonce.
         assertStudioSessionAuth(req, pathname);
       } else {
-        // H7: Other sensitive endpoints require either a validated same-origin Origin/Referer
-        // header OR the per-session X-DSS-Studio-Session nonce.
         if (!hasValidSameOrigin && !hasSessionNonce(req)) {
           throw new HttpBoundaryError(
             403,
@@ -460,7 +452,6 @@ export async function startStudioServer(
 
       const boundary = validateRequestBoundary(req, method, pathname);
 
-      // 1. UI Shell (L8: Set HttpOnly SameSite=Strict session cookie + meta nonce ONLY here)
       if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
         sendHtml(res, 200, htmlPage, {
           'Set-Cookie': `dss_studio_session=${sessionCookieSecret}; HttpOnly; SameSite=Strict; Path=/`,
@@ -468,7 +459,6 @@ export async function startStudioServer(
         return;
       }
 
-      // 2. Live SSE Stream
       if (method === 'GET' && pathname === '/api/events') {
         res.writeHead(200, {
           'Content-Type': 'text/event-stream; charset=utf-8',
@@ -492,14 +482,12 @@ export async function startStudioServer(
         return;
       }
 
-      // 3. Bootstrap State (L8: NEVER expose session secrets in /api/state)
       if (method === 'GET' && pathname === '/api/state') {
         store.reloadFromDiskIfChanged();
         sendJson(res, 200, store.getBootstrapState());
         return;
       }
 
-      // 4. Generation & Direction Workflows
       if (method === 'POST' && pathname === '/api/generate/directions') {
         const body = await readJsonBody<Record<string, unknown>>(req);
         if (typeof body['prompt'] !== 'string' || !body['prompt'].trim()) {
@@ -541,7 +529,6 @@ export async function startStudioServer(
         return;
       }
 
-      // 5. Direct SSOT Edit & Undo
       if (method === 'POST' && pathname === '/api/ssot/edit') {
         const body = await readJsonBody<Record<string, unknown>>(req);
         const result = store.editSsot(body as unknown as SsotEditInput);
@@ -555,7 +542,6 @@ export async function startStudioServer(
         return;
       }
 
-      // 6. Graph SSOT Explorer & NL Query
       if (method === 'POST' && pathname === '/api/graph/query') {
         const body = await readJsonBody<Record<string, unknown>>(req);
         const result = store.queryGraph({
@@ -585,7 +571,6 @@ export async function startStudioServer(
         return;
       }
 
-      // 7. Benchmarks & Knowledge Catalog
       if (method === 'GET' && pathname === '/api/benchmarks') {
         sendJson(res, 200, store.getBenchmarks());
         return;
@@ -598,7 +583,6 @@ export async function startStudioServer(
         return;
       }
 
-      // 8. Integrations (Figma Flow, Extensions, AI Consumer Audit)
       if (
         method === 'POST' &&
         (pathname === '/api/integrations/figma/permissions' ||
@@ -641,7 +625,6 @@ export async function startStudioServer(
         return;
       }
 
-      // 9. Self-Improvement Loop, Approvals & Q67 External Opt-In
       if (method === 'POST' && pathname === '/api/telemetry') {
         const body = await readJsonBody<Record<string, unknown>>(req);
         const rawEvents = Array.isArray(body['events'])
@@ -753,7 +736,6 @@ export async function startStudioServer(
         return;
       }
 
-      // 10. Q13 Reference Ingestion, Q14 Domain Research, Q37 Raster/SVG Asset Generation
       if (method === 'POST' && pathname === '/api/references/ingest') {
         const body = await readJsonBody<Record<string, unknown>>(req);
         if (!Array.isArray(body['references']) || body['references'].length === 0) {
@@ -789,7 +771,6 @@ export async function startStudioServer(
         return;
       }
 
-      // 11. Q53 In-Process Live Change Watcher (no global OS service)
       if (method === 'GET' && pathname === '/api/watch/status') {
         sendJson(res, 200, store.getWatchStatus());
         return;
@@ -806,7 +787,6 @@ export async function startStudioServer(
         return;
       }
 
-      // 12. Anti-Slop 67-Check Audit, DESIGN.md, Ecosystem Triage & Opt-In npm Publish
       if (method === 'POST' && pathname === '/api/anti-slop/audit') {
         const body = await readJsonBody<Record<string, unknown>>(req);
         const result = store.runAntiSlopAudit(
@@ -944,9 +924,7 @@ export async function startStudioServer(
       for (const client of sseClients) {
         try {
           client.end();
-        } catch {
-          // Ignore closing errors
-        }
+        } catch {}
       }
       sseClients.clear();
       store.close();

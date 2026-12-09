@@ -7,7 +7,6 @@ import { createMcpServer } from '../src/index.js';
 const root = mkdtempSync(path.join(os.tmpdir(), 'dss-project-isolation-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-/** `full` introduces a project. `short` is the least a later call has to say to mean the same project. */
 const PROJECTS: Array<{ full: Record<string, unknown>; short: Record<string, unknown> }> = [
   {
     full: {
@@ -20,7 +19,6 @@ const PROJECTS: Array<{ full: Record<string, unknown>; short: Record<string, unk
     short: { systemName: '한결 페이' },
   },
   {
-    // The prompt has a name label that reads differently from the stated name.
     full: {
       prompt: '브랜드명: 바른 은행 정산 앱',
       domain: 'fintech',
@@ -57,7 +55,6 @@ const PROJECTS: Array<{ full: Record<string, unknown>; short: Record<string, unk
     full: { prompt: '学習サービス', domain: 'education', locale: 'ja-JP' },
     short: { domain: 'education', locale: 'ja-JP' },
   },
-  // Unnamed, with the domain and locale a call without a brief would default to.
   { full: { prompt: 'Modern web design system' }, short: { domain: 'universal', locale: 'en-US' } },
 ];
 const ACTIONS = [
@@ -81,7 +78,6 @@ type Step = { project: number; action: (typeof ACTIONS)[number]; form: (typeof F
 
 let sessions = 0;
 
-/** Runs the steps in one session and returns, per project, what each of its generations produced. */
 async function runSession(steps: Step[]): Promise<Map<number, unknown[]>> {
   sessions += 1;
   const stateDir = path.join(root, `state-${sessions}`);

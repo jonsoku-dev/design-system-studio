@@ -82,7 +82,6 @@ function stripBackticks(value) {
     : trimmed;
 }
 
-// Work outside the P04/P05 model policy that the user approved. The strict audit below never reads this list.
 const USER_APPROVED_EXCEPTIONS = [
   {
     scope: 'M21 onward (coordination, fixes, packaging)',
@@ -94,8 +93,6 @@ const USER_APPROVED_EXCEPTIONS = [
   },
 ];
 
-// Review worktrees that the coordinator removed before an audit recorded them, after `git status --short` was empty.
-// The report names this evidence source, because the audit itself did not see the worktree.
 const CLEAN_CHECKED_BEFORE_REMOVAL = new Set(['ctx_fbf2f449d3c3']);
 
 function renderUserApprovedExceptions() {
@@ -200,9 +197,7 @@ function main() {
         }
       }
     }
-  } catch {
-    // Optional enrichment
-  }
+  } catch {}
 
   const liveNonReviewAgents = new Set(
     workerListPayload.result.workers
@@ -297,9 +292,7 @@ function main() {
             agentSource = `orca-worker-read(provider=${provider})`;
           }
         }
-      } catch {
-        // Leave agent undefined so auditor flags if unresolvable
-      }
+      } catch {}
     }
 
     let worktreeDirtyCount;
@@ -342,7 +335,6 @@ function main() {
     };
   });
 
-  // Discover all review-snapshot/* branches
   const branchRaw = runGit(['branch', '--list', 'review-snapshot/*', '--format=%(refname:short)']);
   const branches = branchRaw
     .split(/\r?\n/)

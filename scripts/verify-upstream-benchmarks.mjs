@@ -184,9 +184,7 @@ function scanWorkspacePackages(dirs) {
         if (pkg.name) {
           pkgMap.set(pkg.name, { dir: pkgDir, pkg });
         }
-      } catch {
-        // Ignore malformed package.json
-      }
+      } catch {}
     }
   }
   return pkgMap;
@@ -263,7 +261,6 @@ function createMonorepoResolvePlugin(name, pkgMap, extraResolvers = []) {
         build.onResolve({ filter: extra.filter }, extra.handler);
       }
 
-      // Resolve workspace package imports (exact and subpath)
       build.onResolve({ filter: /^(@[^/]+\/[^/]+|[^./][^/]*)(?:\/(.*))?$/ }, (args) => {
         const match = /^(@[^/]+\/[^/]+|[^./][^/]*)(?:\/(.*))?$/.exec(args.path);
         if (!match) return null;
@@ -1207,7 +1204,6 @@ async function run() {
   const licenses = JSON.parse(readFileSync(LICENSES_JSON_PATH, 'utf8'));
   const licenseById = new Map(licenses.map((l) => [l.sourceId || l.slug, l]));
 
-  // Strict license pre-flight check
   for (const target of DEFAULT_OSS_BENCHMARKS) {
     if (RESTRICTED_IDS.has(target.id)) {
       throw new Error(
@@ -1322,7 +1318,6 @@ async function run() {
       const targets = buildLibraryTargets(wsInfo.workspaceDir, sandboxDir);
       const compiledTargets = new Map();
 
-      // Step 1: Compile each upstream OSS target independently
       for (const spec of targets) {
         const reg = DEFAULT_OSS_BENCHMARKS.find((b) => b.id === spec.libraryId);
         const lic = licenseById.get(spec.libraryId);
@@ -1538,7 +1533,6 @@ async function run() {
         }
       }
 
-      // Step 2: Execute compiled bundles in headless Google Chrome CDP
       httpServer = createServer((req, res) => {
         const pathname = new URL(req.url || '/', 'http://127.0.0.1').pathname;
         const file = pathname === '/' ? '' : pathname.replace(/^\/+/, '');
@@ -1595,7 +1589,6 @@ async function run() {
         activeErrors = [];
         await cdp.setViewport(1440, 900, false);
         await cdp.navigateAndWait(`${baseUrl}/${spec.libraryId}.html`);
-        // Allow React 19 concurrent mount to settle
         await new Promise((r) => setTimeout(r, 220));
 
         const initialProbe = await cdp.evaluate(PROBE_SNIPPET);
@@ -1635,7 +1628,6 @@ async function run() {
           continue;
         }
 
-        // Keyboard Test 1: Tab navigation from #btn-primary to next interactive control
         await cdp.evaluate(`document.getElementById('btn-primary')?.focus()`);
         const beforeTabId = await cdp.evaluate(
           `document.activeElement?.id || document.activeElement?.tagName || ''`,
@@ -1651,7 +1643,6 @@ async function run() {
             afterTabDesc !== 'BODY',
         );
 
-        // Keyboard Test 2: Dialog Enter open & Escape close
         let dialogEnterEscapePassed = null;
         const observedRoles = new Set(initialProbe.ariaRolesPresent);
         if (spec.hasDialog) {
@@ -1693,7 +1684,6 @@ async function run() {
           dialogEnterEscapePassed = Boolean(isOpen && !stillOpen);
         }
 
-        // Keyboard Test 3: Tabs ArrowRight navigation
         let tabsArrowPassed = null;
         if (spec.hasTabs) {
           await cdp.evaluate(`document.getElementById('tab-0')?.focus()`);
@@ -1702,7 +1692,6 @@ async function run() {
           let tab1Active = await cdp.evaluate(
             `document.getElementById('tab-1')?.getAttribute('aria-selected') === 'true' || document.activeElement?.id === 'tab-1'`,
           );
-          // If manual activation focused tab-1 without auto-selecting, press Enter/Space to select
           const tab1SelectedBeforeEnter = await cdp.evaluate(
             `document.getElementById('tab-1')?.getAttribute('aria-selected') === 'true'`,
           );
@@ -1718,7 +1707,6 @@ async function run() {
 
         const rafStats = await cdp.evaluate(RAF_SAMPLE_SNIPPET);
 
-        // Mobile viewport overflow check (390x844)
         await cdp.setViewport(390, 844, true);
         const mobileOverflowPx = await cdp.evaluate(
           `Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth))`,
@@ -1825,7 +1813,6 @@ async function run() {
       }
     }
 
-    // Preserve canonical order from DEFAULT_OSS_BENCHMARKS
     const orderedPermitted = DEFAULT_OSS_BENCHMARKS.map((reg) =>
       permittedItems.find((item) => item.libraryId === reg.id),
     ).filter(Boolean);

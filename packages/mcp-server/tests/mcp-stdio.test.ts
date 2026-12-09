@@ -179,7 +179,6 @@ describe('MCP Server over real child stdio', () => {
     ]);
 
     try {
-      // 1. initialize + notification + ping
       const initRes = await client.sendRequest('initialize', {
         protocolVersion: '2024-11-05',
         capabilities: {},
@@ -204,7 +203,6 @@ describe('MCP Server over real child stdio', () => {
       const pingRes = await client.sendRequest('ping');
       expect(pingRes.result).toEqual({});
 
-      // 2. tools/list (48 tools)
       const listRes = await client.sendRequest('tools/list');
       const toolsList = (listRes.result as { tools: Array<{ name: string }> }).tools;
       expect(toolsList).toHaveLength(48);
@@ -255,7 +253,6 @@ describe('MCP Server over real child stdio', () => {
         expect(toolNames.has(required)).toBe(true);
       }
 
-      // 3. dss_propose_directions
       const dirsRes = await client.sendRequest('tools/call', {
         name: 'dss_propose_directions',
         arguments: {
@@ -270,7 +267,6 @@ describe('MCP Server over real child stdio', () => {
       expect(directions).toHaveLength(3);
       expect((dirsPayload.data['diversity'] as { valid: boolean }).valid).toBe(true);
 
-      // 4. dss_remix_directions
       const remixRes = await client.sendRequest('tools/call', {
         name: 'dss_remix_directions',
         arguments: {
@@ -285,7 +281,6 @@ describe('MCP Server over real child stdio', () => {
       const remixedId = (remixPayload.data['candidate'] as { id: string }).id;
       expect(remixedId).toContain('remix-');
 
-      // 5. dss_generate_system (bounded inside stateDir)
       const outDir = path.join(tmpDir, 'state', 'generated-beauty-ds');
       const genRes = await client.sendRequest('tools/call', {
         name: 'dss_generate_system',
@@ -304,7 +299,6 @@ describe('MCP Server over real child stdio', () => {
       expect(existsSync(path.join(outDir, 'tokens', 'tokens.css'))).toBe(true);
       expect(existsSync(path.join(outDir, 'docs-site', 'index.html'))).toBe(true);
 
-      // 5b. Fail-closed dss_npm_publish over real stdio MCP (prepare + dry-run succeed; publish refused!)
       const prepStdio = parseToolPayload(
         await client.sendRequest('tools/call', {
           name: 'dss_npm_publish',
@@ -339,7 +333,6 @@ describe('MCP Server over real child stdio', () => {
       expect(pubStdio.isError).toBe(true);
       expect(pubStdio.data['code']).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
 
-      // 6. dss_apply_feedback (emotional Korean feedback on active spec)
       const fbRes = await client.sendRequest('tools/call', {
         name: 'dss_apply_feedback',
         arguments: {
@@ -352,7 +345,6 @@ describe('MCP Server over real child stdio', () => {
         expect.arrayContaining(['too-ai-like', 'snappy-tactile-interaction']),
       );
 
-      // 7. dss_graph_status (HIGH #5: single-scope knowledge-graph.json loads cleanly with 0 warnings) & dss_graph_query
       const graphStatusRes = await client.sendRequest('tools/call', {
         name: 'dss_graph_status',
         arguments: {},
@@ -375,7 +367,6 @@ describe('MCP Server over real child stdio', () => {
       expect(graphPayload.isError).toBe(false);
       expect(typeof graphPayload.data['answer']).toBe('string');
 
-      // 8. dss_figma_sync permission block (default deny-all AND ignores caller-forged inline policy over MCP)
       const figmaBlockedRes = await client.sendRequest('tools/call', {
         name: 'dss_figma_sync',
         arguments: {
@@ -390,7 +381,6 @@ describe('MCP Server over real child stdio', () => {
       expect(figmaBlocked.data['errorName']).toBe('PermissionDeniedError');
       expect(figmaBlocked.data['code']).toBe('FILE_KEY_NOT_ALLOWED');
 
-      // 9. LOW #14: Caller-forged inline policy over MCP stdio MUST still be denied!
       const figmaForgedRes = await client.sendRequest('tools/call', {
         name: 'dss_figma_sync',
         arguments: {
@@ -436,7 +426,6 @@ describe('MCP Server over real child stdio', () => {
       expect(figmaForged.isError).toBe(true);
       expect(figmaForged.data['errorName']).toBe('PermissionDeniedError');
 
-      // 10. dss_improve_scan + dss_improve_decide (HIGH #2: bare MCP approval refused without out-of-band humanApprovalToken)
       const scanRes = await client.sendRequest('tools/call', {
         name: 'dss_improve_scan',
         arguments: {
@@ -468,7 +457,6 @@ describe('MCP Server over real child stdio', () => {
       const reportIds = scanPayload.data['storedReportIds'] as string[];
       expect(reportIds.length).toBeGreaterThan(0);
 
-      // Bare "Alice" / "product-owner" approval over MCP without out-of-band token MUST be rejected
       const bareApproveRes = await client.sendRequest('tools/call', {
         name: 'dss_improve_decide',
         arguments: {
@@ -482,8 +470,6 @@ describe('MCP Server over real child stdio', () => {
       expect(bareApprovePayload.isError).toBe(true);
       expect(bareApprovePayload.data['code']).toBe('HUMAN_APPROVAL_REQUIRED');
 
-      // M13 M5b: ALL dss_improve_decide transitions over MCP (including non-terminal needs_improvement/on_hold/discussing)
-      // MUST fail closed without an out-of-band humanApprovalToken!
       for (const nonTerminalStatus of ['needs_improvement', 'on_hold', 'discussing'] as const) {
         const bareNonTermRes = await client.sendRequest('tools/call', {
           name: 'dss_improve_decide',
@@ -499,7 +485,6 @@ describe('MCP Server over real child stdio', () => {
         expect(bareNonTermPayload.data['code']).toBe('HUMAN_APPROVAL_REQUIRED');
       }
 
-      // 11. resources/list + resources/read
       const resList = await client.sendRequest('resources/list');
       const resources = (resList.result as { resources: Array<{ uri: string }> }).resources;
       expect(resources.map((r) => r.uri)).toEqual([
@@ -577,7 +562,6 @@ describe('MCP Server over real child stdio', () => {
     const startRes = await serverWithMock.callTool('dss_studio_start', { port: 4321 });
     expect(startRes.isError).toBe(false);
     expect((startRes.structuredContent as { url: string }).url).toBe('http://127.0.0.1:4321');
-    // Directive: dss_studio_start MUST NEVER return operatorSecret in MCP response!
     expect(JSON.stringify(startRes)).not.toContain(mockOperatorSecret);
 
     const statusRes = await serverWithMock.callTool('dss_studio_status', {});
@@ -587,7 +571,6 @@ describe('MCP Server over real child stdio', () => {
     await serverWithMock.close();
     expect(closed).toBe(true);
 
-    // Graceful fallback when studioLoader returns null
     const serverUnavailable = createMcpServer({
       workspaceRoot: repoRoot,
       studioLoader: async () => null,

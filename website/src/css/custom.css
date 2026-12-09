@@ -19,7 +19,6 @@
   --ifm-color-primary-lightest: #fdfdff;
 }
 
-/* Break Korean lines between words, and Japanese lines between phrases where the browser can. */
 :lang(ko) {
   word-break: keep-all;
   overflow-wrap: break-word;

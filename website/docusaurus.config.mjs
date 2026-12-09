@@ -33,7 +33,6 @@ export default {
   markdown: {
     format: 'detect',
     mermaid: true,
-    // Fixed heading IDs keep links the same in every language.
     mdx1Compat: { headingIds: true },
     hooks: { onBrokenMarkdownLinks: 'throw', onBrokenMarkdownImages: 'throw' },
   },

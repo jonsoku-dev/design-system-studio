@@ -1,5 +1,3 @@
-//! Multi-threaded SHA-256 + byte-size directory tree hashing.
-
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::{self, Read};

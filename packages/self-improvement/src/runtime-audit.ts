@@ -126,7 +126,6 @@ export function sanitizeWorkspacePath(rawPath: string | undefined): string {
   }
   cleaned = cleaned.replace(/\\/g, '/');
 
-  // Redact machine-local /Users/<name>/... or /home/<name>/... or C:/Users/<name>/...
   const workspacesIdx = cleaned.indexOf('/workspaces/');
   if (workspacesIdx !== -1) {
     return cleaned.slice(workspacesIdx + 1);
@@ -167,7 +166,6 @@ export function auditOrcaRunGovernance(input: OrcaGovernanceAuditInput): OrcaGov
   );
   const violations: string[] = [];
 
-  // P04 checks
   const coordinatorDeclared = input.coordinator.trim() === DEFAULT_COORDINATOR_NAME;
   const validRunIdFormat = /^run_[a-z0-9]+$/i.test(input.runId.trim());
   const matchesExpectedRunId = input.expectedRunId
@@ -189,7 +187,6 @@ export function auditOrcaRunGovernance(input: OrcaGovernanceAuditInput): OrcaGov
     violations.push('P04: Orca run has zero worker receipts.');
   }
 
-  // Classify & audit each worker receipt
   const sanitizedWorkers: SanitizedWorkerAuditRow[] = [];
   const nonReviewWorkers: SanitizedWorkerAuditRow[] = [];
   const reviewWorkers: SanitizedWorkerAuditRow[] = [];
@@ -263,7 +260,6 @@ export function auditOrcaRunGovernance(input: OrcaGovernanceAuditInput): OrcaGov
     else reviewWorkers.push(row);
   }
 
-  // P05 checks
   const p05Passed = nonReviewWorkers.length > 0 && unauthorizedWorkers.length === 0;
   if (nonReviewWorkers.length === 0) {
     violations.push('P05: No non-review implementation/test/fix/packaging worker receipts found.');
@@ -274,7 +270,6 @@ export function auditOrcaRunGovernance(input: OrcaGovernanceAuditInput): OrcaGov
     );
   }
 
-  // P06 / Q47 / Q64 checks
   const isPrimaryReviewAgent = (agent: string): boolean =>
     agent !== '(missing)' &&
     !agent.toLowerCase().startsWith('antigravity/') &&

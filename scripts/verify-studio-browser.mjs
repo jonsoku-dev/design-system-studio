@@ -147,7 +147,6 @@ async function run() {
       `document.querySelector('[data-studio-workbench="true"]') && document.getElementById('header-system-name')?.textContent !== 'Loading…'`,
       'Studio bootstrap loaded',
     );
-    // M12 security invariant: out-of-band operatorSecret MUST NOT appear in GET / HTML or /api/state
     assert(
       typeof studio.operatorSecret === 'string' && studio.operatorSecret.length >= 24,
       'Expected out-of-band studio.operatorSecret on StudioServerHandle',
@@ -165,7 +164,6 @@ async function run() {
       'GET /api/state MUST NOT expose out-of-band operatorSecret',
     );
 
-    // Simulate human operator entering out-of-band operatorSecret + explicit human operator name (M13 L7)
     await cdp.evaluate(`(() => {
       const nameEl = document.querySelector('[data-testid="input-operator-name"]');
       if (!nameEl) throw new Error('Missing input-operator-name');
@@ -182,9 +180,6 @@ async function run() {
       `Loaded ${studio.url} with active SSOT and verified out-of-band operatorSecret isolation`,
     );
 
-    // =========================================================================
-    // TAB 1: Generate & Remix
-    // =========================================================================
     await cdp.evaluate(`(() => {
       const promptEl = document.querySelector('[data-testid="input-prompt"]');
       promptEl.value = '일본 20대 여성 대상 뷰티 커머스 디자인 시스템';
@@ -206,7 +201,6 @@ async function run() {
       'Rendered 3 direction cards for ja-JP beauty commerce',
     );
 
-    // Click Remix
     await cdp.evaluate(`document.querySelector('[data-testid="btn-remix"]').click()`);
     const remixConcept = await cdp.waitFor(
       `(() => {
@@ -217,7 +211,6 @@ async function run() {
     );
     recordAssertion('tab-generate', 'Partial direction remix', remixConcept);
 
-    // Emotional Feedback
     await cdp.evaluate(`(() => {
       const fb = document.querySelector('[data-testid="input-feedback"]');
       fb.value = '고급스럽지만 올드하지 않게, 좀 더 쫀득한 인터랙션';
@@ -239,7 +232,6 @@ async function run() {
       `Rendered ${deltaRowCount} variable delta row(s)`,
     );
 
-    // Generate Full System
     await cdp.evaluate(`document.querySelector('[data-testid="btn-generate-system"]').click()`);
     const bundleBanner = await cdp.waitFor(
       `(() => {
@@ -252,7 +244,6 @@ async function run() {
 
     await captureStudioPair('generate');
 
-    // Fetch state snapshot to capture generated Directions A/B/C & bundle path later
     const stateRes = await fetch(`${studio.url}/api/state`);
     const stateAfterGen = await stateRes.json();
     const generatedDirections = stateAfterGen.directions ?? [];
@@ -260,9 +251,6 @@ async function run() {
     assert(generatedDirections.length === 3, 'Expected 3 direction candidates in /api/state');
     assert(Boolean(generatedBundleDir), 'Expected generated bundle outputDir in /api/state');
 
-    // =========================================================================
-    // TAB 2: Foundations & Motion (Direct edit -> Reload -> Persist -> Undo)
-    // =========================================================================
     await cdp.evaluate(`document.querySelector('[data-testid="tab-foundations"]').click()`);
     const priorValues = await cdp.evaluate(`(() => ({
       primary: document.querySelector('[data-testid="input-primary-color"]').value.toLowerCase(),
@@ -310,7 +298,6 @@ async function run() {
       compare.text.slice(0, 160),
     );
 
-    // Reload browser page and verify persistence
     const reloadDone = new Promise((resolve) => cdp.on('Page.loadEventFired', () => resolve()));
     await cdp.send('Page.reload', { ignoreCache: true });
     await reloadDone;
@@ -340,7 +327,6 @@ async function run() {
       'Generate form restored after reload',
       JSON.stringify(restoredForm.currentBrief),
     );
-    // Re-enter out-of-band operatorSecret + human operator name into the topbar inputs after Page.reload
     await cdp.evaluate(`(() => {
       const nameEl = document.querySelector('[data-testid="input-operator-name"]');
       if (!nameEl) throw new Error('Missing input-operator-name after reload');
@@ -373,7 +359,6 @@ async function run() {
       `Persisted ${afterReload.primary}, radius=${afterReload.radius}px, reducedMotion=true`,
     );
 
-    // Undo rollback
     await cdp.evaluate(`document.querySelector('[data-testid="btn-undo-edit"]').click()`);
     await cdp.waitFor(
       `document.querySelector('[data-testid="input-primary-color"]').value.toLowerCase() === '${priorValues.primary}' && document.querySelector('[data-testid="input-radius"]').value === '${priorValues.radius}'`,
@@ -385,9 +370,6 @@ async function run() {
       `Restored primary=${priorValues.primary}, radius=${priorValues.radius}px`,
     );
 
-    // =========================================================================
-    // TAB 3: Components & Diff
-    // =========================================================================
     await cdp.evaluate(`document.querySelector('[data-testid="tab-components"]').click()`);
     const compInfo = await cdp.waitFor(
       `(() => {
@@ -402,7 +384,6 @@ async function run() {
       })()`,
       'Components preview & diff rendered',
     );
-    // Change variant & state controls
     await cdp.evaluate(`(() => {
       const varSel = document.getElementById('comp-preview-variant');
       if (varSel && varSel.options.length > 1) {
@@ -422,9 +403,6 @@ async function run() {
       `${compInfo.items} components, ${compInfo.variantOptions} variant options, ${compInfo.stateOptions} states, ${compInfo.diffRows} history diff rows`,
     );
 
-    // =========================================================================
-    // TAB 4: Graph SSOT Explorer
-    // =========================================================================
     await cdp.evaluate(`document.querySelector('[data-testid="tab-graph"]').click()`);
     await cdp.evaluate(`document.querySelector('[data-testid="filter-graph-verified"]').click()`);
     const verifiedRows = await cdp.evaluate(
@@ -456,9 +434,6 @@ async function run() {
       `verified=${verifiedRows}, all=${allRows}; NL="${nlSummary}"`,
     );
 
-    // =========================================================================
-    // TAB 5: Benchmarks & Knowledge
-    // =========================================================================
     await cdp.evaluate(`document.querySelector('[data-testid="tab-benchmarks"]').click()`);
     const bmStats = await cdp.waitFor(
       `(() => {
@@ -493,16 +468,12 @@ async function run() {
       `${bmStats.count} sources (Toss/LINE marked redistributable: false), ${compareRows} comparison rows`,
     );
 
-    // =========================================================================
-    // TAB 6: Figma & Integrations
-    // =========================================================================
     await cdp.evaluate(`document.querySelector('[data-testid="tab-integrations"]').click()`);
     const figmaWriteDefault = await cdp.evaluate(
       `document.querySelector('[data-testid="toggle-figma-write"]').checked`,
     );
     assert(figmaWriteDefault === false, 'Expected toggle-figma-write to default OFF');
 
-    // Click sync while permissions OFF -> verify permission-denied message
     await cdp.evaluate(`document.querySelector('[data-testid="btn-figma-sync"]').click()`);
     const refusedText = await cdp.waitFor(
       `(() => {
@@ -513,7 +484,6 @@ async function run() {
     );
     recordAssertion('tab-integrations', 'Default-OFF Figma write refusal', refusedText);
 
-    // Toggle writeEnabled ON and run write-plan
     await cdp.evaluate(`(() => {
       const w = document.querySelector('[data-testid="toggle-figma-write"]');
       w.checked = true;
@@ -534,7 +504,6 @@ async function run() {
       'Figma write-plan sync completed',
     );
 
-    // Also enable read + liveSync to verify live conflict handling renders
     await cdp.evaluate(`(() => {
       const rd = document.querySelector('[data-testid="toggle-figma-read"]');
       rd.checked = true;
@@ -560,7 +529,6 @@ async function run() {
       `${writePlanText}; live-sync conflicts=${conflictCount}`,
     );
 
-    // Register Extension
     await cdp.evaluate(`(() => {
       document.getElementById('input-ext-id').value = 'e2e-token-exporter';
       document.getElementById('input-ext-name').value = 'E2E Token Exporter';
@@ -571,7 +539,6 @@ async function run() {
       'Custom extension registered',
     );
 
-    // AI Consumer Audit
     await cdp.evaluate(`document.querySelector('[data-testid="btn-ai-audit"]').click()`);
     const auditText = await cdp.waitFor(
       `(() => {
@@ -587,11 +554,7 @@ async function run() {
       `Registered E2E Token Exporter; ${auditText}`,
     );
 
-    // =========================================================================
-    // TAB 7: Self-Improvement & Approvals
-    // =========================================================================
     await cdp.evaluate(`document.querySelector('[data-testid="tab-approvals"]').click()`);
-    // M10: Fresh empty Studio workspace MUST yield 0 fabricated reports before real telemetry is ingested
     await cdp.evaluate(`document.querySelector('[data-testid="btn-improve-scan"]').click()`);
     const emptyScanCount = await cdp.evaluate(`(async () => {
       await new Promise((r) => setTimeout(r, 250));
@@ -602,7 +565,6 @@ async function run() {
       `Expected 0 fabricated approval reports on empty workspace scan (M10), got ${emptyScanCount}`,
     );
 
-    // Ingest real test telemetry events via POST /api/telemetry, then trigger scan via UI button
     await cdp.evaluate(`(async () => {
       const nonce = document.querySelector('meta[name="dss-studio-session"]')?.getAttribute('content') || '';
       const res = await fetch('/api/telemetry', {
@@ -650,7 +612,6 @@ async function run() {
     })()`);
     assert(hasTableAndRisks, 'Expected before/after table & remaining risks in approval report');
 
-    // M10 honest cohort state: seed cohort snapshots start empty until real cohort eval runs
     const cohortText = await cdp.evaluate(
       `document.getElementById('cohort-metrics-panel')?.textContent || ''`,
     );
@@ -660,7 +621,6 @@ async function run() {
       `Expected honest empty cohort panel before cohort eval, got "${cohortText.slice(0, 120)}"`,
     );
 
-    // Transition status via Hold button, then approve via updated Studio UI (/api/approvals/issue-token -> decide)
     await cdp.evaluate(
       `document.querySelector('#approval-reports-list [data-decide-status="on_hold"]').click()`,
     );
@@ -677,7 +637,6 @@ async function run() {
       'Approval report transitioned to approved via /api/approvals/issue-token + session cookie & X-DSS-Studio-Session',
     );
 
-    // Toggle Q67 External Opt-In
     await cdp.evaluate(`(() => {
       const opt = document.querySelector('[data-testid="toggle-external-opt-in"]');
       opt.checked = true;
@@ -709,9 +668,6 @@ async function run() {
       'Generated 한결 페이',
     );
 
-    // =========================================================================
-    // Visual Captures: Generated Directions A/B/C, Docs Site, Service Examples
-    // =========================================================================
     console.log('[studio-e2e] Capturing Directions A/B/C, Docs Site, and Service Examples...');
     const dirHtmlMap = new Map([
       ['/direction-a.html', generatedDirections[0].prototypeHtml],
@@ -741,7 +697,6 @@ async function run() {
       screenshots.push({ name: mobFile, viewport: '390x844', category: 'direction' });
     }
 
-    // Docs Site desktop
     await cdp.setViewport(1440, 900, false);
     await cdp.navigateAndWait(`${previewServer.url}/docs-site/index.html`);
     await cdp.capturePng(path.join(visualDir, 'docs-site-desktop.png'));
@@ -751,7 +706,6 @@ async function run() {
       category: 'docs-site',
     });
 
-    // Service Example desktop + mobile
     await cdp.setViewport(1440, 900, false);
     await cdp.navigateAndWait(`${previewServer.url}/examples/desktop.html`);
     await cdp.capturePng(path.join(visualDir, 'example-desktop.png'));

@@ -96,7 +96,6 @@ interface StudioUndoSnapshot {
   label: string;
   spec: DesignSystemSpec;
   origin?: SpecOrigin | null;
-  /** Feedback remembered for the project of `spec`. */
   feedback?: FeedbackSnapshot;
 }
 
@@ -136,7 +135,6 @@ interface StudioFigmaSyncRecord {
 
 type StudioProjectBrief = Pick<ProjectBrief, 'prompt' | 'domain' | 'locale' | 'name'>;
 
-/** A project record with what the Studio Generate tab shows. `directions` includes the remixed candidate. */
 export interface StudioProject extends ProjectRecord {
   diversityReport: DirectionDiversityReport | null;
   lastRemix: RemixResult | null;
@@ -149,9 +147,7 @@ export interface PersistedStudioState {
   activeSpec: DesignSystemSpec;
   history: StudioHistoryEntry[];
   undoStack: StudioUndoSnapshot[];
-  /** Most recently used first. */
   projects: StudioProject[];
-  /** Where `activeSpec` came from. */
   specOrigin: SpecOrigin | null;
   lastFeedback: EmotionalFeedbackInterpretation | null;
   lastGeneratedBundle: StudioGeneratedBundleSummary | null;

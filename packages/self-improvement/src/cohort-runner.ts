@@ -10,12 +10,12 @@ import {
 
 export interface CohortTaskOutcome {
   passed: boolean;
-  blindEvalScore: number; // 0..100
-  a11yScore?: number; // 0..100
+  blindEvalScore: number;
+  a11yScore?: number;
   contrastPass?: boolean;
   driftCount?: number;
   excessiveSimilarity?: boolean;
-  requirementSatisfaction?: number; // 0..1
+  requirementSatisfaction?: number;
   humanInterventions: number;
   regressed?: boolean;
   firstPassApproved?: boolean;
@@ -240,8 +240,6 @@ export async function runMultiVersionCohortEvaluation(
     ? path.resolve(options.historyFilePath)
     : undefined;
 
-  // H10: Always load and merge any existing on-disk cohort history into tracker
-  // (even when options.tracker is passed) so prior taskSetId snapshots survive restarts.
   const tracker = options.tracker ?? new CohortMetricsTracker();
   if (resolvedHistoryPath && existsSync(resolvedHistoryPath)) {
     const parsed = JSON.parse(readFileSync(resolvedHistoryPath, 'utf8')) as unknown;

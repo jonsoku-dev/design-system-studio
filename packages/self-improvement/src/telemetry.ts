@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import type { GraphUrn } from '@dss/core-graph';
+import { writePrivateFileAtomic } from './private-file.js';
 
 export const TELEMETRY_SIGNAL_TYPES = [
   'generation_outcome',
@@ -127,14 +127,10 @@ const CREDENTIAL_VALUE_PATTERNS: RegExp[] = [
   /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,
   /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP |ENCRYPTED )?PRIVATE KEY-----/,
   /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/,
-  // Database / broker connection URIs (e.g. DATABASE_URL=postgres://user:pass@host/db)
   /\b(?:DATABASE_URL|DB_URL|CONNECTION_STRING)\s*[:=]\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
   /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|mssql):\/\/[^\s"'`,;)}\]]+/i,
-  // Escaped JSON key-value secrets (including prefixed env-style keys like DB_PASSWORD, DB_PASS, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)
   /\\["'](?:[A-Za-z0-9_-]*(?:client[_-]?secret|password|passwd|db[_-]?pass|database[_-]?url|session[_-]?token|secret[_-]?access[_-]?key|secret[_-]?key|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token|private[_-]?key)[A-Za-z0-9_-]*|token)\\["']\s*:\s*\\["'][^"'\r\n\\]+\\["']/i,
-  // Standard JSON key-value secrets (including prefixed env-style keys like {"DB_PASSWORD":"..."})
   /["'](?:[A-Za-z0-9_-]*(?:client[_-]?secret|password|passwd|db[_-]?pass|database[_-]?url|session[_-]?token|secret[_-]?access[_-]?key|secret[_-]?key|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token|private[_-]?key)[A-Za-z0-9_-]*|token)["']\s*:\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
-  // Env & YAML key-value secrets (e.g. DB_PASSWORD=x, DB_PASS=x, AWS_SESSION_TOKEN=y, AWS_SECRET_ACCESS_KEY: y)
   /\b[A-Za-z0-9_-]*(?:client[_-]?secret|password|passwd|db[_-]?pass|database[_-]?url|session[_-]?token|secret[_-]?access[_-]?key|secret[_-]?key|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|figma[_-]?token|private[_-]?key)[A-Za-z0-9_-]*\s*[:=]\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/i,
   /\b[A-Z0-9_]*TOKEN[A-Z0-9_]*\s*[:=]\s*(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`,;)}\]]+)/,
   /\bAWS_SESSION_TOKEN\b/,
@@ -148,7 +144,6 @@ const KOREAN_RRN_HYPHEN_PATTERN = /\b\d{6}[ \u2011\u2013-][1-8]\d{6}\b/;
 const KOREAN_RRN_UNHYPHEN_CANDIDATE_PATTERN = /\b(\d{2})(\d{2})(\d{2})([1-8]\d{6})\b/g;
 const FORMATTED_CARD_PATTERN = /\b(?:\d{4}[\s-]){3}\d{4}\b/;
 const CANDIDATE_CARD_SPAN_PATTERN = /\b(?:\d[\s-]?){13,19}\b/g;
-// Character-class slashes avoid embedding literal machine-path substrings in bundled artifacts.
 const LOCAL_MACHINE_PATH_PATTERN =
   /(?:[/]Users[/]|[/]home[/]|[/]root[/]|[/]private[/]var[/]|[/]private[/]tmp[/]|[/]Volumes[/]|[/]var[/]folders[/]|[A-Za-z]:(?:\\{1,2}|[/])[Uu]sers(?:\\{1,2}|[/]))[^\s"'`,;)}\]]+/;
 
@@ -448,14 +443,6 @@ export function buildPrivacySafeAggregate(
   return aggregate;
 }
 
-function atomicWriteFile(filePath: string, content: string): void {
-  const dir = path.dirname(filePath);
-  mkdirSync(dir, { recursive: true });
-  const tempPath = `${filePath}.tmp.${process.pid}.${Date.now()}`;
-  writeFileSync(tempPath, content, 'utf8');
-  renameSync(tempPath, filePath);
-}
-
 export class TelemetryStore {
   private readonly events: TelemetryEvent[] = [];
   private sequence = 0;
@@ -515,11 +502,11 @@ export class TelemetryStore {
   saveJsonl(filePath: string): void {
     const content =
       this.events.map((e) => JSON.stringify(e)).join('\n') + (this.events.length > 0 ? '\n' : '');
-    atomicWriteFile(filePath, content);
+    writePrivateFileAtomic(filePath, content);
   }
 
   saveJson(filePath: string): void {
-    atomicWriteFile(filePath, JSON.stringify(this.events, null, 2) + '\n');
+    writePrivateFileAtomic(filePath, JSON.stringify(this.events, null, 2) + '\n');
   }
 
   static loadJsonl(filePath: string): TelemetryStore {

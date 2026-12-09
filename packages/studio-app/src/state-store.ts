@@ -1,14 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import {
-  chmodSync,
-  existsSync,
-  type FSWatcher,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  watch,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, type FSWatcher, readFileSync, watch } from 'node:fs';
 import path from 'node:path';
 import {
   type CustomBenchmarkEntry,
@@ -164,6 +155,7 @@ import {
   type TelemetryEvent,
   VALID_APPROVAL_TRANSITIONS,
   writeGovernanceState,
+  writePrivateFileAtomic,
 } from '@dss/self-improvement';
 import { StudioKnowledgeService } from './knowledge-loader.js';
 import type {
@@ -761,11 +753,6 @@ function createStarterDesignSystemSpec(nowIso: string): DesignSystemSpec {
   };
 }
 
-// M10: Never invent seed telemetry events or cohort metrics; start completely empty until real events/runs arrive.
-function createInitialCohortSnapshots(): CohortMetricsSnapshot[] {
-  return [];
-}
-
 function componentKindToEntityKind(
   category: ComponentSpec['category'],
 ): 'Component' | 'Pattern' | 'DomainComponent' | 'Template' {
@@ -841,8 +828,6 @@ export class StudioStateStore {
     this.allowPrivateNetwork = options.allowPrivateNetwork === true;
     this.npmCommandRunner = options.npmCommandRunner;
 
-    // L8: Do NOT call mkdirSync or write studio-state.json during startup; persist lazily on first mutation.
-
     this.knowledgeService = new StudioKnowledgeService({
       workspaceRoot: this.workspaceRoot,
       knowledgeDir: options.knowledgeDir,
@@ -860,9 +845,7 @@ export class StudioStateStore {
           path.join(this.resolveConfinedBundleDir(), 'DESIGN.md'),
           'utf8',
         );
-      } catch {
-        // The bundle was moved or deleted, so there is no DESIGN.md to restore.
-      }
+      } catch {}
     }
     this.withGovernanceState(readGovernanceState);
     this.hydrateExtensions();
@@ -968,7 +951,7 @@ export class StudioStateStore {
       lastAiAudit: null,
       approvalReports: [],
       telemetryEvents: [],
-      cohortSnapshots: createInitialCohortSnapshots(),
+      cohortSnapshots: [],
       externalOptIn: {
         projectId: 'consumer-app',
         designSystemId: starterSpec.id,
@@ -1024,7 +1007,6 @@ export class StudioStateStore {
         );
       }
     }
-    // L8: Lazy persistence — do not create directories or write studio-state.json until a mutation occurs.
     return this.createDefaultState();
   }
 
@@ -1039,23 +1021,9 @@ export class StudioStateStore {
   }
 
   private writeStateAtomic(nextState: PersistedStudioState): void {
-    mkdirSync(this.stateDir, { recursive: true });
     const serialized = `${JSON.stringify(nextState, null, 2)}\n`;
     this.lastWrittenHash = sha256(serialized);
-    const tmpPath = `${this.stateFilePath}.${process.pid}.${Date.now()}.tmp`;
-    // M13 M7: Write studio-state.json strictly with owner-only mode 0o600
-    writeFileSync(tmpPath, serialized, { encoding: 'utf8', mode: 0o600 });
-    try {
-      chmodSync(tmpPath, 0o600);
-    } catch {
-      // Best-effort POSIX chmod
-    }
-    renameSync(tmpPath, this.stateFilePath);
-    try {
-      chmodSync(this.stateFilePath, 0o600);
-    } catch {
-      // Best-effort POSIX chmod
-    }
+    writePrivateFileAtomic(this.stateFilePath, serialized);
     if (!this.watcher) {
       this.startWatchingExternalChanges();
     }
@@ -1154,9 +1122,7 @@ export class StudioStateStore {
     for (const listener of this.listeners) {
       try {
         listener(event);
-      } catch {
-        // Ignore broken listener
-      }
+      } catch {}
     }
   }
 
@@ -1165,9 +1131,7 @@ export class StudioStateStore {
     for (const ext of this.state.customExtensions) {
       try {
         this.registerExtensionInRegistry(ext);
-      } catch {
-        // Ignore duplicates on rehydrate
-      }
+      } catch {}
     }
   }
 
@@ -1236,9 +1200,7 @@ export class StudioStateStore {
     if (optIn && optIn.projectId && optIn.dataDir) {
       try {
         this.dualScopeManager.optInExternalProject(optIn);
-      } catch {
-        // Keep safe fallback if persisted dir overlaps
-      }
+      } catch {}
     }
   }
 
@@ -1272,7 +1234,6 @@ export class StudioStateStore {
   }
 
   private projectActiveSpecIntoGraph(store: TripleGraphStore, spec: DesignSystemSpec): void {
-    // Clear previous design-system scope nodes before projecting live spec
     for (const node of store.listNodes({ scope: 'design-system' })) {
       store.removeNode(node.id);
     }
@@ -1300,7 +1261,6 @@ export class StudioStateStore {
       updatedAt: this.state.updatedAt,
     });
 
-    // Cross-link to interview Q23/Q24/Q28 if present in project scope
     for (const decisionSlug of ['Q23', 'Q24', 'Q28']) {
       const qUrn = formatGraphUrn({
         scope: 'project',
@@ -1516,9 +1476,7 @@ export class StudioStateStore {
         for (const snap of diskTracker.listSnapshots()) {
           tracker.recordSnapshot(snap);
         }
-      } catch {
-        // Ignore malformed cohort history on disk
-      }
+      } catch {}
     }
     for (const snap of this.state.cohortSnapshots) {
       tracker.recordSnapshot(snap);
@@ -1658,8 +1616,6 @@ export class StudioStateStore {
     };
   }
 
-  // --- Workflow 1: Generate 3 Directions / Remix / Emotional Feedback / Full System ---
-
   private listProposedDirections(project: StudioProject | undefined): DirectionCandidate[] {
     return (
       project?.directions.filter((direction) => direction.id !== project.lastRemix?.candidate.id) ??
@@ -1687,7 +1643,6 @@ export class StudioStateStore {
         ...derivedBrief,
         domain: domain ?? derivedBrief.domain,
         locale: locale ?? derivedBrief.locale,
-        // A label in a continued prompt does not override the project's name.
         name:
           input.brandName?.trim() ||
           (input.prompt?.trim() ? derivedBrief.name : undefined) ||
@@ -1869,9 +1824,7 @@ export class StudioStateStore {
         this.lastAntiSlopAudit = JSON.parse(
           readFileSync(auditJsonPath, 'utf8'),
         ) as AntiSlopAuditReport;
-      } catch {
-        // Ignore corrupt optional audit file
-      }
+      } catch {}
     }
     this.state.externalOptIn = {
       ...this.state.externalOptIn,
@@ -1896,8 +1849,6 @@ export class StudioStateStore {
 
     return report;
   }
-
-  // --- Workflow 2 & 3: Direct SSOT Edits & Undo (Q24) ---
 
   editSsot(input: SsotEditInput): {
     spec: DesignSystemSpec;
@@ -2125,8 +2076,6 @@ export class StudioStateStore {
     };
   }
 
-  // --- Workflow 4: Graph SSOT Explorer & Natural Language Query (Q56) ---
-
   queryGraph(input: { query?: string; status?: VerificationStatus | 'all' }): {
     summary: StudioGraphSummaryPayload;
     filteredNodes: StudioGraphSummaryPayload['nodes'];
@@ -2161,8 +2110,6 @@ export class StudioStateStore {
     };
   }
 
-  // --- Workflow 5: Benchmarks & Knowledge (Q40-Q45) ---
-
   getBenchmarks(): LoadedKnowledgeBundle {
     return this.knowledgeService.load();
   }
@@ -2187,8 +2134,6 @@ export class StudioStateStore {
     });
     return { entry, customBenchmarks };
   }
-
-  // --- Workflow 6: Figma Flow, Extensions & AI Consumer Audit (Q9, Q26, Q28) ---
 
   updateFigmaPermissions(patch: Partial<FigmaPermissionPolicy>): FigmaPermissionPolicy {
     const readEnabled = patch.readEnabled ?? this.state.figmaPolicy.readEnabled;
@@ -2542,8 +2487,6 @@ export class StudioStateStore {
     };
   }
 
-  // --- Workflow 7: Self-Improvement Scan, Approval Decisions & Dual-Scope Opt-In (Q59-Q67) ---
-
   recordTelemetry(
     events:
       | (Omit<TelemetryEvent, 'id' | 'timestamp' | 'visibility'> & {
@@ -2630,7 +2573,6 @@ export class StudioStateStore {
         .filter((r): r is ApprovalReport => r !== undefined),
     ];
 
-    // H1: Deterministically merge reports without clobbering decided/reviewed reports
     const mergeResult = mergeScannedApprovalReports(this.state.approvalReports, incomingReports);
     this.state.approvalReports = [...mergeResult.merged.values()];
 
@@ -2723,8 +2665,6 @@ export class StudioStateStore {
       );
     }
 
-    // H1 + H7 + L3 + M13 M5b: humanApprovalToken (bound to reportId + contentHash + issuedTo) is MANDATORY
-    // for ALL report status transitions ('approved', 'rejected', 'on_hold', 'discussing', 'needs_improvement', 'pending').
     const record = findValidApprovalToken(this.humanApprovalTokens, {
       token: tok,
       reportId: existing.id,
@@ -2770,10 +2710,6 @@ export class StudioStateStore {
   }
 
   updateExternalOptIn(input: ExternalOptInUpdateInput): ExternalProjectOptIn {
-    // M8: Fail-closed Scope B opt-in validation matching MCP M8 invariants:
-    // - require explicit non-empty human optedInBy (reject bots/LLMs/agents)
-    // - reject permissions.autoApplyLowRisk === true
-    // - canonicalize & confine dataDir (if supplied) and every allowedPaths entry inside workspaceRoot/stateDir
     const optedInBy = typeof input.optedInBy === 'string' ? input.optedInBy.trim() : '';
     if (isDisallowedApprover(optedInBy)) {
       throw new SeparationOfPowersError(
@@ -2891,7 +2827,6 @@ export class StudioStateStore {
     return finalManifest;
   }
 
-  // --- Workflow 5: Q13 Reference Ingestion, Q14 Domain Research, Q37 Graphic Asset Generation ---
   async ingestReferencesForStudio(input: {
     references: ReadonlyArray<string | RawReferenceInput>;
     offline?: boolean;
@@ -3054,7 +2989,6 @@ export class StudioStateStore {
     };
   }
 
-  // --- Workflow 6: Q53 In-Process LiveChangeWatcher Status & Drift Scan ---
   getWatchStatus(): {
     status: LiveWatcherStatus;
     lastEvent: LiveWatchEvent | null;
@@ -3093,8 +3027,6 @@ export class StudioStateStore {
       impactReport: event?.impactReport ?? null,
     };
   }
-
-  // --- Workflow 7: Anti-Slop 67-Check Audit, DESIGN.md, Ecosystem Triage & Opt-In npm Publish ---
 
   private resolveConfinedBundleDir(rawBundleDir?: string): string {
     const requested = rawBundleDir?.trim() || this.state.lastGeneratedBundle?.outputDir || '';

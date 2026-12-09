@@ -1,5 +1,3 @@
-//! Pure-stdlib FIPS 180-4 SHA-256 streaming implementation.
-
 const INITIAL_STATE: [u32; 8] = [
     0x6a09_e667,
     0xbb67_ae85,

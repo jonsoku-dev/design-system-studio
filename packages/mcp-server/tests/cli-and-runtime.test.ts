@@ -28,7 +28,6 @@ function ensureWorkspaceWithProjectGraph(tmpDir: string): string {
     return repoRoot;
   }
 
-  // Isolated review snapshot compatibility: seed a minimal valid TripleGraphStore fixture
   const fixtureWorkspace = path.join(tmpDir, 'isolated-graph-workspace');
   const graphFile = path.join(fixtureWorkspace, 'graph', 'project-graph.json');
   const store = new TripleGraphStore({ version: '1.0.0' });
@@ -141,12 +140,10 @@ describe('CLI subcommands & runtime path resolution', () => {
       env: {},
     });
     expect(resolved.knowledgeDir).toBe(bundledKnowledge);
-    // workspaceRoot MUST stay at userProjectDir, NEVER fall back to plugin runtimeDir!
     expect(resolved.workspaceRoot).toBe(path.resolve(userProjectDir));
     expect(resolved.stateDir).toBe(path.join(path.resolve(userProjectDir), '.dss'));
     expect(resolved.warnings).toHaveLength(0);
 
-    // H9: When cwd IS the plugin install root (containing .codex-plugin/plugin.json), NEVER resolve workspaceRoot or stateDir to plugin root!
     mkdirSync(path.join(tmpPluginDir, '.codex-plugin'), { recursive: true });
     writeFileSync(
       path.join(tmpPluginDir, '.codex-plugin', 'plugin.json'),
@@ -197,7 +194,6 @@ describe('CLI subcommands & runtime path resolution', () => {
     tempDirs.push(tmpDir);
     const stateDir = path.join(tmpDir, 'state');
 
-    // 1. directions
     const dirOut = path.join(stateDir, 'dirs');
     const dirsRes = await captureCli([
       'directions',
@@ -220,7 +216,6 @@ describe('CLI subcommands & runtime path resolution', () => {
     expect(dirsJson.directions).toHaveLength(3);
     expect(dirsJson.writtenFiles.length).toBeGreaterThanOrEqual(4);
 
-    // 2. generate
     const genOut = path.join(stateDir, 'gen-ds');
     const genRes = await captureCli([
       'generate',
@@ -241,7 +236,6 @@ describe('CLI subcommands & runtime path resolution', () => {
     const specPath = path.join(genOut, 'spec', 'design-system.spec.json');
     expect(existsSync(specPath)).toBe(true);
 
-    // 3. extract + audit against a sample project confined inside stateDir
     const sampleApp = path.join(stateDir, 'sample-app');
     mkdirSync(sampleApp, { recursive: true });
     writeFileSync(
@@ -280,7 +274,6 @@ describe('CLI subcommands & runtime path resolution', () => {
     expect(auditJson.passed).toBe(false);
     expect(auditJson.violations.length).toBeGreaterThan(0);
 
-    // 4. graph query & consistency
     const graphWorkspace = ensureWorkspaceWithProjectGraph(tmpDir);
     const graphStatus = await captureCli([
       'graph',
@@ -308,7 +301,6 @@ describe('CLI subcommands & runtime path resolution', () => {
     expect(graphConsistency.exitCode).toBe(0);
     expect(['pass', 'blocked']).toContain(JSON.parse(graphConsistency.stdout).verdict);
 
-    // 5. benchmark list, compare, register
     const benchList = await captureCli([
       'benchmark',
       'list',
@@ -354,7 +346,6 @@ describe('CLI subcommands & runtime path resolution', () => {
     expect(benchReg.exitCode).toBe(0);
     expect(JSON.parse(benchReg.stdout).entry.visibility).toBe('private');
 
-    // 6. improve scan & metrics
     const impScan = await captureCli([
       'improve',
       'scan',
@@ -368,7 +359,6 @@ describe('CLI subcommands & runtime path resolution', () => {
     expect(impScan.exitCode).toBe(0);
     expect(JSON.parse(impScan.stdout).stopReason).toBe('completed');
 
-    // 7. studio command with injected mock loader (--once for fast non-blocking CLI test)
     const mockCliOperatorSecret = 'cli_op_secret_stderr_only_987654';
     const studioRes = await captureCli(
       ['studio', '--port', '4444', '--once', '--workspace', repoRoot, '--state-dir', stateDir],
@@ -387,11 +377,9 @@ describe('CLI subcommands & runtime path resolution', () => {
     );
     expect(studioRes.exitCode).toBe(0);
     expect(JSON.parse(studioRes.stdout).port).toBe(4444);
-    // Directive: stdout JSON MUST NEVER contain operatorSecret; human CLI stderr prints it out-of-band
     expect(studioRes.stdout).not.toContain(mockCliOperatorSecret);
     expect(studioRes.stderr).toContain(mockCliOperatorSecret);
 
-    // 8. New CLI subcommands: anti-slop, design-md, triage, npm-publish
     const mdPath = path.join(stateDir, 'DESIGN.md');
     const designMdGen = await captureCli([
       'design-md',
@@ -554,7 +542,6 @@ describe('CLI subcommands & runtime path resolution', () => {
     expect(npmBlocked.exitCode).toBe(1);
     expect(JSON.parse(npmBlocked.stderr).code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
 
-    // H5: Even with --confirm-human-publish, non-TTY CLI MUST refuse without a pre-issued token!
     const npmNonTtyFlagBypass = await captureCli([
       'npm-publish',
       'publish',
@@ -576,7 +563,6 @@ describe('CLI subcommands & runtime path resolution', () => {
       'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
     );
 
-    // H5 + L4: Automation actor gpt-5-worker is rejected even with interactive TTY confirmation
     const gptOut = new PassThrough();
     const gptErr = new PassThrough();
     let gptErrBuf = '';
@@ -609,7 +595,6 @@ describe('CLI subcommands & runtime path resolution', () => {
     expect(gptCode).toBe(1);
     expect(JSON.parse(gptErrBuf).code).toBe('NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED');
 
-    // H5 + M9: Pre-issued single-use token persisted in stateDir/governance-state.json is accepted by a fresh CLI run
     const preState = createRuntimeState({ workspaceRoot: repoRoot, stateDir });
     const preToken = issueHumanPublishToken(preState, {
       bundleDir: npmBundle,
@@ -617,8 +602,6 @@ describe('CLI subcommands & runtime path resolution', () => {
       issuedTo: 'Aiko Tanaka',
     });
     expect(preToken).toMatch(/^hpt_/);
-    // Use dry-run=false with an invalid registry (no network publish) or verify token consumption & single-use
-    // We can verify token acceptance cleanly via createMcpServer / dry-run=false reaching npm execution or test replay rejection:
     const badActorWithPreToken = await captureCli([
       'npm-publish',
       'publish',
@@ -643,8 +626,6 @@ describe('CLI subcommands & runtime path resolution', () => {
       'NPM_PUBLISH_HUMAN_CONFIRMATION_REQUIRED',
     );
 
-    // Carbon R5 #3: CLI npm-publish prepare --allow-public-private-override fails closed on non-TTY without token,
-    // and succeeds on interactive human TTY confirmation!
     const nonTtyPrepOverride = await captureCli([
       'npm-publish',
       'prepare',
@@ -744,7 +725,6 @@ describe('CLI subcommands & runtime path resolution', () => {
     });
     saveApprovalReport(seededState, seededReport);
 
-    // (a) Omitted --decided-by is rejected cleanly without minting a token or prompting
     let omittedPrompted = false;
     const omittedOut = new PassThrough();
     const omittedErr = new PassThrough();
@@ -774,7 +754,6 @@ describe('CLI subcommands & runtime path resolution', () => {
     expect(omittedCode).toBe(1);
     expect(omittedPrompted).toBe(false);
 
-    // (b) Placeholder actors are rejected cleanly even under interactive TTY
     for (const placeholder of ['cli-operator', 'studio-operator', 'operator', 'anonymous']) {
       let placeholderPrompted = false;
       const pOut = new PassThrough();
@@ -815,7 +794,6 @@ describe('CLI subcommands & runtime path resolution', () => {
       expect(pErrBuf).toContain('HUMAN_APPROVAL_REQUIRED');
     }
 
-    // (c) Interactive TTY non-terminal Q62 transition (on_hold) with explicit human actor prompts & succeeds
     let janePrompted = false;
     let janePromptText = '';
     const janeOut = new PassThrough();

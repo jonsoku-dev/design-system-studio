@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-/**
- * Behavioral Replay Parity Gate + A/A Noise-Controlled Benchmark
- * for the optional multi-threaded Rust batch accelerator (`native/dss-fast`).
- *
- * Usage:
- *   node scripts/bench-rust-hotpath.mjs
- */
 
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -82,12 +75,10 @@ function runParityGate(tempRoot) {
   console.log('=== 1. Behavioral Record/Replay Parity Gate ===');
   const cases = [];
 
-  // Case 1: Empty directory
   const emptyDir = path.join(tempRoot, 'case-empty');
   mkdirSync(emptyDir, { recursive: true });
   cases.push({ name: 'empty-dir', dir: emptyDir, allowedHex: [] });
 
-  // Case 2: Primary corpus with Unicode, deep nesting, leaks, secrets, binary, and token violations
   const primaryDir = path.join(tempRoot, 'case-primary');
   mkdirSync(path.join(primaryDir, 'a/b/c/d/e/f'), { recursive: true });
   mkdirSync(path.join(primaryDir, 'src/컴포넌트'), { recursive: true });
@@ -189,7 +180,6 @@ function runParityGate(tempRoot) {
 
   cases.push({ name: 'primary-edge-corpus', dir: primaryDir, allowedHex: ['#ffffff', '000000'] });
 
-  // Case 3: Unseen Holdout Cases (CRLF, >64KiB streaming SHA-256, >80-char Unicode truncation, custom excludes)
   const holdoutDir = path.join(tempRoot, 'case-holdout');
   mkdirSync(path.join(holdoutDir, 'skip-me'), { recursive: true });
   mkdirSync(path.join(holdoutDir, 'holdout'), { recursive: true });
@@ -354,7 +344,6 @@ function generateSyntheticTree(rootDir, fileCount) {
 }
 
 function runWorkloadBenchmark(label, targetDir, rounds, workloadName, runner) {
-  // Warmup (untimed) so page cache and V8 JIT are equally warm on both sides
   const warmJs = runner('js');
   const warmRust = runner('rust');
   assertParity(`${label}:warmup`, workloadName, warmJs, warmRust);
@@ -364,7 +353,6 @@ function runWorkloadBenchmark(label, targetDir, rounds, workloadName, runner) {
   const rustSamples = [];
 
   for (let r = 0; r < rounds; r += 1) {
-    // Interleave order across rounds to eliminate thermal/load drift bias
     const order = r % 2 === 0 ? ['jsA', 'rust', 'jsA2'] : ['jsA2', 'rust', 'jsA'];
     for (const slot of order) {
       const engine = slot === 'rust' ? 'rust' : 'js';
@@ -372,7 +360,6 @@ function runWorkloadBenchmark(label, targetDir, rounds, workloadName, runner) {
       const res = runner(engine);
       const elapsed = performance.now() - t0;
 
-      // Guard against dead-code elimination / unexecuted work (benchmark-checklist Q4 & Q7)
       const workCount = 'fileCount' in res ? res.fileCount : res.filesScanned;
       const expectedWork = 'fileCount' in warmRust ? warmRust.fileCount : warmRust.filesScanned;
       if (workCount !== expectedWork) {
@@ -459,10 +446,8 @@ function main() {
 
   const tempRoot = mkdtempSync(path.join(os.tmpdir(), 'dss-rust-bench-'));
   try {
-    // 1. Strict 100% Behavioral Replay Parity Gate
     runParityGate(tempRoot);
 
-    // 2. A/A Noise-Controlled Benchmark on realistic 2,500-file React/CSS/JSON tree
     console.log(
       '=== 2. A/A Noise-Controlled Benchmark (2,500-file React/CSS/JSON tree, 7 rounds) ===',
     );
@@ -489,7 +474,6 @@ function main() {
     ];
     printBenchmarkTable('Synthetic 2,500-File Tree (7 interleaved rounds)', largeResults);
 
-    // 3. Small-batch control (20 files) to verify spawn-overhead crossover honestly
     console.log('=== 3. Small-Batch Threshold Control (20 files, 7 rounds) ===');
     const smallTreeDir = path.join(tempRoot, 'bench-20');
     generateSyntheticTree(smallTreeDir, 20);
@@ -510,7 +494,6 @@ function main() {
     ];
     printBenchmarkTable('Small 20-File Control (7 interleaved rounds)', smallResults);
 
-    // 4. Optional read-only real-world benchmark against sibling .benchmark-workspace (if present)
     const siblingBenchmarkWs = path.resolve(
       REPO_ROOT,
       '..',

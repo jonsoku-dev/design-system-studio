@@ -200,7 +200,6 @@ export function huntRecurringDefects(
     ]
       .sort()
       .join(',');
-    // M13 L6: Scrub PII/secrets from clusterKey BEFORE computing slug/report.id/title/summary
     const safeClusterKey = scrubSensitiveText(clusterKey);
     const slug = slugifyIdentityKey(safeClusterKey);
     const idHash = shortIdentityHash(scopeKey, safeClusterKey);
@@ -217,9 +216,6 @@ export function huntRecurringDefects(
       changeSummary: `Apply isolated fix for recurring defect "${safeClusterKey}" observed ${clusterEvents.length} times.`,
     };
 
-    // M10: Check candidate touchedPaths against structural tamper guard BEFORE emitting a patch proposal.
-    // Never let an untrusted defectKey (e.g. "golden-ratio-spacing") throw across the entire scan and brick future scans:
-    // isolate colliding clusters as governance-blocked discussion findings with empty touchedPaths.
     const tamperCheck = checkGovernanceTampering(candidatePatchProposal);
     const blockedByGovernance = tamperCheck.blocked;
     const isolatedPatchProposal: IsolatedPatchProposal = blockedByGovernance
@@ -421,7 +417,6 @@ export function exploreFeatureCandidates(
     const scopeKey = [...new Set(reqEvents.map((e) => (e.scopeId ?? 'plugin').trim() || 'plugin'))]
       .sort()
       .join(',');
-    // M13 L6: Scrub PII/secrets from featureKey BEFORE computing slug/report.id/title
     const safeFeatureKey = scrubSensitiveText(featureKey);
     const slug = slugifyIdentityKey(safeFeatureKey);
     const idHash = shortIdentityHash(scopeKey, safeFeatureKey);
@@ -634,7 +629,6 @@ export class SelfImprovementLoop {
     const nowMs = config.nowMs ?? (() => Date.now());
     const startMs = nowMs();
 
-    // Pre-flight structural tamper guard BEFORE executing any stepRunner (Q57/Q64)
     const preFlightPaths = [
       ...(config.plannedTouchedPaths ?? []),
       ...(options.plannedTouchedPaths ?? []),
@@ -650,7 +644,6 @@ export class SelfImprovementLoop {
       });
     }
 
-    // Runtime Separation of Powers enforcement BEFORE executing any governed loop run (Q61/Q64/P06)
     const effectiveActors = options.governance?.actors ?? options.actors;
     const effectiveAction = options.governance?.action ?? options.action;
     if (effectiveActors || effectiveAction) {
@@ -690,7 +683,6 @@ export class SelfImprovementLoop {
     let budgetUnitsSpent = 0;
     let stopReason: LoopStopReason = 'completed';
 
-    // Default scan mode when no custom stepRunner provided: respect maxIterations, budget, and wall time cleanly
     if (!stepRunner) {
       if (defectsFound.length === 0) {
         iterationsExecuted = 1;
@@ -781,7 +773,6 @@ export class SelfImprovementLoop {
         elapsedMs,
       };
 
-      // Per-iteration pre-flight tamper & separation guard BEFORE invoking stepRunner
       if (options.planStep) {
         const plan = options.planStep(stepInput);
         if (
@@ -835,7 +826,6 @@ export class SelfImprovementLoop {
         );
       }
 
-      // Post-flight tamper guard: rollback and reject if actual touchedPaths violate protected surfaces
       if (stepOut.touchedPaths || stepOut.targetKinds) {
         const tamperCheck = checkGovernanceTampering({
           touchedPaths: stepOut.touchedPaths ?? [],
@@ -859,7 +849,6 @@ export class SelfImprovementLoop {
         }
       }
 
-      // Post-flight separation check if step emitted actors/action
       if (stepOut.actors || stepOut.action) {
         const stepActors = stepOut.actors ?? effectiveActors;
         try {

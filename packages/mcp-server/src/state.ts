@@ -71,7 +71,6 @@ interface SpecRevisionEntry {
   summary: string;
   spec: DesignSystemSpec;
   origin: SpecOrigin | null;
-  /** Feedback of the spec's project when the revision was made. */
   feedback?: FeedbackSnapshot;
 }
 
@@ -96,11 +95,9 @@ export interface StudioRuntimeState extends GovernanceState {
   figmaPolicy: FigmaPermissionPolicy;
   loadWarnings: string[];
 
-  // Live session caches
   interviews: Map<string, InterviewSession>;
   directions: DirectionCandidate[];
   activeSpec: DesignSystemSpec | null;
-  /** Most recently used first. */
   projects: ProjectRecord[];
   activeCandidateSource: 'direction' | 'spec';
   specHistory: SpecRevisionEntry[];
@@ -149,7 +146,6 @@ export function saveApprovalReport(state: StudioRuntimeState, report: ApprovalRe
   persistGovernanceState(state);
 }
 
-/** Not an MCP tool on purpose. Only the terminal and Studio, where a person confirms, call it. */
 export function issueHumanPublishToken(
   state: StudioRuntimeState,
   input: PublishTokenTarget & { issuedTo: string; ttlMs?: number },
@@ -189,7 +185,6 @@ export function consumeHumanPublishToken(
   return true;
 }
 
-/** Not an MCP tool on purpose. Only the terminal and Studio, where a person confirms, call it. */
 export function issueHumanApprovalToken(
   state: StudioRuntimeState,
   input: { reportId: string; issuedTo: string; contentHash?: string; ttlMs?: number },
@@ -419,18 +414,14 @@ export function createRuntimeState(options: CreateRuntimeStateOptions = {}): Stu
       state.activeSpec = cloned;
       state.activeCandidateSource = 'spec';
 
-      // Keep CommonSpecDiscoveryIndex updated so dss_ai_consume can find the latest system
       try {
         const envelope = createCommonSpecEnvelope(cloned);
         state.discoveryIndex.registerEnvelope(envelope);
-      } catch {
-        // Spec may be a partial draft without full fields; ignore registration error
-      }
+      } catch {}
       return entry;
     },
   };
 
-  // Lazily hydrate any existing durable governance state (read-only; never writes on init)
   syncGovernanceStateFromDisk(state);
 
   return state;

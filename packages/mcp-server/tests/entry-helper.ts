@@ -18,20 +18,13 @@ function getTempBuildDir(): string {
       if (tempBuildDir) {
         try {
           rmSync(tempBuildDir, { recursive: true, force: true });
-        } catch {
-          // Best-effort cleanup
-        }
+        } catch {}
       }
     });
   }
   return tempBuildDir;
 }
 
-/**
- * L9 Cold Fresh-Clone Resilience:
- * Returns prebuilt `dist/<entry>.js` when available, or bundles `src/<entry>.ts`
- * into an isolated temp `.mjs` via root esbuild when running Vitest before `pnpm run build`.
- */
 export function resolveBuiltOrBundledEntry(entryName: 'cli-entry' | 'mcp-entry'): string {
   const distPath = path.resolve(helperDir, '..', 'dist', `${entryName}.js`);
   if (existsSync(distPath)) {

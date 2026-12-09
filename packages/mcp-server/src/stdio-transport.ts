@@ -69,11 +69,6 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/**
- * Dual-mode JSON-RPC 2.0 stdio transport supporting BOTH:
- * - Newline-delimited JSON-RPC (standard MCP CLI / Claude Code / Codex)
- * - Content-Length framed JSON-RPC (LSP-style framing)
- */
 export class StdioJsonRpcTransport {
   private readonly input: Readable;
   private readonly output: Writable;
@@ -131,7 +126,6 @@ export class StdioJsonRpcTransport {
 
   private drainBuffer(): void {
     while (this.buffer.byteLength > 0) {
-      // Skip leading CR/LF/whitespace between messages
       let leading = 0;
       while (
         leading < this.buffer.byteLength &&
@@ -147,7 +141,6 @@ export class StdioJsonRpcTransport {
       }
       if (this.buffer.byteLength === 0) return;
 
-      // Detect Content-Length header vs newline-delimited JSON
       const startsLikeHeader =
         this.buffer.byteLength >= 15 &&
         this.buffer.subarray(0, 15).toString('ascii').toLowerCase() === 'content-length:';
@@ -156,7 +149,6 @@ export class StdioJsonRpcTransport {
         'content-length:'.startsWith(this.buffer.toString('ascii').toLowerCase());
 
       if (partialHeaderPrefix) {
-        // Wait for more bytes to know if this is Content-Length
         return;
       }
 
@@ -173,7 +165,6 @@ export class StdioJsonRpcTransport {
           sepLen = 2;
         }
         if (headerEnd === -1) {
-          // Incomplete header
           return;
         }
 
@@ -192,7 +183,6 @@ export class StdioJsonRpcTransport {
         const bodyStart = headerEnd + sepLen;
         const totalRequired = bodyStart + contentLength;
         if (this.buffer.byteLength < totalRequired) {
-          // Wait for full message body
           return;
         }
 
@@ -200,10 +190,8 @@ export class StdioJsonRpcTransport {
         this.buffer = this.buffer.subarray(totalRequired);
         this.enqueueRawMessage(rawBody, 'content-length');
       } else {
-        // Newline-delimited JSON-RPC
         const nlIndex = this.buffer.indexOf(0x0a);
         if (nlIndex === -1) {
-          // Wait for trailing newline
           return;
         }
         const rawLine = this.buffer.subarray(0, nlIndex).toString('utf8').trim();
@@ -266,7 +254,6 @@ export class StdioJsonRpcTransport {
 
     try {
       const response = await this.handler(req);
-      // Only send a response when the message has an id (requests, not notifications)
       if (response && req.id !== undefined) {
         this.send(response, mode);
       }

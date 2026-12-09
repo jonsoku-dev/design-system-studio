@@ -166,7 +166,6 @@ export function createMcpServer(options: CreateMcpServerOptions = {}): McpServer
   const handleRequest = async (request: JsonRpcRequest): Promise<JsonRpcResponse | null> => {
     const { method, id, params } = request;
 
-    // Notifications (no id)
     if (method === 'notifications/initialized' || method === 'notifications/cancelled') {
       return null;
     }

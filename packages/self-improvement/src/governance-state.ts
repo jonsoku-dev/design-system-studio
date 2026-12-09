@@ -1,5 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   type HumanApprovalTokenRecord,
   type HumanPublishTokenRecord,
@@ -10,6 +9,7 @@ import {
   parsePublishTokenRecord,
 } from '@dss/core-graph';
 import { type ApprovalReport, isDecidedApprovalReport } from './approval-report.js';
+import { writePrivateFileAtomic } from './private-file.js';
 
 export const GOVERNANCE_STATE_FILENAME = 'governance-state.json';
 
@@ -36,9 +36,7 @@ export function readGovernanceState(filePath: string, state: GovernanceState): v
   if (!existsSync(filePath)) return;
   try {
     mergeGovernanceState(JSON.parse(readFileSync(filePath, 'utf8')), state);
-  } catch {
-    // A damaged file must not stop the server. Tokens it held are no longer valid.
-  }
+  } catch {}
 }
 
 function mergeGovernanceState(
@@ -82,10 +80,8 @@ function mergeGovernanceState(
   }
 }
 
-/** Reads the file first, because the CLI, the MCP server and Studio share it. */
 export function writeGovernanceState(filePath: string, state: GovernanceState): void {
   readGovernanceState(filePath, state);
-  mkdirSync(path.dirname(filePath), { recursive: true });
   const payload: PersistedGovernanceState = {
     schemaVersion: '1.0.0',
     updatedAt: new Date().toISOString(),
@@ -93,14 +89,7 @@ export function writeGovernanceState(filePath: string, state: GovernanceState): 
     humanApprovalTokens: Object.fromEntries(state.humanApprovalTokens),
     humanPublishTokens: Object.fromEntries(state.humanPublishTokens),
   };
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(tmpPath, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
-  try {
-    chmodSync(tmpPath, 0o600);
-  } catch {
-    // Some file systems have no POSIX permissions.
-  }
-  renameSync(tmpPath, filePath);
+  writePrivateFileAtomic(filePath, `${JSON.stringify(payload, null, 2)}\n`);
 }
 
 export function issueApprovalToken(

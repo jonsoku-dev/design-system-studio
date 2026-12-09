@@ -122,7 +122,6 @@ class StdioMcpClient {
 
   drainBuffer() {
     while (true) {
-      // Support both Content-Length framed and newline-delimited JSON-RPC
       const headerEnd = this.buffer.indexOf('\r\n\r\n');
       if (this.buffer.startsWith('Content-Length:') && headerEnd !== -1) {
         const header = this.buffer.slice(0, headerEnd);
@@ -222,9 +221,7 @@ class StdioMcpClient {
     if (!this.proc) return;
     try {
       this.proc.stdin.end();
-    } catch {
-      // Ignore
-    }
+    } catch {}
     await new Promise((resolve) => {
       const timer = setTimeout(() => {
         if (this.proc.exitCode === null) this.proc.kill('SIGTERM');
@@ -282,14 +279,10 @@ async function run() {
     extractZipArchive(CLAUDE_ZIP, claudeExtDir);
     extractZipArchive(CODEX_ZIP, codexExtDir);
 
-    // =========================================================================
-    // SECTION A: REAL HOST RECOGNITION PROOF (isolated config dirs only!)
-    // =========================================================================
     console.log('\n=== SECTION A: Real Host Recognition Proof (Isolated Config Dirs) ===');
 
     const claudeEnv = { ...process.env, CLAUDE_CONFIG_DIR: claudeCfgDir };
 
-    // A1. Claude validate --strict --json
     const cValStrict = runCmd(
       'claude',
       ['plugin', 'validate', '--strict', '--json', claudeExtDir],
@@ -312,7 +305,6 @@ async function run() {
       `  [PASS] Claude validate --strict --json (skills=${cValJson.provides?.skills?.length}, mcp=${cValJson.provides?.mcpServers?.length})`,
     );
 
-    // A2. Claude validate --strict --json --profile directory
     const cValDir = runCmd(
       'claude',
       ['plugin', 'validate', '--strict', '--json', '--profile', 'directory', claudeExtDir],
@@ -334,7 +326,6 @@ async function run() {
     });
     console.log('  [PASS] Claude validate --strict --json --profile directory (0 findings)');
 
-    // A3. Claude marketplace add + install + list + details + mcp list
     const cMktAdd = runCmd('claude', ['plugin', 'marketplace', 'add', claudeExtDir], {
       env: claudeEnv,
     });
@@ -442,7 +433,6 @@ async function run() {
       '  [PASS] Claude Code host recognized plugin, 5 skills, and live-connected MCP server!',
     );
 
-    // A4. Codex isolated CODEX_HOME recognition
     const codexEnv = { ...process.env, CODEX_HOME: codexHomeDir };
 
     const xMktAdd = runCmd('codex', ['plugin', 'marketplace', 'add', codexExtDir], {
@@ -508,7 +498,6 @@ async function run() {
       summary: `Recognized stdio MCP server "design-system-studio" (enabled=true, command=${codexMcp.transport.command}, args=${JSON.stringify(codexMcp.transport.args)})`,
     });
 
-    // Verify exact installed files in isolated CODEX_HOME cache
     const cachedPluginRoot = xAddJson.installedPath;
     assert(
       existsSync(path.join(cachedPluginRoot, '.codex-plugin', 'plugin.json')),
@@ -551,12 +540,8 @@ async function run() {
     );
     console.log('  [PASS] Codex host recognized plugin, 5 cached skills, and MCP server config!');
 
-    // =========================================================================
-    // SECTION B: STANDALONE EXTRACTED NODE BUNDLE PROOF
-    // =========================================================================
     console.log('\n=== SECTION B: Standalone Extracted Node Bundle Proof ===');
 
-    // B0. Empty-Cwd Side-Effect & Raw Byte-0 JSON-RPC Framing Check (C1 Guard)
     for (const [hostLabel, extDir] of [
       ['claude', claudeExtDir],
       ['codex', codexExtDir],
@@ -572,7 +557,6 @@ async function run() {
       const mcpScript = path.join(runtimeDir, 'mcp-server.mjs');
       const studioScript = path.join(runtimeDir, 'studio-server.mjs');
 
-      // 1) cli.mjs --help
       const helpRes = runCmd(process.execPath, [cliScript, '--help'], { cwd: emptyCwd });
       assert(
         helpRes.exitCode === 0,
@@ -595,7 +579,6 @@ async function run() {
         `${hostLabel} cli.mjs --help wrote stray files into <extracted>/runtime/`,
       );
 
-      // 2) cli.mjs version & directions WITHOUT --workspace (HIGH #3)
       const verRes = runCmd(process.execPath, [cliScript, 'version'], { cwd: emptyCwd });
       assert(
         verRes.exitCode === 0,
@@ -632,7 +615,6 @@ async function run() {
         `${hostLabel} cli.mjs directions wrote stray files into <extracted>/runtime/`,
       );
 
-      // 3) mcp-server.mjs WITHOUT --workspace (initialize + tools/list + dss_studio_status + dss_graph_status) with byte-0 JSON-RPC check
       const emptyMcp = new StdioMcpClient(mcpScript, emptyCwd, process.env, false);
       emptyMcp.start();
       try {
@@ -686,7 +668,6 @@ async function run() {
         `${hostLabel} mcp-server.mjs wrote stray files into <extracted>/runtime/`,
       );
 
-      // 4) cli.mjs studio live keep-alive + HTTP 200 workbench check + clean SIGTERM shutdown (HIGH #4)
       const cliStudioDir = path.join(tempRoot, `cli-studio-${hostLabel}`);
       mkdirSync(cliStudioDir, { recursive: true });
       await new Promise((resolve, reject) => {
@@ -773,7 +754,6 @@ async function run() {
           resolve();
         });
       });
-      // L8: cli.mjs studio read-only startup + GET / (200) + SIGTERM MUST leave 0 stray files in empty cwd!
       assert(
         readdirSync(cliStudioDir).length === 0,
         `${hostLabel} cli.mjs studio polluted empty cwd with stray files: ${JSON.stringify(readdirSync(cliStudioDir))}`,
@@ -783,7 +763,6 @@ async function run() {
         `${hostLabel} cli.mjs studio wrote stray files into <extracted>/runtime/`,
       );
 
-      // 5) studio-server.mjs (direct execution no-op + startStudioServer in empty cwd)
       const studioDirect = runCmd(process.execPath, [studioScript], { cwd: emptyCwd });
       assert(
         studioDirect.exitCode === 0,
@@ -828,7 +807,6 @@ async function run() {
       );
     }
 
-    // B1. Claude extracted runtime/mcp-server.mjs over real stdio JSON-RPC
     const hostOperatorSecret = 'verify-hosts-op-secret-0123456789abcdef';
     const claudeMcp = new StdioMcpClient(
       path.join(claudeExtDir, 'runtime', 'mcp-server.mjs'),
@@ -864,7 +842,6 @@ async function run() {
         `initialize + tools/list (48) + resources/list (3) + resources/read (9 licenses)`,
       );
 
-      // Directions -> Remix -> Feedback -> Generate System
       const dirsRes = await claudeMcp.callTool('dss_propose_directions', {
         prompt: '한국 핀테크 송금 앱 디자인 시스템',
         domain: 'fintech',
@@ -920,7 +897,6 @@ async function run() {
         `dss_propose_directions -> dss_remix_directions -> dss_apply_feedback -> dss_generate_system (${genRes.structuredContent.writtenFilesCount} files on disk)`,
       );
 
-      // Smoke-test new M9 Anti-Slop, DESIGN.md, Ecosystem Triage, and fail-closed npm publish tools
       const designMdRes = await claudeMcp.callTool('dss_design_md', {
         action: 'generate',
         archetype: 'ledger',
@@ -997,7 +973,6 @@ async function run() {
         'dss_design_md + dss_anti_slop_audit (67 checks, 0 fails) + dss_triage_ecosystem + dss_npm_publish (dry-run PASS; bare MCP publish REFUSED)',
       );
 
-      // Audit project
       mkdirSync(path.join(claudeProjDir, 'src'), { recursive: true });
       writeFileSync(
         path.join(claudeProjDir, 'src', 'LeakyCard.tsx'),
@@ -1013,7 +988,6 @@ async function run() {
         'Expected audit to detect raw hex/radius violations',
       );
 
-      // Graph query
       const graphRes = await claudeMcp.callTool('dss_graph_query', {
         query: '검증되지 않은 기능만 보여줘',
       });
@@ -1022,7 +996,6 @@ async function run() {
         'Expected graph query answer',
       );
 
-      // Figma sync: 1) default deny-all refusal; 2) caller-forged inline policy over MCP ALSO refused (LOW #14)
       const figmaDenied = await claudeMcp.callTool('dss_figma_sync', {
         mode: 'plan',
         fileKey: 'figma-demo-key',
@@ -1070,7 +1043,6 @@ async function run() {
         'Expected caller-forged inline Figma policy over MCP to be refused',
       );
 
-      // Self-improvement scan & decide (HIGH #2: bare MCP approval refused without out-of-band human token)
       const impScan = await claudeMcp.callTool('dss_improve_scan', {
         trigger: 'periodic',
         events: [
@@ -1140,7 +1112,6 @@ async function run() {
         `dss_audit_project + dss_graph_query + dss_figma_sync (deny-all + forged-policy refusal) + dss_improve_scan + dss_improve_decide (bare MCP approval & inline report overwrite refused)`,
       );
 
-      // Studio start from extracted runtime/studio-server.mjs + real human browser channel approval & Figma permissions
       const studioStart = await claudeMcp.callTool('dss_studio_start', {
         host: '127.0.0.1',
         port: 0,
@@ -1196,7 +1167,6 @@ async function run() {
         `Expected 9 bundled knowledge sources in extracted Studio, got ${stateJson.knowledge?.sourceCount}`,
       );
 
-      // Verify human approval channel via Studio HTTP (/api/self-improvement/scan -> /api/approvals/issue-token -> /api/self-improvement/decide)
       const studioScanResp = await fetch(`${studioUrl}/api/self-improvement/scan`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: studioUrl, ...studioSessionHeaders },
@@ -1234,7 +1204,6 @@ async function run() {
       assert(studioScanJson.reports?.length >= 1, 'Expected at least 1 report from Studio scan');
       const studioReportId = studioScanJson.reports[0].id;
 
-      // L8 + M12: Spoofed Origin or GET /-only session headers WITHOUT out-of-band X-DSS-Operator-Secret MUST be refused (403)
       const spoofedTokResp = await fetch(`${studioUrl}/api/approvals/issue-token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: studioUrl },
@@ -1310,7 +1279,6 @@ async function run() {
       await claudeMcp.close();
     }
 
-    // B2. Codex extracted runtime/cli.mjs + runtime/mcp-server.mjs
     const codexCliPath = path.join(codexExtDir, 'runtime', 'cli.mjs');
     const codexGenDir = path.join(codexProjDir, 'generated-ds');
     mkdirSync(path.join(codexProjDir, 'src'), { recursive: true });
@@ -1415,7 +1383,6 @@ async function run() {
       'Missing Codex CLI generated Button.tsx',
     );
 
-    // Codex extracted runtime/mcp-server.mjs + studio_start HTTP 200
     const codexMcpClient = new StdioMcpClient(
       path.join(codexExtDir, 'runtime', 'mcp-server.mjs'),
       codexProjDir,
@@ -1466,8 +1433,6 @@ async function run() {
       await codexMcpClient.close();
     }
 
-    // B3. H9 Guard: Running Codex runtime/mcp-server.mjs with cwd = codexExtDir (plugin root)
-    // BOTH with DSS_WORKSPACE=userProjDir AND without DSS_WORKSPACE MUST create 0 files in codexExtDir!
     const codexRootEntriesBefore = readdirSync(codexExtDir).sort();
     const codexH9UserDir = path.join(tempRoot, 'codex-h9-user-proj');
     mkdirSync(codexH9UserDir, { recursive: true });

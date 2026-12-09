@@ -68,7 +68,6 @@ describe('Cohort Longitudinal Metrics (Q66)', () => {
     expect(comparison.primarySuccess.met).toBe(true);
     expect(comparison.primarySuccess.verdict).toBe('improved');
 
-    // Verify regression detection when interventions drop but quality degrades
     tracker.recordSnapshot({
       version: '1.2.0-bad',
       taskSetId: 'fixed-cohort-v1',
@@ -87,7 +86,6 @@ describe('Cohort Longitudinal Metrics (Q66)', () => {
     expect(regressed.primarySuccess.met).toBe(false);
     expect(regressed.primarySuccess.verdict).toBe('regressed');
 
-    // Serialization roundtrip
     const restored = CohortMetricsTracker.fromJSON(tracker.toJSON());
     expect(restored.listSnapshots('fixed-cohort-v1')).toHaveLength(3);
   });
@@ -99,7 +97,6 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
       pluginDataDir: '/var/dss/scope-a-plugin',
     });
 
-    // Scope A works by default inside pluginDataDir
     expect(() =>
       manager.assertScopeActionAllowed({
         scope: 'plugin-self-improvement',
@@ -107,7 +104,6 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
       }),
     ).not.toThrow();
 
-    // Scope B external project is OFF by default
     expect(manager.getExternalProjectManifest('shop-web')?.enabled ?? false).toBe(false);
     expect(() =>
       manager.assertScopeActionAllowed({
@@ -117,7 +113,6 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
       }),
     ).toThrow(ExternalProjectNotOptedInError);
 
-    // Overlapping dataDir with Scope A must be blocked
     expect(() =>
       manager.optInExternalProject({
         projectId: 'shop-web',
@@ -129,7 +124,6 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
       }),
     ).toThrow(ScopeIsolationError);
 
-    // Explicit opt-in with isolated directory succeeds
     manager.optInExternalProject({
       projectId: 'shop-web',
       designSystemId: 'shop-ds',
@@ -146,7 +140,6 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
 
     expect(manager.getExternalProjectManifest('shop-web')?.enabled).toBe(true);
 
-    // Granted permission passes
     expect(() =>
       manager.assertScopeActionAllowed({
         scope: 'external-design-system-self-improvement',
@@ -156,7 +149,6 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
       }),
     ).not.toThrow();
 
-    // Ungranted permission is refused
     expect(() =>
       manager.assertScopeActionAllowed({
         scope: 'external-design-system-self-improvement',
@@ -165,7 +157,6 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
       }),
     ).toThrow(ScopePermissionDeniedError);
 
-    // Path traversal out of isolated project dataDir is refused
     expect(() =>
       manager.assertScopeActionAllowed({
         scope: 'external-design-system-self-improvement',
@@ -175,7 +166,6 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
       }),
     ).toThrow(ScopeIsolationError);
 
-    // allowedPaths enforcement: nested path allowed, outside/sibling/traversal/absolute paths refused
     expect(() =>
       manager.assertScopeActionAllowed({
         scope: 'external-design-system-self-improvement',
@@ -221,7 +211,6 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
       }),
     ).toThrow(ScopeIsolationError);
 
-    // Second project cannot overlap first external project's dataDir
     expect(() =>
       manager.optInExternalProject({
         projectId: 'admin-web',
@@ -233,7 +222,6 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
       }),
     ).toThrow(ScopeIsolationError);
 
-    // Opt-out immediately disables Scope B again
     expect(manager.optOutExternalProject('shop-web')).toBe(true);
     expect(manager.getExternalProjectManifest('shop-web')?.enabled ?? false).toBe(false);
     expect(() =>

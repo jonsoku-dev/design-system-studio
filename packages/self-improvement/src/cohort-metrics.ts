@@ -1,16 +1,16 @@
 export interface CohortMetricValues {
-  blindEvalScore: number; // higher is better (0..100)
-  excessiveSimilarityRate: number; // lower is better (0..1)
-  requirementSatisfactionRate: number; // higher is better (0..1)
-  humanInterventions: number; // lower is better
-  regressionRate: number; // lower is better (0..1)
-  firstPassApprovalRate: number; // higher is better (0..1)
-  editsToCompletion: number; // lower is better
-  missingEvidenceRate: number; // lower is better (0..1)
-  avgDurationMs: number; // lower is better
-  avgCostUnits: number; // lower is better
-  docCodeMismatchCount: number; // lower is better
-  recurrenceRate: number; // lower is better (0..1)
+  blindEvalScore: number;
+  excessiveSimilarityRate: number;
+  requirementSatisfactionRate: number;
+  humanInterventions: number;
+  regressionRate: number;
+  firstPassApprovalRate: number;
+  editsToCompletion: number;
+  missingEvidenceRate: number;
+  avgDurationMs: number;
+  avgCostUnits: number;
+  docCodeMismatchCount: number;
+  recurrenceRate: number;
 }
 
 export type CohortMetricKey = keyof CohortMetricValues;
@@ -113,7 +113,6 @@ export function compareCohortMetrics(
     else unchangedMetrics.push(key);
   }
 
-  // Q66 primary success criterion: fewer user interventions while maintaining or improving quality
   const interventionsReduced =
     candidate.metrics.humanInterventions < baseline.metrics.humanInterventions;
 

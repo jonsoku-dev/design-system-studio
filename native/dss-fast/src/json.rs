@@ -1,5 +1,3 @@
-//! Deterministic RFC 8259 JSON serialization helpers (pure stdlib).
-
 use std::fmt::Write as _;
 
 pub fn push_json_string(out: &mut String, value: &str) {

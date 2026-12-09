@@ -225,7 +225,6 @@ mod tests {
 
         let root_str = dir.to_string_lossy().into_owned();
 
-        // Repeatable --exclude-item excludes exact comma entry without splitting and overrides defaults
         let exact_json = run_cli(&[
             "hash-tree".to_string(),
             "--root".to_string(),
@@ -244,7 +243,6 @@ mod tests {
         assert!(exact_json.contains("comma/kept.txt"));
         assert!(exact_json.contains("dist/bundle.js"));
 
-        // Explicit --exclude "" with zero --exclude-item flags clears defaults
         let cleared_json = run_cli(&[
             "hash-tree".to_string(),
             "--root".to_string(),
@@ -257,7 +255,6 @@ mod tests {
         assert!(cleared_json.contains("dir,with,comma/ignored.txt"));
         assert!(cleared_json.contains("dist/bundle.js"));
 
-        // Combining --exclude <csv> and --exclude-item <exact> applies both
         let combined_json = run_cli(&[
             "hash-tree".to_string(),
             "--root".to_string(),

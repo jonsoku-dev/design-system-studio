@@ -328,7 +328,7 @@ function readJsonFileSafe<T>(filePath: string, label = 'JSON file'): T {
   try {
     return JSON.parse(raw) as T;
   } catch {
-    // H6: Never echo secret or arbitrary file contents in JSON parse errors.
+    // Never echo secret or arbitrary file contents in JSON parse errors.
     throw new Error(`Invalid JSON syntax in "${path.basename(filePath)}".`);
   }
 }
@@ -455,7 +455,6 @@ function getSchedulerForState(
   historyPathOverride?: string,
 ): TriggerScheduler {
   if (historyPathOverride) {
-    // M12: Confine scheduler historyPath strictly inside state.paths.stateDir (.json/.jsonl only)
     const canonical = resolveSafeStateHistoryPath(
       historyPathOverride,
       state,
@@ -529,7 +528,6 @@ function asStringArray(value: unknown): string[] | undefined {
   return value.filter((item): item is string => typeof item === 'string');
 }
 
-/** `continued` is the brief of the project this call continues; stated arguments override it. */
 function resolveBrief(
   args: Record<string, unknown>,
   continued?: ProjectBrief | null,
@@ -546,7 +544,6 @@ function resolveBrief(
 
   const statedPrompt = asString(briefArg?.['prompt']) ?? asString(args['prompt']);
   const prompt = statedPrompt ?? sameProject?.prompt ?? 'Modern web design system';
-  // A new prompt updates what it mentions; without one, the continued brief stands.
   const inherit = <V>(inferred: V | undefined, previous: V | undefined): V | undefined =>
     statedPrompt ? (inferred ?? previous) : (previous ?? inferred);
   const nonEmpty = (list: string[]): string[] | undefined => (list.length > 0 ? list : undefined);
@@ -637,7 +634,6 @@ function readProjectRequest(
   };
 }
 
-/** Project IDs are compared exactly, so IDs that slug alike ("team.a", "team-a") still need separate folders. */
 function projectFolder(brief: ProjectBrief): string {
   const slug = slugify(brief.projectId);
   const id =
@@ -663,7 +659,6 @@ function resolveSpec(args: Record<string, unknown>, state: StudioRuntimeState): 
   );
 }
 
-/** Finds the origin of a spec this session made, whether it is the active object or a copy passed back by the caller. */
 function findSpecOrigin(state: StudioRuntimeState, spec: DesignSystemSpec): SpecOrigin | null {
   const json = JSON.stringify(spec);
   const entry = [...state.specHistory]
@@ -689,7 +684,6 @@ function resolveRenderedHtml(
 
 export function createToolRegistry(): Map<string, RegisteredMcpTool> {
   const tools: RegisteredMcpTool[] = [
-    // 1. dss_classify_and_interview
     {
       definition: {
         name: 'dss_classify_and_interview',
@@ -809,7 +803,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 2. dss_research
     {
       definition: {
         name: 'dss_research',
@@ -836,7 +829,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 3. dss_propose_directions
     {
       definition: {
         name: 'dss_propose_directions',
@@ -921,7 +913,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 4. dss_remix_directions
     {
       definition: {
         name: 'dss_remix_directions',
@@ -1002,7 +993,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 5. dss_apply_feedback
     {
       definition: {
         name: 'dss_apply_feedback',
@@ -1158,7 +1148,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 6. dss_generate_system
     {
       definition: {
         name: 'dss_generate_system',
@@ -1287,7 +1276,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 7. dss_extract_codebase
     {
       definition: {
         name: 'dss_extract_codebase',
@@ -1341,7 +1329,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 8. dss_audit_project
     {
       definition: {
         name: 'dss_audit_project',
@@ -1368,7 +1355,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 9. dss_generate_migration
     {
       definition: {
         name: 'dss_generate_migration',
@@ -1418,7 +1404,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 10. dss_edit_ssot
     {
       definition: {
         name: 'dss_edit_ssot',
@@ -1507,7 +1492,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 11. dss_history_rollback
     {
       definition: {
         name: 'dss_history_rollback',
@@ -1565,7 +1549,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 12. dss_preferences
     {
       definition: {
         name: 'dss_preferences',
@@ -1653,7 +1636,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 13. dss_evaluate_design
     {
       definition: {
         name: 'dss_evaluate_design',
@@ -1696,7 +1678,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 14. dss_check_cliches
     {
       definition: {
         name: 'dss_check_cliches',
@@ -1723,7 +1704,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 15. dss_check_similarity
     {
       definition: {
         name: 'dss_check_similarity',
@@ -1761,7 +1741,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 16. dss_auto_improve_design
     {
       definition: {
         name: 'dss_auto_improve_design',
@@ -1826,7 +1805,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 17. dss_blind_compare
     {
       definition: {
         name: 'dss_blind_compare',
@@ -1873,23 +1851,20 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
 
         const humanMap = asRecord(args['humanScores']);
         if (humanMap && Object.keys(humanMap).length > 0) {
-          // Match human scores back using candidate html/token fingerprint without leaking attribution
-          const byHtml = new Map<string, number>();
+          const tokenFingerprint = (spec: Pick<DesignSystemSpec, 'tokens'>): string =>
+            spec.tokens.map((t) => `${t.name}:${String(t.value)}`).join('|');
+          const scoreByFingerprint = new Map<string, number>();
           for (const c of candidates) {
             const scoreVal = humanMap[c.id];
             if (typeof scoreVal === 'number') {
-              byHtml.set(
-                c.spec.tokens.map((t) => `${t.name}:${String(t.value)}`).join('|'),
-                scoreVal,
-              );
+              scoreByFingerprint.set(tokenFingerprint(c.spec), scoreVal);
             }
           }
           evaluators.push({
             id: 'human-evaluator-panel',
             evaluatorType: 'human',
             scoreCandidate: (view) => {
-              const key = view.spec.tokens.map((t) => `${t.name}:${String(t.value)}`).join('|');
-              const score = byHtml.get(key) ?? 75;
+              const score = scoreByFingerprint.get(tokenFingerprint(view.spec)) ?? 75;
               return { score, notes: 'Recorded human blind rating' };
             },
           });
@@ -1899,7 +1874,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 18. dss_record_decision
     {
       definition: {
         name: 'dss_record_decision',
@@ -2004,7 +1978,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 19. dss_benchmark_query
     {
       definition: {
         name: 'dss_benchmark_query',
@@ -2093,7 +2066,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 20. dss_benchmark_compare
     {
       definition: {
         name: 'dss_benchmark_compare',
@@ -2156,7 +2128,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 21. dss_benchmark_register
     {
       definition: {
         name: 'dss_benchmark_register',
@@ -2205,7 +2176,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 22. dss_graph_status
     {
       definition: {
         name: 'dss_graph_status',
@@ -2250,7 +2220,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 23. dss_graph_impact
     {
       definition: {
         name: 'dss_graph_impact',
@@ -2287,7 +2256,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 24. dss_graph_query
     {
       definition: {
         name: 'dss_graph_query',
@@ -2326,7 +2294,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 25. dss_graph_consistency
     {
       definition: {
         name: 'dss_graph_consistency',
@@ -2348,7 +2315,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 26. dss_figma_sync
     {
       definition: {
         name: 'dss_figma_sync',
@@ -2380,7 +2346,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
       handler: (args, state) => {
         const mode = asString(args['mode']) ?? 'plan';
-        // Never honor caller-forged args.policy over MCP; always bind to server-side state.figmaPolicy
         const rawPolicy = state.figmaPolicy ?? DEFAULT_RESTRICTIVE_FIGMA_POLICY;
         const policy: FigmaPermissionPolicy = {
           readEnabled: rawPolicy.readEnabled === true,
@@ -2493,7 +2458,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 27. dss_figma_resolve_conflict
     {
       definition: {
         name: 'dss_figma_resolve_conflict',
@@ -2571,7 +2535,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 28. dss_ai_consume
     {
       definition: {
         name: 'dss_ai_consume',
@@ -2685,7 +2648,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 29. dss_extensions
     {
       definition: {
         name: 'dss_extensions',
@@ -2750,7 +2712,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 30. dss_improve_scan
     {
       definition: {
         name: 'dss_improve_scan',
@@ -2781,11 +2742,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
               enum: ['plugin-self-improvement', 'external-design-system-self-improvement'],
             },
             projectId: { type: 'string' },
-            optInManifest: {
-              type: 'object',
-              description:
-                'Optional ExternalProjectOptIn manifest to register before Scope B scan.',
-            },
             maxIterations: { type: 'number' },
             maxBudgetUnits: { type: 'number' },
             maxWallMs: { type: 'number' },
@@ -2793,9 +2749,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         },
       },
       handler: (args, state) => {
-        // M13 M5a: MCP callers MUST NEVER self-register Scope B optInManifest inline.
-        // External project opt-in is strictly restricted to the human-authenticated Studio route
-        // POST /api/self-improvement/external-opt-in (with X-DSS-Operator-Secret) or pre-registered state.
         const optInArg = asRecord(args['optInManifest']) as unknown as
           | ExternalProjectOptIn
           | undefined;
@@ -2852,8 +2805,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           failureStore: state.failureStore,
         });
 
-        // H1: Sync shared governance state first and merge deterministically without
-        // ever overwriting decided (approved/rejected/on_hold/reviewed) reports.
         syncGovernanceStateFromDisk(state);
         const incomingReports: ApprovalReport[] = [
           ...runResult.defectsFound.map((d) => d.approvalReport),
@@ -2881,7 +2832,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 31. dss_improve_report
     {
       definition: {
         name: 'dss_improve_report',
@@ -2935,7 +2885,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 32. dss_improve_decide
     {
       definition: {
         name: 'dss_improve_decide',
@@ -2975,7 +2924,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           throw new Error('dss_improve_decide requires "nextStatus" and "decidedBy".');
         }
 
-        // H8: Reject caller-forged inline "report" objects for ALL status transitions.
         if (args['report'] !== undefined) {
           throw new SeparationOfPowersError(
             'HUMAN_APPROVAL_REQUIRED',
@@ -2999,7 +2947,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           ? { ...existing.actors, approverId: decidedBy }
           : { proposerId: '', implementerId: '', evaluatorId: '', approverId: decidedBy };
 
-        // H8 + M15b: Reject non-human/automation or placeholder decidedBy across ALL approval report transitions.
         if (isDisallowedApprover(decidedBy)) {
           throw new SeparationOfPowersError(
             'HUMAN_APPROVAL_REQUIRED',
@@ -3030,9 +2977,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           }
         }
 
-        // M13 M5b: Reject invalid transitions before consuming a fresh token, and require a valid,
-        // unused out-of-band humanApprovalToken on ALL dss_improve_decide transitions (including
-        // 'on_hold', 'discussing', 'needs_improvement', 'pending', 'approved', and 'rejected').
         const allowedNext = VALID_APPROVAL_TRANSITIONS[existing.status];
         if (!allowedNext.includes(nextStatus)) {
           throw new InvalidApprovalTransitionError(
@@ -3073,7 +3017,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 33. dss_metrics_trend
     {
       definition: {
         name: 'dss_metrics_trend',
@@ -3138,7 +3081,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 34. dss_studio_start
     {
       definition: {
         name: 'dss_studio_start',
@@ -3204,7 +3146,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         });
         state.studioHandle = handle;
 
-        // Security invariant: NEVER return handle.operatorSecret in MCP dss_studio_start response.
         return {
           status: 'running',
           available: true,
@@ -3218,7 +3159,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 35. dss_studio_status
     {
       definition: {
         name: 'dss_studio_status',
@@ -3260,7 +3200,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 36. dss_improve_schedule
     {
       definition: {
         name: 'dss_improve_schedule',
@@ -3394,7 +3333,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 37. dss_improve_worktree_experiment
     {
       definition: {
         name: 'dss_improve_worktree_experiment',
@@ -3475,13 +3413,9 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         }
 
         const enqueue = asBoolean(args['enqueueApprovalReport']) ?? true;
-        // Over MCP, ALWAYS force dryRun: true (validate diff + syntax + Q62 staging without
-        // executing arbitrary caller JS on host) unless explicit local operator opt-in env
-        // DSS_ALLOW_MCP_WORKTREE_EXEC=1 AND allowUnsafeExec: true are both set.
         const allowHostExec =
           process.env['DSS_ALLOW_MCP_WORKTREE_EXEC'] === '1' &&
           asBoolean(args['allowUnsafeExec']) === true;
-        // Never honor caller-supplied isHumanApprover: true over MCP; force false so Q62 report stays pending separate human approval.
         const result = runIsolatedWorktreeExperiment({
           repoDir,
           patchFiles,
@@ -3504,7 +3438,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 38. dss_cohort_eval
     {
       definition: {
         name: 'dss_cohort_eval',
@@ -3550,7 +3483,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 39. dss_governance_audit
     {
       definition: {
         name: 'dss_governance_audit',
@@ -3638,7 +3570,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 40. dss_ingest_references
     {
       definition: {
         name: 'dss_ingest_references',
@@ -3690,7 +3621,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 41. dss_research_domain
     {
       definition: {
         name: 'dss_research_domain',
@@ -3746,7 +3676,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 42. dss_watch_status
     {
       definition: {
         name: 'dss_watch_status',
@@ -3792,7 +3721,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 43. dss_anti_slop_audit
     {
       definition: {
         name: 'dss_anti_slop_audit',
@@ -3867,7 +3795,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 44. dss_anti_slop_fix
     {
       definition: {
         name: 'dss_anti_slop_fix',
@@ -3915,7 +3842,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 45. dss_design_md
     {
       definition: {
         name: 'dss_design_md',
@@ -4008,7 +3934,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 46. dss_solve_contrast
     {
       definition: {
         name: 'dss_solve_contrast',
@@ -4044,7 +3969,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 47. dss_triage_ecosystem
     {
       definition: {
         name: 'dss_triage_ecosystem',
@@ -4124,7 +4048,6 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
-    // 48. dss_npm_publish
     {
       definition: {
         name: 'dss_npm_publish',

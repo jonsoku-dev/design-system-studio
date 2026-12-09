@@ -1,5 +1,3 @@
-//! Multi-threaded token violation auditor for .tsx/.jsx/.ts/.css/.html files.
-
 use std::collections::HashSet;
 use std::io;
 use std::path::Path;
@@ -220,7 +218,6 @@ fn has_inline_untokenized_style(line: &str) -> bool {
     let mut pos = 0;
     while pos + 7 <= bytes.len() {
         if bytes[pos..pos + 6].eq_ignore_ascii_case(b"style=") {
-            // JSX: style={{ ... }}
             if bytes.get(pos + 6..pos + 8) == Some(b"{{") {
                 let start = pos + 8;
                 let end = bytes[start..]
@@ -231,7 +228,6 @@ fn has_inline_untokenized_style(line: &str) -> bool {
                     return true;
                 }
             } else if matches!(bytes.get(pos + 6), Some(b'"' | b'\'')) {
-                // HTML: style="..." or style='...'
                 let quote = bytes[pos + 6];
                 let start = pos + 7;
                 if let Some(rel_end) = bytes[start..].iter().position(|&b| b == quote) {
@@ -259,7 +255,6 @@ pub fn audit_text_tokens(
     for (idx, line) in text.lines().enumerate() {
         let line_num = idx + 1;
 
-        // 1. Raw hardcoded hex colors outside --dss- declarations/usages and allowlist
         if !line.contains("--dss-") {
             let bytes = line.as_bytes();
             let mut i = 0;
@@ -299,7 +294,6 @@ pub fn audit_text_tokens(
             }
         }
 
-        // 2. Hardcoded border-radius px values
         if !line.contains("var(--dss-radius") {
             if let Some(m) = find_hardcoded_radius(line) {
                 out.push(TokenAuditFinding {
@@ -312,7 +306,6 @@ pub fn audit_text_tokens(
             }
         }
 
-        // 3. Inline untokenized style literals (JSX or HTML)
         if has_inline_untokenized_style(line) {
             let trimmed_snippet: String = trim_js_whitespace(line).chars().take(80).collect();
             out.push(TokenAuditFinding {

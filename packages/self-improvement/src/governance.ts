@@ -2,7 +2,6 @@ import path from 'node:path';
 import { isNonHumanApproverId, normalizeActorId } from '@dss/core-graph';
 
 export const GOVERNANCE_ACTION_CATEGORIES = [
-  // Auto (9 categories — Q61)
   'problem_discovery_analysis',
   'benchmark_research',
   'improvement_hypothesis',
@@ -12,9 +11,7 @@ export const GOVERNANCE_ACTION_CATEGORIES = [
   'doc_draft_and_derived_update',
   'before_after_comparison',
   'independent_review',
-  // Policy-gated auto (1 category — Q61)
   'low_risk_merge',
-  // Approval-required (7 categories — Q61)
   'major_feature_addition',
   'public_api_change',
   'user_data_migration',

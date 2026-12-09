@@ -13,17 +13,11 @@ if (!scriptName) {
   process.exit(1);
 }
 
-/**
- * @typedef {{ name: string; dir: string; scripts: Record<string, string>; localDeps: string[] }} WorkspacePackage
- */
-
-/** @returns {WorkspacePackage[]} */
 function discoverPackages() {
   if (!existsSync(packagesDir)) {
     return [];
   }
   const entries = readdirSync(packagesDir).sort();
-  /** @type {WorkspacePackage[]} */
   const discovered = [];
   for (const entry of entries) {
     const dir = path.join(packagesDir, entry);
@@ -49,16 +43,9 @@ function discoverPackages() {
   return discovered;
 }
 
-/**
- * Deterministic Kahn topological sort with alphabetical tie-breaking.
- * @param {WorkspacePackage[]} packages
- * @returns {WorkspacePackage[]}
- */
 function topoSort(packages) {
   const byName = new Map(packages.map((p) => [p.name, p]));
-  /** @type {Map<string, number>} */
   const inDegree = new Map();
-  /** @type {Map<string, string[]>} */
   const dependents = new Map();
 
   for (const pkg of packages) {
@@ -79,7 +66,6 @@ function topoSort(packages) {
     .map(([name]) => name)
     .sort();
 
-  /** @type {WorkspacePackage[]} */
   const ordered = [];
   while (ready.length > 0) {
     const current = ready.shift();

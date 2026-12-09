@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -73,8 +73,6 @@ function isPluginInstallDirectory(candidateDir: string, runtimeDir: string): boo
     return true;
   }
 
-  // Extracted plugin layout: <pluginRoot>/runtime/{mcp-server,cli,studio-server}.mjs
-  // Avoid false positives when running from monorepo source (<repo>/packages/mcp-server).
   const isMonorepoMcpPkg = existsSync(path.join(resolvedCandidate, 'src', 'runtime-paths.ts'));
   if (
     !isMonorepoMcpPkg &&
@@ -140,9 +138,7 @@ export function cleanupIsolatedTempSandbox(dir: string | undefined): void {
   if (!isOwnedTempSandboxPath(resolved)) return;
   try {
     rmSync(resolved, { recursive: true, force: true });
-  } catch {
-    // Best-effort cleanup of process-owned temp fallback directory
-  }
+  } catch {}
 }
 
 function ensureTempSandboxExitCleanup(): void {
@@ -157,11 +153,6 @@ function ensureTempSandboxExitCleanup(): void {
 
 function createIsolatedTempSandbox(): string {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'dss-mcp-session-'));
-  try {
-    chmodSync(dir, 0o700);
-  } catch {
-    // Best-effort POSIX permissions
-  }
   OWNED_TEMP_SANDBOXES.add(path.resolve(dir));
   ensureTempSandboxExitCleanup();
   return dir;
@@ -194,8 +185,6 @@ export function resolveRuntimePaths(
     return null;
   };
 
-  // H9: Strictly separate user workspace root from plugin install directory.
-  // Never let workspaceRoot or stateDir resolve to a plugin install root.
   const cwdIsPluginRoot = isPluginInstallDirectory(cwd, runtimeDir);
   let workspaceRoot: string;
   let usingPluginRootTempFallback = false;
@@ -248,7 +237,6 @@ export function resolveRuntimePaths(
   const knowledgeCandidates: string[] = [];
   if (options.knowledgeDir) knowledgeCandidates.push(options.knowledgeDir);
   if (env['DSS_KNOWLEDGE_DIR']) knowledgeCandidates.push(env['DSS_KNOWLEDGE_DIR']);
-  // Bundled plugin layout: runtime/mcp-server.mjs alongside runtime/knowledge/v1.0.0 or ../knowledge/v1.0.0
   knowledgeCandidates.push(
     path.join(runtimeDir, 'knowledge', 'v1.0.0'),
     path.join(runtimeDir, '..', 'knowledge', 'v1.0.0'),
@@ -298,7 +286,6 @@ export function resolveRuntimePaths(
 export async function loadStudioModule(runtimeDir?: string): Promise<StudioModule | null> {
   const baseDir = path.resolve(runtimeDir ?? getDefaultRuntimeDir());
 
-  // 1. Prefer bundled sibling studio-server.mjs when running from extracted plugin archive
   const siblingCandidates = [
     path.join(baseDir, 'studio-server.mjs'),
     path.join(baseDir, 'studio-server.js'),
@@ -310,13 +297,10 @@ export async function loadStudioModule(runtimeDir?: string): Promise<StudioModul
         if (typeof mod?.startStudioServer === 'function') {
           return mod;
         }
-      } catch {
-        // Continue to workspace package resolution
-      }
+      } catch {}
     }
   }
 
-  // 2. Try dynamic import of @dss/studio-app workspace package
   try {
     const pkgName = '@dss/studio-app';
     const mod = (await import(pkgName)) as StudioModule;

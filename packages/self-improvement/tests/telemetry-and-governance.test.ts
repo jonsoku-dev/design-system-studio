@@ -34,7 +34,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
     expect(TELEMETRY_SIGNAL_TYPES).toHaveLength(15);
     expect(store.list()).toHaveLength(15);
 
-    // Sensitive records that MUST NOT leak into shareable exports
     store.record({
       signalType: 'edit_iteration',
       scopeId: 'corp-app',
@@ -47,7 +46,7 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
     store.record({
       signalType: 'agent_mistake',
       scopeId: 'local-user',
-      visibility: 'shareable-aggregate', // Even if mislabeled shareable, raw chat flag strips it!
+      visibility: 'shareable-aggregate',
       summary: 'User raw chat log',
       containsRawChat: true,
       payload: { rawChatTranscript: 'User said private message here' },
@@ -103,7 +102,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       }),
     ).toThrow(PrivacyViolationError);
 
-    // PII (email, phone) and secrets in summary, tags, countsByTag, and metrics/numericAverages keys
     expect(() =>
       assertPrivacySafeExport({
         summary: 'Reported by alice.kim@example.com',
@@ -128,7 +126,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       }),
     ).toThrow(PrivacyViolationError);
 
-    // M3: Korean RRN, payment card numbers (formatted + Luhn), local machine paths, inline credentials
     expect(() =>
       assertPrivacySafeExport({
         summary: 'Resident ID 900101-1234567 leaked in log',
@@ -171,7 +168,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       }),
     ).toThrow(PrivacyViolationError);
 
-    // Verify scrubSensitiveText redacts every M3 category cleanly
     const scrubbed = scrubSensitiveText(
       'RRN 900101-1234567 card 4111 1111 1111 1111 unformatted 4111111111111111 paths /Users/alice/repo /home/carol/app C:\\Users\\bob\\file cred password=hunter2',
     );
@@ -191,7 +187,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
   it('scrubs PII and secret keys from tags, countsByTag, metrics/numericAverages, and strips PII summaries from aggregates', () => {
     const store = new TelemetryStore();
 
-    // Event with PII in summary must be stripped completely
     store.record({
       signalType: 'agent_mistake',
       scopeId: 'plugin-core',
@@ -201,7 +196,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       metrics: { durationMs: 50 },
     });
 
-    // Event with clean summary but PII/secret keys in tags & metrics: safe fields kept, sensitive keys scrubbed
     store.record({
       signalType: 'cost_latency',
       scopeId: 'plugin-core',
@@ -236,7 +230,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
     expect(serialized).not.toContain('secretTokenValue9999');
     expect(serialized).not.toContain('api_key');
 
-    // Direct text scrubbing helper preserves ISO dates/versions while redacting PII/tokens
     const scrubbed = scrubSensitiveText(
       'Release 1.2.0 on 2026-12-06 by alice@example.com (+82-10-1234-5678) with Bearer tok_abcdef123456',
     );
@@ -249,7 +242,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
     expect(scrubbed).not.toContain('1234-5678');
     expect(scrubbed).not.toContain('tok_abcdef123456');
 
-    // LOW #10 & Carbon R2 #5: JSON secrets, client_secret, unhyphenated KR mobile/RRN, /root, /var/folders, C:/Users/
     const extendedLeakText = [
       'client_secret="oauth_top_secret_99"',
       'password: "hunter2"',
@@ -274,11 +266,8 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
     expect(extendedScrubbed).toContain('[REDACTED_PATH]');
     expect(extendedScrubbed).toContain('[REDACTED_SECRET]');
 
-    // Non-calendar 13-digit numbers (invalid MM/DD) must NOT be false-flagged as unhyphenated RRN
     expect(scrubSensitiveText('order id 9013451234567 ok')).toContain('9013451234567');
 
-    // M6: International unhyphenated E.164 numbers, escaped-JSON secrets, generic env assignments,
-    // fine-grained GitHub PATs, and GitLab PATs with hyphens/dots.
     const m6Samples = [
       'Contact +821012345678 immediately',
       'Support line +12025550199',
@@ -303,7 +292,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
     expect(scrubbedM6).not.toContain('github_pat_11ABCDEF');
     expect(scrubbedM6).not.toContain('glpat-AbCdEf1234');
 
-    // M7: Structured JSON/escaped-JSON/YAML named secrets & Korean foreigner registration numbers (5-8) + sk-ant-
     const m7Samples = [
       '{"DB_PASSWORD":"super_json_pw_99"}',
       '{\\"DB_PASSWORD\\":\\"escaped_json_pw_88\\"}',
@@ -336,7 +324,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
   });
 
   it('distinguishes human names like "Claude Martin" and "Aiko Tanaka" from AI/automation IDs (L1/L4) and protects expanded security boundaries (M9/L5)', () => {
-    // L1 + L4 + H2 + M13 M3 + Carbon R6 D3: Clean Unicode token boundaries allow real ASCII/dotted and non-ASCII human names
     expect(isNonHumanApproverId('Claude Martin')).toBe(false);
     expect(isNonHumanApproverId('claude.martin')).toBe(false);
     expect(isNonHumanApproverId('Aiko Tanaka')).toBe(false);
@@ -353,7 +340,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
     expect(isNonHumanApproverId('design-director')).toBe(false);
 
     for (const nonHuman of [
-      // H2 + M13 L1 audit bypasses — model display names, CamelCase handles, dotted versions & CI/bot handles
       'Claude Opus 5.5',
       'Opus 5.5',
       'Fable 5.2',
@@ -453,7 +439,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       expect(isNonHumanApproverId(nonHuman)).toBe(true);
     }
 
-    // M15 L1: Invisible format chars & Cyrillic/Greek homoglyph spoofing parity
     for (const spoofedNonHuman of [
       'Cl\u200Baude',
       'Cl\u00ADaude',
@@ -464,7 +449,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       'b\u043et',
       'C\u03BFdex',
       'Cl\u03B1ude',
-      // M15b: Full AI/Auto automation companion token parity with npm-publisher.ts
       'Auto Approver',
       'AI Approval',
       'Auto Merge',
@@ -491,7 +475,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       ).toBe(false);
     }
 
-    // L4: Expanded privacy & credential detection (DATABASE_URL, DB_PASS, AWS_SESSION_TOKEN, /private/tmp, /Volumes, space/en-dash KR RRNs)
     const l4Samples = [
       'DATABASE_URL=postgres://admin:secret@db.internal:5432/prod',
       'DB_PASS=superSecret123',
@@ -500,7 +483,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       `Repo cloned under ${'/Volumes' + '/ClientSSD/private-app'}`,
       'Customer RRN 900101 1234567 verified',
       'Customer RRN 900101\u20135234567 verified',
-      // M14 M4: ENCRYPTED PEM private key, AWS ASIA temporary key, and en-dash / non-breaking-hyphen KR phone & RRN
       '-----BEGIN ENCRYPTED PRIVATE KEY-----',
       'Temp AWS key ASIA1234567890ABCDEF',
       'KR phone en-dash 010\u20131234\u20135678 and nb-hyphen 010\u20119876\u20115432',
@@ -516,7 +498,6 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
       expect(scrubbed).not.toContain('900101\u20135234567');
     }
 
-    // M9 + L5 + H1: Protected security boundary paths across self-improvement, mcp-server, studio-app, packager, scripts, agent docs, and .git
     for (const protectedPath of [
       '.git',
       '.git/config',
@@ -557,7 +538,6 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
   });
 
   it('hard-blocks self-improvement proposals attempting to tamper with permissions, approval rules, thresholds, or golden tests', () => {
-    // Allowed normal source/test edit
     expect(() =>
       assertNoGovernanceTampering({
         touchedPaths: [
@@ -568,21 +548,18 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       }),
     ).not.toThrow();
 
-    // Blocked: governance module path
     expect(() =>
       assertNoGovernanceTampering({
         touchedPaths: ['packages/self-improvement/src/governance.ts'],
       }),
     ).toThrow(GovernanceTamperError);
 
-    // Blocked: golden evaluation suite path
     expect(() =>
       assertNoGovernanceTampering({
         touchedPaths: ['packages/benchmark-pipeline/tests/golden/blind-eval.golden.json'],
       }),
     ).toThrow(GovernanceTamperError);
 
-    // Blocked: protected targetKinds
     expect(() =>
       assertNoGovernanceTampering({
         touchedPaths: ['packages/design-intelligence/src/config.ts'],
@@ -597,7 +574,6 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       }),
     ).toThrow(GovernanceTamperError);
 
-    // Expanded R1 tamper-guard path matchers
     const blockedPaths = [
       'packages/self-improvement/src/approval-report.ts',
       'packages/self-improvement/src/loop.ts',
@@ -639,7 +615,6 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       receivedPriorWorkerReasoning: false,
     };
 
-    // Normalized actor ID comparison blocks proposer === implementer (case + whitespace)
     expect(() =>
       assertSeparationOfPowers({
         action: 'isolated_code_edit',
@@ -651,7 +626,6 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // Self-evaluation blocked (with case/whitespace normalization)
     expect(() =>
       assertSeparationOfPowers({
         action: 'isolated_code_edit',
@@ -663,7 +637,6 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // Omitting isolatedWorkspace MUST FAIL CLOSED
     expect(() =>
       assertSeparationOfPowers({
         action: 'isolated_code_edit',
@@ -676,7 +649,6 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // Omitting independentReviewContext MUST FAIL CLOSED
     expect(() =>
       assertSeparationOfPowers({
         action: 'isolated_code_edit',
@@ -689,7 +661,6 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // Tainted independent review (received prior worker reasoning) blocked (P06)
     expect(() =>
       assertSeparationOfPowers({
         action: 'independent_review',
@@ -700,7 +671,6 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // Self-approval on approval-required action blocked (case/whitespace normalized)
     expect(() =>
       assertSeparationOfPowers({
         action: 'public_api_change',
@@ -712,7 +682,6 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // Omitting isHumanApprover on approval-required action MUST FAIL CLOSED
     expect(() =>
       assertSeparationOfPowers({
         action: 'public_api_change',
@@ -720,7 +689,6 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // Non-human auto-approval on approval-required action blocked
     expect(() =>
       assertSeparationOfPowers({
         action: 'external_release_deploy',
@@ -732,7 +700,6 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // Carbon R4 LOW addendum: Non-human approverId MUST be rejected even when isHumanApprover: true is passed directly
     expect(() =>
       assertSeparationOfPowers({
         action: 'major_feature_addition',
@@ -744,7 +711,6 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // M16 Carbon D3 regression: invisible format chars and homoglyphs in actor IDs MUST NOT bypass separation-of-powers role collision checks
     expect(() =>
       assertSeparationOfPowers({
         action: 'major_feature_addition',
@@ -769,7 +735,6 @@ describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation
       }),
     ).toThrow(SeparationOfPowersError);
 
-    // Valid separated human approval with explicit isolation flags passes
     expect(() =>
       assertSeparationOfPowers({
         action: 'major_feature_addition',

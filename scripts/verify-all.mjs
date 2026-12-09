@@ -339,7 +339,6 @@ async function main() {
   const upstreamBenchReportPath = path.join(tempReports, 'upstream-bench.json');
   const governanceReportPath = path.join(tempReports, 'governance-audit.json');
 
-  // Strictly check ONLY in-repo .benchmark-workspace or explicitly provided --benchmark-workspace / DSS_BENCHMARK_WORKSPACE (never probe sibling worktrees)
   const benchmarkWorkspaceDir =
     cliArgs.benchmarkWorkspace ??
     (process.env['DSS_BENCHMARK_WORKSPACE']

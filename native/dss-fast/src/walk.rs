@@ -1,5 +1,3 @@
-//! Multi-threaded deterministic recursive directory walker.
-
 use std::collections::HashSet;
 use std::fs;
 use std::io;
@@ -67,8 +65,6 @@ struct WalkQueue {
     first_error: Option<String>,
 }
 
-/// Walks `root` recursively across worker threads, skipping excluded entry names and symlinks,
-/// and returns regular files sorted deterministically by POSIX relative path (UTF-8 byte order).
 pub fn collect_files(root: &Path, excludes: &HashSet<String>) -> io::Result<Vec<WalkedFile>> {
     let meta = fs::metadata(root)?;
     if !meta.is_dir() {
@@ -223,7 +219,6 @@ pub fn collect_files(root: &Path, excludes: &HashSet<String>) -> io::Result<Vec<
     Ok(files)
 }
 
-/// Returns `None` for binary files (a NUL in the first 8 KiB) and invalid UTF-8, and drops a BOM.
 pub(crate) fn decode_utf8_text(bytes: &[u8]) -> Option<&str> {
     let probe_len = bytes.len().min(8192);
     if bytes[..probe_len].contains(&0) {
@@ -234,8 +229,6 @@ pub(crate) fn decode_utf8_text(bytes: &[u8]) -> Option<&str> {
         .map(|text| text.strip_prefix('\u{FEFF}').unwrap_or(text))
 }
 
-/// Reads every file across worker threads and calls `scan` on each text file. Returns the
-/// findings in nondeterministic order, so callers must sort, and the number of text files scanned.
 pub(crate) fn scan_text_files<T: Send>(
     files: &[WalkedFile],
     scan: impl Fn(&WalkedFile, &str, &mut Vec<T>) + Sync,
