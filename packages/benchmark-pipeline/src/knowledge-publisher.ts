@@ -61,6 +61,8 @@ export interface PublishKnowledgeOptions {
   licenses: readonly LicenseInspectionResult[];
   now?: () => string;
   throwOnLeak?: boolean;
+  /** A selective update carries forward revalidation state that a rebuild from analyses would lose. */
+  revalidated?: { catalog: KnowledgeCatalog; graph: GraphDocument };
 }
 
 export function buildKnowledgeCatalog(
@@ -1006,15 +1008,18 @@ export function publishKnowledgeBundle(options: PublishKnowledgeOptions): Publis
   const generatedAt = (options.now ?? (() => new Date().toISOString()))();
   const repoRoot = path.resolve(options.repoRoot);
 
-  const catalog = buildKnowledgeCatalog(options.analyses, {
-    version,
-    generatedAt,
-  });
-  const graphStore = buildKnowledgeGraphStore(options.analyses, catalog, {
-    version,
-    generatedAt,
-  });
-  const graph = graphStore.getScopeGraph('knowledge');
+  const catalog =
+    options.revalidated?.catalog ??
+    buildKnowledgeCatalog(options.analyses, {
+      version,
+      generatedAt,
+    });
+  const graph =
+    options.revalidated?.graph ??
+    buildKnowledgeGraphStore(options.analyses, catalog, {
+      version,
+      generatedAt,
+    }).getScopeGraph('knowledge');
 
   const versionDir = path.join(repoRoot, 'knowledge', `v${version}`);
   const docsDir = path.join(repoRoot, 'docs', 'benchmarks');

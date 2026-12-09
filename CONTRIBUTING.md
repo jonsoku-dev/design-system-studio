@@ -93,6 +93,26 @@ English is in `website/docs/`. Korean and Japanese are in `website/i18n/<languag
 
 Keep the `{#heading-id}` after a heading the same in every language, because links use it.
 
+## Update the benchmark knowledge
+
+This part is for maintainers. When a compared UI library releases a new version, publish a new knowledge version and keep the old one. Design systems that were made with the old version keep it.
+
+First analyze the libraries again in a temporary folder. This clones each library into `<folder>/.benchmark-workspace` and writes `<folder>/knowledge/v1.0.0/analyses.json`.
+
+```sh
+pnpm run build
+node packages/benchmark-pipeline/dist/bin.js run --workspace /tmp/dss-bench
+```
+
+Then compare the new analyses with the published version:
+
+```sh
+node packages/benchmark-pipeline/dist/bin.js update --from 1.0.0 \
+  --analyses /tmp/dss-bench/knowledge/v1.0.0/analyses.json
+```
+
+The command prints the next version, the libraries that changed, the conflicts with the published knowledge and the patterns that need a new review. It changes no files. Add `--write` to write `knowledge/v<next version>/` and update `docs/benchmarks/`. Only the patterns of changed libraries are marked for review. Knowledge from a library whose licence no longer allows redistribution is removed. The leak scan of `run` checks the files before and after they are written. The command never changes a version folder that already exists.
+
 ## Release
 
 This part is for maintainers. Run it on `main` with no uncommitted changes.

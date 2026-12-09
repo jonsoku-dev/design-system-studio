@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from 'node:os';
 import path from 'node:path';
 import type { KnowledgeCatalog } from '@dss/core-graph';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   applySelectiveRevalidation,
   assertPublicExportSafe,
@@ -20,6 +20,7 @@ import {
   publishKnowledgeBundle,
   Q41_DIMENSIONS,
   type Q41DimensionKey,
+  runBenchmarkCli,
   scanKnowledgeForLeaks,
 } from '../src/index.js';
 
@@ -560,6 +561,85 @@ describe('Q46 update tracker & selective revalidation with version pinning', () 
     expect(bumpSemver('1.0.0', 'patch')).toBe('1.0.1');
     expect(bumpSemver('1.0.0', 'minor')).toBe('1.1.0');
     expect(bumpSemver('1.0.0', 'major')).toBe('2.0.0');
+  });
+
+  it('update command revalidates only patterns of the changed library into a new version folder', () => {
+    const repoRoot = createTempDir();
+    const alphaV1 = makeMockAnalysis({
+      id: 'alpha-ui',
+      name: 'Alpha UI',
+      commitSha: 'aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111',
+    });
+    const betaV1 = makeMockAnalysis({
+      id: 'beta-ui',
+      name: 'Beta UI',
+      commitSha: 'bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222',
+    });
+    publishKnowledgeBundle({
+      repoRoot,
+      version: '1.0.0',
+      analyses: [alphaV1, betaV1],
+      comparisons: buildCrossComparisonReport([alphaV1, betaV1], { version: '1.0.0' }),
+      licenses: [alphaV1.license, betaV1.license],
+    });
+    const alphaV2 = makeMockAnalysis({
+      id: 'alpha-ui',
+      name: 'Alpha UI',
+      commitSha: 'cccc3333cccc3333cccc3333cccc3333cccc3333',
+      buttonProps: ['variant', 'size', 'disabled', 'loading'],
+      buttonAria: ['aria-disabled'],
+    });
+    const currentAnalysesPath = path.join(createTempDir(), 'analyses.json');
+    writeFileSync(currentAnalysesPath, JSON.stringify([alphaV2, betaV1]));
+    const v1Dir = path.join(repoRoot, 'knowledge', 'v1.0.0');
+    const v1Files = ['analyses.json', 'catalog.json', 'comparisons.json', 'knowledge-graph.json'];
+    const v1Before = v1Files.map((f) => readFileSync(path.join(v1Dir, f), 'utf8'));
+    const args = ['update', '--workspace', repoRoot, '--from', '1.0.0'];
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      expect(runBenchmarkCli([...args, '--analyses', currentAnalysesPath])).toBe(0);
+      const plan = JSON.parse(String(log.mock.calls[0]?.[0]));
+      expect(plan.toVersion).toBe('1.1.0');
+      expect(plan.changedSources.map((s: { sourceId: string }) => s.sourceId)).toEqual([
+        'alpha-ui',
+      ]);
+      expect(plan.flaggedPatternIds).toEqual(['alpha-ui-button-pattern']);
+      expect(existsSync(path.join(repoRoot, 'knowledge', 'v1.1.0'))).toBe(false);
+
+      expect(runBenchmarkCli([...args, '--analyses', currentAnalysesPath, '--write'])).toBe(0);
+      expect(runBenchmarkCli([...args, '--analyses', currentAnalysesPath, '--write'])).toBe(1);
+    } finally {
+      log.mockRestore();
+      error.mockRestore();
+    }
+
+    expect(v1Files.map((f) => readFileSync(path.join(v1Dir, f), 'utf8'))).toEqual(v1Before);
+    const v110Dir = path.join(repoRoot, 'knowledge', 'v1.1.0');
+    const catalog = JSON.parse(
+      readFileSync(path.join(v110Dir, 'catalog.json'), 'utf8'),
+    ) as KnowledgeCatalog;
+    expect(catalog.version).toBe('1.1.0');
+    expect(catalog.sources.find((s) => s.id === 'alpha-ui')?.version).toBe('cccc3333cccc');
+    expect(
+      catalog.patterns
+        .map((p) => ({ id: p.id, verified: p.verified }))
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    ).toEqual([
+      { id: 'alpha-ui-button-pattern', verified: false },
+      { id: 'beta-ui-button-pattern', verified: true },
+    ]);
+    const graph = JSON.parse(readFileSync(path.join(v110Dir, 'knowledge-graph.json'), 'utf8')) as {
+      nodes: Array<{ kind: string; slug: string; status: string }>;
+    };
+    const patternStatus = Object.fromEntries(
+      graph.nodes.filter((n) => n.kind === 'KnowledgePattern').map((n) => [n.slug, n.status]),
+    );
+    expect(patternStatus).toEqual({
+      'alpha-ui-button-pattern': 'stale',
+      'beta-ui-button-pattern': 'verified',
+    });
   });
 
   it('prunes downgraded source components/patterns/antiPatterns/decisions/comparisons, ingests new redistributable sources, and scans for leaks', () => {
