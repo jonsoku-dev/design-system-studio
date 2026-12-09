@@ -12,6 +12,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { ApprovalReport } from '../src/approval-report.js';
 import {
   auditOrcaRunGovernance,
   CohortMetricsTracker,
@@ -20,7 +21,6 @@ import {
   DEFAULT_WORKER_MODEL,
   type GovernanceActorRecord,
   GovernanceTamperError,
-  InMemoryApprovalQueue,
   isForbiddenReviewSnapshotPath,
   renderGovernanceAuditMarkdown,
   runIsolatedWorktreeExperiment,
@@ -127,7 +127,7 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
     it('runs a real isolated git worktree experiment, verifies tests + diff + cross-locale safety, enqueues Q62 report, and cleans up', () => {
       const repoDir = createTempGitRepo();
       tempDirs.push(repoDir);
-      const queue = new InMemoryApprovalQueue();
+      const queue = new Map<string, ApprovalReport>();
 
       const result = runIsolatedWorktreeExperiment({
         repoDir,
@@ -168,7 +168,7 @@ describe('M7c Self-Improvement: Worktree Runner, Scheduler, Cohort Runner & Gove
       expect(result.diffSummary.filesChanged).toBe(2);
       expect(result.gitDiff).toContain('return 48;');
       expect(result.gitStatusShort).toContain('src/contrast.mjs');
-      expect(queue.list()).toHaveLength(1);
+      expect(queue.size).toBe(1);
       expect(queue.get(result.approvalReport.id)?.status).toBe('pending');
 
       // Base repoDir must remain 100% clean with zero leftover worktrees

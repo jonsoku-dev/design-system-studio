@@ -28,28 +28,6 @@ import {
 } from './governance.js';
 import type { CrossLocaleCheckRow, ProactiveDefectFinding } from './loop.js';
 
-export interface ApprovalQueue {
-  enqueue(report: ApprovalReport): void;
-  list?(): ApprovalReport[];
-  get?(id: string): ApprovalReport | undefined;
-}
-
-export class InMemoryApprovalQueue implements ApprovalQueue {
-  private readonly reports = new Map<string, ApprovalReport>();
-
-  enqueue(report: ApprovalReport): void {
-    this.reports.set(report.id, report);
-  }
-
-  get(id: string): ApprovalReport | undefined {
-    return this.reports.get(id);
-  }
-
-  list(): ApprovalReport[] {
-    return [...this.reports.values()];
-  }
-}
-
 export interface WorktreeFilePatch {
   path: string;
   content: string;
@@ -62,7 +40,7 @@ export interface IsolatedWorktreeExperimentOptions {
   reproTestFile: WorktreeFilePatch;
   testCommand: string[];
   actors: GovernanceActorRecord;
-  approvalQueue?: ApprovalQueue | Map<string, ApprovalReport>;
+  approvalQueue?: Map<string, ApprovalReport>;
   preApprovedPolicyId?: string;
   isHumanApprover?: boolean;
   targetKinds?: readonly string[];
@@ -1254,11 +1232,7 @@ export function runIsolatedWorktreeExperiment(
 
     let enqueued = false;
     if (options.approvalQueue) {
-      if (options.approvalQueue instanceof Map) {
-        options.approvalQueue.set(approvalReport.id, approvalReport);
-      } else {
-        options.approvalQueue.enqueue(approvalReport);
-      }
+      options.approvalQueue.set(approvalReport.id, approvalReport);
       enqueued = true;
     }
 
