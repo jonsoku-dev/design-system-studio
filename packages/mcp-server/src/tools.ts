@@ -178,7 +178,7 @@ function isPathInsideRoot(candidate: string, root: string): boolean {
   return isWithinOrEqualPath(realCandidate, realRoot);
 }
 
-export function resolveSafeInputPath(
+function resolveSafeInputPath(
   rawPath: string,
   state: StudioRuntimeState,
   extraAllowedRoots: readonly string[] = [],
@@ -227,7 +227,7 @@ export function resolveSafeInputPath(
   return canonical;
 }
 
-export function resolveSafeOutputPath(rawPath: string, state: StudioRuntimeState): string {
+function resolveSafeOutputPath(rawPath: string, state: StudioRuntimeState): string {
   const canonical = resolveSafeInputPath(rawPath, state);
   const posixCanonical = canonical.replace(/\\/g, '/');
   const posixRaw = rawPath.replace(/\\/g, '/');
@@ -481,7 +481,7 @@ function getSchedulerForState(
   return scheduler;
 }
 
-export interface McpToolAnnotations {
+interface McpToolAnnotations {
   title?: string;
   readOnlyHint?: boolean;
   destructiveHint?: boolean;
@@ -496,7 +496,7 @@ export interface McpToolDefinition {
   annotations?: McpToolAnnotations;
 }
 
-export type McpToolHandler = (
+type McpToolHandler = (
   args: Record<string, unknown>,
   state: StudioRuntimeState,
 ) => Promise<unknown> | unknown;

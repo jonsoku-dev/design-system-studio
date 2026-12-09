@@ -308,18 +308,23 @@ export async function startStudioServer(
 
   const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
+  const readHeader = (req: IncomingMessage, name: string): string => {
+    const raw = req.headers[name];
+    return ((Array.isArray(raw) ? raw[0] : raw) ?? '').trim();
+  };
+
+  const hasSessionNonce = (req: IncomingMessage): boolean =>
+    safeTokenEquals(readHeader(req, 'x-dss-studio-session'), sessionHeaderNonce);
+
+  const hasSessionNonceAndCookie = (req: IncomingMessage): boolean =>
+    hasSessionNonce(req) &&
+    safeTokenEquals(
+      (parseCookies(req.headers.cookie)['dss_studio_session'] ?? '').trim(),
+      sessionCookieSecret,
+    );
+
   const assertStudioSessionAuth = (req: IncomingMessage, pathname: string): void => {
-    const rawSessionHeader = req.headers['x-dss-studio-session'];
-    const headerVal = Array.isArray(rawSessionHeader)
-      ? (rawSessionHeader[0] ?? '').trim()
-      : (rawSessionHeader ?? '').trim();
-    const cookies = parseCookies(req.headers.cookie);
-    const cookieVal = (cookies['dss_studio_session'] ?? '').trim();
-
-    const hasValidHeader = safeTokenEquals(headerVal, sessionHeaderNonce);
-    const hasValidCookie = safeTokenEquals(cookieVal, sessionCookieSecret);
-
-    if (!hasValidHeader || !hasValidCookie) {
+    if (!hasSessionNonceAndCookie(req)) {
       throw new HttpBoundaryError(
         403,
         `Forbidden: "${pathname}" requires a valid dss_studio_session cookie and X-DSS-Studio-Session nonce.`,
@@ -332,22 +337,11 @@ export async function startStudioServer(
     pathname: string,
     hasValidSameOrigin: boolean,
   ): void => {
-    const rawSessionHeader = req.headers['x-dss-studio-session'];
-    const headerVal = Array.isArray(rawSessionHeader)
-      ? (rawSessionHeader[0] ?? '').trim()
-      : (rawSessionHeader ?? '').trim();
-    const cookies = parseCookies(req.headers.cookie);
-    const cookieVal = (cookies['dss_studio_session'] ?? '').trim();
-    const rawOperatorHeader = req.headers['x-dss-operator-secret'];
-    const operatorVal = Array.isArray(rawOperatorHeader)
-      ? (rawOperatorHeader[0] ?? '').trim()
-      : (rawOperatorHeader ?? '').trim();
-
-    const hasValidHeader = safeTokenEquals(headerVal, sessionHeaderNonce);
-    const hasValidCookie = safeTokenEquals(cookieVal, sessionCookieSecret);
-    const hasValidOperatorSecret = safeTokenEquals(operatorVal, operatorSecret);
-
-    if (!hasValidSameOrigin || !hasValidHeader || !hasValidCookie || !hasValidOperatorSecret) {
+    if (
+      !hasValidSameOrigin ||
+      !hasSessionNonceAndCookie(req) ||
+      !safeTokenEquals(readHeader(req, 'x-dss-operator-secret'), operatorSecret)
+    ) {
       throw new HttpBoundaryError(
         403,
         `Forbidden: "${pathname}" requires a loopback Origin/Referer, valid dss_studio_session cookie, X-DSS-Studio-Session nonce, and out-of-band X-DSS-Operator-Secret header.`,
@@ -407,12 +401,7 @@ export async function startStudioServer(
       } else {
         // H7: Other sensitive endpoints require either a validated same-origin Origin/Referer
         // header OR the per-session X-DSS-Studio-Session nonce.
-        const rawSession = req.headers['x-dss-studio-session'];
-        const sessionVal = Array.isArray(rawSession)
-          ? (rawSession[0] ?? '').trim()
-          : (rawSession ?? '').trim();
-        const hasValidSession = safeTokenEquals(sessionVal, sessionHeaderNonce);
-        if (!hasValidSameOrigin && !hasValidSession) {
+        if (!hasValidSameOrigin && !hasSessionNonce(req)) {
           throw new HttpBoundaryError(
             403,
             `Forbidden: "${pathname}" requires a same-origin Origin/Referer header or valid X-DSS-Studio-Session token.`,

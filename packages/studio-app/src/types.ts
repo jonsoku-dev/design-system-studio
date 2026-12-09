@@ -90,7 +90,7 @@ export interface StudioHistoryEntry {
   after?: Record<string, unknown>;
 }
 
-export interface StudioUndoSnapshot {
+interface StudioUndoSnapshot {
   id: string;
   timestamp: string;
   label: string;
@@ -112,7 +112,7 @@ export interface StudioExtensionRecord {
   registeredAt: string;
 }
 
-export interface StudioGeneratedBundleSummary {
+interface StudioGeneratedBundleSummary {
   outputDir: string;
   systemId: string;
   systemName: string;
@@ -121,7 +121,7 @@ export interface StudioGeneratedBundleSummary {
   generatedAt: string;
 }
 
-export interface StudioFigmaSyncRecord {
+interface StudioFigmaSyncRecord {
   timestamp: string;
   fileKey: string;
   pageId: string;

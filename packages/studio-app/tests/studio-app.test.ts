@@ -19,7 +19,6 @@ import vm from 'node:vm';
 import { formatGraphUrn, TripleGraphStore } from '@dss/core-graph';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  STUDIO_APP_PACKAGE,
   STUDIO_CLIENT_JS,
   type StudioBootstrapPayload,
   type StudioServerHandle,
@@ -326,7 +325,6 @@ afterEach(async () => {
 
 describe('@dss/studio-app local web Studio server & UI', () => {
   it('serves self-contained 7-screen Studio HTML UI with valid client JS syntax and zero external CDN links', async () => {
-    expect(STUDIO_APP_PACKAGE).toBe('@dss/studio-app');
     const tmpDir = createTempProjectDir();
     const server = await startTrackedServer(tmpDir);
 

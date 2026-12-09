@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export interface StudioStartOptions {
+interface StudioStartOptions {
   host?: string;
   port?: number;
   workspaceRoot: string;
@@ -61,7 +61,7 @@ function canonicalIfExists(dir: string): string {
   }
 }
 
-export function isPluginInstallDirectory(candidateDir: string, runtimeDir: string): boolean {
+function isPluginInstallDirectory(candidateDir: string, runtimeDir: string): boolean {
   const resolvedCandidate = canonicalIfExists(candidateDir);
   const resolvedRuntime = canonicalIfExists(runtimeDir);
   const runtimeParent = path.resolve(resolvedRuntime, '..');

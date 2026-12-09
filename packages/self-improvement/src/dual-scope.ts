@@ -34,14 +34,6 @@ export interface ExternalProjectOptIn {
   allowedPaths: string[];
 }
 
-export interface IsolatedStoragePaths {
-  scope: SelfImprovementScopeKind;
-  rootDataDir: string;
-  telemetryPath: string;
-  reportsPath: string;
-  failuresPath: string;
-}
-
 export class ExternalProjectNotOptedInError extends Error {
   readonly projectId: string;
 
@@ -126,11 +118,6 @@ export class DualScopeManager {
     this.pluginDataDir = path.resolve(options.pluginDataDir);
   }
 
-  isExternalProjectEnabled(projectId: string): boolean {
-    const manifest = this.externalProjects.get(projectId);
-    return Boolean(manifest && manifest.enabled);
-  }
-
   getExternalProjectManifest(projectId: string): ExternalProjectOptIn | undefined {
     const manifest = this.externalProjects.get(projectId);
     return manifest
@@ -140,16 +127,6 @@ export class DualScopeManager {
           allowedPaths: [...manifest.allowedPaths],
         }
       : undefined;
-  }
-
-  listExternalProjects(): ExternalProjectOptIn[] {
-    return [...this.externalProjects.values()]
-      .map((m) => ({
-        ...m,
-        permissions: { ...m.permissions },
-        allowedPaths: [...m.allowedPaths],
-      }))
-      .sort((a, b) => a.projectId.localeCompare(b.projectId));
   }
 
   optInExternalProject(manifest: ExternalProjectOptIn): ExternalProjectOptIn {
@@ -262,36 +239,5 @@ export class DualScopeManager {
         );
       }
     }
-  }
-
-  getIsolatedStoragePaths(
-    scope: SelfImprovementScopeKind,
-    projectId?: string,
-  ): IsolatedStoragePaths {
-    if (scope === 'plugin-self-improvement') {
-      return {
-        scope,
-        rootDataDir: this.pluginDataDir,
-        telemetryPath: path.join(this.pluginDataDir, 'telemetry.jsonl'),
-        reportsPath: path.join(this.pluginDataDir, 'approval-reports.json'),
-        failuresPath: path.join(this.pluginDataDir, 'failures.json'),
-      };
-    }
-
-    if (!projectId) {
-      throw new Error('projectId is required for Scope B isolated storage paths.');
-    }
-    const manifest = this.externalProjects.get(projectId);
-    if (!manifest || !manifest.enabled) {
-      throw new ExternalProjectNotOptedInError(projectId);
-    }
-
-    return {
-      scope,
-      rootDataDir: manifest.dataDir,
-      telemetryPath: path.join(manifest.dataDir, 'telemetry.jsonl'),
-      reportsPath: path.join(manifest.dataDir, 'approval-reports.json'),
-      failuresPath: path.join(manifest.dataDir, 'failures.json'),
-    };
   }
 }

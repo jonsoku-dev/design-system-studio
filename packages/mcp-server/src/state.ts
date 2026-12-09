@@ -64,7 +64,7 @@ import {
   type StudioServerHandle,
 } from './runtime-paths.js';
 
-export interface SpecRevisionEntry {
+interface SpecRevisionEntry {
   revision: number;
   timestamp: string;
   actor: string;
@@ -132,7 +132,7 @@ export interface CreateRuntimeStateOptions {
   npmCommandRunner?: NpmPublishCommandRunner;
 }
 
-export function getGovernanceStatePath(state: Pick<StudioRuntimeState, 'paths'>): string {
+function getGovernanceStatePath(state: Pick<StudioRuntimeState, 'paths'>): string {
   return path.join(state.paths.stateDir, GOVERNANCE_STATE_FILENAME);
 }
 

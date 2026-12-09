@@ -1,4 +1,3 @@
-import path from 'node:path';
 import {
   CohortMetricsTracker,
   type CohortMetricValues,
@@ -101,8 +100,6 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
     });
 
     // Scope A works by default inside pluginDataDir
-    const scopeAPaths = manager.getIsolatedStoragePaths('plugin-self-improvement');
-    expect(scopeAPaths.rootDataDir).toBe(path.resolve('/var/dss/scope-a-plugin'));
     expect(() =>
       manager.assertScopeActionAllowed({
         scope: 'plugin-self-improvement',
@@ -111,7 +108,7 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
     ).not.toThrow();
 
     // Scope B external project is OFF by default
-    expect(manager.isExternalProjectEnabled('shop-web')).toBe(false);
+    expect(manager.getExternalProjectManifest('shop-web')?.enabled ?? false).toBe(false);
     expect(() =>
       manager.assertScopeActionAllowed({
         scope: 'external-design-system-self-improvement',
@@ -147,14 +144,7 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
       allowedPaths: ['packages/ui'],
     });
 
-    expect(manager.isExternalProjectEnabled('shop-web')).toBe(true);
-    const shopPaths = manager.getIsolatedStoragePaths(
-      'external-design-system-self-improvement',
-      'shop-web',
-    );
-    expect(shopPaths.telemetryPath).toBe(
-      path.resolve('/var/dss/external/shop-web/telemetry.jsonl'),
-    );
+    expect(manager.getExternalProjectManifest('shop-web')?.enabled).toBe(true);
 
     // Granted permission passes
     expect(() =>
@@ -245,7 +235,7 @@ describe('Dual-Scope Isolation: Scope A vs Scope B (Q67)', () => {
 
     // Opt-out immediately disables Scope B again
     expect(manager.optOutExternalProject('shop-web')).toBe(true);
-    expect(manager.isExternalProjectEnabled('shop-web')).toBe(false);
+    expect(manager.getExternalProjectManifest('shop-web')?.enabled ?? false).toBe(false);
     expect(() =>
       manager.assertScopeActionAllowed({
         scope: 'external-design-system-self-improvement',

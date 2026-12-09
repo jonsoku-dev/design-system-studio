@@ -150,10 +150,6 @@ export function evaluateActionPolicy(action: GovernanceActionCategory): ActionPo
   return decision.tier;
 }
 
-export function listActionPolicies(): readonly ActionPolicyDecision[] {
-  return GOVERNANCE_ACTION_CATEGORIES.map((action) => IMMUTABLE_POLICY_MATRIX[action]);
-}
-
 export const PROTECTED_TARGET_KINDS = [
   'governance-permissions',
   'approval-rules',

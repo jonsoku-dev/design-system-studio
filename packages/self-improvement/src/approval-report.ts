@@ -72,22 +72,9 @@ export interface ApprovalReport {
   history: ApprovalTransitionEntry[];
 }
 
-export interface BuildApprovalReportInput {
-  id: string;
-  title: string;
-  summary: string;
-  problem: string;
-  rootCause: string;
-  beforeAfterMetrics: BeforeAfterMetricRow[];
-  remainingRisks: string[];
-  affectedScreens: string[];
-  codeDiffSummary: CodeDiffSummary;
-  impactGraphUrns: GraphUrn[];
-  evidenceRefs: ApprovalEvidenceRef[];
+export interface BuildApprovalReportInput
+  extends Omit<ApprovalReport, 'contentHash' | 'status' | 'createdAt' | 'updatedAt' | 'history'> {
   initialStatus?: 'pending' | 'discussing';
-  requiresDiscussion?: boolean;
-  action?: GovernanceActionCategory;
-  actors?: GovernanceActorRecord;
   createdAt?: string;
 }
 

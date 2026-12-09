@@ -27,6 +27,7 @@ import {
   FailureStore,
   filterNodesByStatus,
   formatGraphUrn,
+  type GraphNode,
   type GraphNodeDetails,
   type GraphUrn,
   getExplorerSummary,
@@ -99,7 +100,6 @@ import {
   originOf,
   type PlanNpmPublishOptions,
   type PlanNpmPublishResult,
-  PreferenceStore,
   type PrepareNpmPackageOptions,
   type PrepareNpmPackageResult,
   type ProjectBrief,
@@ -781,6 +781,11 @@ function componentKindToEntityKind(
   }
 }
 
+function toGraphSummaryNode(node: GraphNode): StudioGraphSummaryPayload['nodes'][number] {
+  const { id, scope, kind, slug, version, title, summary, status, tags } = node;
+  return { id, scope, kind, slug, version, title, summary, status, tags };
+}
+
 export class StudioStateStore {
   readonly workspaceRoot: string;
   readonly stateDir: string;
@@ -1243,11 +1248,6 @@ export class StudioStateStore {
     }
   }
 
-  getLoadWarnings(): string[] {
-    const knowledgeWarnings = this.knowledgeService.load().warnings;
-    return [...new Set([...this.loadWarnings, ...knowledgeWarnings])];
-  }
-
   private buildHydratedGraphStore(): TripleGraphStore {
     let store = new TripleGraphStore({ version: '1.0.0' });
     const projectGraphPath = path.join(this.workspaceRoot, 'graph', 'project-graph.json');
@@ -1466,17 +1466,7 @@ export class StudioStateStore {
         issueCount: consistency.issues.length,
         summary: `${consistency.verdict.toUpperCase()}: ${consistency.summary.totalIssues} issue(s) (${consistency.summary.blockingCount} blocking, ${consistency.summary.warningCount} warning).`,
       },
-      nodes: allNodes.map((n) => ({
-        id: n.id,
-        scope: n.scope,
-        kind: n.kind,
-        slug: n.slug,
-        version: n.version,
-        title: n.title,
-        summary: n.summary,
-        status: n.status,
-        tags: n.tags,
-      })),
+      nodes: allNodes.map(toGraphSummaryNode),
       edges: allEdges,
     };
   }
@@ -2145,17 +2135,7 @@ export class StudioStateStore {
     const summary = this.buildGraphSummary();
     const filteredNodes =
       input.status && input.status !== 'all'
-        ? filterNodesByStatus(this.graphStore, input.status).map((n) => ({
-            id: n.id,
-            scope: n.scope,
-            kind: n.kind,
-            slug: n.slug,
-            version: n.version,
-            title: n.title,
-            summary: n.summary,
-            status: n.status,
-            tags: n.tags,
-          }))
+        ? filterNodesByStatus(this.graphStore, input.status).map(toGraphSummaryNode)
         : summary.nodes;
 
     let nlResult: NaturalLanguageQueryResult | null = null;
@@ -2910,11 +2890,6 @@ export class StudioStateStore {
     });
 
     return finalManifest;
-  }
-
-  // Helper for tests/tools to expose PreferenceStore compatibility
-  getPreferenceStore(): PreferenceStore {
-    return PreferenceStore.fromJSON({ entries: this.state.preferences });
   }
 
   // --- Workflow 5: Q13 Reference Ingestion, Q14 Domain Research, Q37 Graphic Asset Generation ---

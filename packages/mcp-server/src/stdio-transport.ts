@@ -9,7 +9,7 @@ export interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
-export interface JsonRpcErrorObject {
+interface JsonRpcErrorObject {
   code: number;
   message: string;
   data?: unknown;
@@ -55,7 +55,7 @@ export function makeErrorResponse(
   };
 }
 
-export function encodeFramedMessage(payload: JsonRpcResponse, mode: FramingMode): Buffer {
+function encodeFramedMessage(payload: JsonRpcResponse, mode: FramingMode): Buffer {
   const json = JSON.stringify(payload);
   if (mode === 'content-length') {
     const body = Buffer.from(json, 'utf8');

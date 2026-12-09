@@ -22,10 +22,7 @@ function readJsonIfExists<T>(filePath: string, warnings: string[], label: string
   }
 }
 
-export function resolveKnowledgeDir(
-  workspaceRoot: string,
-  explicitKnowledgeDir?: string,
-): string | null {
+function resolveKnowledgeDir(workspaceRoot: string, explicitKnowledgeDir?: string): string | null {
   const candidates = [
     explicitKnowledgeDir ? path.resolve(explicitKnowledgeDir) : null,
     path.resolve(workspaceRoot, 'knowledge', 'v1.0.0'),

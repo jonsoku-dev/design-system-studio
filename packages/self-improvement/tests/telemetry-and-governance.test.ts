@@ -9,7 +9,6 @@ import {
   evaluateActionPolicy,
   GOVERNANCE_ACTION_CATEGORIES,
   GovernanceTamperError,
-  listActionPolicies,
   PrivacyViolationError,
   SeparationOfPowersError,
   scrubSensitiveText,
@@ -545,10 +544,10 @@ describe('Telemetry Store & Privacy Isolation (Q58)', () => {
 describe('Governance Policy Matrix (Q61), Tamper Guard (Q57/Q64), and Separation of Powers (P06/Q64)', () => {
   it('covers all 17 Q61 action categories with exact immutable tiers', () => {
     expect(GOVERNANCE_ACTION_CATEGORIES).toHaveLength(17);
-    const policies = listActionPolicies();
-    expect(policies.filter((p) => p.tier === 'auto')).toHaveLength(9);
-    expect(policies.filter((p) => p.tier === 'policy-gated-auto')).toHaveLength(1);
-    expect(policies.filter((p) => p.tier === 'approval-required')).toHaveLength(7);
+    const tiers = GOVERNANCE_ACTION_CATEGORIES.map(evaluateActionPolicy);
+    expect(tiers.filter((tier) => tier === 'auto')).toHaveLength(9);
+    expect(tiers.filter((tier) => tier === 'policy-gated-auto')).toHaveLength(1);
+    expect(tiers.filter((tier) => tier === 'approval-required')).toHaveLength(7);
 
     expect(evaluateActionPolicy('problem_discovery_analysis')).toBe('auto');
     expect(evaluateActionPolicy('independent_review')).toBe('auto');

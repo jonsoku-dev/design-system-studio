@@ -1,5 +1,3 @@
-export const SELF_IMPROVEMENT_PACKAGE = '@dss/self-improvement';
-
 export * from './approval-report.js';
 export * from './cohort-metrics.js';
 export * from './cohort-runner.js';

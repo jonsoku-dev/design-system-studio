@@ -395,10 +395,6 @@ function isEventShareable(event: TelemetryEvent): boolean {
   return probeViolations.length === 0;
 }
 
-function isSensitiveAggregateKey(key: string): boolean {
-  return containsSensitiveData(key);
-}
-
 export function buildPrivacySafeAggregate(
   events: readonly TelemetryEvent[],
   exportedAt = new Date().toISOString(),
@@ -419,12 +415,12 @@ export function buildPrivacySafeAggregate(
     countsBySignalType[event.signalType] = (countsBySignalType[event.signalType] ?? 0) + 1;
 
     for (const tag of event.tags ?? []) {
-      if (isSensitiveAggregateKey(tag)) continue;
+      if (containsSensitiveData(tag)) continue;
       countsByTag[tag] = (countsByTag[tag] ?? 0) + 1;
     }
     for (const [metricKey, metricVal] of Object.entries(event.metrics ?? {})) {
       if (typeof metricVal !== 'number' || !Number.isFinite(metricVal)) continue;
-      if (isSensitiveAggregateKey(metricKey)) continue;
+      if (containsSensitiveData(metricKey)) continue;
       const bucket = metricSums[metricKey] ?? { sum: 0, count: 0 };
       bucket.sum += metricVal;
       bucket.count += 1;

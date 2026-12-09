@@ -129,26 +129,6 @@ function isInteractiveTtyPair(input: Readable, output: Writable): boolean {
   );
 }
 
-async function promptInteractiveYes(
-  prompt: string,
-  stdin: Readable,
-  stderr: Writable,
-  override?: (prompt: string) => Promise<boolean>,
-): Promise<boolean> {
-  if (override) {
-    return await override(prompt);
-  }
-  const rl = readline.createInterface({ input: stdin, output: stderr });
-  try {
-    const answer = await new Promise<string>((resolve) => {
-      rl.question(prompt, resolve);
-    });
-    return answer.trim().toLowerCase() === 'yes';
-  } finally {
-    rl.close();
-  }
-}
-
 function writeOut(stream: Writable, text: string): void {
   stream.write(text.endsWith('\n') ? text : `${text}\n`);
 }
@@ -163,6 +143,21 @@ export async function runCli(
 ): Promise<number> {
   const stdout = options.stdout ?? process.stdout;
   const stderr = options.stderr ?? process.stderr;
+  const stdin = options.stdin ?? process.stdin;
+  const isTty = options.isInteractiveTty ?? isInteractiveTtyPair(stdin, stdout);
+
+  const confirmYes = async (prompt: string): Promise<boolean> => {
+    if (options.interactiveConfirm) return await options.interactiveConfirm(prompt);
+    const rl = readline.createInterface({ input: stdin, output: stderr });
+    try {
+      const answer = await new Promise<string>((resolve) => {
+        rl.question(prompt, resolve);
+      });
+      return answer.trim().toLowerCase() === 'yes';
+    } finally {
+      rl.close();
+    }
+  };
   const { positionals, flags } = parseCliArgs(argv);
 
   const command = positionals[0] ?? (getBoolFlag(flags, 'version') ? 'version' : 'help');
@@ -449,9 +444,6 @@ export async function runCli(
           const nextStatus = getStringFlag(flags, 'status') ?? getStringFlag(flags, 'next-status');
           const decidedBy = getStringFlag(flags, 'decided-by')?.trim() ?? '';
           let humanApprovalToken = getStringFlag(flags, 'human-token');
-          const isTty =
-            options.isInteractiveTty ??
-            isInteractiveTtyPair(options.stdin ?? process.stdin, stdout);
           if (
             !humanApprovalToken &&
             nextStatus &&
@@ -460,11 +452,8 @@ export async function runCli(
             !isDisallowedApprover(decidedBy) &&
             isTty
           ) {
-            const confirmed = await promptInteractiveYes(
+            const confirmed = await confirmYes(
               `Confirm human decision "${nextStatus}" for report "${reportId}" as "${decidedBy}"? Type "yes" to proceed: `,
-              options.stdin ?? process.stdin,
-              stderr,
-              options.interactiveConfirm,
             );
             if (confirmed) {
               humanApprovalToken = issueHumanApprovalToken(server.state, {
@@ -665,9 +654,6 @@ export async function runCli(
             getStringFlag(flags, 'confirmation-token') ?? getStringFlag(flags, 'human-token');
 
           if (allowPublicPrivateOverride) {
-            const isTty =
-              options.isInteractiveTty ??
-              isInteractiveTtyPair(options.stdin ?? process.stdin, stdout);
             if (
               !confirmationToken &&
               userExplicitlyApproved &&
@@ -676,11 +662,8 @@ export async function runCli(
               isTty
             ) {
               const targetDesc = `${packageName ?? path.basename(bundleDir)}${version ? `@${version}` : ''} (prepare allowPublicPrivateOverride=true)`;
-              const confirmed = await promptInteractiveYes(
+              const confirmed = await confirmYes(
                 `Confirm private->public prepare override for ${targetDesc} as "${approvedBy}"? Type "yes" to proceed: `,
-                options.stdin ?? process.stdin,
-                stderr,
-                options.interactiveConfirm,
               );
               if (confirmed) {
                 confirmationToken = issueHumanPublishToken(server.state, {
@@ -745,9 +728,6 @@ export async function runCli(
           // H5: NEVER auto-mint publish confirmation tokens from non-TTY CLI flags.
           // Accept ONLY either a pre-issued single-use --confirmation-token persisted in stateDir
           // OR true interactive human TTY confirmation (with a valid human approvedBy).
-          const isTty =
-            options.isInteractiveTty ??
-            isInteractiveTtyPair(options.stdin ?? process.stdin, stdout);
           if (
             !confirmationToken &&
             !dryRun &&
@@ -757,11 +737,8 @@ export async function runCli(
             isTty
           ) {
             const targetDesc = `${packageName ?? path.basename(bundleDir)}${version ? `@${version}` : ''} (access=${access ?? 'default'}${registry ? `, registry=${registry}` : ''})`;
-            const confirmed = await promptInteractiveYes(
+            const confirmed = await confirmYes(
               `Confirm human npm publish of ${targetDesc} as "${approvedBy}"? Type "yes" to proceed: `,
-              options.stdin ?? process.stdin,
-              stderr,
-              options.interactiveConfirm,
             );
             if (confirmed) {
               confirmationToken = issueHumanPublishToken(server.state, {
