@@ -2092,6 +2092,72 @@ describe('Complete MCP tool suite coverage (48 tools)', () => {
     }
   }, 30_000);
 
+  it('remembers a rejected proposal and feedback as failures across restarts', async () => {
+    const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-failure-records-'));
+    tempDirs.push(tmpDir);
+    const stateDir = path.join(tmpDir, 'state');
+    const events = [1, 2].map((n) => ({
+      signalType: 'visual_regression',
+      scopeId: 'plugin-core',
+      severity: 'error',
+      outcome: 'failure',
+      defectKey: 'tabs-overflow',
+      componentId: 'Tabs',
+      locale: 'ko-KR',
+      summary: `Tabs overflow #${n}`,
+    }));
+    const server = createMcpServer({ workspaceRoot: repoRoot, stateDir });
+    const scan = await server.callTool('dss_improve_scan', { trigger: 'periodic', events });
+    const reportId = (scan.structuredContent as { storedReportIds: string[] }).storedReportIds[0]!;
+    expect(
+      (scan.structuredContent as { skippedDueToPriorFailure: unknown[] }).skippedDueToPriorFailure,
+    ).toEqual([]);
+
+    const rejected = await server.callTool('dss_improve_decide', {
+      reportId,
+      nextStatus: 'rejected',
+      decidedBy: 'Aiko Tanaka',
+      humanApprovalToken: issueHumanApprovalToken(server.state, {
+        reportId,
+        issuedTo: 'Aiko Tanaka',
+      }),
+      note: 'Tabs should scroll, not wrap',
+    });
+    expect(rejected.isError).toBe(false);
+
+    await server.callTool('dss_propose_directions', {
+      prompt: '핀테크 대시보드',
+      domain: 'fintech',
+      locale: 'ko-KR',
+    });
+    const feedback = await server.callTool('dss_apply_feedback', { feedback: '너무 AI 같아' });
+    expect(feedback.isError).toBe(false);
+
+    const records = JSON.parse(
+      readFileSync(path.join(stateDir, 'failure-records.json'), 'utf8'),
+    ) as Array<{ id: string; category: string; cause: string; tags: string[]; problem: string }>;
+    expect(records.map((r) => r.category).sort()).toEqual([
+      'general-defect',
+      'personal-preference',
+    ]);
+    const rejection = records.find((r) => r.category === 'general-defect')!;
+    expect(rejection.cause).toBe('Tabs should scroll, not wrap');
+    expect(rejection.tags).toContain(reportId);
+    expect(records.find((r) => r.category === 'personal-preference')!.problem).toContain(
+      '너무 AI 같아',
+    );
+
+    const restarted = createMcpServer({ workspaceRoot: repoRoot, stateDir });
+    const rescan = await restarted.callTool('dss_improve_scan', { trigger: 'periodic', events });
+    expect(
+      (
+        rescan.structuredContent as {
+          skippedDueToPriorFailure: Array<{ blockingFailureIds: string[] }>;
+        }
+      ).skippedDueToPriorFailure.flatMap((s) => s.blockingFailureIds),
+    ).toEqual([rejection.id]);
+  });
+
   it('M17 R10 M1 regression: hashes node_modules tarball files via lstatSync SHA-256 and refuses MCP dss_npm_publish (prepare & publish) when bundleDependencies/node_modules exist or mutate', async () => {
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-m17-r10-m1-mcp-'));
     tempDirs.push(tmpDir);

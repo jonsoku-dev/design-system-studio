@@ -2,6 +2,7 @@ export * from './approval-report.js';
 export * from './cohort-metrics.js';
 export * from './cohort-runner.js';
 export * from './dual-scope.js';
+export * from './failure-records.js';
 export * from './governance.js';
 export * from './governance-state.js';
 export * from './loop.js';

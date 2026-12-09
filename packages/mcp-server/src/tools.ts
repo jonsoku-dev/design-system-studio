@@ -57,6 +57,7 @@ import {
   executeNpmPublish,
   extractExplicitBrandNameFromPrompt,
   extractFromCodebase,
+  feedbackFailure,
   finalizeInterviewToBrief,
   findDirectionOfSpec,
   findDirectionsRecord,
@@ -86,6 +87,7 @@ import {
   ReferencePathTraversalError,
   type RemixSelection,
   recordDecisionRationale,
+  recordFailureToStore,
   remixDirections,
   researchDomain,
   resolveProject,
@@ -140,6 +142,7 @@ import {
   DEFAULT_COORDINATOR_NAME,
   ExternalProjectNotOptedInError,
   type ExternalProjectOptIn,
+  FAILURE_RECORDS_FILENAME,
   type GovernanceActorRecord,
   type ImprovementTrigger,
   InvalidApprovalTransitionError,
@@ -147,6 +150,7 @@ import {
   type OrcaGovernanceAuditInput,
   type OrcaWorkerReceipt,
   type ReviewSnapshotEvidence,
+  recordRejectedReport,
   renderApprovalReportMarkdown,
   renderGovernanceAuditMarkdown,
   runIsolatedWorktreeExperiment,
@@ -155,8 +159,10 @@ import {
   type SchedulerTriggerInput,
   type SelfImprovementScopeKind,
   SeparationOfPowersError,
+  syncFailureStore,
   type TelemetryEvent,
   TriggerScheduler,
+  updateFailureStore,
   VALID_APPROVAL_TRANSITIONS,
   type WorktreeFilePatch,
 } from '@dss/self-improvement';
@@ -448,6 +454,10 @@ function getWatcherForState(
     stateMap.set(cacheKey, watcher);
   }
   return watcher;
+}
+
+function failureRecordsPath(state: StudioRuntimeState): string {
+  return path.join(state.paths.stateDir, FAILURE_RECORDS_FILENAME);
 }
 
 function getSchedulerForState(
@@ -1118,6 +1128,9 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           origin,
           result.updatedSpec.tokens.filter((token) => changed.has(token.name)),
           result.updatedSpec.decisions.slice(prevDecisionCount),
+        );
+        updateFailureStore(failureRecordsPath(state), state.failureStore, (store) =>
+          recordFailureToStore(store, feedbackFailure(spec, result)),
         );
 
         const rev = state.pushSpecRevision(
@@ -2793,6 +2806,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
         const allEvents = state.telemetryStore.list(projectId ? { scopeId: projectId } : undefined);
         const trigger = (asString(args['trigger']) ?? 'periodic') as ImprovementTrigger;
 
+        syncFailureStore(failureRecordsPath(state), state.failureStore);
         const runResult = state.improvementLoop.run({
           config: {
             trigger,
@@ -3010,6 +3024,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           isHumanApprover,
         });
         saveApprovalReport(state, updated);
+        if (updated.status === 'rejected') {
+          updateFailureStore(failureRecordsPath(state), state.failureStore, (store) =>
+            recordRejectedReport(store, updated, asString(args['note'])),
+          );
+        }
         return {
           report: updated,
           markdown: renderApprovalReportMarkdown(updated),
@@ -3280,6 +3299,7 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
             }
           }
 
+          syncFailureStore(failureRecordsPath(state), state.failureStore);
           const out = scheduler.triggerNow(trigger, {
             force: asBoolean(args['force']),
             maxIterations: asNumber(args['maxIterations']),

@@ -15,6 +15,7 @@ import {
   type VerificationStatus,
 } from '@dss/core-graph';
 import { countBadgesBeyondRowStatus } from './anti-slop.js';
+import type { EmotionalFeedbackInterpretation } from './directions.js';
 import {
   calculateContrastRatio,
   deterministicHash,
@@ -2754,4 +2755,24 @@ export function recordFailureToStore(
     },
     graphStore,
   );
+}
+
+// Every feedback cue is about taste, so the improvement loop does not treat it as a defect.
+export function feedbackFailure(
+  spec: DesignSystemSpec,
+  result: EmotionalFeedbackInterpretation,
+): DesignFailureInput {
+  return {
+    initialRequest: spec.description ?? spec.name,
+    rejectedSummary: result.beforeAfterPreview.beforeSummary,
+    userFeedback: result.feedback,
+    revisedDecision: result.interpretation,
+    reevaluationResult: result.beforeAfterPreview.afterSummary,
+    category: 'personal-preference',
+    targetUrns: [],
+    failedCheck: 'user-feedback',
+    cause: result.rationale.join(' ') || result.interpretation,
+    retryCondition: 'The user asks for the earlier look again.',
+    tags: result.matchedCues,
+  };
 }

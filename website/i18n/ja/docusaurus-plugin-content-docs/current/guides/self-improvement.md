@@ -46,3 +46,5 @@ dss improve decide --report-id <id> --status approved --decided-by "自分の名
 ```
 
 指定できるステータスは、`approved`(承認)、`needs_improvement`(要改善)、`on_hold`(保留)、`rejected`(却下)、`discussing`(検討中)です。確認を求められたら、`yes`と入力します。
+
+却下した提案は、メモと一緒に`.dss/failure-records.json`に保存されます。以降のスキャンは、誰かが提案を変更するか再開するまで同じ問題をスキップします。「AIっぽすぎる」のようなフィードバックも個人の好みとして保存され、スキャンはこれを欠陥として扱いません。

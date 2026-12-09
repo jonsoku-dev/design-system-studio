@@ -68,6 +68,7 @@ import {
   executeNpmPublish,
   type FixAntiSlopInput,
   type FixAntiSlopResult,
+  feedbackFailure,
   finalizeInterviewToBrief,
   findDirectionOfSpec,
   findDirectionsRecord,
@@ -103,6 +104,7 @@ import {
   ReferencePathTraversalError,
   type RemixResult,
   type ResolvedProject,
+  recordFailureToStore,
   remixDirections,
   researchDomain,
   resolveProject,
@@ -139,6 +141,7 @@ import {
   DEFAULT_EXTERNAL_PROJECT_PERMISSIONS,
   DualScopeManager,
   type ExternalProjectOptIn,
+  FAILURE_RECORDS_FILENAME,
   findValidApprovalToken,
   GOVERNANCE_STATE_FILENAME,
   type GovernanceState,
@@ -148,11 +151,14 @@ import {
   type LoopRunResult,
   mergeScannedApprovalReports,
   readGovernanceState,
+  recordRejectedReport,
   SelfImprovementLoop,
   SeparationOfPowersError,
   scrubSensitiveText,
+  syncFailureStore,
   TELEMETRY_SIGNAL_TYPES,
   type TelemetryEvent,
+  updateFailureStore,
   VALID_APPROVAL_TRANSITIONS,
   writeGovernanceState,
   writePrivateFileAtomic,
@@ -779,6 +785,7 @@ export class StudioStateStore {
   readonly stateFilePath: string;
   readonly governanceStateDir: string;
   readonly governanceStatePath: string;
+  private readonly failureRecordsPath: string;
   readonly knowledgeService: StudioKnowledgeService;
 
   private state: PersistedStudioState;
@@ -825,6 +832,7 @@ export class StudioStateStore {
           '.dss',
         );
     this.governanceStatePath = path.join(this.governanceStateDir, GOVERNANCE_STATE_FILENAME);
+    this.failureRecordsPath = path.join(this.governanceStateDir, FAILURE_RECORDS_FILENAME);
     this.allowPrivateNetwork = options.allowPrivateNetwork === true;
     this.npmCommandRunner = options.npmCommandRunner;
 
@@ -1761,6 +1769,9 @@ export class StudioStateStore {
       before: Object.fromEntries(deltas.map((d) => [d.property, d.before])),
       after: Object.fromEntries(deltas.map((d) => [d.property, d.after])),
     });
+    updateFailureStore(this.failureRecordsPath, this.failureStore, (store) =>
+      recordFailureToStore(store, feedbackFailure(previousSpec, result)),
+    );
     this.persist('feedback-applied', {
       feedback,
       matchedCues: result.matchedCues,
@@ -2554,6 +2565,7 @@ export class StudioStateStore {
 
     this.withGovernanceState(readGovernanceState);
 
+    syncFailureStore(this.failureRecordsPath, this.failureStore);
     const loopResult = this.selfImprovementLoop.run({
       config: {
         trigger: input?.trigger ?? 'periodic',
@@ -2702,6 +2714,11 @@ export class StudioStateStore {
       status: updated.status,
     });
     this.withGovernanceState(writeGovernanceState);
+    if (updated.status === 'rejected') {
+      updateFailureStore(this.failureRecordsPath, this.failureStore, (store) =>
+        recordRejectedReport(store, updated, input.note),
+      );
+    }
 
     return {
       report: updated,

@@ -42,6 +42,7 @@ flowchart TB
 | `generated/` | フォルダーを指定せずに生成したデザインシステム |
 | `studio-state.json` | Studioで開いているデザインシステムと、その履歴 |
 | `governance-state.json` | 承認記録 |
+| `failure-records.json` | 却下された提案とデザインへのフィードバック |
 | `benchmarks/`、`custom-benchmarks/` | 登録した情報源 |
 | `self-improvement/`、`plugin-self-improvement/` | ローカルの改善記録 |
 | `external-projects/` | ほかのプロジェクトの記録(有効にした場合) |

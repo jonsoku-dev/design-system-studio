@@ -49,9 +49,9 @@ This is normal for a new design system. 42 of the 67 checks need a browser or a 
 
 Run `dss npm-publish dry-run` and read `blockers`. The most common cause is that TypeScript is not installed in the project.
 
-## `governance-state.json is not valid JSON`
+## `governance-state.json is not valid JSON` or `failure-records.json is not valid JSON`
 
-The approval records in `.dss/governance-state.json` are damaged. The plugin stops instead of overwriting them. Repair the JSON, or move the file away to start with no approval records. Approvals and publish tokens that were in the file stop working.
+The records in that file in `.dss` are damaged. The plugin stops instead of overwriting them. Repair the JSON, or move the file away to start with no records. If it was `governance-state.json`, the approvals and publish tokens that were in it stop working.
 
 ## Improvement experiments fail on Node.js 22
 

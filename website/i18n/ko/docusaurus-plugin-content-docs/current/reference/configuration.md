@@ -42,6 +42,7 @@ flowchart TB
 | `generated/` | 폴더를 정하지 않고 생성한 디자인 시스템 |
 | `studio-state.json` | Studio에서 열려 있는 디자인 시스템과 그 기록 |
 | `governance-state.json` | 승인 기록 |
+| `failure-records.json` | 거절된 개선안과 디자인 피드백 |
 | `benchmarks/`, `custom-benchmarks/` | 직접 등록한 자료 |
 | `self-improvement/`, `plugin-self-improvement/` | 로컬 개선 기록 |
 | `external-projects/` | 다른 프로젝트의 기록(해당 기능을 켠 경우) |

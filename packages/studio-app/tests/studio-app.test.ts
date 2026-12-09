@@ -2078,6 +2078,15 @@ describe('@dss/studio-app local web Studio server & UI', () => {
     );
     expect(validRejectRes.status).toBe(200);
     expect(validRejectRes.data.report.status).toBe('rejected');
+    const failureRecords = JSON.parse(
+      readFileSync(path.join(sharedStateDir, 'failure-records.json'), 'utf8'),
+    ) as Array<{ category: string; tags: string[] }>;
+    expect(failureRecords).toEqual([
+      expect.objectContaining({
+        category: 'general-defect',
+        tags: expect.arrayContaining([sharedReportId]),
+      }),
+    ]);
 
     const multiScan1 = await requestJson<{ reports: Array<{ id: string; status: string }> }>(
       server.url,

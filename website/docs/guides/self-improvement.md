@@ -46,3 +46,5 @@ dss improve decide --report-id <id> --status approved --decided-by "Your Name" -
 ```
 
 The status can be `approved`, `needs_improvement`, `on_hold`, `rejected` or `discussing`. The command asks you to type `yes`.
+
+A rejected proposal is saved in `.dss/failure-records.json` with your note. Later scans skip the same problem until a person changes or reopens the proposal. Feedback such as "too AI-like" is saved there too, as a personal preference. Scans do not treat it as a defect.

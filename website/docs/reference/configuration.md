@@ -42,6 +42,7 @@ A folder counts as a project if it contains `.git`, `pnpm-workspace.yaml`, `grap
 | `generated/` | Design systems you generated without naming a folder |
 | `studio-state.json` | The design system that is open in Studio, and its history |
 | `governance-state.json` | Approval records |
+| `failure-records.json` | Rejected proposals and design feedback |
 | `benchmarks/`, `custom-benchmarks/` | Sources you registered |
 | `self-improvement/`, `plugin-self-improvement/` | Local improvement records |
 | `external-projects/` | Records of other projects, if you turned that on |

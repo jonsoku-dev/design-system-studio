@@ -46,3 +46,5 @@ dss improve decide --report-id <id> --status approved --decided-by "이름" --no
 ```
 
 상태는 `approved`(승인), `needs_improvement`(보완 필요), `on_hold`(보류), `rejected`(거절), `discussing`(논의 중) 중 하나입니다. 실행하면 `yes`를 입력하라는 안내가 나옵니다.
+
+거절한 개선안은 메모와 함께 `.dss/failure-records.json`에 저장됩니다. 이후 스캔은 누군가 그 개선안을 고치거나 다시 열 때까지 같은 문제를 건너뜁니다. "너무 AI 같아" 같은 피드백도 개인 취향으로 함께 저장되며, 스캔은 이를 결함으로 보지 않습니다.
