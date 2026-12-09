@@ -360,7 +360,7 @@ function extractSignals(input: string): ExtractedInputSignals {
   }
 
   const requestedAutonomous =
-    /알아서|자율|자동으로|바로\s*(만들|생성)|autonomous|just\s*build|decide\s*for\s*me/i.test(
+    /알아서|자율|자동으로|바로\s*(만들|생성)|おまかせ|お任せ|自動で|autonomous|just\s*build|decide\s*for\s*me/i.test(
       input,
     );
 

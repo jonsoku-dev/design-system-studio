@@ -661,4 +661,13 @@ describe('M19 multi-turn interview systemName preservation', () => {
   ])('infers the language of %j from its script', (prompt, locale) => {
     expect(classifyInputSpecificity(prompt).signals.locale).toBe(locale);
   });
+
+  it.each([
+    '알아서 만들어줘',
+    'デザインはおまかせします',
+    'お任せで作ってください',
+    'Decide for me',
+  ])('reads %j as a request to decide alone', (prompt) => {
+    expect(classifyInputSpecificity(prompt).signals.requestedAutonomous).toBe(true);
+  });
 });
