@@ -1,27 +1,7 @@
 import { deflateSync } from 'node:zlib';
+import { computeCrc32 } from './zip-builder.js';
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-
-const CRC32_TABLE = (() => {
-  const table = new Uint32Array(256);
-  for (let i = 0; i < 256; i += 1) {
-    let c = i;
-    for (let k = 0; k < 8; k += 1) {
-      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    }
-    table[i] = c >>> 0;
-  }
-  return table;
-})();
-
-function crc32(buf: Buffer): number {
-  let c = 0xffffffff;
-  for (let i = 0; i < buf.length; i += 1) {
-    const byte = buf[i] ?? 0;
-    c = (CRC32_TABLE[(c ^ byte) & 0xff] ?? 0) ^ (c >>> 8);
-  }
-  return (c ^ 0xffffffff) >>> 0;
-}
 
 function makePngChunk(type: string, data: Buffer): Buffer {
   const typeBuf = Buffer.from(type, 'ascii');
@@ -29,7 +9,7 @@ function makePngChunk(type: string, data: Buffer): Buffer {
   lenBuf.writeUInt32BE(data.length, 0);
   const crcInput = Buffer.concat([typeBuf, data]);
   const crcBuf = Buffer.alloc(4);
-  crcBuf.writeUInt32BE(crc32(crcInput), 0);
+  crcBuf.writeUInt32BE(computeCrc32(crcInput), 0);
   return Buffer.concat([lenBuf, typeBuf, data, crcBuf]);
 }
 
