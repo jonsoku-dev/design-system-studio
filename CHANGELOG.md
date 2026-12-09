@@ -6,7 +6,7 @@
 
 ### 고친 문제
 
-* **self-improvement:** run isolated experiments on Node 22 ([a7ee142](https://github.com/jonsoku-dev/design-system-studio/commit/a7ee142b5dd8f4ed124715297322815f5d991f73))
+* **self-improvement:** run isolated experiments on Node 22 ([6f23f47](https://github.com/jonsoku-dev/design-system-studio/commit/6f23f47a0fb98d1b4ed4c912403c11e35bf53b9d))
 
 ## [1.0.1](https://github.com/jonsoku-dev/design-system-studio/compare/v1.0.0...v1.0.1) (2026-12-08)
 
