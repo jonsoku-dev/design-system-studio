@@ -7,6 +7,12 @@ description: Create a new design system end-to-end from natural language with An
 
 Follow this progressive, anti-slop workflow to turn any natural-language request—from a vague vibe to a detailed specification—into a complete, original, WCAG 2.2 AA grounded design system.
 
+## Step 0: When the Project Already Has Designs
+Use this when the user has no design system yet but has screens, code, a live site, Figma files or screenshots, or asks to keep the current look.
+1. Call `dss_adopt_existing_design` with every source the user has: `{kind: "code"}` for this project, `{kind: "url", url}` for a live site, `{kind: "figma", path}` for a Figma file, Variables or DTCG/Tokens Studio JSON export, and `{kind: "image", path}` for PNG screenshots. For a JPEG screenshot or a Figma frame you can only see, look at it and pass the colors, fonts, radii and components you see as `{kind: "observed", ...}`.
+2. Show the user `foundation.mapping` (which existing values become which tokens), `foundation.components` and `foundation.unresolved`. Ask before continuing if the brand color looks wrong.
+3. Continue with the steps below. Pass `useExistingDesign: true` to `dss_generate_system`, and the `locale` the tool suggests. The result lists each token's `cssVar`, so the user can replace old values in their code.
+
 ## Step 1: 5-Level Intake & Interview
 1. Call `dss_classify_and_interview` with the user's prompt (and optional `references` ingested safely via `dss_ingest_references`).
 2. Respect the classified level:

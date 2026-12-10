@@ -2512,7 +2512,7 @@
         "summary": "Release/architecture artifact (docs/architecture/ARCHITECTURE.md)",
         "status": "verified",
         "sourcePath": "docs/architecture/ARCHITECTURE.md",
-        "sha256": "d542a2ea4191f2c1904ea56cff4150ce0da133dd5e185783d74a603265dfa227",
+        "sha256": "ef99b559378a5b9b1320ab6fc1b251a659c93fee769e2d4ac61354b1d6e082c0",
         "tags": [
           "documentation",
           "m7"
@@ -3650,6 +3650,114 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-figma.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/design-intelligence/src/existing-design-figma.ts",
+        "version": "1.0.0",
+        "title": "existing-design-figma.ts",
+        "summary": "Source module in @dss/design-intelligence",
+        "status": "verified",
+        "sourcePath": "packages/design-intelligence/src/existing-design-figma.ts",
+        "sha256": "a835179105e41568c687c5eb6b0b999e63656adf6f5bb84e11261b0a28155aaf",
+        "tags": [
+          "design-intelligence",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-foundation.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/design-intelligence/src/existing-design-foundation.ts",
+        "version": "1.0.0",
+        "title": "existing-design-foundation.ts",
+        "summary": "Source module in @dss/design-intelligence",
+        "status": "verified",
+        "sourcePath": "packages/design-intelligence/src/existing-design-foundation.ts",
+        "sha256": "abd34638df683fa640cef518f9d142f9acec4da0bae15e77e077c3eb4e55c23f",
+        "tags": [
+          "design-intelligence",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-image.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/design-intelligence/src/existing-design-image.ts",
+        "version": "1.0.0",
+        "title": "existing-design-image.ts",
+        "summary": "Source module in @dss/design-intelligence",
+        "status": "verified",
+        "sourcePath": "packages/design-intelligence/src/existing-design-image.ts",
+        "sha256": "6e78e26fd6b383448eade81ab682c084913340343086154e3dffdafd02c13d0b",
+        "tags": [
+          "design-intelligence",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-styles.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/design-intelligence/src/existing-design-styles.ts",
+        "version": "1.0.0",
+        "title": "existing-design-styles.ts",
+        "summary": "Source module in @dss/design-intelligence",
+        "status": "verified",
+        "sourcePath": "packages/design-intelligence/src/existing-design-styles.ts",
+        "sha256": "5a7e086b1ffde72588aaca4962509ea440551e4bb50cba9edd6dd7d213e32ace",
+        "tags": [
+          "design-intelligence",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-url.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/design-intelligence/src/existing-design-url.ts",
+        "version": "1.0.0",
+        "title": "existing-design-url.ts",
+        "summary": "Source module in @dss/design-intelligence",
+        "status": "verified",
+        "sourcePath": "packages/design-intelligence/src/existing-design-url.ts",
+        "sha256": "7aad7b6a3cbd15f32d9e488bc69dd287affb319048371bd6cca8581cc66fc899",
+        "tags": [
+          "design-intelligence",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/existing-design.ts@1.0.0",
+        "scope": "project",
+        "kind": "Module",
+        "slug": "packages/design-intelligence/src/existing-design.ts",
+        "version": "1.0.0",
+        "title": "existing-design.ts",
+        "summary": "Source module in @dss/design-intelligence",
+        "status": "verified",
+        "sourcePath": "packages/design-intelligence/src/existing-design.ts",
+        "sha256": "f91837fe836ec0a0ac47831ed2fea42595fe6e9ece54a09ffc913c0f7d5d1381",
+        "tags": [
+          "design-intelligence",
+          "source-module"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/design-intelligence/src/index.ts@1.0.0",
         "scope": "project",
         "kind": "Module",
@@ -3659,7 +3767,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/index.ts",
-        "sha256": "234470009a7ceaf79baa52d7e92ba0a6b6681b460e148990ab62bd2ec351c280",
+        "sha256": "3d457e60d553c4c9207a3bee011533e4981769a817048d8261b2a0b22d8891c8",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3767,7 +3875,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/reference-ingester.ts",
-        "sha256": "d24da405940da2489dc8d87e6d088c19348d8ab57f7e4cf0b748a42cf0f79ab9",
+        "sha256": "3ef9f1fa71280c6132b8850b7b1c232c87d031c60baae739d43cca9b1c3b7ae7",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -4111,7 +4219,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/tools.ts",
-        "sha256": "7538a5895ef02f3da0321137110f2d03a7d5dedff0e834650982dfd777389714",
+        "sha256": "72ab464b31ef979cfaf17314689901b9f10b93ff617b68b83139933275c4c643",
         "tags": [
           "mcp-server",
           "source-module"
@@ -5363,6 +5471,42 @@
         "updatedAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:TestCase:packages/design-intelligence/tests/existing-design-sources.test.ts@1.0.0",
+        "scope": "project",
+        "kind": "TestCase",
+        "slug": "packages/design-intelligence/tests/existing-design-sources.test.ts",
+        "version": "1.0.0",
+        "title": "existing-design-sources.test.ts",
+        "summary": "Vitest test suite in @dss/design-intelligence",
+        "status": "verified",
+        "sourcePath": "packages/design-intelligence/tests/existing-design-sources.test.ts",
+        "sha256": "9d1f113871e290f85d7e8c40f87c7dfc408523d1815d34eb222c5b9068b37281",
+        "tags": [
+          "design-intelligence",
+          "vitest"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/design-intelligence/tests/existing-design.test.ts@1.0.0",
+        "scope": "project",
+        "kind": "TestCase",
+        "slug": "packages/design-intelligence/tests/existing-design.test.ts",
+        "version": "1.0.0",
+        "title": "existing-design.test.ts",
+        "summary": "Vitest test suite in @dss/design-intelligence",
+        "status": "verified",
+        "sourcePath": "packages/design-intelligence/tests/existing-design.test.ts",
+        "sha256": "8e682663c516138d88544a96d998729f7edad1f2eacb4913bc43e9aa88521999",
+        "tags": [
+          "design-intelligence",
+          "vitest"
+        ],
+        "createdAt": "2026-12-06",
+        "updatedAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:TestCase:packages/design-intelligence/tests/intake-preferences-types.test.ts@1.0.0",
         "scope": "project",
         "kind": "TestCase",
@@ -5534,7 +5678,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/mcp-stdio.test.ts",
-        "sha256": "accc22ad966dc0b5d57e744a88ebf11c1b5ec735e675b3e8cb85d930a809bbe7",
+        "sha256": "28ca757a1e40424f548b343b5870fd4525345cb00af164608d34c8a41e8ed076",
         "tags": [
           "mcp-server",
           "vitest"
@@ -5570,7 +5714,7 @@
         "summary": "Vitest test suite in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/tests/tools-coverage.test.ts",
-        "sha256": "fcc14984c62e415929e2a9da37d04101c26d8d46045472e991747c40e5d665a8",
+        "sha256": "0d894a3e5bed19fe7363a9399876901b181c745c193e6b8f847ccc5aa933587d",
         "tags": [
           "mcp-server",
           "vitest"
@@ -5588,7 +5732,7 @@
         "summary": "Vitest test suite in @dss/plugin-packager",
         "status": "verified",
         "sourcePath": "packages/plugin-packager/tests/packager.test.ts",
-        "sha256": "26dd9c887429f48e1c20686d3bdb156773a4b1bce7c8e5e9d896ff02117434ef",
+        "sha256": "7e9152f7bc83d1a09fcc53b0e0fcf0410ca036aea3c060ee2e1ad813b21951cd",
         "tags": [
           "plugin-packager",
           "vitest"
@@ -12573,6 +12717,48 @@
         "createdAt": "2026-12-06"
       },
       {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-figma.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "source": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-figma.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-foundation.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "source": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-foundation.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-image.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "source": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-image.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-styles.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "source": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-styles.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-url.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "source": "urn:dss:project:Module:packages/design-intelligence/src/existing-design-url.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:Module:packages/design-intelligence/src/existing-design.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "source": "urn:dss:project:Module:packages/design-intelligence/src/existing-design.ts@1.0.0",
+        "relation": "depends_on",
+        "target": "urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
         "id": "urn:dss:project:Module:packages/design-intelligence/src/index.ts@1.0.0--depends_on-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
         "source": "urn:dss:project:Module:packages/design-intelligence/src/index.ts@1.0.0",
         "relation": "depends_on",
@@ -15485,6 +15671,20 @@
       {
         "id": "urn:dss:project:TestCase:packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts@1.0.0--tests-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
         "source": "urn:dss:project:TestCase:packages/design-intelligence/tests/directions-artifacts-evaluator.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/design-intelligence/tests/existing-design-sources.test.ts@1.0.0--tests-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "source": "urn:dss:project:TestCase:packages/design-intelligence/tests/existing-design-sources.test.ts@1.0.0",
+        "relation": "tests",
+        "target": "urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "createdAt": "2026-12-06"
+      },
+      {
+        "id": "urn:dss:project:TestCase:packages/design-intelligence/tests/existing-design.test.ts@1.0.0--tests-->urn:dss:project:Module:packages/design-intelligence@1.0.0",
+        "source": "urn:dss:project:TestCase:packages/design-intelligence/tests/existing-design.test.ts@1.0.0",
         "relation": "tests",
         "target": "urn:dss:project:Module:packages/design-intelligence@1.0.0",
         "createdAt": "2026-12-06"

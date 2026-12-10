@@ -14,7 +14,7 @@ Design System Studio is a zero-external-runtime-dependency TypeScript monorepo t
                                      │ stdio JSON-RPC 2.0 / CLI / sibling ESM
 ┌────────────────────────────────────▼─────────────────────────────────────────┐
 │                    Shared Runtime & Workbench Layer (M5–M9)                  │
-│  @dss/mcp-server (49 MCP tools, 3 MCP resources, full `dss` CLI)             │
+│  @dss/mcp-server (50 MCP tools, 3 MCP resources, full `dss` CLI)             │
 │  @dss/studio-app (Local `instrument` Studio: 7 tabs, SSE, Anti-Slop, npm)    │
 └──────────────┬───────────────────────────────────────────┬───────────────────┘
                │                                           │
@@ -50,7 +50,7 @@ Design System Studio is a zero-external-runtime-dependency TypeScript monorepo t
 | `@dss/integrations` | M4 | Design System Common Spec v1, Extension SDK (`exporter`/`validator`/`style`/`type`/`consumer`), Figma Flow 1.5.1 deny-all permission adapter + live-sync/offline reconciliation, AI consumer audit & missing-component workflow. | `@dss/core-graph` |
 | `@dss/self-improvement` | M4 | Local privacy-guarded telemetry across 15 signal types, immutable 17-category governance policy, separation-of-powers & tamper guards, proactive defect/feature loop, Q62 approval report state machine, Q66 cohort tracker, Q67 dual-scope isolation. | `@dss/core-graph` |
 | `@dss/studio-app` | M5 / M9 | Shared local `instrument`-archetype authoring workbench (`http://127.0.0.1:<port>`) with 7 workflows, live SSE updates, direct SSOT editing with undo/reload persistence, Anti-Slop 67-check audit & `DESIGN.md` preview, Ecosystem Triage, manual opt-in npm publish panel with single-use human confirmation tokens, Graph Explorer, Benchmarks, Figma guardrails, and Approval dashboard. | `@dss/core-graph`, `@dss/benchmark-pipeline`, `@dss/design-intelligence`, `@dss/integrations`, `@dss/self-improvement` |
-| `@dss/mcp-server` | M6 / M9 | Shared stdio JSON-RPC 2.0 MCP server (49 tools, 3 resources), full `dss` CLI (including `anti-slop`, `design-md`, `triage`, `npm-publish`), fail-closed out-of-band human publish token gate, and sibling runtime path resolver for both workspace and extracted plugin execution. | `@dss/core-graph`, `@dss/benchmark-pipeline`, `@dss/design-intelligence`, `@dss/integrations`, `@dss/self-improvement`, `@dss/studio-app` |
+| `@dss/mcp-server` | M6 / M9 | Shared stdio JSON-RPC 2.0 MCP server (50 tools, 3 resources), full `dss` CLI (including `anti-slop`, `design-md`, `triage`, `npm-publish`), fail-closed out-of-band human publish token gate, and sibling runtime path resolver for both workspace and extracted plugin execution. | `@dss/core-graph`, `@dss/benchmark-pipeline`, `@dss/design-intelligence`, `@dss/integrations`, `@dss/self-improvement`, `@dss/studio-app` |
 | `@dss/plugin-packager` | M7 | Self-contained ESM bundler (`esbuild`), deterministic 512x512 PNG icon encoder (`node:zlib`), reproducible ZIP writer, archive leak scanner, and dual-build release orchestrator. | `@dss/core-graph`, `@dss/mcp-server`, `@dss/studio-app` |
 
 ## 3. Security, Privacy & Licensing Boundaries

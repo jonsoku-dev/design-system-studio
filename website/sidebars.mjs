@@ -18,6 +18,7 @@ export default {
       collapsed: false,
       items: [
         'guides/create',
+        'guides/existing-design',
         'guides/studio',
         'guides/audit',
         'guides/share',

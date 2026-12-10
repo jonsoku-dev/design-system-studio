@@ -7,6 +7,12 @@ description: Codex workflow to create a new design system from natural language 
 
 Execute these stages sequentially so the user compares real, anti-slop interactive prototypes before committing to a full system build.
 
+## 0. When the Project Already Has Designs
+Use this when the user has no design system yet but has screens, code, a live site, Figma files or screenshots, or asks to keep the current look.
+1. Call `dss_adopt_existing_design` with every source the user has: `{kind: "code"}` for this project, `{kind: "url", url}` for a live site, `{kind: "figma", path}` for a Figma file, Variables or DTCG/Tokens Studio JSON export, and `{kind: "image", path}` for PNG screenshots. For a JPEG screenshot or a Figma frame you can only see, look at it and pass the colors, fonts, radii and components you see as `{kind: "observed", ...}`.
+2. Show the user `foundation.mapping` (which existing values become which tokens), `foundation.components` and `foundation.unresolved`. Ask before continuing if the brand color looks wrong.
+3. Continue with the steps below. Pass `useExistingDesign: true` to `dss_generate_system`, and the `locale` the tool suggests. The result lists each token's `cssVar`, so the user can replace old values in their code.
+
 ## 1. Intake & Interview (Q11–Q13)
 - Call `dss_classify_and_interview` with `input` and any typed `references` (safely ingested via `dss_ingest_references`).
 - For Level 1–3 inputs, run `guided` mode (3–7 core questions) unless the user requested `quick`, `deep`, or `autonomous`.

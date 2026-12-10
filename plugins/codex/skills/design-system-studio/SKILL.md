@@ -9,7 +9,7 @@ You are operating **Design System Studio** in Codex through its shared stdio MCP
 
 ## Workflow Routing
 
-| Goal | Skill | MCP Tools (49 total) / CLI |
+| Goal | Skill | MCP Tools (50 total) / CLI |
 |---|---|---|
 | New design system from prompt, 3 archetype prototypes, remix, feedback, `DESIGN.md`, opt-in npm package | `ds-create` | `dss_classify_and_interview`, `dss_ingest_references`, `dss_research_domain`, `dss_research`, `dss_propose_directions`, `dss_remix_directions`, `dss_apply_feedback`, `dss_generate_system`, `dss_design_md`, `dss_solve_contrast`, `dss_preferences`, `dss_record_decision`, `dss_npm_publish` (`cli.mjs directions`, `cli.mjs generate`, `cli.mjs design-md`, `cli.mjs npm-publish`) |
 | Extract existing codebase, audit violations, Anti-Slop 67-check audit & dry-run fixes, license/skill triage, migration guide | `ds-audit` | `dss_extract_codebase`, `dss_audit_project`, `dss_anti_slop_audit`, `dss_anti_slop_fix`, `dss_triage_ecosystem`, `dss_evaluate_design`, `dss_check_cliches`, `dss_check_similarity`, `dss_auto_improve_design`, `dss_blind_compare`, `dss_generate_migration`, `dss_ai_consume`, `dss_extensions` (`cli.mjs extract`, `cli.mjs audit`, `cli.mjs anti-slop`, `cli.mjs triage`) |

@@ -44,6 +44,7 @@ flowchart TB
 | `governance-state.json` | 承認記録 |
 | `failure-records.json` | 却下された提案とデザインへのフィードバック |
 | `preferences.json` | MCPツールで保存した好み |
+| `existing-design.json` | 既存のコード、Webサイト、Figmaファイル、スクリーンショットから読み取った値 |
 | `inherited/` | [子デザインシステム](../guides/share.md)と、それぞれが使う会社のデザインシステムのバージョン |
 | `benchmarks/`、`custom-benchmarks/` | 登録した情報源 |
 | `self-improvement/`、`plugin-self-improvement/` | ローカルの改善記録 |

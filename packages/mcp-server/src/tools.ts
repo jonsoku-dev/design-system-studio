@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   type CustomBenchmarkRegistrationInput,
@@ -12,6 +12,7 @@ import {
   type ComponentSpec,
   checkConsistency,
   createInheritedSystem,
+  type DecisionRationale,
   type DesignSystemSpec,
   type GraphScope,
   type GraphUrn,
@@ -34,6 +35,7 @@ import {
   type TokenEntry,
 } from '@dss/core-graph';
 import {
+  type AdoptedFoundation,
   type AiClicheContext,
   type AntiSlopEvidenceInput,
   type AntiSlopWaiver,
@@ -55,12 +57,15 @@ import {
   createHttpWebFetcher,
   createInterviewSession,
   type DesignArchetypeId,
+  type DesignObservations,
   type DirectionCandidate,
   type DistributionAxis,
   type DomainKind,
+  deriveFoundation,
   detectAiCliches,
   deterministicHash,
   type EvaluationPurpose,
+  emptyObservations,
   evaluateDesignSystem,
   executeNpmPublish,
   extractExplicitBrandNameFromPrompt,
@@ -81,6 +86,14 @@ import {
   interpretEmotionalFeedback,
   isWithinOrEqualPath,
   type LocaleCode,
+  mergeObservations,
+  type ObservedRole,
+  observe,
+  observeComponent,
+  observeFigmaJson,
+  observeImage,
+  observeProject,
+  observeWebsite,
   originOf,
   overlayTokens,
   PROTECTED_INTERNAL_STATE_FILES,
@@ -478,6 +491,133 @@ const preferencesPath = (state: StudioRuntimeState) =>
 function readPreferences(state: StudioRuntimeState): PreferenceStore {
   const raw = readRecordsFile(preferencesPath(state));
   return raw === undefined ? new PreferenceStore() : PreferenceStore.fromJSON(raw);
+}
+
+const existingDesignPath = (state: StudioRuntimeState) =>
+  path.join(state.paths.stateDir, 'existing-design.json');
+
+const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+const OBSERVED_ROLES: readonly ObservedRole[] = [
+  'background',
+  'text',
+  'heading',
+  'border',
+  'fill',
+  'unknown',
+];
+
+// Values the host agent saw itself, for example in a JPEG screenshot or a Figma frame it inspected.
+function observationsFromAgent(source: Record<string, unknown>): DesignObservations {
+  const observations = emptyObservations();
+  const origin = asString(source['note']) ?? 'values the agent observed';
+  const items = (key: string) => (Array.isArray(source[key]) ? (source[key] as unknown[]) : []);
+  for (const item of items('colors')) {
+    const record = typeof item === 'string' ? { value: item } : asRecord(item);
+    const hex = asString(record?.['value'])?.trim().toUpperCase();
+    if (!hex || !/^#[0-9A-F]{6}$/.test(hex)) {
+      throw new Error(`Observed color "${String(record?.['value'])}" must be #RRGGBB.`);
+    }
+    const role = asString(record?.['role']) as ObservedRole | undefined;
+    observe(observations, 'colors', hex, origin, {
+      role: role && OBSERVED_ROLES.includes(role) ? role : 'unknown',
+      name: asString(record?.['name']),
+    });
+  }
+  for (const family of items('fontFamilies')) {
+    if (typeof family === 'string' && family.trim()) {
+      observe(observations, 'fontFamilies', family.trim(), origin, { role: 'text' });
+    }
+  }
+  for (const key of ['fontSizes', 'radii', 'spacings'] as const) {
+    for (const value of items(key)) {
+      if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+        observe(observations, key, value, origin);
+      }
+    }
+  }
+  for (const item of items('components')) {
+    const record = asRecord(item);
+    const name = asString(record?.['name']);
+    if (!name) continue;
+    const variants: Record<string, string[]> = {};
+    for (const [prop, values] of Object.entries(asRecord(record?.['variants']) ?? {})) {
+      variants[prop] = asStringArray(values) ?? [];
+    }
+    observeComponent(observations, name, variants, origin);
+  }
+  observations.sources.push({ kind: 'observed', origin });
+  return observations;
+}
+
+async function observeExistingSource(
+  source: Record<string, unknown>,
+  state: StudioRuntimeState,
+  offline: boolean,
+): Promise<DesignObservations> {
+  const kind = asString(source['kind']);
+  const rel = (filePath: string) => path.relative(state.paths.workspaceRoot, filePath) || '.';
+  const readPath = () => {
+    const raw = asString(source['path']);
+    if (!raw) throw new Error(`A "${kind}" source needs "path".`);
+    return resolveSafeInputPath(raw, state);
+  };
+  if (kind === 'code') {
+    return observeProject(resolveSafeInputPath(asString(source['path']) ?? '.', state));
+  }
+  if (kind === 'url') {
+    const url = asString(source['url']);
+    if (!url) throw new Error('A "url" source needs "url".');
+    try {
+      return await observeWebsite(url, { offline, allowPrivateNetwork: state.allowPrivateNetwork });
+    } catch (error) {
+      const message = (error as Error).message;
+      if (!/^HTTP \d+/.test(message)) throw error;
+      // Many sites refuse requests that do not come from a browser.
+      throw new Error(
+        `${message} Save the page with its stylesheets into the project and pass it as a "code" source, or pass a PNG screenshot as an "image" source.`,
+      );
+    }
+  }
+  if (kind === 'figma') {
+    const filePath = readPath();
+    return observeFigmaJson(readJsonFileSafe<unknown>(filePath, 'Figma file'), rel(filePath));
+  }
+  if (kind === 'image') {
+    const filePath = readPath();
+    if (statSync(filePath).size > MAX_IMAGE_BYTES) {
+      throw new Error(`Image "${path.basename(filePath)}" is larger than 25 MB.`);
+    }
+    return observeImage(readFileSync(filePath), rel(filePath));
+  }
+  if (kind === 'observed') return observationsFromAgent(source);
+  throw new Error(`Unknown source kind "${kind}". Expected code, url, figma, image or observed.`);
+}
+
+function existingDesignDecision(foundation: AdoptedFoundation): DecisionRationale {
+  return {
+    id: 'decision-existing-design',
+    title: 'Keep the existing brand',
+    purpose: 'Build the system on the values the project already uses.',
+    chosen: foundation.mapping.map((entry) => `${entry.token} = ${entry.value}`).join('; '),
+    alternatives: [
+      {
+        option: 'Use the direction values only',
+        rejectedReason: 'The project already has a brand that people recognize.',
+      },
+    ],
+    impact: foundation.mapping.map((entry) => entry.token),
+    verificationStatus: 'verified',
+    sources: foundation.sources.map((source) => `${source.kind}: ${source.origin}`),
+    decidedAt: new Date().toISOString(),
+  };
+}
+
+function readExistingDesign(state: StudioRuntimeState): DesignObservations {
+  const raw = readRecordsFile(existingDesignPath(state));
+  if (raw === undefined) {
+    throw new Error('No existing design has been read yet. Call dss_adopt_existing_design first.');
+  }
+  return raw as DesignObservations;
 }
 
 function writePreferences(state: StudioRuntimeState, store: PreferenceStore): void {
@@ -1229,6 +1369,11 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
               description:
                 'Output directory path (defaults to <stateDir>/generated/<projectId>--<name>).',
             },
+            useExistingDesign: {
+              type: 'boolean',
+              description:
+                'Keep the brand colors, fonts, radii and spacing read by dss_adopt_existing_design.',
+            },
           },
         },
       },
@@ -1259,8 +1404,20 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           );
         }
 
-        const tokenOverrides = feedback ? structuredClone(feedback.tokens) : undefined;
-        const extraDecisions = feedback ? structuredClone(feedback.decisions) : undefined;
+        const existing = asBoolean(args['useExistingDesign'])
+          ? deriveFoundation(readExistingDesign(state))
+          : undefined;
+        // Feedback comes later than the existing design, so its tokens win.
+        const overrides = [
+          ...(existing?.tokenOverrides ?? []),
+          ...(feedback ? structuredClone(feedback.tokens) : []),
+        ];
+        const tokenOverrides = overrides.length > 0 ? overrides : undefined;
+        const decisions = [
+          ...(existing ? [existingDesignDecision(existing)] : []),
+          ...(feedback ? structuredClone(feedback.decisions) : []),
+        ];
+        const extraDecisions = decisions.length > 0 ? decisions : undefined;
 
         const outDirArg = asString(args['outDir']);
         const outDir = outDirArg
@@ -1280,6 +1437,20 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           },
           outDir,
         );
+
+        const existingDesign = existing && {
+          ...deriveFoundation(readExistingDesign(state), {
+            generatedComponentNames: report.spec.components.map((component) => component.name),
+          }),
+          tokenOverrides: undefined,
+        };
+        if (existingDesign) {
+          writeFileSync(
+            path.join(report.outputDir, 'spec', 'existing-design.json'),
+            `${JSON.stringify(existingDesign, null, 2)}\n`,
+            'utf8',
+          );
+        }
 
         state.activeCandidateSource = 'spec';
         state.projects = commitGeneration(state.projects, resolved, {});
@@ -1301,6 +1472,18 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
           urn: report.spec.urn,
           appliedDirectionId: chosenDirection?.id ?? null,
           feedbackApplied: Boolean(feedback),
+          ...(existingDesign
+            ? {
+                existingDesign: {
+                  mapping: existingDesign.mapping.map((entry) => ({
+                    ...entry,
+                    cssVar: `--dss-${entry.token.replace(/\./g, '-')}`,
+                  })),
+                  components: existingDesign.components,
+                  unresolved: existingDesign.unresolved,
+                },
+              }
+            : {}),
           tokenCount: report.spec.tokens.length,
           componentCount: report.spec.components.length,
           writtenFilesCount: report.writtenFiles.length,
@@ -1316,6 +1499,67 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       },
     },
 
+    {
+      definition: {
+        name: 'dss_adopt_existing_design',
+        description:
+          'Read designs a project already has (its code, a live website, Figma JSON exports, PNG screenshots, or values you observed yourself) and derive the brand colors, fonts, radii, spacing and components to keep. Saves the observations to .dss/existing-design.json. Call dss_generate_system with useExistingDesign: true next. JPEG screenshots are not decoded: look at them and pass what you see as an "observed" source.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            sources: {
+              type: 'array',
+              description:
+                'Each item: {kind:"code", path?} (default "."), {kind:"url", url}, {kind:"figma", path} (Figma file, Variables or DTCG/Tokens Studio JSON), {kind:"image", path} (PNG), or {kind:"observed", colors?:[{value:"#RRGGBB", role?, name?}], fontFamilies?, fontSizes?, radii?, spacings?, components?:[{name, variants}], note?}.',
+              items: {
+                type: 'object',
+                properties: {
+                  kind: { type: 'string', enum: ['code', 'url', 'figma', 'image', 'observed'] },
+                  path: { type: 'string' },
+                  url: { type: 'string' },
+                },
+                required: ['kind'],
+              },
+            },
+            offline: { type: 'boolean', description: 'Refuse url sources (default false).' },
+          },
+          required: ['sources'],
+        },
+      },
+      handler: async (args, state) => {
+        const sources = Array.isArray(args['sources'])
+          ? args['sources'].map((item) => asRecord(item) ?? {})
+          : [];
+        if (sources.length === 0) {
+          throw new Error('dss_adopt_existing_design requires a non-empty "sources" array.');
+        }
+        const offline = asBoolean(args['offline']) ?? false;
+        const read: DesignObservations[] = [];
+        for (const source of sources) {
+          read.push(await observeExistingSource(source, state, offline));
+        }
+        const observations = mergeObservations(...read);
+        writePrivateFileAtomic(
+          existingDesignPath(state),
+          `${JSON.stringify(observations, null, 2)}\n`,
+        );
+        const foundation = deriveFoundation(observations);
+        return {
+          savedTo: existingDesignPath(state),
+          foundation,
+          observed: {
+            colors: observations.colors.length,
+            fontFamilies: observations.fontFamilies.map((entry) => entry.value),
+            radii: observations.radii.map((entry) => entry.value),
+            components: observations.components.map((entry) => entry.name),
+          },
+          sources: observations.sources,
+          next: `Call dss_generate_system with useExistingDesign: true${
+            foundation.locale ? ` and locale "${foundation.locale}"` : ''
+          }.`,
+        };
+      },
+    },
     {
       definition: {
         name: 'dss_extract_codebase',
@@ -4457,6 +4701,13 @@ export function createToolRegistry(): Map<string, RegisteredMcpTool> {
       destructiveHint: true,
       idempotentHint: false,
       openWorldHint: false,
+    },
+    dss_adopt_existing_design: {
+      title: 'Adopt Existing Design',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: true,
     },
     dss_extract_codebase: {
       title: 'Extract Codebase to Spec',

@@ -638,7 +638,7 @@ async function run() {
         const toolsRes = await emptyMcp.request('tools/list');
         assert(
           toolsRes.tools.length === 48,
-          `${hostLabel} empty-cwd MCP expected 49 tools, got ${toolsRes.tools.length}`,
+          `${hostLabel} empty-cwd MCP expected 50 tools, got ${toolsRes.tools.length}`,
         );
 
         const stRes = await emptyMcp.callTool('dss_studio_status', {});
@@ -831,7 +831,7 @@ async function run() {
       assert(initRes.serverInfo?.name === 'design-system-studio', 'Unexpected MCP serverInfo.name');
 
       const toolsRes = await claudeMcp.request('tools/list');
-      assert(toolsRes.tools.length === 49, `Expected 49 MCP tools, got ${toolsRes.tools.length}`);
+      assert(toolsRes.tools.length === 50, `Expected 50 MCP tools, got ${toolsRes.tools.length}`);
 
       const resourcesRes = await claudeMcp.request('resources/list');
       assert(
@@ -1409,10 +1409,10 @@ async function run() {
       const toolsRes = await codexMcpClient.request('tools/list');
       assert(
         toolsRes.tools.length === 48,
-        `Expected 49 tools from Codex MCP server, got ${toolsRes.tools.length}`,
+        `Expected 50 tools from Codex MCP server, got ${toolsRes.tools.length}`,
       );
       report.sectionB_standaloneNodeBundle.codex.mcpChecks.push(
-        'initialize + tools/list (49 tools)',
+        'initialize + tools/list (50 tools)',
       );
 
       const studioStart = await codexMcpClient.callTool('dss_studio_start', {

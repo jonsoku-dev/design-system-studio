@@ -30,7 +30,7 @@ import {
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '..', '..', '..');
 
-describe('Complete MCP tool suite coverage (49 tools)', () => {
+describe('Complete MCP tool suite coverage (50 tools)', () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {
@@ -262,7 +262,7 @@ describe('Complete MCP tool suite coverage (49 tools)', () => {
     const reports = await server.callTool('dss_improve_report', {});
     expect(reports.isError).toBe(false);
 
-    expect(server.listTools()).toHaveLength(49);
+    expect(server.listTools()).toHaveLength(50);
 
     const schedStatus = await server.callTool('dss_improve_schedule', { action: 'status' });
     expect(schedStatus.isError).toBe(false);
@@ -1023,7 +1023,7 @@ describe('Complete MCP tool suite coverage (49 tools)', () => {
     });
 
     try {
-      expect(server.listTools()).toHaveLength(49);
+      expect(server.listTools()).toHaveLength(50);
 
       const designMdOut = path.join(workspaceRoot, 'DESIGN.md');
       const genMd = await server.callTool('dss_design_md', {
@@ -2092,6 +2092,91 @@ describe('Complete MCP tool suite coverage (49 tools)', () => {
     }
   }, 30_000);
 
+  it('builds a design system that keeps the brand of an existing project', async () => {
+    const workspaceRoot = mkdtempSync(path.join(os.tmpdir(), 'dss-existing-design-'));
+    tempDirs.push(workspaceRoot);
+    mkdirSync(path.join(workspaceRoot, '.git'));
+    mkdirSync(path.join(workspaceRoot, 'src'));
+    writeFileSync(
+      path.join(workspaceRoot, 'src', 'app.css'),
+      [
+        ':root { --brand: #E8590C; --ink: #1D3557; }',
+        'body { font-family: "Pretendard", sans-serif; color: #1D3557; background: #FFFFFF; }',
+        '.btn { background: #E8590C; border-radius: 6px; }',
+        '.btn:hover { background: #e9590d; }',
+        '.card { border-radius: 12px; padding: 24px; }',
+      ].join('\n'),
+    );
+    writeFileSync(
+      path.join(workspaceRoot, 'src', 'Button.tsx'),
+      "export function Button(props: { variant?: 'primary' | 'ghost' }) { return <button>저장하기 버튼</button>; }\n",
+    );
+    const server = createMcpServer({ workspaceRoot, stateDir: path.join(workspaceRoot, '.dss') });
+
+    const adopted = await server.callTool('dss_adopt_existing_design', {
+      sources: [
+        { kind: 'code' },
+        { kind: 'observed', colors: [{ value: '#F1FAEE', role: 'background' }], note: 'hero.jpg' },
+      ],
+    });
+    expect(adopted.isError).toBe(false);
+    const adoptedOut = adopted.structuredContent as {
+      foundation: { locale?: string; mapping: Array<{ token: string; value: string }> };
+    };
+    expect(adoptedOut.foundation.mapping).toContainEqual(
+      expect.objectContaining({ token: 'color.brand.primary', value: '#E8590C' }),
+    );
+    expect(adoptedOut.foundation.locale).toBe('ko-KR');
+    expect(statSync(path.join(workspaceRoot, '.dss', 'existing-design.json')).mode & 0o777).toBe(
+      0o600,
+    );
+
+    const generated = await server.callTool('dss_generate_system', {
+      prompt: 'Admin console for a Korean logistics team',
+      locale: 'ko-KR',
+      outDir: 'design-system',
+      useExistingDesign: true,
+    });
+    expect(generated.isError).toBe(false);
+    const out = generated.structuredContent as {
+      existingDesign: {
+        mapping: Array<{ token: string; cssVar: string }>;
+        components: Array<{ name: string; generatedAs: string | null }>;
+      };
+    };
+    expect(out.existingDesign.mapping).toContainEqual(
+      expect.objectContaining({
+        token: 'color.brand.primary',
+        cssVar: '--dss-color-brand-primary',
+      }),
+    );
+    expect(out.existingDesign.components).toContainEqual(
+      expect.objectContaining({ name: 'Button', generatedAs: 'Button' }),
+    );
+    const css = readFileSync(
+      path.join(workspaceRoot, 'design-system', 'tokens', 'tokens.css'),
+      'utf8',
+    );
+    expect(css).toMatch(/--dss-color-brand-primary:\s*#E8590C/i);
+    expect(css).toMatch(/Pretendard/);
+    expect(
+      existsSync(path.join(workspaceRoot, 'design-system', 'spec', 'existing-design.json')),
+    ).toBe(true);
+
+    for (const [source, message] of [
+      [{ kind: 'url', url: 'https://example.com' }, /offline/i],
+      [{ kind: 'figma', path: '../outside.json' }, /Path traversal rejected/],
+      [{ kind: 'observed', colors: ['orange'] }, /#RRGGBB/],
+    ] as const) {
+      const refused = await server.callTool('dss_adopt_existing_design', {
+        sources: [source],
+        offline: true,
+      });
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused.content)).toMatch(message);
+    }
+  });
+
   it('keeps preferences across restarts and between two running servers', async () => {
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-preferences-'));
     tempDirs.push(tmpDir);
@@ -2332,7 +2417,7 @@ describe('Complete MCP tool suite coverage (49 tools)', () => {
     }
   }, 30_000);
 
-  it('M18 regressions: pre-token symlink blocker, remix->feedback continuity, locale/brand propagation, and honest annotations on all 49 MCP tools', async () => {
+  it('M18 regressions: pre-token symlink blocker, remix->feedback continuity, locale/brand propagation, and honest annotations on all 50 MCP tools', async () => {
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dss-mcp-m18-'));
     tempDirs.push(tmpDir);
     const tmp = path.join(tmpDir, 'workspace');
@@ -2354,7 +2439,7 @@ describe('Complete MCP tool suite coverage (49 tools)', () => {
 
     try {
       const allTools = server.listTools();
-      expect(allTools).toHaveLength(49);
+      expect(allTools).toHaveLength(50);
       for (const tool of allTools) {
         expect(tool.annotations, `missing annotations on ${tool.name}`).toBeDefined();
         expect(typeof tool.annotations?.readOnlyHint).toBe('boolean');

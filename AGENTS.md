@@ -30,7 +30,7 @@ Before you say that you are done, run `build`, `lint`, `typecheck`, `test` and `
 | `packages/integrations` | Specification, extensions and Figma Flow plans |
 | `packages/self-improvement` | Improvement scans, experiments and approvals |
 | `packages/studio-app` | Studio web page and its local server |
-| `packages/mcp-server` | 49 MCP tools and the command line |
+| `packages/mcp-server` | 50 MCP tools and the command line |
 | `packages/plugin-packager` | Bundles and release ZIP files |
 | `native/dss-fast` | Optional Rust scanner. It must give the same results as the JavaScript version. |
 | `plugins/` | Manifests, skills and guides for Claude Code and Codex |

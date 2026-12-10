@@ -329,7 +329,7 @@ describe('@dss/plugin-packager', () => {
       };
     };
     expect(initResp.result?.serverInfo?.name).toBe('design-system-studio');
-    expect(toolsResp.result?.tools?.length).toBe(49);
+    expect(toolsResp.result?.tools?.length).toBe(50);
     expect(realpathSync(studioStatusResp.result?.structuredContent?.workspaceRoot ?? '')).toBe(
       realpathSync(emptyCwd),
     );

@@ -44,6 +44,7 @@ A folder counts as a project if it contains `.git`, `pnpm-workspace.yaml`, `grap
 | `governance-state.json` | Approval records |
 | `failure-records.json` | Rejected proposals and design feedback |
 | `preferences.json` | Preferences you saved through the MCP tools |
+| `existing-design.json` | Values read from your existing code, website, Figma files or screenshots |
 | `inherited/` | [Child design systems](../guides/share.md) and the company version each one is on |
 | `benchmarks/`, `custom-benchmarks/` | Sources you registered |
 | `self-improvement/`, `plugin-self-improvement/` | Local improvement records |

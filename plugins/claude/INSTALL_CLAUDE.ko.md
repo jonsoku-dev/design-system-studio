@@ -48,14 +48,14 @@ claude plugin validate --strict ./path/to/design-system-studio-claude
 - `DSS_STATE_DIR`: 로컬 상태·이력·자가개선 데이터 저장 경로 (기본값: `<workspace>/.dss`)
 - `DSS_STUDIO_OPERATOR_SECRET`: 로컬 Studio의 권한 승인·npm 배포 토큰 발급·외부 Opt-In 엔드포인트 보호용 Out-of-Band 운영자 시크릿 (미지정 시 프로세스마다 무작위 시크릿을 생성하며, MCP 응답·HTML·`/api/state`에는 절대 노출되지 않습니다)
 
-### 제공되는 49개 MCP 도구 요약
+### 제공되는 50개 MCP 도구 요약
 
 | 영역 | 주요 MCP 도구 |
 |---|---|
 | 입력 분류 · 조사 · 참조 | `dss_classify_and_interview`, `dss_research`, `dss_research_domain`, `dss_ingest_references` |
 | 방향 제안 · 조합 · 생성 | `dss_propose_directions`, `dss_remix_directions`, `dss_apply_feedback`, `dss_generate_system` |
 | Anti-Slop · DESIGN.md · 대비 · 트리아지 · npm | `dss_anti_slop_audit`, `dss_anti_slop_fix`, `dss_design_md`, `dss_solve_contrast`, `dss_triage_ecosystem`, `dss_npm_publish` |
-| 코드 추출 · 감사 · 마이그레이션 | `dss_extract_codebase`, `dss_audit_project`, `dss_generate_migration` |
+| 코드 추출 · 감사 · 마이그레이션 | `dss_adopt_existing_design`, `dss_extract_codebase`, `dss_audit_project`, `dss_generate_migration` |
 | SSOT 편집 · 이력 · 상속 · 취향 | `dss_edit_ssot`, `dss_history_rollback`, `dss_inherit`, `dss_preferences` |
 | 품질 평가 · 획일성 · 비교 · 근거 | `dss_evaluate_design`, `dss_check_cliches`, `dss_check_similarity`, `dss_auto_improve_design`, `dss_blind_compare`, `dss_record_decision` |
 | 벤치마크 지식 | `dss_benchmark_query`, `dss_benchmark_compare`, `dss_benchmark_register` |
