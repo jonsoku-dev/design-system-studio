@@ -12,7 +12,8 @@ const MERGE_DELTA_E = 4;
 const DISTINCT_HUE_DELTA_E = 20;
 const SATURATED_CHROMA = 25;
 const GRAY_CHROMA = 12;
-const PILL_RADIUS = 9999;
+// Sites write pills as 100px or 50px as well as 9999px; no card or button scale step is that round.
+const PILL_LIKE_RADIUS = 48;
 
 const COMPONENT_ALIASES: Record<string, string> = {
   btn: 'button',
@@ -134,7 +135,10 @@ export function deriveFoundation(
   const isBrandName = (name: string) =>
     BRAND_NAME.test(name) && !Object.values(ROLE_NAMES).some((pattern) => pattern.test(name));
 
-  const named = mostUsed(groups.filter((group) => group.names.some(isBrandName)));
+  // A name alone is not enough: sites name white or black "primary" for button text.
+  const named = mostUsed(
+    groups.filter((group) => isSaturated(group) && group.names.some(isBrandName)),
+  );
   const primary =
     named ??
     mostUsed(
@@ -205,7 +209,7 @@ export function deriveFoundation(
   }
 
   const radii = observations.radii
-    .filter((radius) => radius.value > 0 && radius.value < PILL_RADIUS)
+    .filter((radius) => radius.value > 0 && radius.value < PILL_LIKE_RADIUS)
     .sort((a, b) => a.value - b.value);
   const radiusFrom = radii.map((radius) => ({ value: `${radius.value}px`, count: radius.count }));
   if (radii.length === 0) {
@@ -255,7 +259,14 @@ export function deriveFoundation(
 
   const isMono = (family: Observed<string>) =>
     /mono|code|consol|courier|menlo|monaco/i.test([family.value, ...family.names].join(' '));
-  const families = observations.fontFamilies.filter((family) => !isMono(family));
+  // A generic family names no brand font; the browser picks whatever is installed.
+  const realFamilies = observations.fontFamilies.filter(
+    (family) =>
+      !/^(serif|sans-serif|monospace|cursive|fantasy|math|emoji|system-ui|ui-[a-z-]+|-apple-system|blinkmacsystemfont|inherit|initial|unset|revert)$/i.test(
+        family.value,
+      ),
+  );
+  const families = realFamilies.filter((family) => !isMono(family));
   const body = mostUsed(
     families.filter((family) => !family.roles.every((role) => role === 'heading')),
   );
@@ -267,7 +278,7 @@ export function deriveFoundation(
         family.roles.every((role) => role === 'heading'),
     ),
   );
-  const mono = mostUsed(observations.fontFamilies.filter(isMono));
+  const mono = mostUsed(realFamilies.filter(isMono));
   const fromFamilies = (list: readonly Observed<string>[]) =>
     list.map((family) => ({ value: family.value, count: family.count }));
   if (body) {

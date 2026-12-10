@@ -118,6 +118,34 @@ describe('adopting an existing design from code', () => {
     expect(css).toContain('--dss-typography-font-body: "Pretendard", sans-serif;');
   });
 
+  it('never picks a generic family such as sans-serif as the brand font', () => {
+    const observations = emptyObservations();
+    observeStyleText(
+      'body { font-family: sans-serif; } p { font-family: system-ui; } .x { font-family: "Pretendard", sans-serif; } code { font-family: monospace; }',
+      'app.css',
+      observations,
+    );
+    const fonts = Object.fromEntries(
+      deriveFoundation(observations).mapping.map((entry) => [entry.token, entry.value]),
+    );
+    expect(fonts['typography.font.body']).toBe('"Pretendard", sans-serif');
+    expect(fonts['typography.font.mono']).toBeUndefined();
+  });
+
+  it('never picks white as the brand color or a pill radius as the largest radius', () => {
+    const observations = emptyObservations();
+    observeStyleText(
+      ':root { --button-primary: #FFFFFF; } .cta { background: #533AFD; border-radius: 4px; } .pill { border-radius: 100px; } .card { border-radius: 12px; }',
+      'site.css',
+      observations,
+    );
+    const tokens = Object.fromEntries(
+      deriveFoundation(observations).mapping.map((entry) => [entry.token, entry.value]),
+    );
+    expect(tokens['color.brand.primary']).toBe('#533AFD');
+    expect(tokens['radius.lg']).toBe('12px');
+  });
+
   it('reads inline styles, Tailwind classes and cva variants', () => {
     const observations = emptyObservations();
     const source = `import { cva } from 'class-variance-authority';
