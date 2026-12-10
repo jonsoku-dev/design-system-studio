@@ -621,6 +621,48 @@ async function fetchWithSafeRedirects(
   throw new ReferenceSsrfError(currentUrl, `Redirect limit exceeded (max ${maxRedirects} hops).`);
 }
 
+export interface SafeHttpTextOptions {
+  timeoutMs?: number;
+  maxBytes?: number;
+  allowPrivateNetwork?: boolean;
+  dnsLookupFn?: SafeHttpTargetOptions['dnsLookupFn'];
+  fetchImpl?: typeof fetch;
+  accept?: string;
+}
+
+// The one way other modules read an http(s) URL: the private-network guard, pinned DNS,
+// redirect re-checks and the size limit all apply.
+export async function fetchSafeHttpText(
+  rawUrl: string,
+  options: SafeHttpTextOptions = {},
+): Promise<{ text: string; finalUrl: string; contentType: string }> {
+  const { response, finalUrl } = await fetchWithSafeRedirects(
+    rawUrl,
+    {
+      method: 'GET',
+      headers: { Accept: options.accept ?? 'text/html, text/css;q=0.9, */*;q=0.5' },
+      signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
+    },
+    {
+      fetchImpl: options.fetchImpl,
+      allowPrivateNetwork: options.allowPrivateNetwork,
+      dnsLookupFn: options.dnsLookupFn,
+    },
+  );
+  if (!response.ok) {
+    try {
+      await response.body?.cancel();
+    } catch {}
+    throw new Error(`HTTP ${response.status} fetching "${finalUrl}".`);
+  }
+  const buf = await readResponseBufferWithLimit(response, finalUrl, options.maxBytes);
+  return {
+    text: buf.toString('utf8'),
+    finalUrl,
+    contentType: (response.headers.get('content-type') ?? '').toLowerCase(),
+  };
+}
+
 export interface IngestReferenceOptions {
   baseDir?: string;
   offline?: boolean;

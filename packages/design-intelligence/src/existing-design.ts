@@ -3,7 +3,8 @@ import type { LocaleCode } from './types.js';
 
 export type ExistingDesignSourceKind = 'code' | 'url' | 'figma' | 'image' | 'observed';
 
-export type ObservedRole = 'background' | 'text' | 'border' | 'fill' | 'unknown';
+// 'heading' marks a font family that only headings use, so it can become the display font.
+export type ObservedRole = 'background' | 'text' | 'heading' | 'border' | 'fill' | 'unknown';
 
 export interface Observed<V extends string | number> {
   value: V;
