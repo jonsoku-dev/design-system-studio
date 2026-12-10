@@ -4,6 +4,7 @@ export * from './artifact-generator.js';
 export * from './culture-type-motion-writing.js';
 export * from './directions.js';
 export * from './evaluator.js';
+export * from './existing-design.js';
 export * from './intake.js';
 export * from './npm-publisher.js';
 export * from './preferences.js';
