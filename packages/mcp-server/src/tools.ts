@@ -496,7 +496,7 @@ function readPreferences(state: StudioRuntimeState): PreferenceStore {
 const existingDesignPath = (state: StudioRuntimeState) =>
   path.join(state.paths.stateDir, 'existing-design.json');
 
-const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+const MAX_SOURCE_FILE_BYTES = { figma: 50 * 1024 * 1024, image: 25 * 1024 * 1024 } as const;
 const OBSERVED_ROLES: readonly ObservedRole[] = [
   'background',
   'text',
@@ -556,10 +556,16 @@ async function observeExistingSource(
 ): Promise<DesignObservations> {
   const kind = asString(source['kind']);
   const rel = (filePath: string) => path.relative(state.paths.workspaceRoot, filePath) || '.';
-  const readPath = () => {
+  const readPath = (limit: number) => {
     const raw = asString(source['path']);
     if (!raw) throw new Error(`A "${kind}" source needs "path".`);
-    return resolveSafeInputPath(raw, state);
+    const filePath = resolveSafeInputPath(raw, state);
+    if (statSync(filePath).size > limit) {
+      throw new Error(
+        `"${path.basename(filePath)}" is larger than ${limit / 1024 / 1024} MB. Export a smaller part.`,
+      );
+    }
+    return filePath;
   };
   if (kind === 'code') {
     return observeProject(resolveSafeInputPath(asString(source['path']) ?? '.', state));
@@ -579,14 +585,11 @@ async function observeExistingSource(
     }
   }
   if (kind === 'figma') {
-    const filePath = readPath();
+    const filePath = readPath(MAX_SOURCE_FILE_BYTES.figma);
     return observeFigmaJson(readJsonFileSafe<unknown>(filePath, 'Figma file'), rel(filePath));
   }
   if (kind === 'image') {
-    const filePath = readPath();
-    if (statSync(filePath).size > MAX_IMAGE_BYTES) {
-      throw new Error(`Image "${path.basename(filePath)}" is larger than 25 MB.`);
-    }
+    const filePath = readPath(MAX_SOURCE_FILE_BYTES.image);
     return observeImage(readFileSync(filePath), rel(filePath));
   }
   if (kind === 'observed') return observationsFromAgent(source);

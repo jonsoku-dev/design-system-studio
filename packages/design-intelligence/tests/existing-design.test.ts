@@ -180,6 +180,55 @@ export function Badge() {
   });
 });
 
+describe('reading hostile or broken input', () => {
+  const timed = (run: () => void) => {
+    const started = performance.now();
+    run();
+    return performance.now() - started;
+  };
+
+  it('does not expand nested variables without limit', () => {
+    const refs = (name: string) => Array.from({ length: 80 }, () => `var(${name})`).join(' ');
+    const css = `:root{--e:#ABCDEF;--d:${refs('--e')};--c:${refs('--d')};--b:${refs('--c')};--a:${refs('--b')}} .x{background:var(--a)}`;
+    expect(timed(() => observeStyleText(css, 'bomb.css', emptyObservations()))).toBeLessThan(2000);
+  });
+
+  it('reads large malformed files in linear time', () => {
+    const cases = [
+      'font-family:x;'.repeat(150_000),
+      `${'<style '.repeat(60_000)}</`,
+      `${'<!-- '.repeat(60_000)}`,
+    ];
+    for (const text of cases) {
+      expect(timed(() => observeStyleText(text, 'bad.html', emptyObservations()))).toBeLessThan(
+        2000,
+      );
+    }
+    const tsx = 'interface AProps {'.repeat(30_000);
+    expect(timed(() => observeComponentSource(tsx, 'Bad.tsx', emptyObservations()))).toBeLessThan(
+      2000,
+    );
+    expect(
+      timed(() =>
+        observeComponentSource('interface AProps '.repeat(30_000), 'B.tsx', emptyObservations()),
+      ),
+    ).toBeLessThan(2000);
+  });
+
+  it('writes only safe font names into the generated CSS', () => {
+    const observations = emptyObservations();
+    observeStyleText(
+      'body { font-family: Evil\\ ; } p { font-family: ""; }',
+      'a.css',
+      observations,
+    );
+    const body = deriveFoundation(observations).mapping.find(
+      (entry) => entry.token === 'typography.font.body',
+    );
+    expect(body?.value).toBe('"Evil", sans-serif');
+  });
+});
+
 describe('adopting an existing design from a website', () => {
   const publicDns = async () => [{ address: '93.184.216.34', family: 4 }];
 

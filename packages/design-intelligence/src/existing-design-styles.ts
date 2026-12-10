@@ -124,23 +124,36 @@ function firstFamily(stack: string): string | undefined {
   return family && !family.startsWith('var(') ? family : undefined;
 }
 
+// Variables that each repeat another many times grow exponentially, so expansion stops here.
+const MAX_RESOLVED_LENGTH = 2048;
+// Real selectors and props blocks are far shorter; the limits keep broken files linear.
+const MAX_SELECTOR_LOOKBACK = 4096;
+const MAX_BLOCK_LENGTH = 16_384;
+const MAX_BLOCKS_PER_FILE = 64;
+
 function resolveVars(value: string, customProperties: Map<string, string>): string {
   let resolved = value;
   for (let depth = 0; depth < 4 && resolved.includes('var('); depth += 1) {
+    let budget = MAX_RESOLVED_LENGTH - resolved.length;
     resolved = resolved.replace(
       /var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)/g,
-      (whole, name: string, fallback?: string) =>
-        customProperties.get(name) ?? fallback?.trim() ?? whole,
+      (whole, name: string, fallback?: string) => {
+        const next = customProperties.get(name) ?? fallback?.trim() ?? whole;
+        budget -= next.length - whole.length;
+        return budget < 0 ? whole : next;
+      },
     );
   }
   return resolved;
 }
 
 function selectorBefore(text: string, index: number): string {
-  const open = text.lastIndexOf('{', index);
-  if (open < 0 || text.lastIndexOf('}', index) > open) return '';
-  const start = Math.max(text.lastIndexOf('}', open), text.lastIndexOf(';', open));
-  return text.slice(start + 1, open);
+  const from = Math.max(0, index - MAX_SELECTOR_LOOKBACK);
+  const window = text.slice(from, index);
+  const open = window.lastIndexOf('{');
+  if (open < 0 || window.lastIndexOf('}') > open) return '';
+  const start = Math.max(window.lastIndexOf('}', open), window.lastIndexOf(';', open));
+  return window.slice(start + 1, open);
 }
 
 function observeDeclaration(
@@ -189,10 +202,25 @@ function observeDeclaration(
   }
 }
 
+// A lazy regex would rescan to the end for every unclosed <style or <!--; this walks once.
+function stripCodeAndComments(text: string): string {
+  const lower = text.toLowerCase();
+  const opener = /<(script|style)\b|<!--/gi;
+  let kept = '';
+  let position = 0;
+  for (let match = opener.exec(text); match; match = opener.exec(text)) {
+    kept += `${text.slice(position, match.index)} `;
+    const closer = match[1] ? `</${match[1].toLowerCase()}` : '-->';
+    const close = lower.indexOf(closer, opener.lastIndex);
+    if (close < 0) return kept;
+    position = close + closer.length;
+    opener.lastIndex = position;
+  }
+  return kept + text.slice(position);
+}
+
 function countScripts(text: string, observations: DesignObservations): void {
-  const withoutCode = text
-    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ');
+  const withoutCode = stripCodeAndComments(text);
   // shortcut: only text between tags counts, so text held in props like label="..." is missed.
   for (const match of withoutCode.matchAll(/>([^<>{}]+)</g)) {
     const visible = match[1] ?? '';
@@ -263,14 +291,15 @@ export function observeStyleText(
 // Returns the text between the brace at `open` and its partner.
 function readBlock(text: string, open: number): string {
   let depth = 0;
-  for (let index = open; index < text.length; index += 1) {
+  const end = Math.min(text.length, open + MAX_BLOCK_LENGTH);
+  for (let index = open; index < end; index += 1) {
     if (text[index] === '{') depth += 1;
     else if (text[index] === '}') {
       depth -= 1;
       if (depth === 0) return text.slice(open + 1, index);
     }
   }
-  return text.slice(open + 1);
+  return text.slice(open + 1, end);
 }
 
 function stringUnions(text: string): Record<string, string[]> {
@@ -287,7 +316,11 @@ function stringUnions(text: string): Record<string, string[]> {
 
 function cvaVariants(text: string): Array<{ owner?: string; variants: Record<string, string[]> }> {
   const found: Array<{ owner?: string; variants: Record<string, string[]> }> = [];
-  for (const call of text.matchAll(/(?:const\s+(\w+)\s*=\s*)?\bcva\s*\(/g)) {
+  const calls = [...text.matchAll(/(?:const\s+(\w+)\s*=\s*)?\bcva\s*\(/g)].slice(
+    0,
+    MAX_BLOCKS_PER_FILE,
+  );
+  for (const call of calls) {
     const start = (call.index ?? 0) + call[0].length;
     const next = text.indexOf('cva(', start);
     const rest = text.slice(start, next < 0 ? undefined : next);
@@ -325,7 +358,10 @@ export function observeComponentSource(
   const components = [...new Set(names)];
 
   let remaining = text;
-  for (const props of text.matchAll(/(?:interface|type)\s+([A-Z]\w*)Props\b[^{]*\{/g)) {
+  const propsBlocks = [
+    ...text.matchAll(/(?:interface|type)\s+([A-Z]\w*)Props\b[^{;]{0,200}\{/g),
+  ].slice(0, MAX_BLOCKS_PER_FILE);
+  for (const props of propsBlocks) {
     const block = readBlock(text, (props.index ?? 0) + props[0].length - 1);
     remaining = remaining.replace(block, '');
     observeComponent(observations, props[1]!, stringUnions(block), origin);

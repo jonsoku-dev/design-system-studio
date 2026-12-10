@@ -3677,7 +3677,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/existing-design-foundation.ts",
-        "sha256": "abd34638df683fa640cef518f9d142f9acec4da0bae15e77e077c3eb4e55c23f",
+        "sha256": "8c9511e5f6a2ae880ed2c64c0ef6e1ebd35b0c293c5fba4e6bfeca74c6f19d16",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -3713,7 +3713,7 @@
         "summary": "Source module in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/src/existing-design-styles.ts",
-        "sha256": "5a7e086b1ffde72588aaca4962509ea440551e4bb50cba9edd6dd7d213e32ace",
+        "sha256": "98aeefd8038521c470f1e6268f9a037ef6bd5af34c2ab876131bdcc590133a63",
         "tags": [
           "design-intelligence",
           "source-module"
@@ -4219,7 +4219,7 @@
         "summary": "Source module in @dss/mcp-server",
         "status": "verified",
         "sourcePath": "packages/mcp-server/src/tools.ts",
-        "sha256": "72ab464b31ef979cfaf17314689901b9f10b93ff617b68b83139933275c4c643",
+        "sha256": "f85922b30e16c67e377e89d9148def9bcae35c274bbdd840e4494d41934588e9",
         "tags": [
           "mcp-server",
           "source-module"
@@ -5498,7 +5498,7 @@
         "summary": "Vitest test suite in @dss/design-intelligence",
         "status": "verified",
         "sourcePath": "packages/design-intelligence/tests/existing-design.test.ts",
-        "sha256": "8e682663c516138d88544a96d998729f7edad1f2eacb4913bc43e9aa88521999",
+        "sha256": "6a6560238615c8b68535340664dd463dee6ceecc14bab7e1a1af5169961d6e57",
         "tags": [
           "design-intelligence",
           "vitest"

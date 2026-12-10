@@ -106,8 +106,16 @@ function category(token: string): TokenCategory {
   return 'typography';
 }
 
+// Family names come from untrusted pages and files and end up inside a CSS string.
+function safeFamily(family: string): string {
+  return family
+    .replace(/[^\p{L}\p{N} _.-]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function fontStack(family: string, generic: string): string {
-  return `"${family.replace(/"/g, '')}", ${generic}`;
+  return `"${safeFamily(family)}", ${generic}`;
 }
 
 function generatedName(name: string, generated: readonly string[]): string | null {
@@ -262,6 +270,7 @@ export function deriveFoundation(
   // A generic family names no brand font; the browser picks whatever is installed.
   const realFamilies = observations.fontFamilies.filter(
     (family) =>
+      safeFamily(family.value) !== '' &&
       !/^(serif|sans-serif|monospace|cursive|fantasy|math|emoji|system-ui|ui-[a-z-]+|-apple-system|blinkmacsystemfont|inherit|initial|unset|revert)$/i.test(
         family.value,
       ),
